@@ -628,6 +628,23 @@ or steal something and every soldier opens fire and the police come at
 four stars (five if you take a vehicle). Worth it for the Bastion tank,
 the Scout 4x4s, the Talon fighter jet and the Warden gunship.
 
+Inside the walls it's a whole base now: a rifle range with its butts and
+red flag, an assault course you can run (walls, hurdles, an A-frame, a
+scramble tower, monkey bars), a reviewing stand and waving flags on the
+parade ground, a water tower whose stair goes all the way up to the
+catwalk, earth-covered stores, vehicle and helicopter sheds, a workshop and
+wash, a field camp, a pitch inside a running track, and huts you can walk
+into (the guardroom, the canteen, signals). Outside the gate, no warning:
+a visitors' car park, a little museum and a memorial garden with an old
+tank on a plinth. At the airport the empty grass is the west fire station
+(its drill tower climbs), a fuel farm, the approach radar, the ground
+handling base, air cargo sheds and a flight kitchen, a perimeter road with
+the runway's boards and lights, and at the east end a viewing deck and a
+snack van for plane spotters. Crestline's mansions have gardens (striped
+lawns, tennis courts, fountains, topiary, statues, hedge mazes you can get
+lost in, pergolas and summerhouses), and boats go round the bay: a cruise
+ferry, yachts, fishing boats and jet-skis.
+
 **Aircraft.** Planes take off from a runway (or any long straight road,
 if you're brave) and bank to turn; helicopters lift straight up. The
 military ones have guns and rockets. Bail out high up and Jay's
@@ -796,6 +813,7 @@ vicehaven/
 │   ├── outskirts.js        Saltmarsh docks (Pier 9, the cranes, the freighter) and Crestline Estates
 │   ├── skyline.js · airfield.js · fort.js   Northgate Heights; the airport and its air traffic;
 │   │                       Fort Breakwater, its soldiers and the alarm
+│   ├── bay.js              the boats going round the bay (moving scenery)
 │   ├── terminal.js · airside.js · airportlife.js   the walk-in terminal; flights, turnarounds
 │   │                       and ground crew; the travellers, staff, kerb and PA
 │   ├── cabin.js            inside the airliners at the gates: the cabin, the flight deck, the controls

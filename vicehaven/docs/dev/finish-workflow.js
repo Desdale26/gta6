@@ -41,7 +41,7 @@ const role = (brief, key, section, extra) =>
 const reviewer = (brief, key, section, prior) =>
   role(brief, key, section, ` You are read-only apart from your notes and scratch files. Report only real problems, each with evidence.\n\nWHAT THE BUILDERS REPORTED:\n${prior || '(nothing: read the code and the notes in ' + D + '/notes/)'}`)
 const fixer = (brief, key, section, review) =>
-  role(brief, key, section, ` Verify each finding below (they can be wrong), then fix every real one properly, including the lows. Report each finding → fixed / not real / left (why), with the test results.\n\nREVIEW SUMMARY:\n${review ? (typeof review === 'string' ? review : review.summary) : '(the review failed: do the review part of the brief yourself first, then fix what you find)'}\n\nFINDINGS (JSON):\n${JSON.stringify((review && review.findings) || [], null, 1)}`)
+  role(brief, key, section, ` Verify each finding below (they can be wrong), then fix every real one properly, including the lows. Report each finding → fixed / not real / left (why), with the test results.\n\nREVIEW SUMMARY:\n${review ? (typeof review === 'string' ? review : review.summary) : '(the review failed: do the review part of the brief yourself first, then fix what you find)'}\n\nFINDINGS (JSON):\n${typeof review === 'string' ? '(in the report file named above, and as JSON in the .json file beside it if there is one: verify and fix every finding listed there)' : JSON.stringify((review && review.findings) || [], null, 1)}`)
 
 async function laneFairAndTravel() {
   const ftReview = await run('FT-REVIEW', reviewer('FASTTRAVEL.md', 'FT-REVIEW', 'FT-REVIEW'), { label: 'ft:review', phase: 'Fast travel', schema: FINDINGS, model: 'opus' })

@@ -380,6 +380,7 @@
       L(S.x0 + 0.6, H - 0.15, S.z0 + 0.8, S.x1 - 0.6, H, S.z1 - 0.5, 0xe9e6df); // ceiling
       // Inside: lockers along the back, hose racks, a bench.
       for (let x = S.x0 + 2; x < S.x1 - 2; x += 2.4) if (Math.abs(x - 307) > 1.6) L(x - 1, 0, S.z1 - 1.3, x + 1, 2.1, S.z1 - 0.5, x % 4.8 < 2.4 ? RED : DARK);
+      for (let x = S.x0 + 2; x < S.x1 - 2; x += 2.4) if (Math.abs(x - 307) > 1.6) w.physics.addBox(x - 1, 0, S.z1 - 1.3, x + 1, 2.1, S.z1 - 0.5, 'metal', VH.COLLIDE.ALL); // (4.0 audit: the lockers are solid too)
       // The tower lamp on the roof (a red light).
       L(S.x1 - 4, H + 0.45, S.z0 + 3, S.x1 - 3, H + 2.6, S.z0 + 4, DARK);
       const mesh = new THREE.Mesh(k.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05 }));

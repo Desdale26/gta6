@@ -6,9 +6,11 @@
   "TOWN-A",
   "CARS",
   "FAIR-FIX1",
-  "TOWN-B"
+  "TOWN-B",
+  "VEH-REVIEW"
  ],
  "notes": {
-  "VEH-REVIEW": "WHERE YOU ARE: a 5-hour usage limit cut you off. Your notes show step 1 done (all five bikes with real keys and the fake pad: mount, stand, speeds, wheelie, stoppie, brakes, gamepad - no bug found). Carry on with the rest of the VEH-REVIEW section: the nine CARS vehicles (feel, the monster truck over cars, bus stops and fares, the jingle, chop and spray shops, saves), crashes and jacking on bikes, AI riders/drivers in traffic in three districts (including the bus and limo stalls the CARS builder saw once downtown), parked spawns, draw calls in heavy traffic, and the airport steal check. Keep your notes up to date after each step; check `ps aux | grep chrome-headless` before each run."
+  "TOWN-C": "WHERE YOU ARE: a 5-hour usage limit cut you off. Your notes show steps 1-5 done and verified (the fort interior, the airport infield and edges, the Crestline gardens, the bay boats in js/bay.js, the whole-map emptiness 0 empty) plus docs and validate-story; the lead committed everything. Only your final checks are left: the smoke test (it was running when you were cut off), the save test, tools/dry-run.mjs --dlc, then the report (also written to docs/dev/reports/TOWN-C.md). Do not rebuild anything.",
+  "FAIR-REVIEW": "WHERE YOU ARE: a 5-hour usage limit cut you off just after you started: your notes have the step list but nothing done yet. Start at step 0."
  }
 }

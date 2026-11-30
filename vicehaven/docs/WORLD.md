@@ -754,3 +754,18 @@ js/districts/country-kit.js (`VH.CountryKit`). Each file's header lists
 what is on each plot. The scan now finds 0 empty and 0 plot cells in both
 districts (the golf course and the driving range are also declared open
 ground with `VH.Districts.open`).
+
+**Done since (FILL-TOWN, TOWN-C: the dressing jobs):** the fort interior
+(`Fort._grounds` in js/fort.js; its parts are `VH.GroundsKit`, ground
+level y 0), the airport infield and edges (`Airfield._infield` in
+js/airfield.js), the Crestline gardens (the "gardens" section of
+js/outskirts.js, called from `mansion()` with its own RNG per lot) and the
+boats on the bay (js/bay.js, a district builder `bayboats` with no plots:
+13 boats on loops, two draw calls each, hidden beyond 1.1 km). The runway
+strip between runway 09/27 and the taxiway, and the grass west of the
+taxiway's end, are declared open ground (kept clear for aircraft). The
+whole-map scan now finds 0 empty and 0 plot cells (93 open). Solidity note:
+`tools/solidity.mjs` only floods "reachable" from ground tagged `road`, and
+the fort's and airfield's asphalt reports no ground collider, so the stock
+tool tests nothing inside the fort; TOWN-C scanned it with every plain-ground
+point as a seed (0 ghost, 0 invisible).

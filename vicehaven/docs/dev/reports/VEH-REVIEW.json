@@ -1,0 +1,53 @@
+{
+ "summary": "I finished the VEH-REVIEW play-test with real key presses (and a fake gamepad for the bikes) and found 8 problems: 2 high, 4 medium, 2 low. The full report is at /home/user/gta6/vicehaven/docs/dev/reports/VEH-REVIEW.md. It runs to 763 words, over COMMON's 600-word limit, because the task asked for every finding with its evidence. My running notes are in /home/user/gta6/vicehaven/docs/dev/notes/VEH-REVIEW.md. I edited no game files.\n\n**What works:**\n- **Bikes:** all five get on and off, lean, wheelie, stoppie and jump the ramp. Crashes throw Jay, gentle bumps don't, and jacking a rider works.\n- **The nine new vehicles:** each takes 1.0–1.6 s to get into and handles as the brief says (bus 0–60 km/h in 9.2 s, top 77; Peregrine 0–100 in 2.6 s, 0–200 in 6.0 s; the Torrent slides 25° without spinning). Each was sold at a chop shop, saved and loaded, and jacked from an AI driver. Eight of nine were resprayed; the bus is the low finding below.\n- **Ice-cream van:** one tune per press of H, and a second press while it plays is ignored.\n- **Draw calls:** at most 1,213 with heavy traffic plus 4 buses, 2 rubbish trucks, a limo and 6 bikes in view, which is under the 1,400 budget.\n- **Airport:** a jet at a gate, a freighter at a remote stand, a taxiing jet, a taxiing freighter and a Skylark were all taken by walking up and pressing E.\n\n**Not covered:** a passenger jet towed to a remote stand (my filter missed the one tow because towed jets are flagged as cargo), engine sounds (headless), and a real gamepad.\n\nTest scripts and screenshots are in /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scratchpad/VEH-REVIEW/ (pictures in its shots/ folder). That folder is temporary.",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "Monster truck drives straight through cars and bikes that fit between its wheels",
+   "file": "vicehaven/js/vehicles/fleet.js",
+   "detail": "In monster2.mjs the truck ran at 6-10 m/s into a Halcyon, a Pipit and a Mesa from behind, met a Zephyr head-on, and drove over a Kestrel lying lengthways and a Nippy lying across its path. Each time there was no impact, the car kept full health (1000), and it neither moved nor flattened. Pictures: shots/m2_overlap_halcyon_0_960.png and shots/m2_overlap_kestrel_0_960.png show the car inside the truck. Cars lying crosswise do get crushed (5 out of 5 at 40 and 72 km/h). Cause: fleet.js:1296 skips the collision whenever the truck moves faster than 1.2 m/s, and the climb check at fleet.js:1063 only works when a wheel is within hx+0.25 of the car's side. The wheels sit 1.28 m out, so a normal car fits between them."
+  },
+  {
+   "severity": "high",
+   "title": "A parked car spawns inside three of the new fixed-spot vehicles in every new game",
+   "file": "vicehaven/js/vehicles/vehicles.js",
+   "detail": "fixed.mjs: three of the 18 fixed spots sit exactly on a kerbside parking spot that is free again after a new game. The downtown limo (-101.3,-355.4) gets a Torrent inside it, the Neon Strand limo (828.6,-282.6) a Halcyon, and the Paloma Heights Peregrine (848.4,-475.4) a Kestrel. In fixed2.mjs, pressing F beside the downtown limo put Jay in the hidden Torrent (the nearest-vehicle search at vehicles.js:566 picked it). The Torrent then drove out through the limo and took 408 damage. Picture: shots/limo_spot_960.png shows the Torrent's wheels between the limo's. Cause: Fleet._fixed (fleet.js:1419) marks the kerb spots as taken once, but VehicleSystem.clear() (vehicles.js:906-909) frees every spot again on a new game or respawn, and _streamParked (vehicles.js:817) then fills it. This contradicts the CARS report's claim that the kerb spaces around a fixed spot are kept clear."
+  },
+  {
+   "severity": "medium",
+   "title": "The helicopter never lands while Jay, or any car, is within 13 m of its pad",
+   "file": "vicehaven/js/airside.js",
+   "detail": "heliwait.mjs: with Jay waiting 10 m from the pad at (300,-1336), the helicopter came in twice (at 93 s and 526 s). Each time it hovered for 25 s and flew away without landing. With Jay 40 m away it landed on both visits and stayed 140 s; visits are 7-8 minutes apart. In air.mjs, walking up after it had landed and pressing E took it in 2.5 s. So it can only be stolen if the player happens to keep away while it lands. Waiting at the pad, the natural thing to do, never works, and neither does parking a car there. Cause: the 'blocked' check at airside.js:4341, which counts any obstacle within 13 m, Jay on foot included."
+  },
+  {
+   "severity": "medium",
+   "title": "Nobody ever gets on a bus, so fares are never earned",
+   "file": "vicehaven/js/vehicles/fleet.js",
+   "detail": "In cars3.mjs, Jay's bus pulled up at three stops (Grand Avenue, and Meridian Boulevard in Old Market and Downtown) and the doors opened for 6 s, but each time the message was \"Nobody waiting at this stop.\" In cars4.mjs, Jay stood on foot at six stops for 20 s each at noon (Palm Crescent, Old Market, Downtown and three in Sandpiper). Walkers within 16 m who could board: 0 in all 120 samples, with 28-33 people in the crowd. AI buses never called board() in about 25 minutes of traffic soaks. Cause: board() (fleet.js:1459-1466) only takes people who happen to be walking past within 16 m, and nobody waits at the stops. This contradicts the CARS report, where an AI bus took 3 of 4 waiting passengers."
+  },
+  {
+   "severity": "medium",
+   "title": "AI riders are knocked off their bikes by other AI traffic",
+   "file": "vicehaven/js/vehicles/bikes.js",
+   "detail": "Ordinary soaks, with Jay standing on the pavement and not involved: 4 AI riders were thrown in about 21 minutes. They were a Roadhog hit at 20.2 m/s downtown and Nippies hit at 8.6 and 10.5 m/s downtown and 16.6 m/s in Halcyon. In bike-heavy soaks (bikesoak.mjs, about 8 bikes on the road), 7 were thrown in about 12 minutes. Each time an AI vehicle ran into a bike that was stopped or slow (0-3.7 m/s): a Lowrider at 9.4 and 9.0 m/s, a Mudpup at 5.3 and 6.1 m/s, a Nippy at 10.1 m/s. Once a Nippy at 9.5 m/s hit a Halcyon creeping through a junction. Cause: every collision above the bike's throw speed (8-11 m/s) throws the rider, AI against AI included (bikes.js:1042 and :770). This contradicts the BIKES report's 'no riders were thrown'."
+  },
+  {
+   "severity": "medium",
+   "title": "Traffic locks up at junctions for minutes (this was there before the new vehicles)",
+   "file": "vicehaven/js/vehicles/traffic.js",
+   "detail": "soak.mjs: downtown2 had a bus, a cab and a Pipit locked together at (-33..-25,-383) for 194-210 s, until the run ended. downtown3 had a Porter, halfway through a turn, nose to nose with a Sovereign at (-97,-289), with the queue growing to 6. Sandpiper had a Pipit and a Vireo stuck at (160,918) from about 18 s in, with 9 cars queued and 12 stopped at once. A rerun with ordinary cars only did the same at (160,1048), so the new vehicles did not cause this. Halcyon and Vista Verde soaks were clean. Cause: the stuck timer only runs while a car wants to move (traffic.js:349), and traffic.js:375 keeps the brakes on when the gap ahead is under 3 m, so two cars that overlap in a junction wait for ever. This is the bus and limo stall the CARS builder saw once downtown. Pictures: shots/soak_downtown3_stall_960.png and shots/soak_sandpiperNF_stall_960.png."
+  },
+  {
+   "severity": "low",
+   "title": "The bus only just fits in one spray shop",
+   "file": "vicehaven/js/sprayshops.js",
+   "detail": "shopAt (sprayshops.js:390) needs the whole 12 m bus inside the shop. In spray_1, which is 13 m deep, that leaves a 1.1 m window; the other three shops leave 3.1 m. Stopping 0.7 m short of the middle showed no paint card and no hint. Driving on until the nose touches the back wall does show the card (spray2.mjs). The rubbish truck and the other seven types had 4.4-11.2 m to spare."
+  },
+  {
+   "severity": "low",
+   "title": "A grass square fills a road junction in Sandpiper (not a vehicle problem)",
+   "file": "vicehaven/js/districts/sandpiper.js",
+   "detail": "An overhead picture taken during the ordinary-cars Sandpiper soak (shots/soak_sandpiperNF_stall_960.png) shows a green lawn square filling the four-way junction at about (160,1048), roughly where Surfrider Avenue meets Orchard Street. Traffic drives across it, and it is where that soak's gridlock happened. Which code draws the grass there was not traced; the file named here is only the district's own builder."
+  }
+ ]
+}

@@ -6,7 +6,10 @@
  * apron with its jet bridges, a control tower, a general-aviation apron
  * with two hangars and a helipad, a parallel taxiway and runway 09/27
  * (1.3 km, east-west; departures go out over the bay). A service gate off
- * Airport Road lets Jay in.
+ * Airport Road lets Jay in. 4.0 (Airfield._infield): the west fire
+ * station, the fuel farm, the approach radar, the ground-handling base, air
+ * cargo and the flight kitchen, the perimeter road, the water-rescue point,
+ * the operations block and, outside the fence, the runway viewing area.
  *
  *   VH.Airfield.build(world, layout)      the geometry (world build time)
  *   VH.Airfield.registerPlaces(world, p)  airport_terminal, _apron, ...
@@ -214,6 +217,7 @@
       Airfield._hangars(world);
       Airfield._landside(world, layout);
       Airfield._fences(world);
+      Airfield._infield(world, layout, data); // 4.0: the infield and the edges
       return data;
     }
 
@@ -495,6 +499,428 @@
       (world.signs || (world.signs = [])).push({ x: SERVICE.x1 + 6, y: 2.4, z: z + 0.5, yaw: 0, w: 8, h: 1.6, lines: ['AIRSIDE', 'Authorised vehicles only'], style: 'info' });
     }
 
+    /**
+     * VICEHAVEN 4.0: the infield and the edges (the grass the 3.0 airport
+     * left): west of the cargo stands the airport fire station, the fuel
+     * farm, the approach radar and the ground-handling base; along the
+     * landside fence the cargo sheds and the flight kitchen; inside the
+     * north fence the perimeter road with the runway's distance boards, its
+     * approach-path lights (PAPI), the glide-slope mast and a weather
+     * station; the operations block and staff car park by the tower; the
+     * water-rescue point at the east end; and outside the fence at the east
+     * end a viewing area for plane spotters. Nothing stands on a runway,
+     * taxiway or apron, under the approach, or on the airliners' or the
+     * ground vehicles' routes (airside.js); the grass of the runway strip is
+     * kept clear and declared open ground. data.grounds: [x0, z0, x1, z1,
+     * colour] for the map.
+     */
+    static _infield(world, layout, data) {
+      const K = VH.GroundsKit;
+      const WN = VH.WNKit;
+      const TK = VH.TownKit;
+      const CK = VH.CountryKit;
+      const SK = VH.SouthKit;
+      if (!K || !WN || !TK || !CK || !SK) return;
+      const PI = Math.PI;
+      const G = (data.grounds = []);
+      const keep = (x0, z0, x1, z1, col) => G.push([x0, z0, x1, z1, col]);
+      const air = (surf, x0, y0, z0, x1, y1, z1, hex, tag) => SK.air(world, surf, x0, y0, z0, x1, y1, z1, hex, tag || 'building');
+      const bowser = (x, z, yaw, hex) => {
+        K.armyLorry(world, x, z, yaw, hex || 0xe8e4da, false);
+        const [tx, tz] = CK.frame(x, z, yaw)(-1.0, 0);
+        CK.wheel(world.ctxAt(x, z).prop, tx, 2.05, tz, 1.05, 5.0, yaw + PI / 2, 0xd8dcdf);
+        world.physics.addOrientedBox(tx, tz, 1.1, 2.55, yaw, 0, 3.1, 'metal', F().ALL);
+      };
+      /** A baggage cart (low sides, a canopy), solid. */
+      const cart = (x, z, yaw, hex) => {
+        const ctx = world.ctxAt(x, z);
+        const s = ctx.detail;
+        s.orientedBox(x, z, 0.8, 1.5, yaw, 0.35, 0.5, VH.col(0x5a5f66));
+        s.orientedBox(x, z, 0.82, 1.52, yaw, 0.5, 0.95, VH.col(hex || 0xe0b12e));
+        s.orientedBox(x, z, 0.85, 1.55, yaw, 1.75, 1.85, VH.col(0x3a3f45));
+        for (const [f, r] of [[-1.4, -0.75], [-1.4, 0.75], [1.4, -0.75], [1.4, 0.75]]) {
+          const [px, pz] = CK.frame(x, z, yaw)(f, r);
+          s.orientedBox(px, pz, 0.04, 0.04, yaw, 0.95, 1.75, VH.col(0x3a3f45));
+        }
+        world.physics.addOrientedBox(x, z, 0.85, 1.55, yaw, 0, 1.85, 'metal', F().ALL);
+      };
+      /** A unit load device (an airliner's luggage container, slope-sided) on its dolly, solid. */
+      const uld = (x, z, yaw, hex) => {
+        const ctx = world.ctxAt(x, z);
+        ctx.detail.orientedBox(x, z, 0.85, 0.85, yaw, 0.3, 0.45, VH.col(0x5a5f66));
+        ctx.prop.orientedBox(x, z, 0.78, 0.78, yaw, 0.45, 2.05, VH.col(hex || 0xc9ccd0));
+        world.physics.addOrientedBox(x, z, 0.85, 0.85, yaw, 0, 2.05, 'metal', F().ALL);
+      };
+      /** A tug (a low tractor with a cab), solid. */
+      const tug = (x, z, yaw, hex) => {
+        const ctx = world.ctxAt(x, z);
+        const fr = CK.frame(x, z, yaw);
+        const ob = (f, r, hf, hr, y0, y1, c) => {
+          const [px, pz] = fr(f, r);
+          ctx.detail.orientedBox(px, pz, hr, hf, yaw, y0, y1, c);
+        };
+        ob(0, 0, 1.5, 0.8, 0.3, 1.0, VH.col(hex || 0xe0b12e));
+        ob(-0.6, 0, 0.6, 0.75, 1.0, 1.9, VH.col(0x1d2832));
+        for (const f of [-1.0, 1.0]) for (const r of [-0.8, 0.8]) {
+          const [px, pz] = fr(f, r);
+          CK.wheel(ctx.detail, px, 0.32, pz, 0.32, 0.25, yaw, 0x17181a);
+        }
+        world.physics.addOrientedBox(x, z, 0.85, 1.55, yaw, 0, 1.9, 'vehicle', F().ALL);
+      };
+
+      // The welcome sign's posts on Grand Avenue (3.0) get their colliders (the 4.0 audit).
+      for (const z of [-1154, -1146]) world.physics.addBox(25.8, 0, z - 0.2, 26.2, 1.7, z + 0.2, 'pole', F().SOLID | F().SHOTS);
+
+      // ---- The west infield's service road (to the cargo stands), and its link onto the taxiway.
+      asphalt(world, -1026, -1336, -742, -1328, 0x8a8a8a);
+      asphalt(world, -972, -1353, -960, -1336, 0x8a8a8a);
+      mark(world, -1026, -1335.7, -742, -1335.5, 0xf4f4ef);
+      mark(world, -1026, -1328.5, -742, -1328.3, 0xf4f4ef);
+      keep(-1026, -1336, -742, -1328, '#62666b');
+
+      // ---- The west fire station (the main one is havoc-air.js's, on the GA apron): three bays facing the taxiway, the crew block, the drill tower, the training ground.
+      pave(world, -1024, -1328, -974, -1318, 0xa7a49b);
+      K.bayShed(world, -1022, -1318, -976, -1294, 7, 'n', 3, { wall: 0xe8e4da, roof: 0x8e2a24 });
+      keep(-1024, -1328, -974, -1278, '#e8e4da');
+      for (let i = 0; i < 3; i++) {
+        const x = -1022 + (46 / 3) * (i + 0.5);
+        K.armyLorry(world, x, -1306, PI, 0xd8262e, 0xd8262e);
+        world.ctxAt(x, -1306).screen.box(x - 0.6, 2.92, -1309.2, x + 0.6, 3.08, -1308.6, VH.col(0x3d7bff, 2.0));
+      }
+      K.board(world, -999, 6.3, -1318.1, PI, 10, 0.8, ['WEST FIRE STATION'], 'brand');
+      K.hut(world, -1022, -1292, -990, -1278, 6, 0xe8e4da, 's', -1006, 211, true);
+      {
+        // The drill tower: a stair in a steel cage beside a tall block with windows.
+        const ctx = world.ctxAt(-985, -1270);
+        const sf = WN.stairFrame(world, ctx, -985, -1272, 12, 0xd8262e);
+        for (let f = 1; f <= sf.flights; f++) {
+          const yy = 0.15 + f * sf.rise + 1.0;
+          WN.beam(ctx.prop, sf.fx0, yy, sf.fz0, sf.fx1, yy, sf.fz0, 0.06, 0xd8262e);
+        }
+        world.physics.addBox(sf.fx0, 0.75, sf.fz0 - 0.12, sf.fx1, 13.05, sf.fz0, 'railing', F().SOLID);
+        for (const x of [sf.fx0, sf.fx1]) for (const z of [sf.fz0, sf.fz1]) world.physics.addBox(x - 0.1, 0, z - 0.1, x + 0.1, 1.0, z + 0.1, 'metal', F().SOLID); // the cage's corner posts, to the ground
+        K.hut(world, sf.fx1, -1276, sf.fx1 + 7, -1264, 13, 0xc9c1a8, null, 0, 213);
+      }
+      pave(world, -1024, -1262, -994, -1206, 0x8f8c84);
+      keep(-1024, -1262, -994, -1206, '#8f8c84');
+      pave(world, -994, -1264, -960, -1222, 0xa7a49b); // the fire station's yard
+      keep(-994, -1264, -960, -1222, '#a7a49b');
+      K.armyLorry(world, -977, -1250, -PI / 2, 0xd8262e, 0xd8262e);
+      K.jeep(world, -980, -1232, -PI / 2, 0xd8262e);
+      {
+        const ctx = world.ctxAt(-1009, -1236);
+        CK.wheel(ctx.prop, -1009, 2.2, -1236, 2.0, 22, PI / 2, 0x5a5a56);
+        CK.wheel(ctx.prop, -1009, 2.2, -1247.6, 1.4, 1.0, PI / 2, 0x2a2b2a);
+        ctx.prop.box(-1009.15, 3.8, -1228, -1008.85, 7.2, -1225.5, VH.col(0x4a4a46)); // the tail fin
+        ctx.prop.box(-1016, 2.0, -1238, -1002, 2.3, -1234, VH.col(0x4a4a46), { bottom: true }); // the wings
+        world.physics.addBox(-1011, 0, -1248.1, -1007, 4.2, -1225, 'metal', F().ALL);
+        world.physics.addBox(-1016, 2.0, -1238, -1002, 2.3, -1234, 'metal', F().ALL);
+        world.physics.addBox(-1009.15, 3.8, -1228, -1008.85, 7.2, -1225.5, 'metal', F().ALL);
+        for (const z of [-1258, -1214]) for (const x of [-1020, -998]) solid(world, ctx.prop, x - 0.2, 0, z - 0.2, x + 0.2, 0.9, z + 0.2, 0xd8262e, null, 'metal'); // hydrants
+        K.board(world, -996, 1.6, -1258, PI / 2, 3.6, 0.8, ['FIRE TRAINING GROUND'], 'brand', true);
+      }
+
+      // ---- The approach radar, by the fence.
+      pave(world, -992, -1222, -974, -1204, 0xa7a49b);
+      {
+        const ctx = world.ctxAt(-983, -1213);
+        solid(world, ctx.concrete, -987, 0, -1217, -979, 2.5, -1209, 0xd8d4cb, null, 'building');
+        solid(world, ctx.concrete, -984.5, 2.5, -1214.5, -981.5, 14, -1211.5, 0xe6e3dc, null, 'building');
+        ctx.prop.cylinder(-983, 14, -1213, 1.6, 1.2, 0.8, 12, VH.col(0x8a8f95), true);
+        solid(world, ctx.prop, -992, 0, -1221, -988, 2.6, -1215, 0xe6e3dc, null, 'building');
+        world.airfieldRadar2 = { x: -983, y: 14.8, z: -1213 };
+      }
+      keep(-992, -1222, -974, -1204, '#d8d4cb');
+
+      // ---- The fuel farm: four tanks in a bund wall, the pump house and the tankers' stand.
+      {
+        pave(world, -960, -1328, -866, -1300, 0xa7a49b);
+        pave(world, -956, -1300, -870, -1226, 0x9a978d);
+        keep(-960, -1328, -866, -1206, '#b0ada4');
+        const ctx = world.ctxAt(-913, -1263);
+        for (const [a, b, c, d] of [[-956, -1300, -870, -1299.7], [-956, -1226.3, -870, -1226], [-956, -1300, -955.7, -1226], [-870.3, -1300, -870, -1226]]) solid(world, ctx.concrete, a, 0, b, c, 1.2, d, 0xb6b1a5, null, 'wall');
+        for (const [x, z] of [[-936, -1281], [-890, -1281], [-936, -1245], [-890, -1245]]) {
+          SK.drum(world, ctx.prop, x, 0, z, 8, 10, 28, 0xe8e4da, 'tank');
+          ctx.prop.cylinder(x, 10, z, 8.05, 8.05, 0.35, 28, VH.col(0xb6b1a5), false);
+          ctx.prop.cylinder(x, 4.6, z, 8.05, 8.05, 0.6, 28, VH.col(0x2f7f86), false);
+        }
+        for (const z of [-1263.5, -1260.5]) {
+          solid(world, ctx.prop, -936, 0.6, z - 0.2, -890, 0.95, z + 0.2, 0x8a8f95, null, 'metal');
+          for (const x of [-926, -913, -900]) solid(world, ctx.prop, x - 0.12, 0, z - 0.12, x + 0.12, 0.6, z + 0.12, 0x5a5f66, null, 'pole');
+        }
+        pave(world, -960, -1222, -866, -1206, 0xa7a49b);
+        K.hut(world, -956, -1222, -940, -1208, 4, 0xd8d4cb, 'e', -1215, 221, true);
+        K.board(world, -939.9, 3.2, -1215, PI / 2, 3.2, 0.5, ['PUMP HOUSE'], 'info');
+        bowser(-918, -1214, PI / 2);
+        bowser(-896, -1214, PI / 2);
+        for (const x of [-929, -907, -885]) {
+          solid(world, ctx.prop, x - 0.15, 0, -1218.6, x + 0.15, 5.2, -1218.3, 0x5a5f66, null, 'pole');
+          air(ctx.prop, x - 1.0, 5.0, -1219, x + 1.0, 5.3, -1209.4, 0x5a5f66);
+        }
+        K.board(world, -870, 1.8, -1324, PI / 2, 4, 1.0, ['FUEL FARM', 'NO SMOKING · NO NAKED FLAMES'], 'brand', true);
+      }
+
+      // ---- The ground-handling base: the equipment sheds, the office, the yard of carts and containers.
+      {
+        pave(world, -856, -1328, -748, -1200, 0xa7a49b);
+        keep(-856, -1328, -748, -1200, '#a7a49b');
+        K.bayShed(world, -852, -1318, -772, -1294, 6, 'n', 5, { wall: 0xd8d4cb, roof: 0x5a5f66 });
+        keep(-852, -1318, -772, -1294, '#d8d4cb');
+        K.board(world, -812, 5.4, -1318.1, PI, 9, 0.7, ['GROUND HANDLING BASE'], 'info');
+        for (let i = 0; i < 5; i++) {
+          const x = -852 + 16 * (i + 0.5);
+          if (i === 2) {
+            // An aircraft stair truck.
+            const ctx = world.ctxAt(x, -1306);
+            solid(world, ctx.detail, x - 1.2, 0, -1312, x + 1.2, 1.4, -1302, 0xe8e4da, null, 'metal');
+            for (let k = 0; k < 10; k++) ctx.detail.box(x - 0.9, 1.4 + k * 0.35, -1311 + k * 0.6, x + 0.9, 1.6 + k * 0.35, -1310.4 + k * 0.6, VH.col(0x8a8f95));
+            world.physics.addBox(x - 0.9, 1.4, -1311, x + 0.9, 5.1, -1305, 'metal', F().SOLID);
+          } else if (i === 4) {
+            K.armyLorry(world, x, -1306, PI, 0xf2f2ee, 0xf2f2ee); // a catering truck in for a service
+          } else {
+            tug(x - 3, -1308, PI, i === 1 ? 0xd8262e : 0xe0b12e);
+            tug(x + 3, -1308, PI);
+          }
+        }
+        K.hut(world, -852, -1290, -826, -1272, 5, 0xd8d4cb, 'e', -1281, 231, true);
+        for (let row = 0; row < 3; row++) for (let i = 0; i < 7; i++) cart(-816 + i * 3.2, -1280 + row * 5, 0, [0xe0b12e, 0x2f7f86, 0xe0b12e][row]);
+        for (let row = 0; row < 2; row++) for (let i = 0; i < 9; i++) uld(-846 + i * 2.6, -1260 + row * 3.2, 0, 0xc9ccd0);
+        for (let i = 0; i < 4; i++) tug(-818 + i * 4, -1244, 0, 0xe0b12e);
+        K.armyLorry(world, -800, -1226, PI / 2, 0xf2f2ee, 0xf2f2ee);
+        K.armyLorry(world, -800, -1212, PI / 2, 0xf2f2ee, 0xf2f2ee);
+        bowser(-840, -1222, -PI / 2);
+        TK.floodMast(world, -770, -1268, 14, -PI / 2, 18, 4);
+        TK.floodMast(world, -846, -1238, 14, PI / 2, 18, 4);
+      }
+
+      // ---- Along the landside fence: the cargo sheds and the flight kitchen.
+      {
+        pave(world, -742, -1266, -560, -1254, 0xb0aea7);
+        keep(-742, -1266, -560, -1254, '#b0aea7');
+        K.bayShed(world, -740, -1254, -680, -1212, 9, 'n', 4, { wall: 0xc9ccd0, roof: 0x6f7468 });
+        keep(-740, -1254, -680, -1212, '#c9ccd0');
+        K.hut(world, -678, -1254, -566, -1206, 11, 0xc9ccd0, null, 0, 241);
+        keep(-678, -1254, -566, -1206, '#c9ccd0');
+        const ctx = world.ctxAt(-620, -1255);
+        for (let x = -670; x < -570; x += 14) {
+          ctx.prop.box(x, 0, -1254.08, x + 6, 5.2, -1254.0, VH.col(0x6f7468)); // roller doors (down)
+          for (let y = 0.4; y < 5.2; y += 0.4) ctx.detail.box(x, y, -1254.12, x + 6, y + 0.04, -1254.08, VH.col(0x5a5f66));
+          solid(world, ctx.concrete, x - 0.5, 0, -1255.2, x + 6.5, 1.1, -1254, 0xb6b1a5, null, 'wall'); // a dock leveller
+        }
+        K.board(world, -622, 9.0, -1254.1, PI, 14, 1.2, ['VICEHAVEN AIR CARGO'], 'brand');
+        K.board(world, -710, 8.4, -1254.1, PI, 8, 0.6, ['TRANSIT SHED'], 'info');
+        for (let i = 0; i < 6; i++) uld(-733 + i * 2.6, -1236, 0, 0xc9ccd0);
+        for (let i = 0; i < 4; i++) uld(-704 + i * 2.6, -1240, 0, 0x8a8f95);
+        tug(-716, -1246, PI);
+        for (let i = 0; i < 12; i++) uld(-660 + i * 7.5, -1260, 0, i % 3 ? 0xc9ccd0 : 0x8a8f95);
+        // The flight kitchen.
+        pave(world, -560, -1250, -430, -1198, 0xb0aea7);
+        pave(world, -560, -1266, -520, -1250, 0xb0aea7);
+        keep(-560, -1266, -430, -1198, '#b0aea7');
+        K.hut(world, -556, -1246, -476, -1210, 8, 0xe8e4da, 'n', -516, 243);
+        keep(-556, -1246, -476, -1210, '#e8e4da');
+        K.board(world, -516, 6.6, -1246.1, PI, 10, 0.8, ['BAYSIDE FLIGHT KITCHEN'], 'info');
+        solid(world, ctx.concrete, -552, 0, -1249, -530, 1.2, -1246, 0xb6b1a5, null, 'wall');
+        solid(world, ctx.concrete, -502, 0, -1249, -480, 1.2, -1246, 0xb6b1a5, null, 'wall');
+        K.armyLorry(world, -541, -1258, PI, 0xf2f2ee, 0xf2f2ee);
+        K.armyLorry(world, -489, -1258, PI, 0xf2f2ee, 0xf2f2ee);
+        K.hut(world, -466, -1240, -450, -1226, 3.4, 0xd8d4cb, 'e', -1233, 245, true);
+        K.board(world, -449.9, 2.95, -1233, PI / 2, 3.6, 0.5, ['AIRSIDE SECURITY'], 'info');
+        for (const x of [-462, -452]) K.jeep(world, x, -1212, 0, 0x2a55a8);
+      }
+
+      // ---- By the tower: the operations block, a garden, the staff car park.
+      {
+        K.hut(world, -76, -1246, -52, -1230, 7, 0xe6e3dc, 'e', -1238, 261, true);
+        K.board(world, -51.9, 3.0, -1238, PI / 2, 5, 0.5, ['AIRPORT OPERATIONS'], 'info');
+        keep(-76, -1246, -52, -1230, '#e6e3dc');
+        K.ground(world, -78, -1228, -46, -1198, 'lawn');
+        K.ground(world, -46, -1218, -32, -1198, 'lawn');
+        K.ground(world, -64, -1230, -58, -1198, 'gravel');
+        keep(-78, -1228, -32, -1198, '#7da35a');
+        for (const z of [-1222, -1210]) world.addProp('bench', -56, 0, z, -PI / 2, 1);
+        world.addProp('treeB', -72, 0, -1206, 1, 0.9);
+        asphalt(world, -30, -1246, 30, -1198, 0x8a8a8a);
+        keep(-30, -1246, 30, -1198, '#62666b');
+        const cars = TK.shells('airport staff');
+        let k = 0;
+        for (let x = -26.65; x < 26; x += 2.7) {
+          mark(world, x - 1.29, -1246, x - 1.23, -1240, 0xf4f4ef, 0.022);
+          mark(world, x - 1.29, -1204, x - 1.23, -1198, 0xf4f4ef, 0.022);
+          k++;
+          if (k % 3 !== 0) cars.add(x, -1243, PI, { y: 0, seed: k + 300 });
+          if (k % 2) cars.add(x, -1201, 0, { y: 0, seed: k + 330 });
+        }
+        cars.build(world);
+        K.board(world, 27.5, 2.2, -1222, PI / 2, 4.4, 0.9, ['STAFF PARKING', 'PERMIT HOLDERS ONLY'], 'info', true);
+      }
+
+      // ---- Inside the north fence: the perimeter road, the runway's boards and lights, the glide slope, a weather station.
+      asphalt(world, -1027, -1506, 342, -1498, 0x8a8a8a);
+      keep(-1027, -1506, 342, -1498, '#62666b');
+      for (let k = 1; k <= 4; k++) {
+        const x = RWY.x1 - k * 304.8;
+        K.board(world, x, 1.0, -1488, -PI / 2, 1.2, 1.0, [String(k)], 'monolith', true);
+      }
+      {
+        // PAPI: four boxes of lights beside the touchdown zone (two show red, two white, on the glide path).
+        const ctx = world.ctxAt(-690, -1490);
+        for (let i = 0; i < 4; i++) {
+          const z = -1486 - i * 3;
+          solid(world, ctx.prop, -690.6, 0, z - 0.6, -689.4, 0.8, z + 0.6, 0xd8d4cb, null, 'metal');
+          ctx.screen.box(-690.66, 0.35, z - 0.4, -690.6, 0.65, z + 0.4, VH.col(i < 2 ? 0xff3a2a : 0xf4f7ff, 2.4));
+        }
+        // The glide slope: a slim mast with its aerials, and the hut.
+        const gx = -640, gz = -1492;
+        ctx.prop.box(gx - 0.15, 0, gz - 0.15, gx + 0.15, 9, gz + 0.15, VH.col(0xf4f4ef));
+        for (const y of [2.5, 5, 7.5]) ctx.prop.box(gx - 0.5, y, gz - 0.9, gx - 0.15, y + 1.2, gz + 0.9, VH.col(0xd8dcdf));
+        for (let y = 0; y < 9; y += 1.5) ctx.prop.box(gx - 0.16, y, gz - 0.16, gx + 0.16, y + 0.75, gz + 0.16, VH.col(0xd8262e));
+        world.physics.addBox(gx - 0.5, 0, gz - 0.9, gx + 0.16, 9, gz + 0.9, 'pole', F().ALL);
+        solid(world, ctx.prop, gx + 2, 0, gz - 1.5, gx + 5, 2.6, gz + 1.5, 0xe6e3dc, null, 'building');
+        // The weather station: a white picket compound, a louvred screen, the wind mast.
+        const mx = -150, mz = -1492;
+        for (const [a, b, c, d] of [[mx - 4, mz - 4, mx + 4, mz - 3.9], [mx - 4, mz + 3.9, mx + 4, mz + 4], [mx - 4, mz - 4, mx - 3.9, mz + 4], [mx + 3.9, mz - 4, mx + 4, mz + 4]]) {
+          solid(world, world.ctxAt(mx, mz).prop, a, 0, b, c, 1.1, d, 0xf4f4ef, null, 'fence');
+        }
+        const mctx = world.ctxAt(mx, mz);
+        solid(world, mctx.prop, mx - 1.6, 0, mz - 0.6, mx - 0.4, 1.7, mz + 0.6, 0xf4f4ef, null, 'wood');
+        mctx.prop.box(mx + 1.9, 0, mz - 0.06, mx + 2.1, 8, mz + 0.06, VH.col(0xb8bcc0));
+        world.physics.addBox(mx + 1.88, 0, mz - 0.1, mx + 2.12, 8, mz + 0.1, 'pole', F().ALL);
+        for (const a of [0, 2.1, 4.2]) mctx.prop.box(mx + 2 + Math.cos(a) * 0.5 - 0.08, 8, mz + Math.sin(a) * 0.5 - 0.08, mx + 2 + Math.cos(a) * 0.5 + 0.08, 8.16, mz + Math.sin(a) * 0.5 + 0.08, VH.col(0x2a2d31));
+        mctx.prop.box(mx + 1.5, 7.9, mz - 0.03, mx + 2.5, 7.95, mz + 0.03, VH.col(0x2a2d31));
+        K.ground(world, mx - 3.9, mz - 3.9, mx + 3.9, mz + 3.9, 'lawn2');
+      }
+
+      // ---- The runway strip: grass kept clear for the aircraft (open ground), with the signs at each link.
+      VH.Districts.open(TWY.x0 - 2, RWY.z + RWY.w / 2 + 1, TWY.x1 + 2, TWY.z - TWY.w / 2 - 1, 'Runway 09/27 strip, kept clear for aircraft');
+      VH.Districts.open(-1030, RWY.z + RWY.w / 2 + 1, TWY.x0 - 2, -1336, 'Runway 09 end, kept clear for the departure hold');
+      for (const [i, x] of LINKS.entries()) {
+        K.board(world, x + 22, 0.9, -1402, PI / 2, 1.2, 0.8, ['L' + (i + 1)], 'monolith', true);
+        K.board(world, x - 22, 0.9, -1409, PI / 2, 1.8, 0.8, ['09-27'], 'brand', true);
+      }
+
+      // ---- The water-rescue point at the east end (the bay is just past the fence).
+      {
+        pave(world, 268, -1406, 342, -1358, 0xa7a49b);
+        keep(268, -1406, 342, -1358, '#a7a49b');
+        const boatOn = (x, z) => {
+          const ctx = world.ctxAt(x, z);
+          ctx.detail.box(x - 1.2, 0.5, z - 4.5, x + 1.2, 0.7, z + 4.5, VH.col(0x3a3d36));
+          for (const dz of [-2.5, 2.5]) for (const s of [-1, 1]) CK.wheel(ctx.detail, x + s * 1.25, 0.4, z + dz, 0.4, 0.25, 0, 0x17181a);
+          ctx.prop.box(x - 1.3, 0.7, z - 3.2, x + 1.3, 1.9, z + 4, VH.col(0xff6a1a));
+          ctx.prop.orientedBox(x, z - 3.9, 1.1, 0.7, 0, 0.9, 1.9, VH.col(0xff6a1a));
+          ctx.prop.box(x - 0.9, 1.9, z - 0.5, x + 0.9, 2.9, z + 1.8, VH.col(0xf2f2ee));
+          ctx.prop.box(x - 1.32, 1.4, z - 3, x + 1.32, 1.6, z + 3.8, VH.col(0x2a2d31));
+          world.physics.addBox(x - 1.35, 0, z - 4.6, x + 1.35, 2.9, z + 4.5, 'metal', F().ALL);
+        };
+        boatOn(286, -1386);
+        boatOn(298, -1386);
+        K.hut(world, 318, -1400, 336, -1386, 3.2, 0xe8e4da, 'w', -1393, 251, true);
+        K.board(world, 317.9, 2.9, -1393, -PI / 2, 4, 0.5, ['WATER RESCUE'], 'brand');
+        tug(306, -1368, PI / 2);
+      }
+
+      // ---- Outside the fence at the east end: the runway viewing area (plane spotters' car park, a deck, a path).
+      {
+        asphalt(world, 348, -1414, 377, -1354, 0x8a8a8a);
+        keep(348, -1414, 377, -1354, '#62666b');
+        const cars = TK.shells('runway viewing');
+        let k = 0;
+        for (let z = -1411.3; z < -1356; z += 2.7) {
+          mark(world, 348, z - 1.35, 354, z - 1.29, 0xf4f4ef, 0.022);
+          k++;
+          if (k % 3 !== 2) cars.add(351, z, -PI / 2, { y: 0, seed: k + 400 });
+        }
+        cars.build(world);
+        const ctx = world.ctxAt(361, -1340);
+        K.ground(world, 347, -1354, 376, -1326, 'lawn');
+        K.ground(world, 347, -1300, 376, -1196, 'lawn');
+        keep(347, -1354, 376, -1196, '#7da35a');
+        pave(world, 349, -1326, 375, -1300, 0xd8d4cb);
+        WN.deck(world, ctx.wood, 349, -1350, 373, -1334, 2.6, 0x8a6a48, 'deck');
+        WN.deckRails(world, 349, -1350, 373, -1334, 2.6, [{ side: 's', a0: 350.9, a1: 353.1 }, { side: 's', a0: 368.9, a1: 371.1 }], 0x3f454c);
+        WN.stairs(world, ctx.wood, 352, -1326.5, 'n', 7.5, 2.2, 0, 2.6, 0x8a6a48, { railHex: 0x3f454c });
+        WN.stairs(world, ctx.wood, 370, -1326.5, 'n', 7.5, 2.2, 0, 2.6, 0x8a6a48, { railHex: 0x3f454c });
+        for (const x of [349.3, 355, 361, 367, 372.7]) for (const z of [-1349.7, -1334.3]) solid(world, ctx.wood, x - 0.15, 0, z - 0.15, x + 0.15, 2.4, z + 0.15, 0x6b4e33, null, 'wood');
+        for (const x of [355, 361, 367]) world.addProp('bench', x, 2.6, -1340, -PI / 2, 1);
+        for (const z of [-1347, -1343]) {
+          // Coin-free telescopes along the rail.
+          ctx.prop.box(349.9, 2.6, z - 0.08, 350.06, 3.7, z + 0.08, VH.col(0x2a2d31));
+          ctx.prop.box(349.6, 3.7, z - 0.18, 350.4, 4.0, z + 0.18, VH.col(0x2f7f86));
+          world.physics.addBox(349.6, 2.6, z - 0.18, 350.4, 4.0, z + 0.18, 'metal', F().SOLID | F().SHOTS);
+        }
+        K.board(world, 361, 1.6, -1325.8, 0, 6, 1.0, ['RUNWAY 27 VIEWING AREA', 'PLEASE STAY BEHIND THE FENCE'], 'park', true);
+        // A snack van.
+        solid(world, ctx.prop, 356, 0.4, -1316, 366, 3.0, -1311.6, 0xf2f2ee, null, 'metal');
+        ctx.prop.box(358, 1.3, -1311.6, 364, 2.2, -1311.55, VH.col(0x1d2832));
+        air(ctx.prop, 357.5, 2.5, -1311.6, 364.5, 2.62, -1310.2, 0xd84a5a);
+        for (const s of [-1, 1]) for (const x of [358, 364]) CK.wheel(ctx.prop, x, 0.4, -1313.8 + s * 2.2, 0.4, 0.25, PI / 2, 0x17181a);
+        K.board(world, 361, 3.4, -1311.5, 0, 4.6, 0.6, ['PLANE SPOTTERS SNACKS'], 'neon');
+        for (const x of [352, 370]) world.addProp('bench', x, 0, -1304, 0, 1);
+        for (const z of [-1404, -1376, -1352]) world.addProp('streetlight', 376, 0, z, -PI / 2, 1);
+        world.addProp('streetlight', 348, 0, -1318, PI / 2, 1);
+        K.ground(world, 358, -1300, 364, -1196, 'gravel');
+        for (const z of [-1290, -1250, -1210]) world.addProp('streetlight', 365, 0, z, PI / 2, 1);
+        for (const z of [-1280, -1240]) world.addProp('bench', 356, 0, z, PI / 2, 1);
+        for (const z of [-1266, -1226]) world.addProp('treeB', 371, 0, z, z, 0.9);
+      }
+
+      // ---- Landside: the pick-up car park west of Grand Avenue, the garden verge east of it, the path on past the east end.
+      {
+        asphalt(world, -116, -1170, -18, -1124, 0x8a8a8a);
+        keep(-116, -1170, -18, -1124, '#62666b');
+        const cars = TK.shells('airport pick-up');
+        let k = 0;
+        for (let x = -113.3; x < -20; x += 2.7) {
+          mark(world, x - 1.29, -1170, x - 1.23, -1164, 0xf4f4ef, 0.022);
+          mark(world, x - 1.29, -1130, x - 1.23, -1124, 0xf4f4ef, 0.022);
+          k++;
+          if (k % 4 === 1 || k % 5 === 2) cars.add(x, -1167.2, PI, { y: 0, seed: k + 500 });
+          if (k % 3 === 0) cars.add(x, -1127, 0, { y: 0, seed: k + 540 });
+        }
+        cars.build(world);
+        K.board(world, -67, 2.4, -1146, 0, 6, 1.0, ['PICK-UP CAR PARK', 'FIRST 20 MINUTES FREE'], 'info', true);
+        K.ground(world, -116, -1122, -16, -1090, 'lawn');
+        K.ground(world, 16, -1168, 38, -1137, 'lawn'); // (the roadside strip on Airport Road starts at x 38)
+        K.ground(world, 16, -1137, 60, -1090, 'lawn');
+        keep(-116, -1122, -16, -1090, '#7da35a');
+        keep(16, -1168, 38, -1137, '#7da35a');
+        keep(16, -1137, 60, -1090, '#7da35a');
+        const bed = (x0, z0, x1, z1, hex) => {
+          const ctx = world.ctxAt((x0 + x1) / 2, (z0 + z1) / 2);
+          ctx.hedge.box(x0, 0, z0, x1, 0.5, z1, VH.col(0x4a7a34));
+          ctx.detail.box(x0 + 0.2, 0.5, z0 + 0.2, x1 - 0.2, 0.62, z1 - 0.2, VH.col(hex)); // solidity: passable (flowers on the bed)
+          world.physics.addBox(x0, 0, z0, x1, 0.5, z1, 'hedge', F().ALL);
+        };
+        for (const [i, x] of [-108, -88, -68, -48, -28].entries()) bed(x, -1112, x + 12, -1100, [0xd84a5a, 0xf0c040, 0xb05ac8, 0xf08a30, 0xd84a5a][i]);
+        for (const [i, z] of [-1130, -1112, -1094].entries()) bed(30, z, 52, z + 8, [0xf0c040, 0xd84a5a, 0xb05ac8][i]);
+        for (const z of [-1126, -1108]) world.addProp('palm', 22, 0, z, z, 1);
+        for (const x of [-98, -58]) world.addProp('palmTall', x, 0, -1094, x, 1);
+        // A bus stop on Grand Avenue for the airport.
+        const ctx = world.ctxAt(17, -1104);
+        for (const z of [-1106, -1102.5]) solid(world, ctx.prop, 16.5, 0, z - 0.06, 16.62, 2.5, z + 0.06, 0x5a5f66, null, 'pole');
+        SK.air(world, ctx.prop, 15.6, 2.5, -1106.3, 17.6, 2.62, -1102.2, 0x5a5f66, 'building');
+        solid(world, ctx.prop, 17.5, 0.3, -1106.2, 17.56, 2.4, -1102.3, 0x9ec0cc, null, 'glass');
+        world.addProp('bench', 17, 0, -1104.2, -PI / 2, 1);
+        K.board(world, 15.4, 2.2, -1101.6, -PI / 2, 0.6, 0.6, ['BUS'], 'road', true);
+        // Past the east end of Airport Road to Seawall Drive, and north of the viewing area.
+        K.ground(world, 341, -1196, 376, -1130, 'lawn');
+        K.ground(world, 358, -1196, 364, -1132, 'gravel');
+        keep(341, -1196, 376, -1130, '#7da35a');
+        world.addProp('streetlight', 365, 0, -1170, PI / 2, 1);
+        world.addProp('bench', 356, 0, -1160, PI / 2, 1);
+        K.ground(world, 347, -1508, 376, -1482, 'lawn');
+        K.ground(world, 361, -1482, 376, -1416, 'lawn');
+        K.ground(world, 366, -1506, 372, -1416, 'gravel');
+        keep(347, -1508, 376, -1482, '#7da35a');
+        keep(361, -1482, 376, -1416, '#7da35a');
+        world.addProp('bench', 364, 0, -1496, PI / 2, 1);
+        world.addProp('streetlight', 373, 0, -1460, -PI / 2, 1);
+      }
+
+      K.flushBoards(world);
+    }
+
     static registerPlaces(world, places) {
       if (!world.airfield) return;
       const T = TERMINAL;
@@ -503,6 +929,13 @@
       places.add('airport_hangars', { name: 'The hangars, Vicehaven International', x: 185, z: -1285, yaw: 0, kind: 'airport', district: 'airport' });
       places.add('airport_helipad', { name: 'The helipad, Vicehaven International', x: HELIPAD.x - 14, z: HELIPAD.z, yaw: Math.PI / 2, kind: 'airport', district: 'airport' });
       places.add('airport_gate', { name: 'The airside gate, Airport Road', x: 45, z: -1186, yaw: Math.PI, kind: 'airport', district: 'airport' });
+      // 4.0: the infield and the edges (Airfield._infield).
+      if (!world.airfield.grounds) return;
+      places.add('airport_west_fire_station', { name: 'The west fire station, Vicehaven International', x: -999, z: -1324, yaw: Math.PI, kind: 'airport', district: 'airport' });
+      places.add('airport_fuel_farm', { name: 'The fuel farm, Vicehaven International', x: -913, z: -1314, yaw: Math.PI, kind: 'airport', district: 'airport' });
+      places.add('airport_cargo', { name: 'Vicehaven Air Cargo', x: -650, z: -1262, yaw: 0, kind: 'airport', district: 'airport' });
+      places.add('airport_handling', { name: 'The ground handling base, Vicehaven International', x: -800, z: -1290, yaw: 0, kind: 'airport', district: 'airport' });
+      places.add('airport_viewing', { name: 'The runway viewing area, Seawall Drive', x: 361, z: -1320, yaw: Math.PI, kind: 'airport', district: 'airport' });
     }
 
     // ------------------------------------------------------------ runtime
@@ -548,6 +981,16 @@
         this.radar.position.set(rd.x, rd.y, rd.z);
         g.scene.add(this.radar);
       }
+      // 4.0: the approach radar's antenna, by the fence west of the cargo stands.
+      const r2 = w.airfieldRadar2;
+      if (r2) {
+        const geo2 = new THREE.BoxGeometry(8, 1.5, 0.35);
+        geo2.translate(0, 0.9, 0.35);
+        this.radar2 = new THREE.Mesh(geo2, this.radar ? this.radar.material : new THREE.MeshStandardMaterial({ color: 0xdfe3e6, roughness: 0.5 }));
+        this.radar2.position.set(r2.x, r2.y, r2.z);
+        this.radar2.name = 'approach radar';
+        g.scene.add(this.radar2);
+      }
       this._t = 0;
     }
 
@@ -555,6 +998,7 @@
       if (!this.ok) return;
       this._t += dt;
       if (this.radar) this.radar.rotation.y += dt * 1.6;
+      if (this.radar2) this.radar2.rotation.y += dt * 2.2;
       if (this.sock) {
         // Wind from the east-southeast, gusting.
         const gust = Math.sin(this._t * 0.7) * 0.15 + Math.sin(this._t * 2.3) * 0.05;
@@ -739,6 +1183,11 @@
     for (const [x, d] of [[r.x0, 1], [r.x1, -1]]) for (let i = 0; i < 12; i++) R(Math.min(x + d * 4, x + d * 34), r.z - r.w / 2 + 4 + i * 4.6 + (i >= 6 ? 3.4 : 0), Math.max(x + d * 4, x + d * 34), r.z - r.w / 2 + 6.4 + i * 4.6 + (i >= 6 ? 3.4 : 0));
     g.fillStyle = 'rgba(224, 177, 46, 0.8)';
     R(a.taxiway.x0, a.taxiway.z - 0.5, a.taxiway.x1, a.taxiway.z + 0.5);
+    // 4.0: the infield and the edges (Airfield._infield), background first.
+    for (const [x0, z0, x1, z1, col] of a.grounds || []) {
+      g.fillStyle = col;
+      R(x0, z0, x1, z1);
+    }
     // Buildings with a shadow.
     const bld = (x0, z0, x1, z1, col) => {
       g.fillStyle = 'rgba(0, 0, 0, 0.3)';

@@ -9,6 +9,8 @@
  *   Crestline Estates (west): walled mansions along Crestline Drive with
  *   gates, lawns, pools and palms, and the Voss compound, the biggest of
  *   them all, with a helipad, an infinity pool and a fountain court.
+ *   4.0: gardens inside every wall (gardens(): lawns, tennis courts,
+ *   fountains, topiary, statues, hedge mazes, pergolas, summerhouses).
  *
  * Both register named spots with places.js, so the story can stage scenes
  * at "a warehouse in the docks" or "a mansion in Crestline" and always land
@@ -240,6 +242,7 @@
     ctx.prop.box(x - 0.07, 0, z - 0.07, x + 0.07, 1.0, z + 0.07, VH.col(0x2b2f36));
     ctx.screen.box(x - 0.16, 1.0, z - 0.16, x + 0.16, 1.32, z + 0.16, VH.col(0xffd9a0, 2.2));
     ctx.prop.box(x - 0.2, 1.32, z - 0.2, x + 0.2, 1.4, z + 0.2, VH.col(0x2b2f36));
+    world.physics.addBox(x - 0.1, 0, z - 0.1, x + 0.1, 1.4, z + 0.1, 'pole', F().SOLID | F().SHOTS); // (4.0 audit: solid, like the gardens round it)
     (world.floodlights || (world.floodlights = [])).push({ x, z, r: radius, y: 0.03, strength: 0.6, tint: [1.4, 0.92, 0.55] });
   }
 
@@ -429,10 +432,17 @@
     const voss = { x0: -628, x1: -520, z0: -280, z1: -10, gate: 'e', voss: true };
     const plain = lots.filter((l) => !(l.gate === 'e' && l.z0 >= -280 && l.z1 <= -10));
     plain.push(voss);
+    // 4.0: the gardens (gardens(), from mansion()): each lot's number, the fountains' water, the map's list.
+    const gardenFountainList = [];
+    layout.estateGardens = [];
+    plain.forEach((L, i) => {
+      L.gardens = { index: i, fountains: gardenFountainList, out: layout.estateGardens };
+    });
     for (const L of plain) {
       const spotsHere = mansion(world, L, rng, dist, L.voss);
       spots.push(...spotsHere);
     }
+    gardenFountains(world, gardenFountainList);
     // Lamps along Crestline Drive.
     for (let z = -370; z < 375; z += 30) {
       if (!world.onRoad(-502.3, z, 1, 'z')) world.addProp('streetlight', -502.3, 0, z, Math.PI / 2, 1);
@@ -536,8 +546,498 @@
       spots.push({ x: (dx0 + dx1) / 2, z: gz + 28, yaw: 0, kinds: ['mansion', 'park'], name: 'The fountain court', voss: true });
       world.signs.push({ x: gateX + gateOut * 0.8, y: 3.6, z: gz + gateHalf + 2.2, yaw: gateOut > 0 ? Math.PI / 2 : -Math.PI / 2, w: 4, h: 0.9, lines: ['VOSS'], style: 'plaque' });
     }
+    // 4.0: the gardens inside the walls.
+    if (VH.GroundsKit && L.gardens) L.gardens.out.push(...gardens(world, L, { lot, px, pw, pd, gz, dx0, dx1, isVoss, index: L.gardens.index, fountains: L.gardens.fountains }));
     void top;
     return spots;
+  }
+
+  // ------------------------------------------------------------ gardens
+  // VICEHAVEN 4.0: each mansion's grounds inside its walls (gardens(), from
+  // mansion()): striped lawns wherever the house, the drive and the pool
+  // leave room, and by turns a tennis court, a formal garden round a
+  // fountain, topiary, statues, a rose pergola with a summerhouse, a putting
+  // green and a hedge maze, with loungers and parasols round the pool. Each
+  // lot has random draws of its own (the estates' rng is left as it was, so
+  // every house stands where it always did). Merged into the chunk builders
+  // and solid; the fountains' water is one mesh for the whole estate.
+  const GK = () => VH.GroundsKit;
+  const STONE = 0xe8e2d4;
+  const BOX = 0x2f5a2a; // clipped box hedge
+
+  /** A chain-link fence along an axis-aligned line from the ground (posts, rails, mesh), solid, with gaps [[a0, a1], ...]. */
+  function wireFence(world, x0, z0, x1, z1, h, gaps) {
+    const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+    const a0 = alongX ? Math.min(x0, x1) : Math.min(z0, z1);
+    const a1 = alongX ? Math.max(x0, x1) : Math.max(z0, z1);
+    const c = alongX ? z0 : x0;
+    const post = VH.col(0x2f4a3a);
+    const mesh = VH.col(0x2a3a30);
+    let cur = a0;
+    const segs = [];
+    for (const [g0, g1] of (gaps || []).slice().sort((p, q) => p[0] - q[0])) {
+      if (g0 > cur) segs.push([cur, g0]);
+      cur = Math.max(cur, g1);
+    }
+    if (cur < a1) segs.push([cur, a1]);
+    const B = (p0, p1, cc0, cc1, y0, y1) => (alongX ? [p0, y0, cc0, p1, y1, cc1] : [cc0, y0, p0, cc1, y1, p1]);
+    for (const [s0, s1] of segs) {
+      const ctx = world.ctxAt(alongX ? (s0 + s1) / 2 : c, alongX ? c : (s0 + s1) / 2);
+      for (let p = s0; p <= s1 + 0.01; p += Math.max(1, (s1 - s0) / Math.max(1, Math.round((s1 - s0) / 3)))) ctx.prop.box(...B(p - 0.05, p + 0.05, c - 0.05, c + 0.05, 0, h), post);
+      for (const y of [0.1, h - 0.08]) ctx.prop.box(...B(s0, s1, c - 0.03, c + 0.03, y, y + 0.06), post);
+      ctx.prop.box(...B(s0, s1, c - 0.01, c + 0.01, 0.1, h - 0.05), mesh);
+      world.physics.addBox(...B(s0, s1, c - 0.1, c + 0.1, 0, h), 'fence', F().SOLID | F().CAMERA);
+    }
+  }
+
+  /** A tennis court with its run-off inside a 3 m fence (r: the fence; the court runs along X when alongX). */
+  function tennisCourt(world, r, alongX, gate) {
+    const cx = (r.x0 + r.x1) / 2;
+    const cz = (r.z0 + r.z1) / 2;
+    GK().ground(world, r.x0, r.z0, r.x1, r.z1, 'courtGreenM', 0.016);
+    const L = 23.77 / 2, D = 10.97 / 2, S = 8.23 / 2, SV = 6.4;
+    const line = (a0, b0, a1, b1) => {
+      const x0 = alongX ? cx + a0 : cx + b0, z0 = alongX ? cz + b0 : cz + a0;
+      const x1 = alongX ? cx + a1 : cx + b1, z1 = alongX ? cz + b1 : cz + a1;
+      world.ctxAt(cx, cz).marks.topRect(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), 0.034, VH.col(0xf4f4ef));
+    };
+    GK().ground(world, alongX ? cx - L : cx - D, alongX ? cz - D : cz - L, alongX ? cx + L : cx + D, alongX ? cz + D : cz + L, 'courtM', 0.026);
+    for (const b of [-D, D]) line(-L, b - 0.025, L, b + 0.025);
+    for (const b of [-S, S]) line(-L, b - 0.025, L, b + 0.025);
+    for (const a of [-L, L]) line(a - 0.025, -D, a + 0.025, D);
+    for (const a of [-SV, SV]) line(a - 0.025, -S, a + 0.025, S);
+    line(-SV, -0.025, SV, 0.025);
+    // The net: posts outside the sidelines, the net across the middle (vaulted).
+    const ctx = world.ctxAt(cx, cz);
+    const P = (a, b) => (alongX ? [cx + a, cz + b] : [cx + b, cz + a]);
+    for (const b of [-D - 0.9, D + 0.9]) {
+      const [px, pz] = P(0, b);
+      ctx.prop.box(px - 0.05, 0, pz - 0.05, px + 0.05, 1.07, pz + 0.05, VH.col(0x2a3a30));
+    }
+    const [n0x, n0z] = P(-0.02, -D - 0.9);
+    const [n1x, n1z] = P(0.02, D + 0.9);
+    ctx.prop.box(Math.min(n0x, n1x), 0.05, Math.min(n0z, n1z), Math.max(n0x, n1x), 1.0, Math.max(n0z, n1z), VH.col(0x1d2420));
+    ctx.prop.box(Math.min(n0x, n1x) - 0.01, 0.95, Math.min(n0z, n1z), Math.max(n0x, n1x) + 0.01, 1.03, Math.max(n0z, n1z), VH.col(0xf4f4ef));
+    world.physics.addBox(Math.min(n0x, n1x) - 0.03, 0, Math.min(n0z, n1z), Math.max(n0x, n1x) + 0.03, 1.07, Math.max(n0z, n1z), 'fence', F().SOLID | F().SHOTS);
+    // The fence, with a gate in it.
+    const gx = gate === 'x0' || gate === 'x1';
+    const gc = gx ? cz : cx;
+    const gap = [[gc - 0.8, gc + 0.8]];
+    wireFence(world, r.x0, r.z0, r.x1, r.z0, 3, gate === 'z0' ? gap : null);
+    wireFence(world, r.x0, r.z1, r.x1, r.z1, 3, gate === 'z1' ? gap : null);
+    wireFence(world, r.x0, r.z0, r.x0, r.z1, 3, gate === 'x0' ? gap : null);
+    wireFence(world, r.x1, r.z0, r.x1, r.z1, 3, gate === 'x1' ? gap : null);
+    const [bx, bz] = P(0, D + 2.6);
+    world.addProp('bench', bx, 0, bz, alongX ? Math.PI : -Math.PI / 2, 1);
+    return [r.x0, r.z0, r.x1, r.z1, '#3f6f8f'];
+  }
+
+  /** A stone fountain: a round basin, a column and a bowl; its water goes on the estate's list. */
+  function fountain(world, cx, cz, r, list) {
+    const ctx = world.ctxAt(cx, cz);
+    ctx.concrete.cylinder(cx, 0, cz, r, r, 0.55, 24, VH.col(STONE), false);
+    ctx.concrete.cylinder(cx, 0.55, cz, r, r - 0.3, 0.06, 24, VH.col(0xd8d0c0), false);
+    ctx.prop.cylinder(cx, 0, cz, r - 0.3, r - 0.3, 0.3, 24, VH.col(0x5a7a8a), true);
+    ctx.concrete.cylinder(cx, 0, cz, 0.4, 0.3, 1.5, 10, VH.col(STONE), false);
+    ctx.concrete.cylinder(cx, 1.3, cz, 0.3, 1.2, 0.4, 14, VH.col(STONE), true, VH.col(0x8ab0c0));
+    ctx.concrete.cylinder(cx, 1.7, cz, 0.15, 0.15, 0.9, 8, VH.col(STONE), true);
+    VH.SouthKit.disc(world, cx, cz, r, 0, 0.55, 'stone', F().ALL);
+    VH.SouthKit.disc(world, cx, cz, 0.45, 0, 2.6, 'stone', F().ALL);
+    VH.SouthKit.disc(world, cx, cz, 1.2, 1.3, 1.7, 'stone', F().ALL); // the bowl
+    list.push({ x: cx, y: 0.45, z: cz, r: r - 0.3 });
+  }
+
+  /** A formal garden (a parterre) s metres square: gravel walks, four box-edged beds, a fountain in the middle. */
+  function parterre(world, cx, cz, s, rng, list) {
+    GK().ground(world, cx - s / 2, cz - s / 2, cx + s / 2, cz + s / 2, 'gravel');
+    const ctx = world.ctxAt(cx, cz);
+    const flowers = [0xd84a5a, 0xf0c040, 0xb05ac8, 0xf08a30, 0xf4f0f0];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const a0 = 2.2, a1 = s / 2 - 1.2;
+      const x0 = cx + sx * a0, x1 = cx + sx * a1, z0 = cz + sz * a0, z1 = cz + sz * a1;
+      const bx0 = Math.min(x0, x1), bx1 = Math.max(x0, x1), bz0 = Math.min(z0, z1), bz1 = Math.max(z0, z1);
+      const t = 0.35, h = 0.6;
+      for (const [a, b, c, d] of [[bx0, bz0, bx1, bz0 + t], [bx0, bz1 - t, bx1, bz1], [bx0, bz0, bx0 + t, bz1], [bx1 - t, bz0, bx1, bz1]]) {
+        ctx.hedge.box(a, 0, b, c, h, d, VH.col(BOX));
+        world.physics.addBox(a, 0, b, c, h, d, 'hedge', F().ALL);
+      }
+      ctx.detail.box(bx0 + t, 0.02, bz0 + t, bx1 - t, 0.32, bz1 - t, VH.col(flowers[rng.int(0, flowers.length - 1)])); // solidity: passable (a bed of flowers, knee-low)
+      // A clipped cone in the middle of each bed.
+      const mx = (bx0 + bx1) / 2, mz = (bz0 + bz1) / 2;
+      ctx.hedge.cylinder(mx, 0, mz, 0.7, 0.05, 2.2, 10, VH.col(BOX), false);
+      VH.SouthKit.disc(world, mx, mz, 0.6, 0, 2.0, 'hedge', F().ALL);
+    }
+    fountain(world, cx, cz, 2.6, list);
+    for (const [dx, dz, yaw] of [[0, -s / 2 + 0.6, 0], [0, s / 2 - 0.6, Math.PI]]) world.addProp('bench', cx + dx + 4, 0, cz + dz, yaw, 1);
+    return [cx - s / 2, cz - s / 2, cx + s / 2, cz + s / 2, '#c8c0a8'];
+  }
+
+  /** Topiary: clipped cones, balls and spirals on stone plinths in a grid over r, a gravel walk through the middle. */
+  function topiary(world, r, rng) {
+    const alongX = r.x1 - r.x0 >= r.z1 - r.z0;
+    const ctx = world.ctxAt((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2);
+    const mid = alongX ? (r.z0 + r.z1) / 2 : (r.x0 + r.x1) / 2;
+    if (alongX) GK().ground(world, r.x0, mid - 1.5, r.x1, mid + 1.5, 'gravel');
+    else GK().ground(world, mid - 1.5, r.z0, mid + 1.5, r.z1, 'gravel');
+    const len = alongX ? r.x1 - r.x0 : r.z1 - r.z0;
+    const n = Math.max(2, Math.floor(len / 5));
+    for (let i = 0; i < n; i++) {
+      const a = (alongX ? r.x0 : r.z0) + ((i + 0.5) * len) / n;
+      for (const s of [-1, 1]) {
+        const b = mid + s * 3.6;
+        const x = alongX ? a : b, z = alongX ? b : a;
+        ctx.concrete.box(x - 0.55, 0, z - 0.55, x + 0.55, 0.5, z + 0.55, VH.col(STONE));
+        const k = (i + (s > 0 ? 1 : 0) + rng.int(0, 2)) % 3;
+        if (k === 0) ctx.hedge.cylinder(x, 0.5, z, 0.6, 0.04, 2.3, 10, VH.col(BOX), false);
+        else if (k === 1) {
+          ctx.prop.box(x - 0.06, 0.5, z - 0.06, x + 0.06, 1.3, z + 0.06, VH.col(0x5a4632));
+          VH.CountryKit.blob(ctx.hedge, x, 1.75, z, 0.65, 0.6, 0.65, BOX);
+        } else {
+          for (let j = 0; j < 3; j++) VH.CountryKit.blob(ctx.hedge, x, 0.9 + j * 0.75, z, 0.55 - j * 0.12, 0.38, 0.55 - j * 0.12, BOX);
+        }
+        world.physics.addBox(x - 0.55, 0, z - 0.55, x + 0.55, 0.5, z + 0.55, 'stone', F().ALL);
+        VH.SouthKit.disc(world, x, z, 0.6, 0.5, 2.8, 'hedge', F().ALL);
+      }
+    }
+    return [r.x0, r.z0, r.x1, r.z1, '#4f7f42'];
+  }
+
+  /** A statue on a plinth (kind 0 a robed figure, 1 an urn, 2 a stone disc, 3 an obelisk), facing yaw. */
+  function statue(world, x, z, yaw, kind) {
+    const ctx = world.ctxAt(x, z);
+    const st = VH.col(STONE);
+    ctx.concrete.box(x - 0.7, 0, z - 0.7, x + 0.7, 1.2, z + 0.7, VH.col(0xd8d0c0));
+    ctx.concrete.box(x - 0.8, 1.2, z - 0.8, x + 0.8, 1.32, z + 0.8, st);
+    let top = 1.32;
+    if (kind === 0) {
+      ctx.prop.cylinder(x, 1.32, z, 0.42, 0.28, 1.3, 10, st, false);
+      ctx.prop.box(x - 0.3, 2.6, z - 0.18, x + 0.3, 3.05, z + 0.18, st);
+      VH.CountryKit.blob(ctx.prop, x, 3.25, z, 0.17, 0.2, 0.17, st);
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+      VH.WNKit.beam(ctx.prop, x + Math.cos(yaw) * 0.28, 3.0, z - Math.sin(yaw) * 0.28, x + Math.cos(yaw) * 0.45 + fx * 0.3, 3.6, z - Math.sin(yaw) * 0.45 + fz * 0.3, 0.1, st);
+      top = 3.6;
+    } else if (kind === 1) {
+      ctx.prop.cylinder(x, 1.32, z, 0.22, 0.18, 0.3, 12, st, false);
+      ctx.prop.cylinder(x, 1.62, z, 0.3, 0.55, 0.45, 12, st, false);
+      ctx.prop.cylinder(x, 2.07, z, 0.55, 0.42, 0.4, 12, st, false);
+      ctx.prop.cylinder(x, 2.47, z, 0.5, 0.5, 0.1, 12, st, true);
+      top = 2.57;
+    } else if (kind === 2) {
+      VH.CountryKit.wheel(ctx.prop, x, 2.4, z, 1.0, 0.25, yaw, STONE);
+      ctx.prop.box(x - 0.12, 1.32, z - 0.12, x + 0.12, 1.6, z + 0.12, st);
+      top = 3.4;
+    } else {
+      ctx.prop.cylinder(x, 1.32, z, 0.45, 0.12, 2.8, 4, st, true);
+      top = 4.1;
+    }
+    world.physics.addBox(x - 0.8, 0, z - 0.8, x + 0.8, 1.32, z + 0.8, 'stone', F().ALL);
+    world.physics.addBox(x - 0.45, 1.32, z - 0.45, x + 0.45, top, z + 0.45, 'stone', F().ALL);
+  }
+
+  /** A row of statues down a gravel walk over r. */
+  function statueWalk(world, r, rng) {
+    const alongX = r.x1 - r.x0 >= r.z1 - r.z0;
+    const mid = alongX ? (r.z0 + r.z1) / 2 : (r.x0 + r.x1) / 2;
+    if (alongX) GK().ground(world, r.x0, mid - 1.5, r.x1, mid + 1.5, 'gravel');
+    else GK().ground(world, mid - 1.5, r.z0, mid + 1.5, r.z1, 'gravel');
+    const len = alongX ? r.x1 - r.x0 : r.z1 - r.z0;
+    const n = Math.max(2, Math.floor(len / 7));
+    for (let i = 0; i < n; i++) {
+      const a = (alongX ? r.x0 : r.z0) + ((i + 0.5) * len) / n;
+      for (const s of [-1, 1]) {
+        const b = mid + s * 3.4;
+        statue(world, alongX ? a : b, alongX ? b : a, alongX ? (s > 0 ? Math.PI : 0) : (s > 0 ? -Math.PI / 2 : Math.PI / 2), (i + (s > 0 ? 2 : 0) + rng.int(0, 1)) % 4);
+      }
+    }
+    return [r.x0, r.z0, r.x1, r.z1, '#c8c0a8'];
+  }
+
+  /** A rose pergola over a walk (posts, beams, roses on top), a summerhouse at its far end. */
+  function pergola(world, r, alongX) {
+    const ctx = world.ctxAt((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2);
+    const wood = VH.col(0xf1ece0);
+    const len = alongX ? r.x1 - r.x0 : r.z1 - r.z0;
+    const pl = Math.max(9, len - 10);
+    const a0 = alongX ? r.x0 : r.z0;
+    const mid = alongX ? (r.z0 + r.z1) / 2 : (r.x0 + r.x1) / 2;
+    if (alongX) GK().ground(world, a0, mid - 1.6, a0 + pl, mid + 1.6, 'gravel');
+    else GK().ground(world, mid - 1.6, a0, mid + 1.6, a0 + pl, 'gravel');
+    const P = (a, b) => (alongX ? [a, b] : [b, a]);
+    for (let a = a0 + 0.3; a <= a0 + pl - 0.2; a += 3) {
+      for (const s of [-1, 1]) {
+        const [px, pz] = P(a, mid + s * 1.8);
+        ctx.prop.box(px - 0.11, 0, pz - 0.11, px + 0.11, 2.6, pz + 0.11, wood);
+        world.physics.addBox(px - 0.12, 0, pz - 0.12, px + 0.12, 2.6, pz + 0.12, 'wood', F().SOLID | F().SHOTS);
+      }
+      const [b0x, b0z] = P(a - 0.08, mid - 2.2);
+      const [b1x, b1z] = P(a + 0.08, mid + 2.2);
+      ctx.prop.box(Math.min(b0x, b1x), 2.6, Math.min(b0z, b1z), Math.max(b0x, b1x), 2.78, Math.max(b0z, b1z), wood, { bottom: true });
+    }
+    for (const s of [-1, 1]) {
+      const [l0x, l0z] = P(a0, mid + s * 1.8 - 0.1);
+      const [l1x, l1z] = P(a0 + pl, mid + s * 1.8 + 0.1);
+      ctx.prop.box(Math.min(l0x, l1x), 2.78, Math.min(l0z, l1z), Math.max(l0x, l1x), 2.92, Math.max(l0z, l1z), wood, { bottom: true });
+      const [r0x, r0z] = P(a0, mid + s * 1.8 - 0.45);
+      const [r1x, r1z] = P(a0 + pl, mid + s * 1.8 + 0.45);
+      ctx.hedge.box(Math.min(r0x, r1x), 2.92, Math.min(r0z, r1z), Math.max(r0x, r1x), 3.3, Math.max(r0z, r1z), VH.col(0x3c6a30), { bottom: true });
+      for (let a = a0 + 1; a < a0 + pl; a += 1.4) {
+        const [fx, fz] = P(a, mid + s * 1.8 + ((a * 7) % 3 - 1) * 0.25);
+        ctx.detail.box(fx - 0.12, 3.28, fz - 0.12, fx + 0.12, 3.38, fz + 0.12, VH.col(a % 2.8 < 1.4 ? 0xe86a8a : 0xf4f0f0));
+      }
+    }
+    // Benches under it, either side of the walk, facing in.
+    for (const s of [-1, 1]) {
+      const [bx, bz] = P(a0 + pl / 2, mid + s * 1.25);
+      world.addProp('bench', bx, 0, bz, alongX ? (s > 0 ? Math.PI : 0) : (s > 0 ? -Math.PI / 2 : Math.PI / 2), 1);
+    }
+    // The summerhouse beyond the walk's end.
+    const [sx, sz] = P(a0 + pl + 4.6, mid);
+    summerhouse(world, sx, sz, 3.4, alongX ? -Math.PI / 2 : Math.PI);
+    return [r.x0, r.z0, r.x1, r.z1, '#b8b0a0'];
+  }
+
+  /** An eight-sided summerhouse of radius r, its open side facing yaw: a raised floor, posts, low rails, a roof. */
+  function summerhouse(world, cx, cz, r, yaw) {
+    const ctx = world.ctxAt(cx, cz);
+    const white = VH.col(0xf4f2ec);
+    ctx.concrete.cylinder(cx, 0, cz, r + 0.3, r + 0.3, 0.3, 8, VH.col(STONE), true);
+    VH.SouthKit.disc(world, cx, cz, r + 0.2, 0, 0.3, 'stone', F().ALL);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      const px = cx + Math.cos(a) * r, pz = cz + Math.sin(a) * r;
+      ctx.prop.box(px - 0.1, 0.3, pz - 0.1, px + 0.1, 2.9, pz + 0.1, white);
+      world.physics.addBox(px - 0.12, 0, pz - 0.12, px + 0.12, 2.9, pz + 0.12, 'wood', F().SOLID | F().SHOTS);
+      // A rail between this post and the next, except on the open side.
+      const b = ((i + 1) / 8) * Math.PI * 2 + Math.PI / 8;
+      const mid = (a + b) / 2;
+      const facing = Math.cos(mid - (Math.PI / 2 - yaw));
+      if (facing > 0.85) continue;
+      const mx = cx + Math.cos(mid) * r * 0.93, mz = cz + Math.sin(mid) * r * 0.93;
+      const half = r * Math.sin(Math.PI / 8);
+      const ry = Math.PI / 2 - mid;
+      ctx.prop.orientedBox(mx, mz, half, 0.05, ry, 0.95, 1.05, white);
+      ctx.prop.orientedBox(mx, mz, half, 0.02, ry, 0.3, 0.95, VH.col(0xe0dcd2));
+      world.physics.addOrientedBox(mx, mz, half, 0.08, ry, 0, 1.05, 'wood', F().SOLID | F().SHOTS);
+    }
+    ctx.prop.cylinder(cx, 2.9, cz, r + 0.5, r + 0.5, 0.15, 8, VH.col(0x6a8a8a), false);
+    ctx.prop.cylinder(cx, 3.05, cz, r + 0.5, 0.15, 1.7, 8, VH.col(0x6a8a8a), true);
+    ctx.prop.cylinder(cx, 2.89, cz, r + 0.5, r + 0.5, 0.01, 8, VH.col(0xf4f2ec), false);
+    VH.SouthKit.capUnder(ctx.prop, cx, 2.9, cz, r + 0.5, 8, VH.col(0xf4f2ec));
+    world.physics.addBox(cx - r - 0.5, 2.9, cz - r - 0.5, cx + r + 0.5, 3.4, cz + r + 0.5, 'wood', F().ALL);
+    ctx.prop.cylinder(cx, 4.75, cz, 0.06, 0.02, 0.6, 6, VH.col(0xc9a45c), true);
+    // A round bench inside, along the back.
+    const bx = cx - Math.sin(yaw) * (r - 0.9), bz = cz - Math.cos(yaw) * (r - 0.9);
+    ctx.prop.orientedBox(bx, bz, 1.2, 0.25, yaw, 0.3, 0.75, VH.col(0x8a6a48));
+    world.physics.addOrientedBox(bx, bz, 1.2, 0.25, yaw, 0, 0.75, 'wood', F().ALL);
+  }
+
+  /** A putting green over r: smooth turf, three holes with flags, a bench. */
+  function putting(world, r, rng) {
+    GK().ground(world, r.x0, r.z0, r.x1, r.z1, 'turf', 0.016);
+    const ctx = world.ctxAt((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2);
+    for (let i = 0; i < 3; i++) {
+      const x = r.x0 + 3 + rng.range(0, r.x1 - r.x0 - 6);
+      const z = r.z0 + 3 + rng.range(0, r.z1 - r.z0 - 6);
+      ctx.marks.topRect(x - 0.11, z - 0.11, x + 0.11, z + 0.11, 0.03, VH.col(0x101010));
+      ctx.prop.box(x - 0.02, 0, z - 0.02, x + 0.02, 1.9, z + 0.02, VH.col(0xf4f4ef));
+      ctx.prop.box(x + 0.02, 1.5, z - 0.01, x + 0.6, 1.88, z + 0.01, VH.col([0xd8262e, 0xf0c040, 0x2a55a8][i]));
+      world.physics.addBox(x - 0.04, 0, z - 0.04, x + 0.04, 1.9, z + 0.04, 'pole', F().SOLID);
+      world.physics.addBox(x, 1.5, z - 0.03, x + 0.6, 1.88, z + 0.03, 'flag', F().SOLID);
+    }
+    world.addProp('bench', r.x0 + 1.2, 0, (r.z0 + r.z1) / 2, Math.PI / 2, 1);
+    return [r.x0, r.z0, r.x1, r.z1, '#6abf6a'];
+  }
+
+  /** A hedge maze n x n cells of 2 m at (x0, z0), a way in on one side, a statue in the middle (a random perfect maze). */
+  function hedgeMaze(world, x0, z0, n, rng, entrySide) {
+    const C = 2;
+    const ctx = world.ctxAt(x0 + (n * C) / 2, z0 + (n * C) / 2);
+    GK().ground(world, x0, z0, x0 + n * C, z0 + n * C, 'gravel');
+    // walls: h[i][j] the wall south of cell (i, j) (between rows j and j+1), v[i][j] east of cell (i, j).
+    const H = [], V = [];
+    for (let i = 0; i < n; i++) {
+      H.push(new Array(n).fill(true));
+      V.push(new Array(n).fill(true));
+    }
+    const seen = new Set();
+    const stack = [[0, 0]];
+    seen.add('0,0');
+    while (stack.length) {
+      const [i, j] = stack[stack.length - 1];
+      const next = [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < n && b < n && !seen.has(a + ',' + b));
+      if (!next.length) {
+        stack.pop();
+        continue;
+      }
+      const [a, b] = next[rng.int(0, next.length - 1)];
+      if (a !== i) V[Math.min(a, i)][j] = false;
+      else H[i][Math.min(b, j)] = false;
+      seen.add(a + ',' + b);
+      stack.push([a, b]);
+    }
+    // The middle 2 x 2 cells open (a little court with a statue).
+    const m = Math.floor(n / 2) - 1;
+    V[m][m] = V[m][m + 1] = H[m][m] = H[m + 1][m] = false;
+    const t = 0.6, h = 1.9;
+    const wall = (ax, az, bx, bz) => {
+      const xa = Math.min(ax, bx) - t / 2, xb = Math.max(ax, bx) + t / 2, za = Math.min(az, bz) - t / 2, zb = Math.max(az, bz) + t / 2;
+      ctx.hedge.box(xa, 0, za, xb, h, zb, VH.col(0x2f5a2a));
+      world.physics.addBox(xa, 0, za, xb, h, zb, 'hedge', F().ALL);
+    };
+    // The outer walls (a gap in the middle of the entry side).
+    const e = Math.floor(n / 2);
+    for (let k = 0; k < n; k++) {
+      if (!(entrySide === 'z0' && k === e)) wall(x0 + k * C, z0, x0 + (k + 1) * C, z0);
+      if (!(entrySide === 'z1' && k === e)) wall(x0 + k * C, z0 + n * C, x0 + (k + 1) * C, z0 + n * C);
+      if (!(entrySide === 'x0' && k === e)) wall(x0, z0 + k * C, x0, z0 + (k + 1) * C);
+      if (!(entrySide === 'x1' && k === e)) wall(x0 + n * C, z0 + k * C, x0 + n * C, z0 + (k + 1) * C);
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      if (i < n - 1 && V[i][j]) wall(x0 + (i + 1) * C, z0 + j * C, x0 + (i + 1) * C, z0 + (j + 1) * C);
+      if (j < n - 1 && H[i][j]) wall(x0 + i * C, z0 + (j + 1) * C, x0 + (i + 1) * C, z0 + (j + 1) * C);
+    }
+    statue(world, x0 + (m + 1) * C, z0 + (m + 1) * C, 0, 2);
+    return [x0, z0, x0 + n * C, z0 + n * C, '#2f5a2a'];
+  }
+
+  /** Loungers and parasols on the far side of a pool (the side away from the house: dir -1 is -x of the pool). */
+  function poolside(world, px, gz, pd, pw, dir) {
+    const ctx = world.ctxAt(px, gz);
+    const x = px + dir * (pd / 2 + 2.7);
+    const n = Math.max(2, Math.floor(pw / 3));
+    for (let i = 0; i < n; i++) {
+      const z = gz - pw / 2 + 1.5 + (i * (pw - 3)) / Math.max(1, n - 1);
+      ctx.detail.box(x - 1.0, 0.25, z - 0.35, x + 1.0, 0.38, z + 0.35, VH.col(0xf4f2ec));
+      const bx = x + dir * 0.75;
+      ctx.detail.box(bx - 0.25, 0.38, z - 0.35, bx + 0.25, 0.85, z + 0.35, VH.col(0xf4f2ec));
+      ctx.detail.box(x - 0.9, 0.38, z - 0.3, x + 0.9, 0.44, z + 0.3, VH.col(0x2f7f86));
+      world.physics.addBox(x - 1.0, 0, z - 0.35, x + 1.0, 0.85, z + 0.35, 'wood', F().ALL);
+      if (i % 2 === 0 && i + 1 < n) {
+        const pz = z + (pw - 3) / Math.max(1, n - 1) / 2;
+        const qx = x + dir * 1.6;
+        ctx.prop.box(qx - 0.04, 0, pz - 0.04, qx + 0.04, 2.5, pz + 0.04, VH.col(0xf4f2ec));
+        ctx.prop.cylinder(qx, 2.1, pz, 1.6, 0.08, 0.5, 8, VH.col(0xf0e8d0), true);
+        VH.SouthKit.capUnder(ctx.prop, qx, 2.1, pz, 1.6, 8, VH.col(0xe0d8c0));
+        world.physics.addBox(qx - 0.06, 0, pz - 0.06, qx + 0.06, 2.5, pz + 0.06, 'pole', F().SOLID | F().SHOTS);
+      }
+    }
+  }
+
+  /**
+   * One mansion's gardens. g = { lot (the house), px, pw, pd, gz, dx0, dx1, isVoss, index, fountains }.
+   * Zones: the front lawns either side of the drive (between the palms and the gate wall), the side
+   * gardens beside the house (from the far wall to the palms) and the pool's far side.
+   */
+  function gardens(world, L, g) {
+    const rng = new VH.RNG('crestline-gardens-' + L.x0 + ',' + L.z0);
+    const gateE = L.gate === 'e';
+    const lot = g.lot;
+    const inX0 = L.x0 + 0.4, inX1 = L.x1 - 0.4, inZ0 = L.z0 + 0.4, inZ1 = L.z1 - 0.4;
+    const out = [];
+    // Striped lawns over the whole lot (the house, the drive and the pool are drawn over them).
+    for (let z = inZ0, k = 0; z < inZ1 - 0.01; z += 4, k++) GK().ground(world, inX0, z, inX1, Math.min(inZ1, z + 4), k % 2 ? 'lawn' : 'lawn2', 0.006);
+    // Keep-outs: the palm line, the helipad and the fountain court (Voss).
+    const palmX = (L.x0 + L.x1) / 2 + (gateE ? 12 : -12);
+    const keepOut = [];
+    if (g.isVoss) {
+      const hpX = gateE ? L.x0 + 18 : L.x1 - 18;
+      keepOut.push([hpX - 12, L.z0 + 18, hpX + 12, L.z0 + 42]);
+      const fx = (g.dx0 + g.dx1) / 2;
+      keepOut.push([fx - 8, g.gz + 28, fx + 8, g.gz + 44]);
+    }
+    const clear = (x0, z0, x1, z1) => keepOut.every((k) => x1 <= k[0] || x0 >= k[2] || z1 <= k[1] || z0 >= k[3]);
+    // The zones.
+    const front = gateE ? [palmX + 2, L.x1 - 1.6] : [L.x0 + 1.6, palmX - 2];
+    const side = gateE ? [L.x0 + 1.6, palmX - 2] : [palmX + 2, L.x1 - 1.6];
+    const zA = [L.z0 + 1.6, g.gz - 5.8];
+    const zB = [g.gz + 5.8, L.z1 - 1.6];
+    const sideA = [L.z0 + 1.6, lot.minZ - 2.5];
+    const sideB = [lot.maxZ + 2.5, L.z1 - 1.6];
+    const i = g.index;
+    // Place a list of features one after another along a zone's long side; each one is skipped if it won't fit.
+    const place = (x0, x1, z0, z1, feats) => {
+      const alongX = x1 - x0 >= z1 - z0;
+      let a = alongX ? x0 : z0;
+      const aEnd = alongX ? x1 : z1;
+      const b0 = alongX ? z0 : x0, b1 = alongX ? z1 : x1;
+      for (const f of feats) {
+        const la = f.w; // the feature's length along the zone
+        const lb = f.d; // and across it
+        if (a + la > aEnd || lb > b1 - b0) continue;
+        const c = (b0 + b1) / 2;
+        const rx0 = alongX ? a : c - lb / 2, rx1 = alongX ? a + la : c + lb / 2;
+        const rz0 = alongX ? c - lb / 2 : a, rz1 = alongX ? c + lb / 2 : a + la;
+        if (!clear(rx0, rz0, rx1, rz1)) {
+          a += la + 3;
+          continue;
+        }
+        out.push(f.make({ x0: rx0, z0: rz0, x1: rx1, z1: rz1 }, alongX));
+        a += la + 4;
+      }
+    };
+    const F_ = {
+      tennis: { w: 36, d: 18, make: (r, ax) => tennisCourt(world, r, ax, ax ? (gateE ? 'x1' : 'x0') : 'z0') },
+      parterre: { w: 20, d: 20, make: (r) => parterre(world, (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, 20, rng, g.fountains) },
+      putting: { w: 24, d: 15, make: (r) => putting(world, r, rng) },
+      topiary: { w: 20, d: 11, make: (r) => topiary(world, r, rng) },
+      statues: { w: 22, d: 10, make: (r) => statueWalk(world, r, rng) },
+      maze: { w: 18.6, d: 18.6, make: (r) => hedgeMaze(world, r.x0 + 0.3, r.z0 + 0.3, 9, rng, gateE ? 'x1' : 'x0') },
+      pergola: { w: 26, d: 9, make: (r, ax) => pergola(world, r, ax) },
+    };
+    const frontSets = [['tennis'], ['parterre'], ['putting', 'statues'], ['statues', 'topiary']];
+    const frontSetsB = [['topiary', 'statues'], ['putting'], ['tennis'], ['parterre']];
+    const sideSets = [['maze', 'pergola', 'topiary'], ['pergola', 'statues', 'parterre'], ['topiary', 'parterre', 'maze']];
+    const sideSetsB = [['pergola', 'parterre', 'statues'], ['maze', 'topiary', 'pergola'], ['statues', 'pergola', 'topiary']];
+    const pick = (names) => names.map((n) => F_[n]);
+    if (g.isVoss) {
+      place(front[0], front[1], zA[0], zA[1], pick(['tennis', 'statues']));
+      place(front[0], front[1], zB[0], zB[1], pick(['parterre', 'topiary', 'putting']));
+      // (Side A has the helipad at its far end: the features keep to the house's half, and a row beyond the pad.)
+      place(gateE ? L.x0 + 32 : palmX + 2, gateE ? palmX - 2 : L.x1 - 32, sideA[0], sideA[1], pick(['maze', 'pergola', 'statues', 'topiary', 'parterre']));
+      place(gateE ? L.x0 + 1.6 : L.x1 - 30, gateE ? L.x0 + 30 : L.x1 - 1.6, L.z0 + 46, sideA[1], pick(['topiary', 'statues', 'putting']));
+      place(side[0], side[1], sideB[0], sideB[1], pick(['pergola', 'parterre', 'maze', 'topiary']));
+    } else {
+      place(front[0], front[1], zA[0], zA[1], pick(frontSets[i % 4]));
+      place(front[0], front[1], zB[0], zB[1], pick(frontSetsB[i % 4]));
+      place(side[0], side[1], sideA[0], sideA[1], pick(sideSets[i % 3]));
+      place(side[0], side[1], sideB[0], sideB[1], pick(sideSetsB[i % 3]));
+    }
+    poolside(world, g.px, g.gz, g.pd, g.pw, gateE ? -1 : 1);
+    // A stone terrace round the pool (under its surround).
+    world.ctxAt(g.px, g.gz).plazaTop.topRect(g.px - g.pd / 2 - 4.5, g.gz - g.pw / 2 - 3.5, g.px + g.pd / 2 + 4.5, g.gz + g.pw / 2 + 3.5, 0.03, VH.col(0xe8e0d0), 4);
+    return out;
+  }
+
+  /** The gardens' fountains' water: one mesh for the whole estate. */
+  function gardenFountains(world, list) {
+    if (!list.length) return;
+    const pos = [], idx = [];
+    for (const f of list) {
+      const base = pos.length / 3;
+      const n = 20;
+      pos.push(f.x, f.y, f.z);
+      for (let k = 0; k <= n; k++) {
+        const a = (k / n) * Math.PI * 2;
+        pos.push(f.x + Math.cos(a) * f.r, f.y, f.z + Math.sin(a) * f.r);
+      }
+      for (let k = 0; k < n; k++) idx.push(base, base + k + 2, base + k + 1);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const nor = new Float32Array(pos.length);
+    for (let k = 1; k < nor.length; k += 3) nor[k] = 1;
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    const uv = new Float32Array((pos.length / 3) * 2);
+    for (let k = 0; k < pos.length / 3; k++) {
+      uv[k * 2] = pos[k * 3] / 6;
+      uv[k * 2 + 1] = pos[k * 3 + 2] / 6;
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, world.materials.fountainWater || world.materials.water);
+    mesh.name = 'garden fountains water';
+    world.root.add(mesh);
   }
 
   VH.Docks = {
@@ -561,6 +1061,15 @@
       add('quay_end', 'The end of the quay');
     },
   };
+
+  // 4.0: the gardens on the map (courts, formal gardens, mazes ...).
+  VH.MapPainters = VH.MapPainters || [];
+  VH.MapPainters.push((g, layout, o) => {
+    for (const [x0, z0, x1, z1, col] of layout.estateGardens || []) {
+      g.fillStyle = col;
+      o.R(x0, z0, x1, z1);
+    }
+  });
 
   VH.Estates = {
     build: buildEstates,
