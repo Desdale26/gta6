@@ -4,7 +4,7 @@
 - Commit and push only on `claude/eloquent-feynman-lfd2mh`, staging only `vicehaven`, after `node --check` on changed files; commit trailers as the session asks; no model names in commits or code. No PR unless asked.
 - The machine's temporary folders (scratchpad, workflow journals) were wiped once (Nov 24–29). Everything that must survive lives here: the briefs (COMMON.md + one per job), `finish-workflow.js`, and the agents' notes in `notes/`.
 - **Running work** (from Nov 30; first run id wf_419e98d4-580): `Workflow({ scriptPath: '/home/user/gta6/vicehaven/docs/dev/finish-workflow.js' })`. If it stops (a 5-hour limit), resume with `resumeFromRunId` and the same args; if the journal is gone (machine wiped), run it fresh with `args.notes = { <KEY>: 'WHERE YOU ARE: ...' }` for unfinished agents, written from `notes/<KEY>.md` (finished agents can be skipped by editing the script). A weekly limit: don't retry; tell the user when it resets.
-- **Resumed Nov 30 01:56 UTC** (after a 5-hour limit) with `resumeFromRunId: 'wf_419e98d4-580'` and `args.notes` for FT-FIX and TOWN-A (see the Nov 30 lead message in the transcript); ft:review and bikes were done and cached. A later resume must pass the same args.
+- **Resumed Nov 30 01:56 UTC** (after a 5-hour limit) with `resumeFromRunId: 'wf_419e98d4-580'` and `args.notes` for FT-FIX and TOWN-A (exactly as in `docs/dev/resume-args.json`); ft:review and bikes were done and cached. A later resume must pass the same args.
 - Workflows run at most 2 agents at once on this 4-CPU machine; that is deliberate (memory and the weekly allowance).
 
 ## Done before Nov 30
