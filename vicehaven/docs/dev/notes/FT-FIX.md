@@ -40,3 +40,9 @@ Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scra
       README.md:437 stop list (one line, shared file)
 - [ ] tests: headless (race refusal, walk/held keys in trip, panel 640x400, tip with pad, new stop solidity,
       day/night shots, trips to/from cinder, unlock), node --check, smoke, save-test, validate-story/dry-run
+      (session 2, after the usage-limit cut: the lead committed the fixes untested in fc8874a. f1.json (run
+      before the cut, on the fixed code): A1 race engaged -> E gives "Not now — you're busy", panel stays shut;
+      A2 an offered (not joined) race lets the panel open, joining closes it; B real W held + F/P/M/T/R/Space/
+      C/Tab/mouse while black: Jay never moves, lands exactly on the landing spot, no map/phone/car, $24 paid at
+      the stop; C T.hold + pause/resume mid-trip: input stays off, lands on the spot. D (death) inconclusive:
+      takeDamage isn't the player's method (it's damage()). Next: f2.mjs for the rest.)

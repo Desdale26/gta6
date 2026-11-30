@@ -235,6 +235,9 @@
             c.flags = 0;
           } else if (c._flags) c.flags = c._flags;
         }
+        // The streamer stood the real car on the shell's collider (still there when it spawned): set it down on the bay.
+        const v = hide && it.spot.vehicle;
+        if (v && v.pos.y > it.y + 0.3 && Math.abs(v.pos.x - it.x) < 1 && Math.abs(v.pos.z - it.z) < 1) v.place(v.pos.x, v.pos.z, v.yaw, it.y);
       }
       if (dirty) for (const mesh of set.meshes) mesh.instanceMatrix.needsUpdate = true;
     }
