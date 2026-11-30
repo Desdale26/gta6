@@ -68,6 +68,8 @@
   const MODEL_VALUE = { beater: 250, sovereign: 850, lowrider: 1000, hauler: 850, bulwark: 1200, scout: 1000, vireo: 2500, zephyr: 2500 };
   // The bikes (vehicles/bikes.js): parts, not panels.
   Object.assign(MODEL_VALUE, { nippy: 200, gravelrat: 550, mudpup: 650, roadhog: 900, kestrel: 1400 });
+  // The bigger garage (vehicles/fleet.js).
+  Object.assign(MODEL_VALUE, { kart: 350, icecream: 600, tractor: 800, bintruck: 900, bus: 1100, torrent: 1300, limo: 1800, monster: 3000, peregrine: 4000 });
   const WRECK = 0.3; //    what a wreck still fetches
   const HOT = 2.5; //      the hot list multiplier (the first of each model, each day)
   const GLUT = 5; //       cars of one model a day before the price halves
@@ -75,9 +77,9 @@
   const HEAT = 2; //       stars for a police car
   // The hot list: one easy car, one harder one, one prize, each day.
   const HOT_POOLS = [
-    ['halcyon', 'pipit', 'cab', 'mesa', 'porter', 'tern', 'beater', 'nippy'],
-    ['ironclad', 'sovereign', 'lowrider', 'hauler', 'drifter', 'roadhog', 'gravelrat'],
-    ['vireo', 'zephyr', 'interceptor'],
+    ['halcyon', 'pipit', 'cab', 'mesa', 'porter', 'tern', 'beater', 'nippy', 'icecream'],
+    ['ironclad', 'sovereign', 'lowrider', 'hauler', 'drifter', 'roadhog', 'gravelrat', 'torrent', 'limo'],
+    ['vireo', 'zephyr', 'interceptor', 'peregrine'],
   ];
   const DAWN = 6; //       the hot list changes at 06:00
   const STILL_DAY = 24 * 60; // seconds of play per day when the clock stands still

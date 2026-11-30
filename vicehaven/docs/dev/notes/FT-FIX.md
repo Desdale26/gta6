@@ -46,3 +46,32 @@ Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scra
       C/Tab/mouse while black: Jay never moves, lands exactly on the landing spot, no map/phone/car, $24 paid at
       the stop; C T.hold + pause/resume mid-trip: input stays off, lands on the spot. D (death) inconclusive:
       takeDamage isn't the player's method (it's damage()). Next: f2.mjs for the rest.)
+- [x] f2.json: cinder unlock by walking (toast, prompt both ways); 8 trips to/from cinder all land on the
+      landing spot, y 0.15, off road, camera 3.0-3.5 m behind in no collider, nothing within 5 m, fare = row,
+      clock = minutes + ~2; controls back after (W walks, M opens map); death mid-trip (damage()): trip off,
+      no fare, Jay stays, respawns fine; arrest after landing: trip off, arrest runs, released; tip E / Y / Q;
+      old save with 'sunreel' -> cinder (and re-saves as cinder); 837 calls at the cinder landing (medium).
+      Trip 6's +$600 was a Street Rep level-up bonus (screenshot), not the shuttle.
+- [x] f3.json: panel map shown at 640x400 .. 2560x1440, every dot inside, resize while open redraws.
+      FOUND: at Cinder Creek with Halcyon picked (the default pick there) the two map labels overlapped.
+      FIXED in _drawMap (fasttravel.js ~809): labels drawn after the dots; when they'd collide the lower
+      dot's name goes under it. f4.json: all 56 (here, pick) pairs at 1280x720 and 640x400: no overlap, none
+      off the map. Shots f4_cinder_halcyon_*.png look right. Cinder stop day/night/along/road shots fine;
+      old Sunreel spot clear.
+- [x] solidity -1010,-678,-990,-662: 0 ghost, 0 invisible.
+- [x] coverage (cov4.mjs, stop mid points, 20 m land grid): old p50 480 / p90 912 / max 1646 / >1 km 7.4%;
+      new 472 / 789 / 1280 / 2.0%. Worst point: Haverly 1646 -> 1280, Gateway 1478 -> 788; the fort's far
+      west edge 1029 -> 1120 (Sunreel was a bit nearer it).
+- [x] crowd at landing (f5.json). FOUND: _fillStreets topped walkers up to C.targetCount, which still held
+      the OLD district's density (crowd.js:764 _areaK is set in crowd.update from the focus), so Cinder ->
+      Civic landed with 15 of 28 walkers, Civic -> Cinder with 20-25 in a 10-walker district. FIXED
+      (fasttravel.js _fillStreets): _areaK set for the destination first (same rule as crowd.js), up to 80
+      tries. Now at fade-in: downtown 28/28, Neon Strand 34/34, Cinder 10/10, Redwater 8/8.
+- [x] node --check js/fasttravel.js OK; validate-story: 0 problems, 1 warning (m29 book_van, not mine).
+- [x] dry-run --dlc: 47/51 on a machine at load 8-11 (2120 s); the 4 misses were wall-clock HANGs (d22 scene,
+      d25 say, d27 survive, d30 camera), none near the shuttle; rerun of those 4 alone: 7/7 All clear.
+- [x] save-test: all save checks passed.
+- [x] smoke: 73/73 passed (975 draw calls). DONE; report sent. My files this session: js/fasttravel.js
+      (_drawMap labels, _fillStreets crowd density), this note.
+      dist/vicehaven.html is stale (built Nov 29 20:37, before fc8874a): left for the lead (would bundle
+      TOWN-A's half-done gateway.js).

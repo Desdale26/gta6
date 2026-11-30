@@ -806,17 +806,27 @@
         g.lineWidth = 2;
         g.strokeStyle = open || st === this.here ? '#ffffff' : '#9aa3ad';
         g.stroke();
-        if (st === this.here || st === pick) {
-          g.fillStyle = '#ffffff';
-          g.strokeStyle = 'rgba(0, 0, 0, 0.7)';
-          g.lineWidth = 3;
-          const label = st === this.here ? 'You · ' + st.name : st.name;
-          const ty = y < 24 ? y + 18 : y - 11;
-          const half = g.measureText(label).width / 2 + 3; // kept inside the map's edges
-          const tx = Math.max(half, Math.min(w - half, x));
-          g.strokeText(label, tx, ty);
-          g.fillText(label, tx, ty);
-        }
+      }
+      // The two names (you, and where to) over the dots: above each, kept inside the map's edges, and
+      // the lower one's under its dot when they'd run into each other (Cinder Creek and Halcyon sit level).
+      const tags = [];
+      for (const st of [this.here, pick]) {
+        if (!st || (st === pick && pick === this.here)) continue;
+        const label = st === this.here ? 'You · ' + st.name : st.name;
+        const y = Y(st.z);
+        const half = g.measureText(label).width / 2 + 3;
+        tags.push({ label, y, half, tx: Math.max(half, Math.min(w - half, X(st.x))), ty: y < 24 ? y + 18 : y - 11 });
+      }
+      if (tags.length === 2) {
+        const [hi, lo] = tags[0].y <= tags[1].y ? tags : [tags[1], tags[0]];
+        if (Math.abs(hi.tx - lo.tx) < hi.half + lo.half && Math.abs(hi.ty - lo.ty) < 13) lo.ty = Math.min(h - 4, Math.max(lo.y + 18, hi.ty + 13));
+      }
+      g.fillStyle = '#ffffff';
+      g.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+      g.lineWidth = 3;
+      for (const t of tags) {
+        g.strokeText(t.label, t.tx, t.ty);
+        g.fillText(t.label, t.tx, t.ty);
       }
     }
 
@@ -952,12 +962,15 @@
       const C = g.crowd;
       if (C && C.agents && C._spawnWalker) {
         const focus = g.player.pos;
+        // The crowd the new streets should have (crowd.js update: busy downtown, few out by the drive-in), not the old ones'.
+        const dist = g.world && g.world.districtAt ? g.world.districtAt(x, z) : null;
+        C._areaK = dist && dist.v3 && dist.ambient && dist.ambient.peds ? dist.ambient.peds : 1;
         for (let i = C.agents.length - 1; i >= 0; i--) {
           const a = C.agents[i];
           if (!a.persistent && !a.brain && Math.hypot(a.pos.x - x, a.pos.z - z) > 140) C.remove(a);
         }
         let walkers = C.agents.filter((a) => !a.persistent && !a.brain).length;
-        for (let n = 0; walkers < C.targetCount && n < 40; n++) if (C._spawnWalker(focus)) walkers++;
+        for (let n = 0; walkers < C.targetCount && n < 80; n++) if (C._spawnWalker(focus)) walkers++;
       }
     }
 

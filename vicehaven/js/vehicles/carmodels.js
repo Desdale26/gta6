@@ -2202,6 +2202,149 @@
     },
   });
 
+  // 19. Sovereign Stretch: the Sovereign with 2.5 m let in behind the front doors, a run of
+  // dark side windows down the stretch, a raised roof panel and a chrome waistline.
+  /** A body def lengthened by d metres at z = zc (everything ahead moves forward d/2, behind back d/2). */
+  function stretchDef(src, zc, d) {
+    const s = (z) => (z >= zc ? z + d / 2 : z - d / 2);
+    const pts = (list) => list.map((p) => (Array.isArray(p) ? [s(p[0])].concat(p.slice(1)) : p));
+    const out = Object.assign({}, src, { L: src.L + d, body: pts(src.body), plan: pts(src.plan) });
+    if (src.dip) out.dip = src.dip.map((p) => [s(p[0]), s(p[1])].concat(p.slice(2)));
+    if (src.seatZ !== undefined) out.seatZ = s(src.seatZ);
+    const c = src.cabin;
+    out.cabin = Object.assign({}, c, { pts: pts(c.pts), wf: c.wf && [c.wf[0], s(c.wf[1]), s(c.wf[2])], wr: c.wr && [c.wr[0], s(c.wr[1]), s(c.wr[2])] });
+    const g = src.glass;
+    out.glass = Object.assign({}, g, { ws: pts(g.ws), rw: pts(g.rw), side: g.side.map((w) => Object.assign({}, w, { f: typeof w.f === 'number' ? s(w.f) : w.f, r: typeof w.r === 'number' ? s(w.r) : w.r })) });
+    return out;
+  }
+  DEFS.limo = Object.assign(stretchDef(DEFS.sovereign, -0.3, 2.5), {
+    wheel: 'lux',
+    details(ctx) {
+      ctx.grille(0.64, 0.5, 0.26, { surround: COL.chrome, vbars: 7, bars: 0, round: 0.12 });
+      ctx.box('trim', 0, ctx.roofY(3.87, 0) + 0.03, 3.87, 0.02, 0.06, 0.07, 0.006, COL.chrome, RM.chrome, { lod0: true });
+      ctx.headlight('front', 0.66, 0.7, 0.36, 0.1, { round: 0.4, taper: 0.1, pods: 2, bezel: COL.chrome, drl: { dy: -0.04, h: 0.012, w: 0.86 } });
+      ctx.rect('front', 0, 0.37, 1.5, 0.12, { round: 0.5, color: COL.grille, rm: RM.dark, nu: 6, off: 0.003 });
+      ctx.rect('front', 0, 0.44, 1.56, 0.02, { color: COL.chrome, rm: RM.chrome, nu: 6, off: 0.005 });
+      ctx.plate('front', 0.34, { off: 0.012 });
+      ctx.taillight('rear', 0.64, 0.86, 0.42, 0.1, { round: 0.3, bezel: COL.chrome, rev: { dx: -0.14, w: 0.1, h: 0.04 }, line: 0.025 });
+      ctx.rect('rear', 0, 0.87, 0.84, 0.035, { round: 0.3, color: COL.chrome, rm: RM.chrome, nu: 5, off: 0.004 });
+      ctx.plate('rear', 0.64);
+      ctx.rect('rear', 0, 0.36, 1.6, 0.12, { round: 0.5, color: COL.plastic, rm: RM.plastic, nu: 6, off: 0.003 });
+      ctx.rect('rear', 0, 0.43, 1.6, 0.02, { color: COL.chrome, rm: RM.chrome, nu: 6, off: 0.005 });
+      ctx.exhaust([0.55, -0.55], 0.3, 0.04);
+      // Front doors, the long middle panel, the rear doors.
+      ctx.seams([{ z: 2.58, y0: 0.26, y1: 0.98 }, { z: 0.95, y0: 0.25, y1: 1.0 }, { z: -1.55, y0: 0.25, y1: 1.0 }, { z: -2.47, y0: 0.62, y1: 1.02, lean: 0.03 }]);
+      ctx.handles([1.8, -2.2], 0.84);
+      ctx.rect('left', -0.3, 0.36, 6.7, 0.025, { color: COL.chrome, rm: RM.chrome, nu: 16, off: 0.003, mirror: true });
+      ctx.rect('left', -0.3, 0.99, 6.4, 0.02, { color: COL.chrome, rm: RM.chrome, nu: 16, off: 0.003, mirror: true });
+      ctx.mirrors(2.17, 1.03, { color: 'body', sz: 0.19 });
+      // A raised roof panel over the stretch, and a little aerial at the back.
+      const ry = ctx.roofY(-0.3, 0);
+      ctx.box('paint', 0, ry + 0.03, -0.3, 1.36, 0.07, 2.9, 0.035, 'body');
+      ctx.box('trim', 0.45, ctx.roofY(-2.3, 0.45) + 0.11, -2.3, 0.008, 0.22, 0.008, 0.003, COL.black, RM.plastic, { lod0: true });
+    },
+  });
+  // The front door's window, then the stretch's two long windows, the rear door's and the quarter light.
+  DEFS.limo.glass.side = [
+    { f: 'A', r: 0.99, b: 1.04, t: 1.41 }, { f: 0.91, r: -0.27, b: 1.04, t: 1.41 }, { f: -0.35, r: -1.51, b: 1.04, t: 1.41 },
+    { f: -1.59, r: -2.43, b: 1.04, t: 1.41 }, { f: -2.51, r: 'C', b: 1.04, t: 1.4 },
+  ];
+
+  // 20. Torrent SS: a square-rigged 70s notchback muscle coupe, a supercharger standing up
+  // through the bonnet, a black vinyl roof, a ducktail, side pipes and fat rear tyres.
+  WHEEL_STYLES.slot = { spokes: 6, pair: 0, w0: 0.05, w1: 0.075, col: 0xcfd2d5, rm: RM.alloy, lip: 0xe2e4e6, dish: 0.07 };
+  (function () {
+    const gh = greenhouse({ zb: 0.35, yb: 0.95, top: [-0.35, 1.31], rear: [-1.25, 1.3], base: [-1.62, 0.99], bot: 0.86, r: [0.03, 0.12, 0.12, 0.08] });
+    DEFS.torrent = {
+      L: 5.12, W: 1.98, H: 1.32, fo: 1.1, ro: 1.16, R: 0.35, tyreW: 0.25, tyreWR: 0.33, sill: 0.2, archGap: 0.06, wheel: 'slot', livery: true,
+      body: [
+        [2.48, 0.24, 0.03], [2.56, 0.36, 0.03], [2.57, 0.74, 0.03], [2.49, 0.86, 0.04], [1.5, 0.92, 0.3], [0.35, 0.95, 0.1],
+        [-0.6, 0.97, 0.3], [-1.62, 0.99, 0.2], [-2.44, 1.0, 0.05], [-2.56, 1.05, 0.02], [-2.59, 0.94, 0.03], [-2.57, 0.42, 0.04], [-2.48, 0.24, 0.03],
+      ],
+      bevel: 0.045,
+      plan: [[-2.59, 0.95], [-2.2, 1.0], [-1.4, 1.0], [-0.5, 0.975], [0.6, 0.98], [1.5, 1.0], [2.3, 0.985], [2.57, 0.95]],
+      nose: 0.02, tail: 0.02, endLen: 0.35, tumble: [0.7, 1.0, 0.05],
+      cabin: { pts: gh.pts, width: 1.56, bevel: 0.06, tumble: 0.1, y0: 0.95, y1: 1.31, crown: 0.012, wf: [0.05, -0.35, 0.35], wr: [0.03, -1.25, -1.62], color: 0x161617 },
+      glass: { ws: gh.ws, rw: gh.rw, aw: 0.09, cw: 0.3, beltColor: COL.chrome, side: [{ f: 'A', r: -0.75, b: 1.0, t: 1.26 }, { f: -0.83, r: 'C', b: 1.0, t: 1.24 }] },
+      seatZ: -0.3,
+      details(ctx) {
+        const stripe = stripeFor(ctx.hex);
+        // A full-width black grille with four square lamps; a chrome blade bumper.
+        ctx.rect('front', 0, 0.6, 1.86, 0.3, { round: 0.06, color: COL.chrome, rm: RM.chrome, nu: 8, nv: 2, off: 0.0012, thick: 0.004 });
+        ctx.rect('front', 0, 0.6, 1.8, 0.25, { round: 0.06, color: 0x0c0c0d, rm: RM.gloss, nu: 8, nv: 2, off: 0.002 });
+        ctx.grille(0.6, 0.84, 0.2, { round: 0.06, bars: 2, vbars: 7, barColor: 0x3a3b3e });
+        for (const x of [0.79, 0.59]) ctx.headlight('front', x, 0.6, 0.15, 0.15, { round: 0.18, bezel: COL.chrome, pods: 0 });
+        ctx.box('trim', 0, 0.36, 2.58, 1.9, 0.11, 0.1, 0.03, COL.chrome, RM.chrome);
+        ctx.plate('front', 0.36, { off: 0.07 });
+        // A full-width tail lamp bar and a chrome bumper.
+        ctx.rect('rear', 0, 0.76, 1.8, 0.18, { round: 0.08, color: 0x0c0c0d, rm: RM.gloss, nu: 8, off: 0.003 });
+        ctx.taillight('rear', 0.45, 0.76, 0.8, 0.12, { round: 0.06, bezel: COL.chrome, rev: { dx: -0.36, w: 0.07, h: 0.08, round: 0.1 } });
+        ctx.box('trim', 0, 0.38, -2.6, 1.9, 0.11, 0.1, 0.03, COL.chrome, RM.chrome);
+        ctx.plate('rear', 0.58);
+        // Side pipes under the doors.
+        ctx.box('trim', 0.98, 0.25, -0.2, 0.1, 0.1, 1.7, 0.045, COL.chrome, RM.chrome, { mirror: true });
+        ctx.seams([{ z: 0.95, y0: 0.24, y1: 0.95 }, { z: -0.75, y0: 0.26, y1: 0.97, lean: 0.02 }, { z0: 0.42, z1: 2.52, y: 0.9 }]);
+        ctx.handles([-0.55], 0.85);
+        ctx.mirrors(0.3, 0.98, { color: COL.chrome, sx: 0.06, sy: 0.07, sz: 0.12, reach: 0.08 });
+        // A bold flank stripe above the wheel arches, and a band across the boot.
+        ctx.rect('left', 0.05, 0.87, 4.7, 0.06, { part: 'paint', color: stripe, nu: 16, off: 0.004, mirror: true });
+        ctx.rect('top', 0, -2.1, 1.7, 0.22, { part: 'paint', color: stripe, nu: 8, nv: 1, off: 0.005 });
+        // The blower: a chrome case through the bonnet, a black scoop on top.
+        const hy = ctx.roofY(1.45, 0);
+        ctx.box('trim', 0, hy + 0.1, 1.45, 0.4, 0.24, 0.56, 0.04, COL.chrome, RM.chrome);
+        ctx.box('trim', 0, hy + 0.29, 1.5, 0.46, 0.14, 0.36, 0.04, 0x141414, RM.dark);
+        ctx.box('trim', 0, hy + 0.3, 1.69, 0.38, 0.08, 0.02, 0.008, 0x050505, RM.plastic);
+      },
+    };
+  })();
+
+  // 21. Peregrine: the fastest car in Vicehaven. A long-tail hypercar, the canopy set well forward,
+  // a shark fin down the engine cover, light blades front and back and a huge diffuser.
+  WHEEL_STYLES.turbine = { spokes: 10, pair: 0, w0: 0.02, w1: 0.04, col: 0x1b1c1f, rm: [0.3, 0.8], lip: 0xc8a050, dish: 0.03 };
+  (function () {
+    const gh = greenhouse({ zb: 0.95, yb: 0.74, top: [0.0, 1.05], mid: [-0.45, 1.07, 0.3], rear: [-0.85, 1.03], base: [-2.05, 0.86], bot: 0.62, r: [0.02, 0.4, 0.45, 0.25] });
+    DEFS.peregrine = {
+      L: 4.9, W: 2.05, H: 1.08, fo: 1.0, ro: 1.12, R: 0.355, tyreW: 0.27, tyreWR: 0.35, sill: 0.1, archGap: 0.03, wheel: 'turbine',
+      body: [
+        [2.33, 0.12, 0.02], [2.45, 0.18, 0.03], [2.42, 0.27, 0.06], [1.9, 0.48, 0.25], [1.2, 0.68, 0.3], [0.9, 0.72, 0.1],
+        [-0.3, 0.78, 0.3], [-1.4, 0.86, 0.4], [-2.2, 0.82, 0.1], [-2.45, 0.76, 0.04], [-2.45, 0.38, 0.05], [-2.36, 0.16, 0.03], [-2.2, 0.12, 0.02],
+      ],
+      bevel: 0.06,
+      plan: [[-2.45, 0.86], [-2.0, 0.97], [-1.35, 1.0], [-0.5, 0.86], [0.4, 0.87], [1.3, 0.97], [1.9, 0.86], [2.45, 0.64]],
+      nose: 0.24, tail: 0.04, endLen: 0.75, tumble: [0.4, 0.9, 0.16],
+      dip: [[0.9, 2.4, 0.2, 0.18, 0.3]],
+      cabin: { pts: gh.pts, width: 1.28, bevel: 0.09, tumble: 0.24, y0: 0.74, y1: 1.07, crown: 0.04, wf: [0.16, 0.0, 0.95], wr: [0.12, -0.85, -2.05] },
+      glass: { ws: gh.ws, rw: gh.rw, rwT: [0.05, 0.35], aw: 0.08, side: [{ f: 'A', r: -0.42, b: 0.8, t: 0.99 }] },
+      seatZ: -0.15,
+      details(ctx) {
+        // A light blade across the nose, two deep intakes, a splitter.
+        ctx.headlight('front', 0.6, 0.34, 0.44, 0.035, { round: 0.9, skew: 0.9, taper: -0.4, pods: 0, drl: { dy: -0.026, h: 0.01, w: 0.98 } });
+        ctx.rect('front', 0, 0.38, 0.7, 0.012, { part: 'lights', round: 0.5, color: 0xffffff, rm: RM.lens, light: G.DRL, nu: 4, off: 0.006, lod0: true });
+        ctx.rect('front', 0.5, 0.19, 0.62, 0.12, { round: 0.6, taper: 0.3, color: COL.grille, rm: RM.dark, nu: 5, off: 0.003, mirror: true });
+        ctx.box('trim', 0, 0.08, 2.2, 1.3, 0.025, 0.3, 0.01, 0x101113, RM.satin);
+        ctx.rect('top', 0.36, 1.75, 0.34, 0.4, { round: 0.6, color: COL.grille, rm: RM.dark, nu: 3, nv: 2, off: 0.003, mirror: true, lod0: true });
+        // Side blades into big intakes ahead of the rear wheels.
+        ctx.rect('left', -0.75, 0.48, 0.8, 0.34, { round: 0.6, taper: -0.5, skew: -0.6, color: COL.grille, rm: RM.dark, nu: 4, nv: 2, off: 0.003, mirror: true });
+        ctx.rect('left', 0.1, 0.18, 2.4, 0.07, { round: 0.4, color: 0x101113, rm: RM.satin, nu: 10, off: 0.003, thick: 0.014, mirror: true });
+        ctx.seams([{ z: 0.92, y0: 0.18, y1: 0.72, lean: -0.3 }, { z: -0.5, y0: 0.2, y1: 0.8, lean: 0.12 }]);
+        ctx.mirrors(0.62, 0.74, { reach: 0.16, sy: 0.06, sz: 0.14 });
+        // The fin, from the roof down the engine cover to the tail: its top a straight line, its foot on the cover.
+        const ry = ctx.roofY(-0.85, 0);
+        const ty = ctx.roofY(-2.3, 0);
+        const fl = Math.hypot(ry - ty, 1.45);
+        ctx.box('paint', 0, (ry + ty) / 2 + 0.05, -1.575, 0.03, 0.13, fl, 0.012, 'body', undefined, { rx: -Math.atan2(ry - ty, 1.45) });
+        const ty2 = ctx.roofY(-2.2, 0);
+        // A thin light blade across the tail, a ducktail blade, the diffuser and its fins, four pipes.
+        ctx.rect('rear', 0, 0.72, 1.86, 0.03, { part: 'lights', round: 0.6, color: COL.tailLens, rm: RM.tail, light: G.TAIL, nu: 10, off: 0.005 });
+        ctx.rect('rear', 0.52, 0.67, 0.14, 0.022, { part: 'lights', round: 0.6, color: COL.reverse, rm: RM.lens, light: G.REVERSE, nu: 2, off: 0.005, mirror: true });
+        ctx.box('trim', 0, ty2 + 0.03, -2.36, 1.7, 0.03, 0.18, 0.01, 0x101113, RM.satin, { rx: 0.18 });
+        ctx.rect('rear', 0, 0.3, 1.84, 0.32, { round: 0.3, color: COL.grille, rm: RM.dark, nu: 6, nv: 2, off: 0.003 });
+        ctx.plate('rear', 0.52, { w: 0.4, h: 0.1 });
+        ctx.exhaust([-0.2, -0.07, 0.07, 0.2], 0.56, 0.042, { color: 0x3a3632 });
+      },
+    };
+  })();
+
   // --------------------------------------------------------------- specs
   const INFO = {
     vireo: ['Vireo GT', 'Aurel', 'sports', 1420, 71, 0.92, 0.9, 2, [0xff6a1a, 0xff3d8b, 0x13b5b1, 0xf2f2ee, 0x121314]],
@@ -2223,6 +2366,10 @@
     lowrider: ['Duchess', 'Dunmore', 'muscle', 2100, 48, 0.38, 0.4, 4, [0x9a0a1e, 0x4a0f5e, 0x0a6f7a, 0xb8862a, 0x1f6b2a]],
     beater: ['Pipit Rustbucket', 'Kobo', 'compact', 980, 36, 0.18, 0.4, 4, [0x7a8c7e, 0x9c6d5a, 0x8f8a73, 0x5f6f86]],
     unmarked: ['Halcyon Detective', 'Merrow', 'police', 1580, 62, 0.7, 0.66, 4, [0x3a3d42, 0x23262b, 0x4a4d52]],
+    // vehicles/fleet.js drives these three (its voices, the limo's wallow, the Peregrine's top speed).
+    limo: ['Sovereign Stretch', 'Merrow', 'sedan', 3300, 52, 0.3, 0.45, 6, [0x0a0a0c, 0xf2f2ee, 0x0a0a0c, 0x23262b, 0xe8e2d4]],
+    torrent: ['Torrent SS', 'Dunmore', 'muscle', 1720, 64, 0.9, 0.42, 4, [0xf2a900, 0x0f5a2f, 0xd2461a, 0x1b3f8f, 0xe9e6dc, 0x101012]],
+    peregrine: ['Peregrine', 'Aurel', 'sports', 1250, 72, 1.0, 0.98, 2, [0x14161a, 0xf2f2ee, 0xff6a00, 0x0d6e5e, 0x7a0f1e, 0xc9c2b0]],
   };
 
   const TYPES = {};

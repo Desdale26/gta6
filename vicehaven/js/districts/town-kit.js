@@ -125,7 +125,7 @@
       for (const sx of [-1, 1]) {
         trim.box(sx * w * 0.86 - 0.17, belt - 0.2, s.nose - 0.1, sx * w * 0.86 + 0.17, belt - 0.06, s.nose - 0.05, 0xf4f1e2, true);
         trim.box(sx * w * 0.84 - 0.16, belt - 0.22, s.tail + 0.05, sx * w * 0.84 + 0.16, belt - 0.06, s.tail + 0.1, 0xb21a16, true);
-        trim.box(sx * (w + 0.12) - 0.07, belt + 0.02, cb1 - 0.12, sx * (w + 0.12) + 0.07, belt + 0.15, cb1, 0x22262a, true);
+        trim.box(sx * (w + 0.08) - 0.05, belt + 0.02, cb1 - 0.12, sx * (w + 0.08) + 0.05, belt + 0.15, cb1, 0x22262a, true); // the mirrors
       }
       trim.box(-0.26, lo + 0.04, s.nose + 0.04, 0.26, lo + 0.16, s.nose + 0.06, 0xf2f2ee, true);
       trim.box(-0.26, lo + 0.22, s.tail + 0.02, 0.26, lo + 0.34, s.tail + 0.04, 0xf2cf2a, true);
@@ -191,7 +191,7 @@
             it.index = i;
             it.hidden = false;
             const S0 = SHAPES[shape];
-            it.cols = [world.physics.addOrientedBox(it.x, it.z, S0.w + 0.04, S0.len / 2, it.yaw, it.y - 0.2, it.y + S0.h, 'metal', F().SOLID | F().SHOTS)];
+            it.cols = [world.physics.addOrientedBox(it.x, it.z, S0.w + 0.06, S0.len / 2, it.yaw, it.y - 0.2, it.y + S0.h, 'metal', F().SOLID | F().SHOTS)];
           });
           for (const mesh of [paint, trim]) {
             mesh.instanceMatrix.needsUpdate = true;
@@ -243,6 +243,40 @@
     }
   }
 
+  /**
+   * A wheel clamp on a shell's front wheel (side sx: 1 = the car's right),
+   * yellow, inside the shell's collider. y is the shell's base.
+   */
+  function clamp(world, x, z, yaw, y, shape, sx) {
+    const S0 = SHAPES[shape] || SHAPES.saloon;
+    const ctx = world.ctxAt(x, z);
+    const fr = C().frame(x, z, yaw);
+    const yel = VH.col(0xf2c61f), dark = VH.col(0x2a2d31);
+    const ob = (lx, lz, hr, hf, y0, y1, c) => {
+      const [px, pz] = fr(lz, lx);
+      ctx.detail.orientedBox(px, pz, hr, hf, yaw, y + y0, y + y1, c);
+    };
+    ob(sx * (S0.w + 0.025), S0.wz, 0.015, 0.27, 0.06, 0.58, yel); // the plate over the wheel
+    ob(sx * (S0.w - 0.12), S0.wz, 0.15, 0.06, 0.62, 0.7, yel); // the arm over the tyre
+    ob(sx * (S0.w + 0.025), S0.wz - 0.3, 0.015, 0.08, 0.22, 0.46, dark); // the lock
+  }
+
+  /** Damage on a shell: a primer-grey door, a smashed headlight, a scraped wing (side sx); tilt as the shell's. */
+  function damage(world, x, z, yaw, y, shape, sx, tilt) {
+    const S0 = SHAPES[shape] || SHAPES.saloon;
+    const ctx = world.ctxAt(x, z);
+    const fr = C().frame(x, z, yaw);
+    const belt = S0.tall ? 1.02 : 0.86;
+    const ob = (lx, lz, hr, hf, y0, y1, hex) => {
+      const [px, pz] = fr(lz, lx);
+      const dy = -lz * (tilt || 0); // the shell pitches about its middle
+      ctx.detail.orientedBox(px, pz, hr, hf, yaw, y + y0 + dy, y + y1 + dy, VH.col(hex));
+    };
+    ob(sx * (S0.w + 0.008), 0.15, 0.01, 0.5, 0.42, belt - 0.03, 0x8a8f86); // the primer door
+    ob(sx * S0.w * 0.86, S0.nose - 0.04, 0.18, 0.025, belt - 0.21, belt - 0.05, 0x17181a); // the smashed headlight
+    ob(sx * (S0.w + 0.008), S0.nose - 0.6, 0.01, 0.35, 0.5, 0.7, 0x5b4a3a); // a scrape along the wing
+  }
+
   // ------------------------------------------------------------ vehicles
   /**
    * A lorry: a cab and a trailer, merged and solid. o = { cab (hex), box
@@ -269,7 +303,7 @@
     ob(fc + 1.22, 0, 0.04, 1.0, 0.65, 1.35, dark); // the grille
     for (const s of [-0.85, 0.85]) ob(fc + 1.24, s, 0.03, 0.2, 0.75, 0.95, VH.col(0xf4f1e2));
     ob(fc - 1.35, 0, 0.2, 0.9, 0.4, 3.1, dark); // the exhaust stack and fairing behind the cab
-    ob(fc - 0.4, 0, 2.4, 1.2, 0.3, 0.6, dark); // the chassis under the cab
+    ob(fc - 0.6, 0, 2.0, 1.2, 0.3, 0.6, dark); // the chassis under the cab
     // The trailer.
     if (o.box !== null) {
       ob(0, 0, tl / 2, 1.27, 1.25, 4.0, VH.col(o.box || 0xf2f2ee));
@@ -320,16 +354,17 @@
     const [cx, cz] = fr(-0.2, 0);
     world.physics.addOrientedBox(cx, cz, 0.68, 1.15, yaw, 0, KERB + 2.3, 'metal', F().SOLID | F().SHOTS);
     const [kx, kz] = fr(1.3, 0);
-    world.physics.addOrientedBox(kx, kz, 0.4, 0.6, yaw, 0, KERB + fy + 0.1, 'metal', F().SOLID | F().SHOTS);
+    world.physics.addOrientedBox(kx, kz, 0.4, 0.6, yaw, fy > 0.5 ? KERB + fy - 0.05 : 0, KERB + fy + 0.1, 'metal', F().SOLID | F().SHOTS); // raised forks: nothing under them
   }
 
   /**
    * A shipping container (6.1 or 12.2 m) centred at (x, z), its length along
    * local X turned by yaw (world (cos yaw, -sin yaw)), its base at y.
    * Corrugated sides, doors at the +X end, corner posts. Solid unless
-   * `noCollider`. Returns its top height.
+   * `noCollider`. `ribs`: which long sides get ribs (-1 or 1: one side, 0:
+   * none, as inside a block; default both). Returns its top height.
    */
-  function container(world, x, z, yaw, y, hex, len, noCollider) {
+  function container(world, x, z, yaw, y, hex, len, noCollider, ribs) {
     const ctx = world.ctxAt(x, z);
     const L = (len || 6.1) / 2, Wd = 1.22, H = 2.59;
     const c = VH.col(hex || 0xb8442c);
@@ -339,6 +374,7 @@
     const cs = Math.cos(yaw), sn = Math.sin(yaw);
     for (let a = -L + 0.4; a < L - 0.3; a += 0.6) {
       for (const s of [-1, 1]) {
+        if (ribs !== undefined && ribs !== s) continue;
         const px = x + a * cs + s * (Wd + 0.02) * sn, pz = z - a * sn + s * (Wd + 0.02) * cs;
         ctx.detail.orientedBox(px, pz, 0.1, 0.03, yaw, y + 0.15, y + H - 0.15, dark);
       }
@@ -522,7 +558,7 @@
     // The roof (a slab with a lip), the floor and a strip light.
     ctx.prop.box(r.x0 - 0.15, y0 + h, r.z0 - 0.15, r.x1 + 0.15, y0 + h + 0.18, r.z1 + 0.15, VH.col(o.roof || 0x5a5e64), { bottom: true });
     world.physics.addBox(r.x0 - 0.15, y0 + h, r.z0 - 0.15, r.x1 + 0.15, y0 + h + 0.18, r.z1 + 0.15, 'building', F().ALL);
-    ctx.interior.topRect(r.x0 + t, r.z0 + t, r.x1 - t, r.z1 - t, y0 + 0.02, VH.col(0x9a9890));
+    ctx.interior.topRect(r.x0 + t, r.z0 + t, r.x1 - t, r.z1 - t, y0 + 0.05, VH.col(0x9a9890)); // (5 cm up: a lawn or tarmac under it never shows through)
     const lx = (r.x0 + r.x1) / 2, lz = (r.z0 + r.z1) / 2;
     ctx.screen.box(lx - 0.6, y0 + h - 0.06, lz - 0.08, lx + 0.6, y0 + h - 0.02, lz + 0.08, VH.col(0xfff6e0, 1.2));
     return ctx;
@@ -633,6 +669,7 @@
     ctx.interior.orientedBox(cx, cz, 0.24, 0.24, yaw, KERB + 0.42, KERB + 0.48, VH.col(0x2a2d31));
     ctx.interior.orientedBox(cx + Math.sin(yaw) * -0.22, cz + Math.cos(yaw) * -0.22, 0.24, 0.03, yaw, KERB + 0.48, KERB + 0.95, VH.col(0x2a2d31));
     world.physics.addOrientedBox(x, z, 0.72, 0.37, yaw, 0, KERB + 0.78, 'furniture', F().SOLID | F().SHOTS);
+    world.physics.addOrientedBox(sx, sz, 0.27, 0.05, yaw, KERB + 0.78, KERB + 1.1, 'furniture', F().SOLID | F().SHOTS); // the screen
     world.physics.addOrientedBox(cx, cz, 0.26, 0.26, yaw, 0, KERB + 0.95, 'furniture', F().SOLID | F().SHOTS);
   }
 
@@ -654,5 +691,5 @@
     surf.polygon(P, Array.isArray(col) ? col : VH.col(col));
   }
 
-  VH.TownKit = { KERB, shells, updateShells, liftBarrier, updateBarriers, bus, lorry, forklift, container, van, awning, floodMast, barrierArm, cabin, desk, paint, flat, SHELL_COLOURS };
+  VH.TownKit = { KERB, shells, updateShells, clamp, damage, SHAPES, liftBarrier, updateBarriers, bus, lorry, forklift, container, van, awning, floodMast, barrierArm, cabin, desk, paint, flat, SHELL_COLOURS };
 })();
