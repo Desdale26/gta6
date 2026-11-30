@@ -1243,6 +1243,9 @@
       this._up = new THREE.Vector3(0, 1, 0);
       this._q.setFromEuler(this._e);
       this.visible = true;
+      // The carousel's horses are solid (carnival-rides.js, made before this): their boxes go where they're drawn.
+      const cr = game.carnival && game.carnival.byId && game.carnival.byId.carousel;
+      this.onHorses = cr && cr.boxes ? (L) => cr.solid(L) : null;
       this.update(0);
     }
 
@@ -1354,6 +1357,7 @@
         this.horses.setMatrixAt(k, this._m);
       }
       this.horses.instanceMatrix.needsUpdate = true;
+      if (this.onHorses) this.onHorses(this);
       for (let k = 0; k < this.gates.length; k++) {
         const gt = this.gates[k];
         this._p.set(gt.x, gt.y, gt.z);

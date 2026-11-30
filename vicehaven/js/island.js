@@ -257,6 +257,8 @@
         const w = br.width / 2 + WALK + 0.4;
         gaps.push({ axis: 'z', at: br.to, a0: br.coord - w, a1: br.coord + w });
       }
+      // 4.0: openings a district builder asks for (Paloma Cove's beach runs on into the water), { axis, at, a0, a1 }.
+      for (const g of isl.shoreGaps || []) gaps.push(g);
       buildShore(world, isl, gaps);
       for (const br of isl.bridges) buildBridge(world, br);
       this.bridges = isl.bridges;

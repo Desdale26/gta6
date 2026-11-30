@@ -17,6 +17,11 @@
   const CHUNK = 192;
   const ORIGIN = -768;
   const DETAIL_FAR = 320; // the detail surfaces' reach (m from the chunk's nearest edge)
+  // Flat paint and rooms behind glass (sub-pixel and deep in the haze further off) are drawn within
+  // MINOR_FAR of a chunk; a sign's painted face within SIGN_PX times its size (about three pixels at
+  // 720p: beyond that it is its backing board's colour anyway), never nearer than MINOR_FAR.
+  const MINOR_FAR = 400;
+  const SIGN_PX = 200;
   const KERB = 0.15;
 
   /** Does the straight line from a to (bx, by, bz) pass through box o ({ x0, y0, z0, x1, y1, z1 })? */
@@ -43,8 +48,8 @@
   const SURFACES = {
     building: { opts: { grid: true, facade: true }, mat: 'building', cast: true, receive: true },
     road: { opts: { uv: true, uvScale: 6 }, mat: 'road', cast: false, receive: true },
-    marks: { opts: {}, mat: 'markings', cast: false, receive: true },
-    decal: { opts: {}, mat: 'decal', cast: false, receive: true },
+    marks: { opts: {}, mat: 'markings', cast: false, receive: true, minor: true },
+    decal: { opts: {}, mat: 'decal', cast: false, receive: true, minor: true },
     sidewalk: { opts: { uv: true, uvScale: 3 }, mat: 'sidewalk', cast: false, receive: true },
     plaza: { opts: { uv: true, uvScale: 4 }, mat: 'plaza', cast: false, receive: true },
     grass: { opts: { uv: true, uvScale: 6 }, mat: 'grass', cast: false, receive: true },
@@ -58,7 +63,7 @@
     hedge: { opts: {}, mat: 'foliage', cast: true, receive: true },
     screen: { opts: {}, mat: 'emissiveScreen', cast: false, receive: false },
     // Inside a roofed room (the corner shops): lit like the street, never in the roof's shadow.
-    interior: { opts: {}, mat: 'prop', cast: false, receive: false },
+    interior: { opts: {}, mat: 'prop', cast: false, receive: false, minor: true },
     // 4.0: small things (fences, gates, animals, bales, sheds) on the usual
     // materials, hidden beyond DETAIL_FAR so the countryside seen from the
     // air costs a few draw calls a chunk.
@@ -107,6 +112,9 @@
       // Big closed buildings that hide whole chunks behind them: { x0, y0, z0, x1, y1, z1, open } (open: the
       // one face with doorways in it, 'x0' | 'x1' | 'z0' | 'z1'). See _hidden().
       this.occluders = [];
+      // Small things standing on their own in the scene (a place's sign, a for-sale board, a ramp, a
+      // collectable): not drawn beyond their distance. See farDraw().
+      this._far = [];
       this.layout = null;
       this.stats = { buildings: 0, lots: 0, tallest: 0, triangles: 0, meshes: 0 };
       this._signalTimer = 0;
@@ -330,6 +338,7 @@
           mesh.updateMatrix();
           chunk.group.add(mesh);
           if (spec.far) (chunk.detail || (chunk.detail = [])).push(mesh);
+          if (spec.minor) (chunk.minor || (chunk.minor = [])).push(mesh);
           meshes++;
           tris += geo.index.count / 3;
           chunk.builders[surface] = null;
@@ -833,6 +842,7 @@
           mesh.position.set(spec.x, spec.y, spec.z);
           mesh.receiveShadow = true;
           ctx.chunk.group.add(mesh);
+          this._farSign(ctx.chunk, mesh, spec);
           continue;
         }
         const faces = (spec.twoSided || spec.posts) && !spec.oneSided ? [1, -1] : [1];
@@ -844,6 +854,7 @@
           mesh.receiveShadow = true;
           mesh.name = 'sign ' + spec.lines[0];
           ctx.chunk.group.add(mesh);
+          this._farSign(ctx.chunk, mesh, spec);
         }
         // Backing board, and posts for free-standing signs.
         const frame = VH.col(spec.frame || 0x2b2f35);
@@ -861,6 +872,23 @@
           }
         }
       }
+    }
+
+    /**
+     * Something small standing on its own in the scene (obj at its world position, a mesh or a group) isn't
+     * drawn beyond `far` metres: out there its meshes leave the camera's layer, so its owner's `visible`
+     * stays the owner's. A size gives the sign rule (SIGN_PX times it, never under MINOR_FAR).
+     */
+    farDraw(obj, far, size) {
+      if (size) far = Math.max(MINOR_FAR, SIGN_PX * size);
+      this._far.push({ obj, far2: far * far, near: true });
+    }
+
+    /** A sign's painted face is drawn out to SIGN_PX times its size (see update()). */
+    _farSign(chunk, mesh, spec) {
+      const far = Math.max(MINOR_FAR, SIGN_PX * Math.max(spec.w, spec.h));
+      mesh.userData.far2 = far * far;
+      (chunk.signs || (chunk.signs = [])).push(mesh);
     }
 
     _buildFountains() {
@@ -954,6 +982,23 @@
             const near = c.group.visible && dx * dx + dz * dz < DETAIL_FAR * DETAIL_FAR;
             if (c.detail[0].visible !== near) for (const m of c.detail) m.visible = near;
           }
+          if (c.minor) {
+            const near = c.group.visible && dx * dx + dz * dz < MINOR_FAR * MINOR_FAR;
+            if (c.minor[0].visible !== near) for (const m of c.minor) m.visible = near;
+          }
+          if (c.signs && c.group.visible) {
+            for (const m of c.signs) {
+              const sx = m.position.x - camPos.x, sz = m.position.z - camPos.z;
+              m.visible = sx * sx + sz * sz < m.userData.far2;
+            }
+          }
+        }
+        for (const f of this._far) {
+          const P = f.obj.position, fx = P.x - camPos.x, fz = P.z - camPos.z;
+          const near = fx * fx + fz * fz < f.far2;
+          if (near === f.near) continue;
+          f.near = near;
+          f.obj.traverse((m) => m.layers.set(near ? 0 : 31));
         }
       }
       // Chunks out of sight behind a big closed building: checked every frame, so nothing pops in late.

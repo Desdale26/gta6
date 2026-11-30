@@ -375,8 +375,7 @@
             return this.place(dt, s);
           }
           D.leg = 1;
-          D.sx = car.x + Math.cos(car.yaw) * 1.5;
-          D.sz = car.z - Math.sin(car.yaw) * 1.5;
+          this.beside(car, D);
         } else if (D.leg === 1 && s.walk(D.sx, D.sz, DG.floor)) {
           D.phase = 'count';
           D.t = 0;
@@ -421,8 +420,7 @@
         if (D.t > 2) {
           D.phase = 'out';
           D.leg = 0;
-          D.sx = car.x + Math.cos(car.yaw) * 1.5;
-          D.sz = car.z - Math.sin(car.yaw) * 1.5;
+          this.beside(car, D);
           s.seat(null);
         }
       } else if (D.phase === 'out') {
@@ -434,6 +432,9 @@
           const score = s.score + (D.early ? 0 : clean);
           // A first go wins a couple; a fierce driver about twenty-five.
           const tickets = D.early ? Math.min(25, Math.round(D.bumps * 0.35)) : clamp(Math.round(D.bumps * 0.35 + clean / 10), 2, 25);
+          // Turned to the way out, so the camera comes round behind him looking at it.
+          const J = s.game.player;
+          J.heading = J.prevHeading = Math.atan2(DG.door.x - J.pos.x, DG.door.z - J.pos.z);
           s.finish({ score, tickets, completed: !D.early, text: D.bumps + (D.bumps === 1 ? ' bump' : ' bumps') + ', bumped ' + D.taken + (D.taken === 1 ? ' time' : ' times') });
           s.ui.caption('The way out is the gap in the rail by the pay box.', 3000);
           return;
@@ -447,6 +448,24 @@
       if (c(s).audio) {
         const sp = Math.hypot(car.vx, car.vz);
         c(s).audio.ride(clamp(sp / 6, 0, 1) * 0.5, 0);
+      }
+    },
+
+    /** Where Jay gets in or out (into D.sx, D.sz): beside the car, on whichever side (or end) has the most
+     *  floor and the fewest other cars round it, so a car stopped against the rail doesn't put him over it. */
+    beside(car, D) {
+      const c = Math.cos(car.yaw), sn = Math.sin(car.yaw);
+      let best = -1e9;
+      for (let k = 0; k < 4; k++) {
+        const ox = k === 0 ? 1 : k === 1 ? -1 : 0, oz = k === 2 ? -1 : k === 3 ? 1 : 0, d = ox ? 1.5 : 1.9;
+        const x = car.x + (ox * c + oz * sn) * d, z = car.z + (-ox * sn + oz * c) * d;
+        let room = Math.min(x - DG.x0, DG.x1 - x, z - DG.z0, DG.z1 - z) - 0.6;
+        for (const o of this.cars) if (o !== car) room = Math.min(room, Math.hypot(o.x - x, o.z - z) - 1.9);
+        if (room > best + 0.05) {
+          best = room;
+          D.sx = clamp(x, DG.x0 + 0.6, DG.x1 - 0.6);
+          D.sz = clamp(z, DG.z0 + 0.6, DG.z1 - 0.6);
+        }
       }
     },
 
@@ -1275,6 +1294,7 @@
           D.v = 1.2;
           s.game.cameraRig.pitch = -0.15;
           s.sound('whoosh');
+          s.ui.title(this.name, 'Mouse / right stick  look around   ·   V  change view   ·   no stopping now: hold on!');
         } else return s.chase(P.pos.x, P.pos.y, P.pos.z, P.heading, 4.5, { height: 1.2 });
       }
       if (D.phase === 'slide') {
@@ -1321,10 +1341,6 @@
         s.ui.caption('Wheee!', 1500);
         s.end('done');
       }
-    },
-
-    escape() {
-      return true; // (it's over in a few seconds: nowhere to get off)
     },
 
     stop(s) {
@@ -1376,6 +1392,7 @@
           pole: c.movable(CR.x - 8.2, CR.z - 8.2, CR.x + 8.2, CR.z + 8.2, 0.06, 0.06, CR.deck, KERB + 6, 'pole'),
         });
       }
+      // (WharfLife, made after the fair, calls solid() whenever it places the horses: near or not, riding or not.)
     },
 
     /** The horses' and poles' boxes where they are now (the horse's from its hooves to its ears). */
@@ -1394,7 +1411,6 @@
     /** Riders astride most horses (a new lot each stop), a parent or two standing on the platform, a queue. */
     riders(L, jayHorse) {
       const c = this.c;
-      this.solid(L);
       if (L.carT < this._lastT - 1) this.lot++;
       this._lastT = L.carT;
       const p = this._r;

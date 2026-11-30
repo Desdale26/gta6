@@ -4,10 +4,11 @@
   "BIKES",
   "FT-FIX",
   "TOWN-A",
-  "CARS"
+  "CARS",
+  "FAIR-FIX1",
+  "TOWN-B"
  ],
  "notes": {
-  "TOWN-B": "WHERE YOU ARE: a 5-hour usage limit cut you off. Your notes show step 1 done and verified (VH.SGKit and the Retail Park); the lead committed it in 63a5dfb. Carry on with the Market Hall, the Multiplex, the depot, then Paloma Cove's three plots, keeping your notes up to date after each. The CARS builder parked two buses (the `bus` type; js/vehicles/fleet.js FIXED, about line 1397) on the depot plot, where they wait on grass: build the depot round them or move those spots onto your yard (read docs/dev/reports/CARS.md). Your Retail Park road views measured 1,088-1,131 draw calls where the city round it was already over 1,000; FAIR-FIX1 has since added generic occluders in world.js (world.occluders: chunks hidden behind a closed building are culled; neonstrand.js buildArcade registers one) - consider registering your big closed buildings as occluders and re-measure.",
-  "FAIR-FIX1": "WHERE YOU ARE: a 5-hour usage limit cut you off. Your notes show items 1 and 2 done and verified; item 3 (hint lines) coded but not verified; item 4 (draw calls at the coaster station and the Riptide queue) not started; items 5 and 6 coded but not verified; the lead committed all of it in 63a5dfb. Verify 3, 5 and 6 with real key presses and screenshots you look at, do 4, then the final checks and the report. Do not redo finished items."
+  "VEH-REVIEW": "WHERE YOU ARE: a 5-hour usage limit cut you off. Your notes show step 1 done (all five bikes with real keys and the fake pad: mount, stand, speeds, wheelie, stoppie, brakes, gamepad - no bug found). Carry on with the rest of the VEH-REVIEW section: the nine CARS vehicles (feel, the monster truck over cars, bus stops and fares, the jingle, chop and spray shops, saves), crashes and jacking on bikes, AI riders/drivers in traffic in three districts (including the bus and limo stalls the CARS builder saw once downtown), parked spawns, draw calls in heavy traffic, and the airport steal check. Keep your notes up to date after each step; check `ps aux | grep chrome-headless` before each run."
  }
 }

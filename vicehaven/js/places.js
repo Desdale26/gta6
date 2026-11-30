@@ -574,6 +574,7 @@
       mesh.rotation.y = spec.yaw;
       mesh.name = 'place sign ' + text;
       this.game.scene.add(mesh);
+      if (this.world.farDraw) this.world.farDraw(mesh, 0, spec.w); // not drawn where it'd be a few pixels
       // Garages get a roll-up door; shops a lit doorway.
       if (def.kind === 'garage' || def.kind === 'warehouse') {
         const door = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.1), Places._shutterMat());

@@ -242,6 +242,7 @@
         mesh.receiveShadow = true;
         mesh.name = 'stunt ramp ' + j.name;
         g.scene.add(mesh);
+        if (g.world.farDraw) g.world.farDraw(mesh, 650); // (lost in the haze further off)
         ph.addRamp(j.x, j.z, W / 2, L / 2, j.yaw, y0 - 0.2, y0, y0 + H, 'ramp');
         this.ramps.push({ j, top: { x: j.x + Math.sin(j.yaw) * L / 2, z: j.z + Math.cos(j.yaw) * L / 2 }, y: y0 + H });
       }
@@ -346,6 +347,7 @@
         m.position.set(s.x, y, s.z);
         m.name = 'lantern ' + i;
         g.scene.add(m);
+        if (g.world.farDraw) g.world.farDraw(m, 450); // (under a pixel further off)
         this.lanterns.push({ id: 'lantern_' + i, m, x: s.x, y, z: s.z });
       });
     }

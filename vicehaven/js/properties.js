@@ -190,6 +190,7 @@
         drawSign(p.view.canvas, p, false);
         p.view.tex.needsUpdate = true;
         game.scene.add(p.view.grp);
+        if (game.world && game.world.farDraw) game.world.farDraw(p.view.grp, 450); // (a few pixels further off)
         game.interaction.register({ id: 'property_' + p.id, kind: 'property', propertyId: p.id, x: p.stand.x, y: p.sign.y + 1, z: p.stand.z, radius: 2.4, label: 'Buy ' + p.name, price: p.price });
         p.item = game.interaction.items[game.interaction.items.length - 1]; // register() keeps its own copy
       }

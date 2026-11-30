@@ -70,13 +70,13 @@
   display: none;
 }
 
-/* The line of controls: always one line, smaller on narrow windows (the longest, ~110 characters, fits 800 px). */
+/* The line of controls: always one line, a little smaller on narrow windows (the longest, ~110 characters, fits 800 px). */
 .cv-hint {
   margin-top: 0.3rem;
   padding: 0.25rem 0.8rem;
   border-radius: 0.3rem;
   background: rgba(10, 8, 24, 0.55);
-  font-size: clamp(0.62rem, 1.3vw, 0.85rem);
+  font-size: clamp(0.7rem, 1.45vw, 0.85rem);
   color: rgba(255, 255, 255, 0.85);
   white-space: pre;
   overflow: hidden;
@@ -505,6 +505,24 @@ body.at-attraction .hud .hud-banner {
   transition: opacity 0.2s, visibility 0s 0.2s;
 }
 
+/* The Rep badge would sit under the attraction's name on a narrow window; on a low window (or while a
+   cabinet's screen is up) the radar and the place / health panel would sit over the scores or the screen. */
+body.at-attraction .vh-rep {
+  opacity: 0;
+}
+
+body.at-attraction:has(.cv-arcade.on) .vh-radar,
+body.at-attraction:has(.cv-arcade.on) .hud .hud-bottom-left {
+  opacity: 0;
+}
+
+@media (max-height: 640px) {
+  body.at-attraction .vh-radar,
+  body.at-attraction .hud .hud-bottom-left {
+    opacity: 0;
+  }
+}
+
 /* The timing gauge (the Bell Ringer): a bar, the zone to stop in, a needle. */
 .cv-gauge {
   position: absolute;
@@ -601,7 +619,7 @@ body.at-attraction .hud .hud-banner {
 /* While a cabinet's screen is up, the name and the line of controls sit above it (the screen is pushed
    down and kept short enough on a low window: 800 × 450 included). */
 .cv-overlay:has(.cv-arcade.on) .cv-hint {
-  font-size: clamp(0.6rem, 1.2vw, 0.78rem);
+  font-size: clamp(0.66rem, 1.35vw, 0.8rem);
 }
 
 .cv-arcade-screen {
