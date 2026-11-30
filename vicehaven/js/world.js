@@ -19,6 +19,26 @@
   const DETAIL_FAR = 320; // the detail surfaces' reach (m from the chunk's nearest edge)
   const KERB = 0.15;
 
+  /** Does the straight line from a to (bx, by, bz) pass through box o ({ x0, y0, z0, x1, y1, z1 })? */
+  const _seg = { t0: 0, t1: 1 };
+  function slab(a, d, lo, hi) {
+    if (Math.abs(d) < 1e-9) return a >= lo && a <= hi;
+    let ta = (lo - a) / d, tb = (hi - a) / d;
+    if (ta > tb) {
+      const t = ta;
+      ta = tb;
+      tb = t;
+    }
+    if (ta > _seg.t0) _seg.t0 = ta;
+    if (tb < _seg.t1) _seg.t1 = tb;
+    return _seg.t0 <= _seg.t1;
+  }
+  function segmentHitsBox(a, bx, by, bz, o) {
+    _seg.t0 = 0;
+    _seg.t1 = 1;
+    return slab(a.x, bx - a.x, o.x0, o.x1) && slab(a.y, by - a.y, o.y0, o.y1) && slab(a.z, bz - a.z, o.z0, o.z1);
+  }
+
   /** Which builder channels each surface uses, and how its mesh is drawn. */
   const SURFACES = {
     building: { opts: { grid: true, facade: true }, mat: 'building', cast: true, receive: true },
@@ -84,6 +104,9 @@
       this.beacons = [];
       this.lawns = []; // rectangles of grass (for footstep sounds)
       this.lamps = []; // street lamps (for the night-time light pools in fx.js)
+      // Big closed buildings that hide whole chunks behind them: { x0, y0, z0, x1, y1, z1, open } (open: the
+      // one face with doorways in it, 'x0' | 'x1' | 'z0' | 'z1'). See _hidden().
+      this.occluders = [];
       this.layout = null;
       this.stats = { buildings: 0, lots: 0, tallest: 0, triangles: 0, meshes: 0 };
       this._signalTimer = 0;
@@ -881,6 +904,37 @@
     }
 
     // ------------------------------------------------------------ update
+    /**
+     * Is a whole chunk out of sight? From outside an occluder: every corner of the chunk's box is behind
+     * it (the box and the building are convex, so then all of it is). From inside: the chunk lies wholly
+     * on the closed side of the face with the doorways. A chunk near enough for its shadows to fall in
+     * the shadow map round the camera is always drawn.
+     */
+    _hidden(c, cam) {
+      if (c.top === undefined) {
+        const b = new THREE.Box3().setFromObject(c.group);
+        c.top = b.isEmpty() ? 0 : b.max.y;
+      }
+      const h = CHUNK / 2, x0 = c.center.x - h, x1 = c.center.x + h, z0 = c.center.z - h, z1 = c.center.z + h, y1 = c.top;
+      const env = VH.game && VH.game.environment;
+      if (env && env.lightDir) {
+        const up = Math.max(0.1, env.lightDir.y), reach = (y1 * Math.sqrt(1 - Math.min(1, up * up))) / up + (env.shadowExtent || 0) + 10;
+        const dx = Math.max(0, x0 - cam.x, cam.x - x1), dz = Math.max(0, z0 - cam.z, cam.z - z1);
+        if (dx * dx + dz * dz < reach * reach) return false;
+      }
+      for (const o of this.occluders) {
+        if (cam.x > o.x0 && cam.x < o.x1 && cam.y > o.y0 && cam.y < o.y1 && cam.z > o.z0 && cam.z < o.z1) {
+          if ((o.open === 'x1' && x1 <= o.x1) || (o.open === 'x0' && x0 >= o.x0) || (o.open === 'z1' && z1 <= o.z1) || (o.open === 'z0' && z0 >= o.z0)) return true;
+          continue;
+        }
+        if (x0 < o.x1 && x1 > o.x0 && z0 < o.z1 && z1 > o.z0) continue; // the chunk holds the building
+        let all = true;
+        for (let k = 0; k < 8 && all; k++) all = segmentHitsBox(cam, k & 1 ? x1 : x0, k & 2 ? y1 : 0, k & 4 ? z1 : z0, o);
+        if (all) return true;
+      }
+      return false;
+    }
+
     update(dt, camPos) {
       this.props.update(dt, camPos);
       // 3.0: the world is three times the size. Chunks wholly beyond the fog
@@ -894,13 +948,16 @@
         for (const c of this.chunks.values()) {
           const dx = Math.max(0, Math.abs(camPos.x - c.center.x) - h);
           const dz = Math.max(0, Math.abs(camPos.z - c.center.z) - h);
-          c.group.visible = dx * dx + dz * dz < far * far;
+          c.fogged = dx * dx + dz * dz >= far * far;
+          c.group.visible = !c.fogged;
           if (c.detail) {
             const near = c.group.visible && dx * dx + dz * dz < DETAIL_FAR * DETAIL_FAR;
             if (c.detail[0].visible !== near) for (const m of c.detail) m.visible = near;
           }
         }
       }
+      // Chunks out of sight behind a big closed building: checked every frame, so nothing pops in late.
+      if (this.occluders.length && camPos) for (const c of this.chunks.values()) if (!c.fogged) c.group.visible = !this._hidden(c, camPos);
 
       // Traffic signals cycle (Phase 5 traffic obeys this state).
       const PHASES = [

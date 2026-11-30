@@ -2256,7 +2256,7 @@
   (function () {
     const gh = greenhouse({ zb: 0.35, yb: 0.95, top: [-0.35, 1.31], rear: [-1.25, 1.3], base: [-1.62, 0.99], bot: 0.86, r: [0.03, 0.12, 0.12, 0.08] });
     DEFS.torrent = {
-      L: 5.12, W: 1.98, H: 1.32, fo: 1.1, ro: 1.16, R: 0.35, tyreW: 0.25, tyreWR: 0.33, sill: 0.2, archGap: 0.06, wheel: 'slot', livery: true,
+      L: 5.12, W: 1.98, H: 1.32, fo: 1.1, ro: 1.16, R: 0.35, tyreW: 0.25, tyreWR: 0.33, sill: 0.2, archGap: 0.06, wheel: 'slot', livery: true, respray: true,
       body: [
         [2.48, 0.24, 0.03], [2.56, 0.36, 0.03], [2.57, 0.74, 0.03], [2.49, 0.86, 0.04], [1.5, 0.92, 0.3], [0.35, 0.95, 0.1],
         [-0.6, 0.97, 0.3], [-1.62, 0.99, 0.2], [-2.44, 1.0, 0.05], [-2.56, 1.05, 0.02], [-2.59, 0.94, 0.03], [-2.57, 0.42, 0.04], [-2.48, 0.24, 0.03],
@@ -2669,7 +2669,7 @@
       const B = buildBody(id, this.lod, color);
       this.stats = { triangles: B.tris, buildMs: B.ms };
       this.finish = d.finishFor ? d.finishFor(color) : d.finish || '';
-      this.livery = !!d.livery; // the colours are painted into the body: no respray
+      this.livery = !!d.livery && !d.respray; // the colours are painted into the body: no respray (unless it can be rebuilt in a new one)
       this._paintHex = d.livery ? 0xffffff : color;
       this._paintShared = paintMaterial(this._paintHex, this.finish);
       this._dmgMat = null;
@@ -2872,10 +2872,26 @@
       if (this._doorPaint) for (const m of this._doorPaint) m.material = this.paintMesh.material;
     }
 
-    /** A new coat of paint (the body shop). Liveries can't be resprayed: false. */
+    /** A new coat of paint (the body shop). Liveries can't be resprayed (false), unless their def says respray. */
     setColor(hex) {
-      if (this.livery) return false;
       const d = DEFS[this.id];
+      if (d.livery && !d.respray) return false;
+      if (d.livery) {
+        // Colours painted into the body round its stripes (the Torrent): rebuild it in the new colour.
+        if (this._doors) {
+          for (const pv of this._doors.pivots) this.body.remove(pv);
+          this.body.remove(this._doors.cabin);
+          this._doors = null;
+          this._doorPaint = null;
+          this._doorOpen = [false, false];
+        }
+        this.color = hex;
+        this._B = buildBody(this.id, this.lod, hex);
+        this.paintMesh.geometry = this._B.paint;
+        this.trimMesh.geometry = this._B.trim;
+        this.lightsMesh.geometry = this._B.lights;
+        return true;
+      }
       this.color = hex;
       this.finish = d.finishFor ? d.finishFor(hex) : d.finish || '';
       this._paintHex = hex;

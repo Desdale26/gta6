@@ -105,7 +105,8 @@
           reverse: 0,
           spark: 0,
           hitT: 0,
-          col: c.movable(DG.x0 - 0.3, DG.z0 - 0.3, DG.x1 + 0.3, DG.z1 + 0.3, 0.92, 1.3, 0, DG.floor + 0.62, 'metal'),
+          col: c.movable(DG.x0 - 0.3, DG.z0 - 0.3, DG.x1 + 0.3, DG.z1 + 0.3, 0.92, 1.3, 0, DG.floor + 1.12, 'metal'), // to the seat back
+          pole: c.movable(DG.x0 - 0.3, DG.z0 - 0.3, DG.x1 + 0.3, DG.z1 + 0.3, 0.06, 0.06, 0, DG.floor + 5.75, 'pole', VH.COLLIDE.SOLID), // up to the grid
         };
         this.cars.push(car);
       }
@@ -311,6 +312,7 @@
         _m.compose(_v, _q, _s);
         this.mesh.setMatrixAt(car.i, _m);
         car.col.move(car.x, car.z, car.yaw);
+        car.pole.move(car.x - Math.sin(car.yaw) * 0.965, car.z - Math.cos(car.yaw) * 0.965, car.yaw);
         // The spark where the pole meets the grid: always a flicker, a flash on a bump or a push off.
         const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
         const k = 0.25 + 0.75 * Math.max(car.spark, Math.abs(car.throttle) * 0.35 * (0.5 + 0.5 * Math.sin(t * 53 + car.i * 7)));
@@ -328,10 +330,11 @@
     },
 
     idle(dt) {
-      // The fair's own rounds: three minutes of bumping, half a minute's change-over.
-      const R = this.round;
+      // The fair's own rounds: three minutes of bumping, half a minute's change-over; nobody drives
+      // while Jay's on foot on the floor.
+      const R = this.round, P = this.c.game.player.pos;
       R.t = (R.t + dt) % 150;
-      R.on = R.t < 120;
+      R.on = R.t < 120 && !(P.x > DG.x0 - 0.5 && P.x < DG.x1 + 0.5 && P.z > DG.z0 - 0.5 && P.z < DG.z1 + 0.5 && P.y < DG.floor + 1);
       this.sim(dt, null);
       this.place(dt, null);
     },
@@ -423,18 +426,19 @@
           s.seat(null);
         }
       } else if (D.phase === 'out') {
-        if (D.leg === 0 && s.walk(D.sx, D.sz, DG.floor, 0.4)) D.leg = 1;
-        else if (D.leg === 1 && s.walk(DG.door.x, DG.door.z)) D.leg = 2;
-        else if (D.leg === 2 && s.walk(DG.out.x, DG.out.z)) {
-          if (D.refund) return s.end('left');
+        // Out of the car and stood beside it: the results, and he walks off when he likes (the other
+        // cars stay parked while he's on the floor). Changing his mind before the start walks him out.
+        if (D.leg === 0 && s.walk(D.sx, D.sz, DG.floor, 0.4)) {
           // Points for bumps, and a bonus for staying out of trouble.
           const clean = Math.max(0, 50 - D.taken * 5);
           const score = s.score + (D.early ? 0 : clean);
           // A first go wins a couple; a fierce driver about twenty-five.
           const tickets = D.early ? Math.min(25, Math.round(D.bumps * 0.35)) : clamp(Math.round(D.bumps * 0.35 + clean / 10), 2, 25);
           s.finish({ score, tickets, completed: !D.early, text: D.bumps + (D.bumps === 1 ? ' bump' : ' bumps') + ', bumped ' + D.taken + (D.taken === 1 ? ' time' : ' times') });
+          s.ui.caption('The way out is the gap in the rail by the pay box.', 3000);
           return;
-        }
+        } else if (D.leg === 1 && s.walk(DG.door.x, DG.door.z)) D.leg = 2;
+        else if (D.leg === 2 && s.walk(DG.out.x, DG.out.z)) return s.end('left');
         const P = s.game.player.pos;
         s.chase(P.x, P.y, P.z, s.game.player.heading, 5, { height: 1.2 });
       }
@@ -1062,8 +1066,14 @@
           }
           D.stage = stage;
         }
-        // Brought down gently if the fair is alarmed on the way up.
-        if (s.emergency && (stage === 'climb' || stage === 'top')) {
+        // Wanting off before it climbs: the bar comes up and he steps out (his money back).
+        if (s.leaving && stage === 'wait' && D.stage === 'wait') {
+          D.stage = 'done';
+          D.refund = true;
+          s.ui.caption('Bar up. Off you get.', 2200);
+        }
+        // Brought down gently if the fair is alarmed (or he asks) on the way up.
+        if ((s.emergency || s.leaving) && (stage === 'climb' || stage === 'top')) {
           L.towerDriven = true;
           L.towerY = Math.max(DR.lo, L.towerY - dt * 2);
           if (L.towerY <= DR.lo) {
@@ -1095,13 +1105,13 @@
         if (c(s).audio) c(s).audio.ride(stage === 'climb' ? 0.12 : stage === 'brake' ? 0.5 : 0.04, k, { clank: stage === 'climb' ? 2.2 : 0, dt });
         if (s.leaving && !D.told) {
           D.told = true;
-          s.ui.caption(s.emergency ? 'Bringing the seats down.' : 'You\'re off at the bottom.', 2600);
+          s.ui.caption(s.emergency ? 'Bringing the seats down.' : stage === 'climb' || stage === 'top' ? 'The operator brings the seats back down for you.' : 'You\'re off at the bottom.', 2600);
         }
         return;
       }
       if (D.phase === 'out') {
         D.t += dt;
-        if (D.leg === 0 && D.t > 0.6 && s.walk(SK_WAIT.x, SK_WAIT.z, SK.base, 1.4)) return this.off(s, false);
+        if (D.leg === 0 && D.t > 0.6 && s.walk(SK_WAIT.x, SK_WAIT.z, SK.base, 1.4)) return this.off(s, !!D.refund);
         return this.follow(s);
       }
     },
@@ -1169,7 +1179,7 @@
     price: 3,
     sleep: 200,
     view: 'eye',
-    hint: 'Mouse / right stick  look around   ·   V  change view',
+    hint: 'Mouse / right stick  look around   ·   V  change view   ·   Esc / B  step back (before you push off)',
     _r: new THREE.Vector3(),
     barks: ['Helter-skelter! Up the stairs, grab a mat, round and round and down!', 'Three dollars at the top, the stairs are free! Helter-skelter!', 'Who\'s the fastest down the helter-skelter?'],
     _p: new THREE.Vector3(),
@@ -1231,6 +1241,21 @@
       D.v = 0;
       s.carnival.gate('helter', true);
       s.ui.caption('Sit on the mat, arms in... off you go!', 2600);
+    },
+
+    /** Esc: at the top he can step back off the mat (his money back); once he's pushed off there's no stopping. */
+    escape(s) {
+      const D = s.data;
+      if (D.phase === 'onto') {
+        s.carnival.gate('helter', false);
+        s.seat(null);
+        if (!s.opts.free) s.game.player.money += this.price;
+        this.riders(s.game.time || 0, null);
+        s.end('left');
+        s.game.player.teleport(HS_PLAT.x, HS_PLAT.z, HS.exit + Math.PI, HS.floor);
+        if (s.game.hud) s.game.hud.showToast('You hand the mat back. Down the stairs, then.');
+      } else if (D.phase === 'slide') s.ui.caption('No stopping halfway down a helter-skelter. Hold on!', 2200);
+      return true;
     },
 
     update(dt, s) {
@@ -1343,11 +1368,33 @@
 
     setup(c) {
       this.c = c;
+      // Each horse and its pole is solid, turning with the platform (the horse rides up and down its pole).
+      this.boxes = [];
+      for (let k = 0; k < 12; k++) {
+        this.boxes.push({
+          horse: c.movable(CR.x - 8.2, CR.z - 8.2, CR.x + 8.2, CR.z + 8.2, 0.21, 1.02, CR.deck, KERB + 2.6, 'wood'),
+          pole: c.movable(CR.x - 8.2, CR.z - 8.2, CR.x + 8.2, CR.z + 8.2, 0.06, 0.06, CR.deck, KERB + 6, 'pole'),
+        });
+      }
+    },
+
+    /** The horses' and poles' boxes where they are now (the horse's from its hooves to its ears). */
+    solid(L) {
+      const p = this._r;
+      for (let k = 0; k < 12; k++) {
+        L.horse(k, p);
+        const B = this.boxes[k];
+        B.horse.col.minY = Math.max(CR.deck, p.y - 1.0);
+        B.horse.col.maxY = B.horse.col.y0 = B.horse.col.y1 = p.y + 0.6;
+        B.horse.move(p.x + Math.sin(p.w) * 0.06, p.z + Math.cos(p.w) * 0.06, p.w);
+        B.pole.move(p.x, p.z, p.w);
+      }
     },
 
     /** Riders astride most horses (a new lot each stop), a parent or two standing on the platform, a queue. */
     riders(L, jayHorse) {
       const c = this.c;
+      this.solid(L);
       if (L.carT < this._lastT - 1) this.lot++;
       this._lastT = L.carT;
       const p = this._r;
@@ -1356,7 +1403,7 @@
         if (k === jayHorse || hash(k * 7 + this.lot * 3) < 0.3) continue;
         if (c.closedFor > 0 && stopped) continue;
         L.horse(k, p);
-        c.figures.add('sit', p.x, p.y + 0.08, p.z, p.w, k + this.lot);
+        c.figures.add('ride', p.x, p.y + 0.08, p.z, p.w, k + this.lot);
       }
       for (let j = 0; j < 2; j++) {
         if (c.closedFor > 0 && stopped) break;

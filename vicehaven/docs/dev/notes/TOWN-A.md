@@ -110,4 +110,13 @@ Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scra
       emptiness lantern 0 (1 empty cell is northgate's strip, not mine).
       Draw calls: Lantern road views 1,030-1,350 — the city round it is ~1,030+ even looking away from the
       plots (calls3.mjs); my plots ~70 meshes of ~800 in view. Scratch: ltplay.mjs, calls2/3.mjs, lt1/2.json.
-- NEXT: node --check, smoke, save-test, validate-story, dry-run --dlc; report.
+- [x] 8 final checks (session 3): node --check town-kit/gateway/lantern ok; save-test all passed; validate-story
+      0 problems (1 old warning m29 book_van); dry-run --dlc 51/51.
+- [x] 9 smoke 73/73 (renderer 1,024 calls). Lantern road views (calls3.mjs, player cam, pitch -0.08; yaw 0 = +z):
+      into plots: school from Cinder Rd (-447,-660,0) 1270; school from Lamplighter (-447,-530,pi) 1116;
+      park from Lamplighter (-447,-530,0) 1160; park from Westgate Pkwy (-636,-460,pi/2) 1205; park from
+      Cypress Ave (-384,-460,-pi/2) 1287; fire from Lamplighter (-144,-530,0) 1310; fire from Northgate
+      (-144,-384,pi) 1087; fire from Coral Ave (-96,-460,-pi/2) 1255. Facing away: 954, 1003, 1017, 953.
+      calls2.mjs breakdown: only 38-95 meshes centred in my plots (18-24 of them real vehicles' wheels/parts,
+      7-26 signs) of 860-1,110 in view; 120-194 signs in view (one call each, world.js _buildSigns).
+- NEXT: report (done when sent).

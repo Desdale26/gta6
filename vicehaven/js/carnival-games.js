@@ -749,12 +749,12 @@
       'The cork takes a moment to get there: aim a little ahead of a duck.',
     ],
     keys: 'Mouse / right stick / W A S D  aim   ·   Click / RT / Space  fire',
-    prize: 'One for every 25 points',
+    prize: 'One for every 35 points',
     barks: ['Step right up! Knock down a duck, win a prize!', 'Three dollars, twenty-five corks! Sharpshooters wanted!', 'Gold ducks pay forty! Who\'s got a steady hand?'],
     statKeys: { corks: 1 },
 
     tickets(score) {
-      return score / 25;
+      return score / 35;
     },
 
     verdict(g) {
@@ -1041,8 +1041,8 @@
     cols: [-2.4, -1.2, 0, 1.2, 2.4],
     pts: [10, 20, 30, 50],
     pegH: 0.28,
-    ringer: 0.09, //   the ring's middle this close to a peg: over it
-    leaner: 0.15, //   this close: leaning on it (half points)
+    ringer: 0.1, //    the ring's middle this close to a peg: over it
+    leaner: 0.18, //   this close: leaning on it (half points)
     near: 1.75, //     the power meter's ends: the nearest and the farthest throw (v)
     far: -1.95,
     sweep: 1.25, //    seconds for the power to swing from one end to the other
@@ -1108,12 +1108,12 @@
       'Front row 10, then 20, 30, 50; the gold peg at the back 100. A ring leaning on a peg scores half.',
     ],
     keys: 'Mouse / A D / left stick  aim   ·   Hold click / Space / RT  power, let go to throw',
-    prize: 'One for every 15 points',
+    prize: 'One for every 20 points',
     barks: ['Ring a peg, win a prize! Ring Fling!', 'Eight rings for three dollars! Gold peg pays a hundred!', 'Nice and gentle, ring the peg! Everyone\'s a winner!'],
     statKeys: { rings: 1 },
 
     tickets(score) {
-      return score / 15;
+      return score / 20;
     },
 
     verdict(g) {
@@ -1319,11 +1319,18 @@
   });
 
   // ========================================================= TIN CAN TUMBLE
+  // Five pyramids, harder as they go (ROUNDS): six tins, then weighted ones (grey: only a square hit
+  // shifts them), then a sea breeze that pushes the ball (the flag by the shelf shows it), then ten
+  // tins, then ten with weights and wind. Fifteen balls and 75 seconds for the lot: the next pyramid
+  // goes up when one's cleared (30 more), so every ball a good shot saves is one for the hard ones;
+  // clear all five and each ball left is 20 more. A tin knocked over can stay on the deep shelf.
   const CN = {
-    rounds: 3,
-    balls: 3,
-    seconds: 60,
-    shelf: { v: -0.8, top: KERB + 1.05, hu: 0.9, hv: 0.14 }, // the shelf: middle v, top, half sizes
+    rounds: 5,
+    balls: 15, //     for the whole go
+    rack: 5, //       ball models (used in turn)
+    seconds: 75,
+    shelf: { v: -0.8, top: KERB + 1.05, hu: 0.9, hv: 0.2 }, // the shelf: middle v, top, half sizes (deep: a tin knocked over can stay on it)
+    row: -0.73, //    the tins stand along the shelf's front edge
     floor: KERB + 0.02,
     back: -2.75, //   the curtain at the back
     side: 3.8,
@@ -1331,14 +1338,30 @@
     H: 0.24, //       a tin's height
     rb: 0.055, //     the ball
     speed: 8.5, //    the ball's speed
-    mb: 1.6, //       the ball's mass (a tin is 1)
+    mb: 1.3, //       the ball's mass (a tin is 1)
     hand: [0.3, KERB + 1.55, 3.35],
+    flag: [1.35, KERB + 2.25, -0.8], // the wind flag's pole top
   };
-  const TINS = 6;
-  // The pyramid: [u, layer], and the two tins each upper one stands on.
-  const PYR = [[-0.21, 0], [0, 0], [0.21, 0], [-0.105, 1], [0.105, 1], [0, 2]];
-  const PYR_ON = [null, null, null, [0, 1], [1, 2], [3, 4]];
+  const TINS = 10;
+  // The pyramids: [u, layer] for each tin, and the two tins each upper one stands on.
+  const PYRS = {
+    6: { at: [[-0.21, 0], [0, 0], [0.21, 0], [-0.105, 1], [0.105, 1], [0, 2]], on: [null, null, null, [0, 1], [1, 2], [3, 4]] },
+    10: {
+      at: [[-0.315, 0], [-0.105, 0], [0.105, 0], [0.315, 0], [-0.21, 1], [0, 1], [0.21, 1], [-0.105, 2], [0.105, 2], [0, 3]],
+      on: [null, null, null, null, [0, 1], [1, 2], [2, 3], [4, 5], [5, 6], [7, 8]],
+    },
+  };
+  // The five pyramids: how many tins, which are weighted, and whether the wind blows.
+  const ROUNDS = [
+    { n: 6, heavy: [], wind: false },
+    { n: 6, heavy: [0, 2, 5], wind: false },
+    { n: 6, heavy: [], wind: true },
+    { n: 10, heavy: [], wind: false },
+    { n: 10, heavy: [0, 3, 5], wind: true },
+  ];
+  const HEAVY = 3.5; //   a weighted tin's mass (a plain one is 1)
   const TIN_TINTS = [0xe0403a, 0x37b8ff, 0x3fae5a, 0xffd24a, 0xff5c95, 0xff8a3c];
+  const TIN_HEAVY = 0x7d838e;
 
   function tinGeometry() {
     const geo = new THREE.CylinderGeometry(CN.R * 0.96, CN.R * 0.96, CN.H, 12, 3);
@@ -1375,6 +1398,9 @@
     put('wood', -S.hu, S.top - 0.06, S.v - S.hv, S.hu, S.top, S.v + S.hv, 0xb8874f);
     put('prop', -0.08, KERB, S.v - 0.08, 0.08, S.top - 0.06, S.v + 0.08, 0x6b4a32);
     put.hard(-0.08, 0, S.v - 0.08, 0.08, S.top - 0.06, S.v + 0.08);
+    // The wind flag's pole beside the shelf.
+    put('prop', CN.flag[0] - 0.025, KERB, CN.flag[2] - 0.025, CN.flag[0] + 0.025, CN.flag[1] + 0.05, CN.flag[2] + 0.025, 0xd9d2c4);
+    put.hard(CN.flag[0] - 0.04, 0, CN.flag[2] - 0.04, CN.flag[0] + 0.04, CN.flag[1] + 0.05, CN.flag[2] + 0.04);
     put.hard(-S.hu, S.top - 0.06, S.v - S.hv, S.hu, S.top, S.v + S.hv);
     put('prop', -0.5, KERB, S.v - 0.3, 0.5, KERB + 0.06, S.v + 0.3, 0x6b4a32);
     put('prop', -3.85, KERB + 0.04, CN.back - 0.03, 3.85, KERB + 3.2, CN.back, 0x8a1c2c);
@@ -1387,12 +1413,13 @@
   const _cv = new THREE.Vector3();
   const _cq = new THREE.Quaternion();
   const _ca = new THREE.Vector3();
+  const _cc = new THREE.Color();
 
   Carnival.stall({
     id: 'cans',
     name: 'Tin Can Tumble',
     booth: 'cans',
-    tagline: 'Three balls, six tins. Knock them all off the shelf.',
+    tagline: 'Five pyramids, fifteen balls. Knock every tin off the shelf.',
     price: 3,
     unit: 'points',
     stand: [0, 3.7],
@@ -1401,59 +1428,88 @@
     holder: [3.0, 1.9],
     tint: 3,
     howto: [
-      'Three pyramids, three balls each. Aim with the mouse and click to throw.',
-      'A tin counts when it\'s off the shelf: 10 each. Clear the whole pyramid for 30 more.',
-      'Your hand wobbles a little: let go as the ring crosses the spot you want. Hit low and the tins above come down too.',
+      'Fifteen balls and 75 seconds for five pyramids. Aim with the mouse and click to throw.',
+      'A tin knocked off the shelf is 10; one knocked over can stay on it. Clear a pyramid for 30 more and the next goes up. Clear all five and every ball left is 20.',
+      'Grey tins are weighted: only a square hit shifts them. Watch the flag: the wind pushes the ball. The last two pyramids have ten tins.',
+      'Your hand wobbles a little: let go as the ring crosses the spot you want.',
     ],
     keys: 'Mouse / right stick / W A S D  aim   ·   Click / Space / RT  throw',
-    prize: 'One for every 10 points',
+    prize: 'One for every 20 points',
     barks: ['Knock \'em flat! Three balls, three dollars!', 'Tin Can Tumble! Clear the shelf, win a prize!', 'Aim low, they all come down! Step up!'],
-    statKeys: { round: 1, balls: 1 },
+    statKeys: { round: 1, balls: 1, wind: 1 },
 
     tickets(score) {
-      return score / 10;
+      return score / 20;
     },
 
     verdict(g) {
-      return g.tins + (g.tins === 1 ? ' tin' : ' tins') + ' down, ' + g.clears + (g.clears === 1 ? ' pyramid' : ' pyramids') + ' cleared';
+      return g.tins + (g.tins === 1 ? ' tin' : ' tins') + ' down, ' + g.clears + ' of ' + CN.rounds + ' pyramids cleared';
     },
 
     build(kit) {
       this.tinMesh = kit.mesh(tinGeometry(), TINS);
       const col = new THREE.Color();
       for (let i = 0; i < TINS; i++) this.tinMesh.setColorAt(i, col.set(TIN_TINTS[i]));
-      this.ballMesh = kit.mesh(ballGeometry(CN.rb, 0xf6f1e4), CN.balls);
+      this.ballMesh = kit.mesh(ballGeometry(CN.rb, 0xf6f1e4), CN.rack);
+      // The wind flag: a red pennant out from the pole top (it droops when it's calm).
+      const fg = new THREE.BoxGeometry(0.46, 0.16, 0.012);
+      fg.translate(0.23, -0.08, 0);
+      const fc = new Float32Array(fg.attributes.position.count * 3);
+      for (let i = 0; i < fc.length; i += 3) fc.set([0.88, 0.16, 0.18], i);
+      fg.setAttribute('color', new THREE.BufferAttribute(fc, 3));
+      this.flagMesh = kit.mesh(fg, 1);
       this.tins = [];
-      for (let i = 0; i < TINS; i++) this.tins.push({ i, p: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), q: new THREE.Quaternion(), state: 'stand', down: false });
+      for (let i = 0; i < TINS; i++) this.tins.push({ i, p: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), q: new THREE.Quaternion(), state: 'stand', down: false, m: 1 });
       this.balls = [];
-      for (let i = 0; i < CN.balls; i++) this.balls.push({ i, p: new THREE.Vector3(), v: new THREE.Vector3(), on: false, t: 0 });
+      for (let i = 0; i < CN.rack; i++) this.balls.push({ i, p: new THREE.Vector3(), v: new THREE.Vector3(), on: false, t: 0 });
       this.CN = CN;
       this.reset();
     },
 
-    /** Stack the pyramid again; the balls back in the rack. */
-    stack() {
-      const S = CN.shelf;
+    /** Stack round r's pyramid (1..5); the balls back in the rack. Tins it doesn't use are put away ('off'). */
+    stack(r) {
+      const S = CN.shelf, R = ROUNDS[(r || 1) - 1], P = PYRS[R.n];
+      this.round = R;
       this.tins.forEach((t, i) => {
-        const [u, layer] = PYR[i];
-        t.p.set(u, S.top + CN.H / 2 + layer * CN.H + 0.001, S.v);
         t.v.set(0, 0, 0);
         t.w.set(0, 0, 0);
         t.q.identity();
+        t.m = R.heavy.includes(i) ? HEAVY : 1;
+        if (i >= R.n) {
+          t.state = 'off';
+          t.down = true;
+          return;
+        }
+        const [u, layer] = P.at[i];
+        t.p.set(u, S.top + CN.H / 2 + layer * CN.H + 0.001, CN.row);
         t.state = 'stand';
         t.down = false;
+        if (this.tinMesh) this.tinMesh.setColorAt(i, _cc.set(t.m > 1 ? TIN_HEAVY : TIN_TINTS[i % TIN_TINTS.length]));
       });
-      for (const b of this.balls) b.on = false;
+      if (this.tinMesh && this.tinMesh.instanceColor) this.tinMesh.instanceColor.needsUpdate = true;
     },
 
     reset() {
-      this.stack();
+      this.stack(1);
+      for (const b of this.balls) b.on = false;
+      this.thrown = 0;
+      this.left = CN.balls;
+      this.wind = 0;
       if (this.tinMesh) this.place();
+    },
+
+    /** This round's wind (m/s² across: + to Jay's right), and its line on the screen. */
+    setWind(g, s) {
+      const w = (this.wind = g.winds[g.round - 1]);
+      const a = Math.abs(w), word = a < 0.05 ? 'calm' : a < 1.0 ? 'breezy' : 'gusty';
+      s.ui.stat('wind', 'Wind', a < 0.05 ? 'calm' : (w < 0 ? '← ' : '') + word + (w > 0 ? ' →' : ''));
     },
 
     begin(g, s) {
       g.round = 1;
       g.balls = CN.balls;
+      g.thrown = 0;
+      g.from = 0; //  balls thrown when this pyramid went up
       g.tins = 0;
       g.clears = 0;
       g.wait = 0;
@@ -1461,8 +1517,13 @@
       g.cx = 0;
       g.cy = CN.shelf.top + 0.25;
       g.sway = 0;
+      // The winds for the windy pyramids: the same for both players on a two-player go.
+      if (g.n === 1 || !s.data.winds) s.data.winds = ROUNDS.map((R) => (R.wind ? (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.8) : 0));
+      g.winds = s.data.winds;
+      this.reset();
       s.ui.stat('round', 'Pyramid', '1 of ' + CN.rounds);
       s.ui.stat('balls', 'Balls', g.balls);
+      this.setWind(g, s);
     },
 
     pose(g) {
@@ -1472,8 +1533,8 @@
 
     /** Where the ball would go: the cursor plus the hand's wobble. */
     aim(g, out) {
-      out.u = g.cx + Math.sin(g.sway * 1.9) * 0.06;
-      out.y = g.cy + Math.sin(g.sway * 2.7 + 1) * 0.045;
+      out.u = g.cx + Math.sin(g.sway * 1.9) * 0.085;
+      out.y = g.cy + Math.sin(g.sway * 2.7 + 1) * 0.06;
       return out;
     },
 
@@ -1485,17 +1546,23 @@
       const ready = g.balls > 0 && g.wait <= 0 && g.throwT > 0.5;
       if (ready && (s.pressed('fire') || s.pressed('jump') || s.pressed('interact'))) this.throw(g, s, A);
       this.sim(dt, g, s);
-      // A round ends when all six are down, or the balls are gone and everything has settled.
+      // A pyramid cleared puts up the next; the go ends after the fifth, or with the balls gone and everything settled.
       if (g.wait > 0) {
         g.wait -= dt;
         if (g.wait <= 0) {
-          if (g.round >= CN.rounds) g.over = 'DONE!';
-          else {
+          if (g.round >= CN.rounds || g.balls <= 0) {
+            if (g.round >= CN.rounds && g.balls > 0) {
+              g.score += 20 * g.balls;
+              s.ui.big('+' + 20 * g.balls + ' FOR THE BALLS LEFT!', 1400);
+            }
+            g.over = 'DONE!';
+          } else {
             g.round++;
-            g.balls = CN.balls;
-            this.stack();
+            this.stack(g.round);
             s.ui.stat('round', 'Pyramid', g.round + ' of ' + CN.rounds);
-            s.ui.stat('balls', 'Balls', g.balls);
+            this.setWind(g, s);
+            const R = ROUNDS[g.round - 1];
+            s.ui.caption(R.n === 10 ? (R.heavy.length ? 'Ten tins, weights and wind. The big one!' : 'Ten tins this time.') : R.heavy.length ? 'Grey tins are weighted: hit them square.' : R.wind ? 'A sea breeze: watch the flag.' : '', 2200);
             s.sound('clank', { gain: 0.5 });
           }
         }
@@ -1503,13 +1570,14 @@
         g.clears++;
         g.score += 30;
         g.wait = 1.6;
-        s.ui.big('ALL DOWN!', 1100);
+        s.ui.big(g.thrown - g.from === 1 ? 'ONE BALL!' : 'ALL DOWN!', 1100);
+        g.from = g.thrown;
         s.sound('cheer');
         s.sound('win', { gain: 0.6 });
         this.kit.pop(0, CN.shelf.top + 0.6, CN.shelf.v, '+30', 'gold');
         this.kit.burst(0, CN.shelf.top + 0.3, CN.shelf.v, 0xffd24a, 20);
       } else if (g.balls <= 0 && !this.balls.some((b) => b.on && b.t < 2.2) && !this.tins.some((t) => t.state === 'loose' && t.v.lengthSq() > 0.05)) g.wait = 1.0;
-      this.kit.reticle(A.u, A.y, CN.shelf.v + CN.R);
+      this.kit.reticle(A.u, A.y, CN.row + CN.R);
       this.place();
     },
 
@@ -1519,12 +1587,14 @@
     },
 
     throw(g, s, A) {
-      const b = this.balls[CN.balls - g.balls];
+      const b = this.balls[g.thrown % CN.rack];
+      g.thrown++;
       g.balls--;
+      this.left = g.balls;
       g.throwT = 0;
       s.ui.stat('balls', 'Balls', g.balls);
       const [hu, hy, hv] = CN.hand;
-      const dx = A.u - hu, dy = A.y - hy, dz = CN.shelf.v + CN.R - hv;
+      const dx = A.u - hu, dy = A.y - hy, dz = CN.row + CN.R - hv;
       const T = Math.hypot(dx, dz) / CN.speed;
       b.p.set(hu, hy, hv);
       b.v.set(dx / T, (dy + 0.5 * 9.8 * T * T) / T, dz / T);
@@ -1541,6 +1611,7 @@
           if (!b.on) continue;
           b.t += h;
           b.v.y -= 9.8 * h;
+          if (b.p.z > CN.row + 0.3) b.v.x += (this.wind || 0) * h; // the breeze, while it's in the air on its way
           b.p.addScaledVector(b.v, h);
           this.bounce(b.p, b.v, rb, 0.35, null);
         }
@@ -1563,10 +1634,11 @@
           }
         }
         // A tin standing on one that has gone falls too.
-        for (let i = 3; i < TINS; i++) {
+        const ON = PYRS[this.round.n].on;
+        for (let i = 0; i < TINS; i++) {
           const t = this.tins[i];
-          if (t.state !== 'stand') continue;
-          const [a, c] = PYR_ON[i];
+          if (t.state !== 'stand' || !ON[i]) continue;
+          const [a, c] = ON[i];
           if (this.tins[a].state !== 'stand' || this.tins[c].state !== 'stand') {
             t.state = 'loose';
             const side = this.tins[a].state !== 'stand' ? -1 : 1;
@@ -1577,9 +1649,9 @@
         // Balls into tins, tins into tins.
         for (const b of this.balls) {
           if (!b.on) continue;
-          for (const t of this.tins) this.hit(b.p, b.v, CN.mb, rb, t, s);
+          for (const t of this.tins) if (t.state !== 'off') this.hit(b.p, b.v, CN.mb, rb, t, s);
         }
-        for (let i = 0; i < TINS; i++) for (let j = i + 1; j < TINS; j++) this.knock(this.tins[i], this.tins[j], s);
+        for (let i = 0; i < TINS; i++) for (let j = i + 1; j < TINS; j++) if (this.tins[i].state !== 'off' && this.tins[j].state !== 'off') this.knock(this.tins[i], this.tins[j], s);
       }
     },
 
@@ -1641,15 +1713,17 @@
       bp.addScaledVector(d, -(rb - dist) * 0.6);
       if (t.state !== 'stand') t.p.addScaledVector(d, (rb - dist) * 0.4);
       if (rel <= 0) return;
-      const J = ((1 + 0.3) * rel) / (1 / mb + 1);
+      const J = ((1 + 0.3) * rel) / (1 / mb + 1 / t.m), Jt = J / t.m;
       bv.addScaledVector(d, -J / mb);
-      if (t.state === 'stand') t.state = 'loose';
-      t.v.addScaledVector(d, J);
+      // A weighted tin only shifts for a square hit (a glancing one just rocks it).
+      if (t.state === 'stand' && (t.m === 1 || Jt > 2.2)) t.state = 'loose';
+      if (t.state === 'stand') return s.sound('clank', { gain: 0.5 });
+      t.v.addScaledVector(d, Jt);
       // Spin from where it was struck: high up tips it over, off-centre turns it.
       const up = bp.y - t.p.y;
-      t.w.x += d.z * J * (3 + up * 30);
-      t.w.z -= d.x * J * (3 + up * 30);
-      t.w.y += (bp.x - t.p.x) * J * 20;
+      t.w.x += d.z * Jt * (3 + up * 30);
+      t.w.z -= d.x * Jt * (3 + up * 30);
+      t.w.y += (bp.x - t.p.x) * Jt * 20;
       s.sound('clank', { gain: clamp(J / 4, 0.3, 1.2) });
     },
 
@@ -1666,21 +1740,33 @@
       a.p.addScaledVector(d, -push * fa);
       b.p.addScaledVector(d, push * (1 - fa));
       if (rel <= 0) return;
-      const J = ((1 + 0.25) * rel) / 2;
-      if (a.state === 'stand' && J > 0.25) a.state = 'loose';
-      if (b.state === 'stand' && J > 0.25) b.state = 'loose';
-      if (a.state !== 'stand') a.v.addScaledVector(d, -J);
-      if (b.state !== 'stand') b.v.addScaledVector(d, J);
+      const J = ((1 + 0.25) * rel) / (1 / a.m + 1 / b.m);
+      // A knock frees a standing tin when it's hard enough: a weighted one takes a lot more.
+      if (a.state === 'stand' && J / a.m > (a.m > 1 ? 1.6 : 0.5)) a.state = 'loose';
+      if (b.state === 'stand' && J / b.m > (b.m > 1 ? 1.6 : 0.5)) b.state = 'loose';
+      if (a.state !== 'stand') a.v.addScaledVector(d, -J / a.m);
+      if (b.state !== 'stand') b.v.addScaledVector(d, J / b.m);
       if (J > 0.4) s.sound('clank', { gain: clamp(J / 5, 0.2, 0.8) });
     },
 
     place() {
       const kit = this.kit;
-      for (const t of this.tins) kit.setQ(this.tinMesh, t.i, t.p.x, t.p.y, t.p.z, t.q);
+      for (const t of this.tins) {
+        if (t.state === 'off') kit.hide(this.tinMesh, t.i);
+        else kit.setQ(this.tinMesh, t.i, t.p.x, t.p.y, t.p.z, t.q);
+      }
       this.tinMesh.instanceMatrix.needsUpdate = true;
+      // The flag: out with the wind (fluttering), hanging down in the calm.
+      const w = this.wind || 0, a = Math.min(1, Math.abs(w) / 1.5);
+      this._flapT = (this._flapT || 0) + 0.016;
+      kit.set(this.flagMesh, 0, CN.flag[0], CN.flag[1], CN.flag[2], 0, (w < 0 ? PI : 0) + Math.sin(this._flapT * 9) * 0.2 * a, -(1 - a) * 1.25 + Math.sin(this._flapT * 13) * 0.05 * a);
+      this.flagMesh.instanceMatrix.needsUpdate = true;
+      // In the air, or waiting in the tray (as many as are left to throw).
+      let k = 0;
       for (const b of this.balls) {
-        if (b.on) kit.set(this.ballMesh, b.i, b.p.x, b.p.y, b.p.z, 0, 0, 0);
-        else kit.set(this.ballMesh, b.i, 1.55 + b.i * 0.13, KERB + 1.1, 2.62, 0, 0, 0);
+        if (b.on && b.t < 3) kit.set(this.ballMesh, b.i, b.p.x, b.p.y, b.p.z, 0, 0, 0);
+        else if (k < (this.left === undefined ? CN.rack : this.left)) kit.set(this.ballMesh, b.i, 1.55 + k++ * 0.13, KERB + 1.1, 2.62, 0, 0, 0);
+        else kit.hide(this.ballMesh, b.i);
       }
       this.ballMesh.instanceMatrix.needsUpdate = true;
     },
@@ -1707,8 +1793,10 @@
     sweep: 0.7, //                    the power runs up (and back down) in this long
     fall: 0.42, //                    the mallet's swing down
     hitAt: 0.8, //                    where on the timing gauge the head meets the pad
-    zone: 0.09, //                    half the green zone either side of it
+    zone: 0.09, //                    half the green zone either side of it (the first swing's)
     perfect: 0.045, //                inside this, a clean strike
+    narrow: 0.1, //                   both shrink by this share every swing (the seventh's are 40% of the first's)
+    slope: 6, //                      how fast a strike's power falls away outside the clean bit
     boost: 1.12, //                   full power, clean strike: over the top (rings at 1)
     grav: 15,
     bands: [['TIDDLER', '#2fb7b0'], ['WEAKLING', '#3fae5a'], ['NOT BAD', '#e8b820'], ['STRONG', '#ff8a3c'], ['MIGHTY', '#e0403a']],
@@ -1800,7 +1888,7 @@
     howto: [
       'Hold to lift the mallet: the power runs up and back down. Let go at the top.',
       'Then, as the mallet comes down, press again when the needle crosses the green: a clean strike.',
-      'Full power and a clean strike rings the bell: 100 points. Seven swings.',
+      'Full power and a clean strike rings the bell: 100 points. Seven swings, and the green gets narrower every time.',
     ],
     keys: 'Hold click / Space / RT  lift, let go to swing   ·   Press again on the green  strike',
     prize: 'One for every 20 points',
@@ -1956,8 +2044,9 @@
           const f = Math.min(1, g.k / ST.fall);
           this.mallet(g.a0 + (ST.aHit - g.a0) * f * f);
           if (tap && g.press === null) g.press = n;
-          const hit = g.press !== null && Math.abs(g.press - ST.hitAt) <= ST.zone;
-          ui.gauge(g.press === null ? n : g.press, ST.hitAt - ST.zone, ST.hitAt + ST.zone, 'Strike!', g.press === null ? '' : hit ? 'hit' : 'miss');
+          const zone = ST.zone * this.narrowBy(g);
+          const hit = g.press !== null && Math.abs(g.press - ST.hitAt) <= zone;
+          ui.gauge(g.press === null ? n : g.press, ST.hitAt - zone, ST.hitAt + zone, 'Strike!', g.press === null ? '' : hit ? 'hit' : 'miss');
           if (f >= 1) this.strike(g, s);
           break;
         }
@@ -1999,10 +2088,16 @@
       }
     },
 
+    /** The green zone's size this swing (1 on the first; it narrows as the swings go). */
+    narrowBy(g) {
+      return 1 - ST.narrow * (ST.swings - g.left);
+    },
+
     /** The head meets the pad: how clean, how hard, and up goes the puck. */
     strike(g, s) {
       const d = g.press === null ? 1 : Math.abs(g.press - ST.hitAt);
-      const acc = d <= ST.perfect ? 1 : clamp(1 - (d - ST.perfect) * 3, 0.4, 1);
+      const perfect = ST.perfect * this.narrowBy(g);
+      const acc = d <= perfect ? 1 : clamp(1 - (d - perfect) * ST.slope, 0.4, 1);
       g.h = g.p * acc * ST.boost;
       g.left--;
       s.ui.stat('swings', 'Swings left', g.left);
@@ -2015,7 +2110,7 @@
       s.sound('thud', { gain: 0.5 + 0.6 * g.p });
       s.sound('clank', { gain: 0.4 + 0.6 * g.p });
       s.sound('slide', { k: Math.min(1, g.h) });
-      if (d <= ST.perfect) s.ui.caption('Clean strike!', 1200);
+      if (d <= perfect) s.ui.caption('Clean strike!', 1200);
       else if (g.press === null) s.ui.caption('Press again as the mallet lands!', 1800);
       else s.ui.caption(g.press < ST.hitAt ? 'A touch early' : 'A touch late', 1200);
     },
@@ -2592,12 +2687,12 @@
       'The hook swings on its line when you move it: let it settle before you dip.',
     ],
     keys: 'Mouse / W A S D / left stick  move the hook   ·   Click / Space / A  dip',
-    prize: 'One for every 12 points',
+    prize: 'One for every 15 points',
     barks: ['Hook-a-Duck! Everyone\'s a winner!', 'Hook a duck, win a prize! Three dollars!', 'Gold ducks pay thirty! Quick, mind, they\'re quick!'],
     statKeys: { ducks: 1 },
 
     tickets(score) {
-      return score / 12;
+      return score / 15;
     },
 
     verdict(g) {

@@ -3773,25 +3773,34 @@
 
   // ============================================================== the hall
   // Arcade Row's fit-out. The hall itself is neonstrand.js's (x 815..870, z 76..116, open to the midway
-  // on the east); a back wall at x 846 makes the front 23 m of it the arcade (the stock room behind is
-  // shut). Eight cabinets, every one a game: three along the north wall, three along the south, and an
-  // island facing the middle door (Boardwalk Dash, back to back with Seafront Sprint's sit-down racer).
-  // On the back wall the change desk, a drinks machine and neon; benches by the doors; a carpet that
-  // glows under the black lights at night. The shapes are merged into the chunk builders; the painted
-  // art (side art, marquees, neon, signs) is one canvas on two meshes (lit, glowing), the carpet one
-  // mesh, and each cabinet's live screen one more.
-  const HALL = { x0: 846.25, x1: 869.5, z0: 76.5, z1: 115.5, ceil: KERB + 7.4 };
-  // Where each cabinet stands: [x, z, yaw] (yaw: the way its screen faces).
+  // on the east through three doors, at z 79..88, 91..101 and 104..113); a partition at x 858.5 makes the
+  // front 11 m of it the arcade (the stock room behind is shut), under a ceiling at the doors' height.
+  // The eight cabinets, every one a game, stand just inside the doors, so each door looks straight at
+  // lit screens: four back to back by the north door and three by the south door (each island with a
+  // lit sign on top, the hall of fame on the south one), the sit-down racer and Crabby the kiddie ride
+  // either side of the middle door, which looks at the prize counter on the partition (tickets in,
+  // prizes out: the Prize Shack's own list, in carnival-shack.js). A change machine, a drinks machine
+  // and neon on the partition; rope barriers, standing boards, benches, people playing and watching,
+  // and a carpet that glows under the black lights at night. The shapes are merged into the chunk builders; the painted art (side art, marquees, neon,
+  // signs) is one canvas on two meshes (lit, glowing), the carpet one mesh, each cabinet's live screen
+  // one more, and the kiddie ride one.
+  const HALL = { x0: 858.5, x1: 869.5, z0: 76.5, z1: 115.5, ceil: KERB + 4.3 };
+  // Where each cabinet stands: [x, z, yaw] (yaw: the way its screen faces). The islands' middles.
+  const ISLE = { n: { x: 866.18, z: 83.5 }, s: { x: 866.18, z: 108.5 } };
   const SPOTS = {
-    dash: [856.42, 96, PI / 2],
-    sprint: [854.95, 96, -PI / 2],
-    stack: [851.5, 115, PI],
-    serpent: [856, 115, PI],
-    catch: [860.5, 115, PI],
-    reef: [851.5, 77, 0],
-    rhythm: [856, 77, 0],
-    sub: [860.5, 77, 0],
+    dash: [866.6, 83.08, PI / 2],
+    reef: [866.6, 83.92, PI / 2],
+    sub: [865.76, 83.08, -PI / 2],
+    rhythm: [865.76, 83.92, -PI / 2],
+    stack: [866.6, 108.08, PI / 2],
+    serpent: [866.6, 108.92, PI / 2],
+    catch: [865.76, 108.08, -PI / 2],
+    sprint: [864.4, 92.9, PI / 2],
   };
+  // The prize counter on the partition (a frame like the midway's booths: v out towards the player).
+  const COUNTER = { x: 859.8, z: 96, yaw: PI / 2, w: 6.8, d: 1.1 };
+  // Crabby, the kiddie ride: where it stands and the way it faces.
+  const KIDDIE = { x: 864.3, z: 99.3, yaw: PI / 2 };
 
   // The two cabinet shapes, in a cabinet's frame (u across, y up from the floor, v towards the player).
   // side: the side panels' outline [v, y]; body: the cabinet between them, set back so the screen sits
@@ -3828,11 +3837,11 @@
   };
 
   // ---------------------------------------------------- the painted art
-  // One 2048 × 1024 canvas: [x, y, w, h] slots. Side art 256 × 680 and marquees 256 × 100 for each of
+  // One 2048 × 1280 canvas: [x, y, w, h] slots. Side art 256 × 680 and marquees 256 × 100 for each of
   // the eight cabinets (slot i by its place in CABINETS); the hall's neon and signs along the bottom.
   const ART = {
     w: 2048,
-    h: 1024,
+    h: 1280,
     slots: {
       title: [0, 788, 640, 236],
       fish: [640, 788, 300, 236],
@@ -3841,6 +3850,15 @@
       door: [1640, 788, 120, 236],
       vend: [1760, 788, 140, 236],
       change: [1900, 788, 148, 236],
+      topper: [0, 1024, 512, 128],
+      topper2: [0, 1152, 512, 128],
+      board: [512, 1024, 180, 256],
+      board2: [692, 1024, 180, 256],
+      fame: [872, 1024, 300, 256],
+      kiddie: [1172, 1024, 300, 120],
+      kidcoin: [1172, 1144, 120, 136],
+      shelf: [1292, 1144, 180, 136],
+      party: [1472, 1024, 300, 256],
     },
     lit: [], //  quads drawn in the hall's light: [slot, x, y, z, rx, rz, w, h]
     glow: [], // quads that light themselves (marquees, neon)
@@ -3943,6 +3961,22 @@
     g.strokeRect(4, 4, w - 8, h - 8);
   }
 
+  /** A standing board: a chalkboard in a painted frame, a heading and a few lines. */
+  function board(g, w, h, col, head, lines) {
+    g.fillStyle = '#6a3fa0';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1d2a24';
+    g.fillRect(10, 10, w - 20, h - 20);
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = col;
+    g.font = 'bold 22px "Arial Black", Impact, sans-serif';
+    head.forEach((t, i) => g.fillText(t, w / 2, 42 + i * 26));
+    g.fillStyle = '#f6f1e4';
+    g.font = 'bold 16px sans-serif';
+    lines.forEach((t, i) => g.fillText(t, w / 2, 106 + i * 20));
+  }
+
   /** The hall's own neon and signs. */
   const HALL_ART = {
     title(g, w, h) {
@@ -4010,11 +4044,92 @@
     desk(g, w, h) {
       g.fillStyle = '#100820';
       g.fillRect(0, 0, w, h);
-      neonText(g, 'CHANGE · TICKETS', w / 2, h * 0.42, 54, '#ffd24a');
+      neonText(g, 'PRIZE COUNTER', w / 2, h * 0.42, 58, '#ffd24a');
       g.font = 'bold 20px sans-serif';
       g.textAlign = 'center';
       g.fillStyle = '#ffffff';
-      g.fillText('Prizes at the Prize Shack, by the Skyhook', w / 2, h * 0.84);
+      g.fillText('Swap your tickets here · plush, caps and the giant crab', w / 2, h * 0.86);
+    },
+    topper(g, w, h) {
+      g.fillStyle = '#120a24';
+      g.fillRect(0, 0, w, h);
+      neonText(g, 'PLAY · WIN', w / 2, h * 0.4, 50, '#ff3d8b');
+      g.font = 'bold 19px sans-serif';
+      g.textAlign = 'center';
+      g.fillStyle = '#7af4ff';
+      g.fillText('TICKETS ON EVERY MACHINE', w / 2, h * 0.84);
+    },
+    topper2(g, w, h) {
+      g.fillStyle = '#120a24';
+      g.fillRect(0, 0, w, h);
+      neonText(g, 'HIGH SCORES', w / 2, h * 0.4, 46, '#ffd24a');
+      g.font = 'bold 19px sans-serif';
+      g.textAlign = 'center';
+      g.fillStyle = '#7dff9a';
+      g.fillText('GET ON THE TABLE OF FIVE', w / 2, h * 0.84);
+    },
+    board(g, w, h) {
+      board(g, w, h, '#ffd24a', ['TODAY AT', 'ARCADE ROW'], ['Beat the table,', 'win tickets!', '', 'Two players?', 'Press R for', 'a friend.']);
+    },
+    board2(g, w, h) {
+      board(g, w, h, '#ff8ab0', ['NEW!', 'CRAB CONGA'], ['Press the arrows', 'in time with', 'the band.', '', 'The top five', 'go on the table!']);
+    },
+    fame(g, w, h) {
+      g.fillStyle = '#1a1030';
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#ffd24a';
+      g.lineWidth = 5;
+      g.strokeRect(6, 6, w - 12, h - 12);
+      neonText(g, 'HALL OF FAME', w / 2, 34, 30, '#ffd24a');
+      const rows = [['ACE', 'Boardwalk Dash'], ['LOR', 'Crab Conga'], ['MAX', 'Seafront Sprint'], ['BEA', 'Reef Rebound'], ['GUS', 'Lighthouse Stack'], ['ZED', 'Bubble Sub']];
+      g.font = 'bold 17px monospace';
+      rows.forEach(([who, what], i) => {
+        const y = 78 + i * 28;
+        g.textAlign = 'left';
+        g.fillStyle = i ? '#ffffff' : '#ffd24a';
+        g.fillText(who, 24, y);
+        g.fillStyle = '#cfc6ff';
+        g.fillText(what, 84, y);
+      });
+      g.font = 'bold 12px sans-serif';
+      g.textAlign = 'center';
+      g.fillStyle = '#7af4ff';
+      g.fillText('Top of a table? Your name goes up here.', w / 2, h - 18);
+    },
+    kiddie(g, w, h) {
+      g.fillStyle = '#e0403a';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#ffd24a';
+      g.fillRect(0, 0, w, 12);
+      g.fillRect(0, h - 12, w, 12);
+      g.font = 'bold 54px "Arial Black", Impact, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 8;
+      g.strokeStyle = '#6a1010';
+      g.strokeText('CRABBY', w / 2, h * 0.44);
+      g.fillStyle = '#ffffff';
+      g.fillText('CRABBY', w / 2, h * 0.44);
+      g.font = 'bold 15px sans-serif';
+      g.fillStyle = '#fff6c8';
+      g.fillText('$1 A RIDE · LITTLE ONES FIRST, PLEASE', w / 2, h * 0.8);
+    },
+    kidcoin(g, w, h) {
+      g.fillStyle = '#c8ccd4';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#1a1626';
+      g.fillRect(12, 12, w - 24, 46);
+      neonText(g, '$1', w / 2, 35, 26, '#7dff9a');
+      g.fillStyle = '#3a3f48';
+      g.fillRect(w / 2 - 22, 72, 44, 7);
+      g.fillStyle = '#e0403a';
+      g.beginPath();
+      g.arc(w / 2, 106, 15, 0, TAU);
+      g.fill();
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 10px sans-serif';
+      g.textAlign = 'center';
+      g.fillText('PUSH', w / 2, 110);
     },
     door(g, w, h) {
       g.fillStyle = '#4a4458';
@@ -4323,63 +4438,140 @@
     }
   }
 
-  /** The hall round the cabinets: the back wall, the change desk, a drinks machine, neon, benches, lights. */
+  /** A rope barrier from (ax, az) to (bx, bz): chrome posts on round feet, a red rope sagging between; solid to the rope. */
+  function rope(ctx, ph, ax, az, bx, bz) {
+    const len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / 1.0));
+    const chrome = VH.col(0xc9ced6), red = VH.col(0xc0182c);
+    for (let i = 0; i <= n; i++) {
+      const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n;
+      ctx.prop.cylinder(x, KERB, z, 0.17, 0.17, 0.04, 10, chrome, true);
+      ctx.prop.cylinder(x, KERB + 0.04, z, 0.03, 0.03, 0.92, 6, chrome, true);
+      ctx.prop.cylinder(x, KERB + 0.96, z, 0.05, 0.05, 0.05, 8, chrome, true);
+      if (i < n) {
+        const x2 = ax + ((bx - ax) * (i + 1)) / n, z2 = az + ((bz - az) * (i + 1)) / n, mx = (x + x2) / 2, mz = (z + z2) / 2;
+        for (const [px, pz, qx, qz, y0, y1] of [[x, z, mx, mz, 0.9, 0.78], [mx, mz, x2, z2, 0.78, 0.9]]) {
+          _p4.set((px + qx) / 2, KERB + (y0 + y1) / 2, (pz + qz) / 2);
+          const l = Math.hypot(qx - px, qz - pz);
+          _q4.setFromEuler(_e4.set(0, Math.atan2(qx - px, qz - pz), Math.atan2(y0 - y1, l), 'YXZ'));
+          ctx.prop.merge(UNIT_BOX, _m4.compose(_p4, _q4, _s4.set(0.035, 0.035, Math.hypot(l, y1 - y0))), red);
+        }
+      }
+    }
+    ph.addOrientedBox((ax + bx) / 2, (az + bz) / 2, 0.12, len / 2 + 0.17, Math.atan2(bx - ax, bz - az), 0, KERB + 1.0, 'metal', VH.COLLIDE.SOLID);
+  }
+
+  /** A standing sign on a post, painted both sides (front: slot, back: slot2), facing yaw. */
+  function postSign(ctx, ph, x, z, yaw, slot, slot2) {
+    const F = Carnival.Midway.frame({ x, z, yaw, w: 0.7, d: 0.1 });
+    const frame = VH.col(0x2b2936), chrome = VH.col(0xc9ced6);
+    ctx.prop.cylinder(x, KERB, z, 0.24, 0.24, 0.05, 12, frame, true);
+    ctx.prop.cylinder(x, KERB + 0.05, z, 0.03, 0.03, 0.55, 6, chrome, true);
+    tbox(ctx.prop, F, 0, KERB + 1.06, 0, 0.66, 1.0, 0.05, 0, frame);
+    const c = F.c, s = F.s;
+    artQuad(ART.lit, slot, F.wx(0, 0.027), KERB + 1.06, F.wz(0, 0.027), c, -s, 0.6, 0.86);
+    artQuad(ART.lit, slot2 || slot, F.wx(0, -0.027), KERB + 1.06, F.wz(0, -0.027), -c, s, 0.6, 0.86);
+    ph.addOrientedBox(x, z, 0.34, 0.06, yaw, 0, KERB + 1.56, 'wood', VH.COLLIDE.SOLID | VH.COLLIDE.SHOTS);
+    ph.addBox(x - 0.24, 0, z - 0.24, x + 0.24, KERB + 0.6, z + 0.24, 'metal', VH.COLLIDE.SOLID);
+  }
+
+  /** A plush teddy sat on a shelf (feet at y, facing +x): body, head, ears, a muzzle. */
+  function teddy(surf, x, y, z, sc, hex) {
+    const c = VH.col(hex), m = VH.col(0xf6efe0);
+    surf.box(x - 0.1 * sc, y, z - 0.12 * sc, x + 0.1 * sc, y + 0.24 * sc, z + 0.12 * sc, c);
+    surf.box(x - 0.09 * sc, y + 0.24 * sc, z - 0.1 * sc, x + 0.09 * sc, y + 0.42 * sc, z + 0.1 * sc, c);
+    surf.box(x - 0.03 * sc, y + 0.4 * sc, z - 0.11 * sc, x + 0.03 * sc, y + 0.47 * sc, z - 0.05 * sc, c);
+    surf.box(x - 0.03 * sc, y + 0.4 * sc, z + 0.05 * sc, x + 0.03 * sc, y + 0.47 * sc, z + 0.11 * sc, c);
+    surf.box(x + 0.09 * sc, y + 0.27 * sc, z - 0.04 * sc, x + 0.12 * sc, y + 0.33 * sc, z + 0.04 * sc, m);
+  }
+
+  /** The hall round the cabinets: the partition, the prize counter, machines, neon, barriers, boards, benches, lights. */
   function buildHall(world) {
-    const ctx = world.ctxAt(857, 96);
+    const ctx = world.ctxAt(862, 96);
     const ph = world.physics;
     const C = VH.COLLIDE;
     const H = HALL;
     const zm = (H.z0 + H.z1) / 2;
-    // The back wall (the stock room behind it is shut), with its staff door.
-    ctx.prop.box(845.75, KERB, H.z0, 846.25, H.ceil, H.z1, VH.col(0x3a2466));
-    ph.addBox(845.75, 0, H.z0, 846.25, H.ceil, H.z1, 'wall', C.ALL);
-    artQuad(ART.lit, 'door', 846.27, KERB + 1.05, 111.5, 0, -1, 1.0, 2.1);
-    // Neon on the back wall: the name over the desk, a fish, a strip of stars and zigzags round the sides.
-    artQuad(ART.glow, 'title', 846.28, KERB + 4.7, zm, 0, -1, 6.2, 2.29);
-    artQuad(ART.glow, 'fish', 846.28, KERB + 3.6, 84.5, 0, -1, 3.0, 2.36);
-    artQuad(ART.glow, 'fish', 846.28, KERB + 3.9, 106.5, 0, -1, 2.4, 1.89);
-    for (const x of [851, 858, 865]) {
-      artQuad(ART.glow, 'strip', x, KERB + 3.7, H.z1 - 0.02, -1, 0, 6.4, 1.0);
-      artQuad(ART.glow, 'strip', x, KERB + 3.7, H.z0 + 0.02, 1, 0, 6.4, 1.0);
-    }
-    // Strip lights across the ceiling, pink and cyan.
+    const bx = H.x0; // the partition's face
+    // The partition (the stock room behind it is shut), with its staff door.
+    ctx.prop.box(bx - 0.5, KERB, H.z0, bx, H.ceil, H.z1, VH.col(0x3a2466));
+    ph.addBox(bx - 0.5, 0, H.z0, bx, H.ceil, H.z1, 'wall', C.ALL);
+    artQuad(ART.lit, 'door', bx + 0.02, KERB + 1.05, 112.6, 0, -1, 1.0, 2.1);
+    // The ceiling, down at the doors' height: a dark board with strip lights across, pink and cyan.
+    ctx.interior.box(bx, H.ceil, H.z0, H.x1, H.ceil + 0.1, H.z1, VH.col(0x1a1626), { bottom: true });
     for (let k = 0; k < 6; k++) {
       const z = H.z0 + 4 + k * 6.3;
-      ctx.screen.box(848, H.ceil - 0.1, z - 0.08, 868, H.ceil - 0.02, z + 0.08, VH.col(k % 2 ? 0x37e8ff : 0xff3d8b, 1.6));
+      ctx.screen.box(bx + 0.6, H.ceil - 0.06, z - 0.08, 868.8, H.ceil, z + 0.08, VH.col(k % 2 ? 0x37e8ff : 0xff3d8b, 1.6));
     }
-    // The change desk: a counter, the till, a ticket roll, and shelves of prizes behind.
-    const dz0 = 92.8, dz1 = 98.2;
-    ctx.wood.box(847.0, KERB, dz0, 848.1, KERB + 1.02, dz1, VH.col(0x6a3fa0));
-    ctx.prop.box(846.9, KERB + 1.02, dz0 - 0.1, 848.25, KERB + 1.08, dz1 + 0.1, VH.col(0x1d1b26));
-    ctx.screen.box(848.1, KERB + 0.95, dz0, 848.13, KERB + 1.0, dz1, VH.col(0xffd24a, 1.8));
-    ctx.screen.box(848.1, KERB + 0.1, dz0, 848.13, KERB + 0.15, dz1, VH.col(0xff3d8b, 1.8));
-    ph.addBox(846.25, 0, dz0 - 0.1, 848.25, KERB + 1.08, dz1 + 0.1, 'wood', C.SOLID | C.SHOTS);
-    ctx.prop.box(847.3, KERB + 1.08, 96.6, 847.75, KERB + 1.3, 97.1, VH.col(0x2b2936));
-    ctx.screen.box(847.74, KERB + 1.2, 96.65, 847.76, KERB + 1.28, 97.05, VH.col(0x7dff9a, 1.5));
-    ctx.prop.cylinder(847.6, KERB + 1.08, 94.2, 0.12, 0.12, 0.12, 10, VH.col(0xff9a3c), true);
-    artQuad(ART.glow, 'desk', 846.28, KERB + 2.95, zm - 0.5, 0, -1, 4.6, 0.8);
-    for (const y of [1.5, 2.0]) {
-      ctx.prop.box(846.25, KERB + y, dz0, 846.7, KERB + y + 0.04, dz1, VH.col(0xd9d2c4));
+    // Neon on the partition: the name, a fish; stars and zigzags along the side walls.
+    artQuad(ART.glow, 'title', bx + 0.03, KERB + 3.2, 106.8, 0, -1, 4.6, 1.7);
+    artQuad(ART.glow, 'fish', bx + 0.03, KERB + 3.0, 86.5, 0, -1, 2.6, 2.05);
+    for (const x of [861.3, 866.75]) {
+      artQuad(ART.glow, 'strip', x, KERB + 3.2, H.z1 - 0.02, -1, 0, 5.4, 1.0);
+      artQuad(ART.glow, 'strip', x, KERB + 3.2, H.z0 + 0.02, 1, 0, 5.4, 1.0);
+    }
+    // The prize counter: the counter, its lit edges, the till and a ticket roll, plush on top; shelves of
+    // prizes behind (teddies up top), its sign above. E at it opens the Prize Shack's list (carnival-shack.js).
+    const K = COUNTER, cx0 = K.x - K.d / 2, cx1 = K.x + K.d / 2, dz0 = K.z - K.w / 2, dz1 = K.z + K.w / 2;
+    ctx.wood.box(cx0, KERB, dz0, cx1, KERB + 1.02, dz1, VH.col(0x6a3fa0));
+    ctx.prop.box(cx0 - 0.1, KERB + 1.02, dz0 - 0.1, cx1 + 0.15, KERB + 1.08, dz1 + 0.1, VH.col(0x1d1b26));
+    ctx.screen.box(cx1, KERB + 0.95, dz0, cx1 + 0.03, KERB + 1.0, dz1, VH.col(0xffd24a, 1.8));
+    ctx.screen.box(cx1, KERB + 0.1, dz0, cx1 + 0.03, KERB + 0.15, dz1, VH.col(0xff3d8b, 1.8));
+    for (let z = dz0 + 0.6; z < dz1 - 0.4; z += 1.15) ctx.screen.box(cx1, KERB + 0.2, z - 0.02, cx1 + 0.03, KERB + 0.9, z + 0.02, VH.col(0x37e8ff, 1.5));
+    ph.addBox(bx, 0, dz0 - 0.1, cx1 + 0.15, KERB + 1.08, dz1 + 0.1, 'wood', C.SOLID | C.SHOTS);
+    ctx.prop.box(K.x - 0.25, KERB + 1.08, K.z + 0.6, K.x + 0.2, KERB + 1.3, K.z + 1.1, VH.col(0x2b2936));
+    ctx.screen.box(K.x + 0.19, KERB + 1.2, K.z + 0.65, K.x + 0.21, KERB + 1.28, K.z + 1.05, VH.col(0x7dff9a, 1.5));
+    ctx.prop.cylinder(K.x, KERB + 1.08, K.z - 1.8, 0.12, 0.12, 0.12, 10, VH.col(0xff9a3c), true);
+    teddy(ctx.propMatte, K.x - 0.1, KERB + 1.08, dz0 + 0.35, 0.9, 0xff8ab0);
+    teddy(ctx.propMatte, K.x - 0.1, KERB + 1.08, dz1 - 0.35, 0.9, 0x8ad8ff);
+    artQuad(ART.glow, 'desk', bx + 0.03, KERB + 3.55, K.z, 0, -1, 4.8, 0.84);
+    for (const y of [1.45, 1.95, 2.45]) {
+      ctx.prop.box(bx, KERB + y, dz0, bx + 0.45, KERB + y + 0.04, dz1, VH.col(0xd9d2c4));
       for (let z = dz0 + 0.3; z < dz1 - 0.2; z += 0.55) {
         const k = Math.round(z * 7 + y * 3);
-        ctx.propMatte.box(846.32, KERB + y + 0.04, z - 0.15, 846.62, KERB + y + 0.3 + (k % 3) * 0.04, z + 0.15, VH.col(NEONS[k % NEONS.length]));
+        if (y > 2) teddy(ctx.propMatte, bx + 0.22, KERB + y + 0.04, z, 0.8, NEONS[k % NEONS.length]);
+        else ctx.propMatte.box(bx + 0.07, KERB + y + 0.04, z - 0.15, bx + 0.37, KERB + y + 0.3 + (k % 3) * 0.04, z + 0.15, VH.col(NEONS[k % NEONS.length]));
       }
     }
-    // A change machine by the desk.
-    ctx.prop.box(846.25, KERB, 89.8, 846.85, KERB + 1.65, 90.7, VH.col(0x8f949c));
-    ph.addBox(846.25, 0, 89.8, 846.85, KERB + 1.65, 90.7, 'metal', C.SOLID | C.SHOTS);
-    artQuad(ART.lit, 'change', 846.86, KERB + 1.05, 90.25, 0, -1, 0.6, 0.96);
-    // A drinks machine (it works, like the ones in town).
-    const vz = 104.6;
-    ctx.propMatte.box(846.25, KERB, vz - 0.5, 847.1, KERB + 1.95, vz + 0.5, VH.col(0xc9302c), { top: VH.col(0x8f1f1c) });
-    ph.addBox(846.25, 0, vz - 0.5, 847.1, KERB + 1.95, vz + 0.5, 'vending');
-    artQuad(ART.glow, 'vend', 847.11, KERB + 1.25, vz + 0.08, 0, -1, 0.7, 1.18);
-    world.interactables.push({ id: 'vending_arcade', kind: 'vending', x: 848.2, y: KERB + 1.0, z: vz, radius: 1.4, label: 'Buy a Sunfizz soda', price: 2, heal: 15 });
-    // Benches by the doors, a bin by the drinks machine.
+    // A queue pen in front of the counter: rope barriers out from each end.
+    for (const z of [dz0 + 0.15, dz1 - 0.15]) rope(ctx, ph, cx1 + 0.45, z, cx1 + 2.3, z);
+    // A change machine and a drinks machine on the partition (the drinks machine works, like the ones in town).
+    ctx.prop.box(bx, KERB, 89.95, bx + 0.6, KERB + 1.65, 90.85, VH.col(0x8f949c));
+    ph.addBox(bx, 0, 89.95, bx + 0.6, KERB + 1.65, 90.85, 'metal', C.SOLID | C.SHOTS);
+    artQuad(ART.lit, 'change', bx + 0.61, KERB + 1.05, 90.4, 0, -1, 0.6, 0.96);
+    const vz = 101.6;
+    ctx.propMatte.box(bx, KERB, vz - 0.5, bx + 0.85, KERB + 1.95, vz + 0.5, VH.col(0xc9302c), { top: VH.col(0x8f1f1c) });
+    ph.addBox(bx, 0, vz - 0.5, bx + 0.85, KERB + 1.95, vz + 0.5, 'vending');
+    artQuad(ART.glow, 'vend', bx + 0.86, KERB + 1.25, vz + 0.08, 0, -1, 0.7, 1.18);
+    world.interactables.push({ id: 'vending_arcade', kind: 'vending', x: bx + 1.95, y: KERB + 1.0, z: vz, radius: 1.4, label: 'Buy a Sunfizz soda', price: 2, heal: 15 });
+    // The islands' lit signs, sat on the cabinets' tops along the seam between their backs.
+    for (const I of [ISLE.n, ISLE.s]) {
+      const ty0 = KERB + 1.93, ty1 = KERB + 2.6;
+      ctx.prop.box(I.x - 0.14, ty0, I.z - 0.85, I.x + 0.14, ty1, I.z + 0.85, VH.col(0x1d1b26));
+      for (const sx of [-1, 1]) {
+        ctx.screen.box(I.x + sx * 0.14 - 0.01, ty1 - 0.03, I.z - 0.85, I.x + sx * 0.14 + 0.01, ty1, I.z + 0.85, VH.col(0xff3d8b, 2));
+        ctx.screen.box(I.x + sx * 0.14 - 0.01, ty0, I.z - 0.85, I.x + sx * 0.14 + 0.01, ty0 + 0.03, I.z + 0.85, VH.col(0x37e8ff, 2));
+      }
+      artQuad(ART.glow, I === ISLE.n ? 'topper' : 'topper2', I.x + 0.145, (ty0 + ty1) / 2, I.z, 0, -1, 1.66, 0.42);
+      artQuad(ART.glow, I === ISLE.n ? 'topper2' : 'topper', I.x - 0.145, (ty0 + ty1) / 2, I.z, 0, 1, 1.66, 0.42);
+      ph.addBox(I.x - 0.14, ty0, I.z - 0.85, I.x + 0.14, ty1, I.z + 0.85, 'metal', C.SOLID | C.SHOTS);
+    }
+    // Beside Catch of the Day on the south island, the hall of fame: a lit board on a stand the size of a cabinet.
+    const S = ISLE.s, fx0 = S.x - 0.8, fz0 = S.z + 0.04, fz1 = S.z + 0.82;
+    ctx.prop.box(fx0 + 0.1, KERB, fz0, S.x, KERB + 0.12, fz1, VH.col(0x1d1b26));
+    ctx.prop.box(S.x - 0.12, KERB, fz0, S.x, KERB + 1.92, fz1, VH.col(0x2b2936));
+    ctx.screen.box(S.x - 0.13, KERB + 1.86, fz0, S.x - 0.12, KERB + 1.9, fz1, VH.col(0xffd24a, 1.8));
+    artQuad(ART.lit, 'fame', S.x - 0.125, KERB + 1.16, (fz0 + fz1) / 2, 0, 1, 0.74, 0.63 * 1.0);
+    ph.addBox(S.x - 0.12, 0, fz0, S.x, KERB + 1.92, fz1, 'metal', C.SOLID | C.SHOTS);
+    // Standing signs inside the doors.
+    postSign(ctx, ph, 867.6, 89.8, PI / 2, 'board', 'board2');
+    postSign(ctx, ph, 867.6, 102.2, PI / 2, 'board2', 'board');
+    // Benches by the doors and along the partition, bins.
     world.addProp('bench', 866.5, KERB, H.z1 - 0.9, PI, 1);
     world.addProp('bench', 866.5, KERB, H.z0 + 0.9, 0, 1);
-    world.addProp('bench', 848.2, KERB, 85.5, PI / 2, 1);
-    world.addProp('bin', 847.0, KERB, 106.2, 0, 1);
+    world.addProp('bench', bx + 0.9, KERB, 80.2, PI / 2, 1);
+    world.addProp('bench', bx + 0.9, KERB, 106.4, PI / 2, 1);
+    world.addProp('bin', bx + 0.45, KERB, 103.0, 0, 1);
+    world.addProp('bin', 868.7, KERB, 78.2, 0, 1);
   }
   const NEONS = [0xff3d8b, 0x37e8ff, 0xb45cff, 0xffb92e, 0x7dff6a, 0xff6a2e, 0xffffff];
 
@@ -4653,7 +4845,7 @@
       /** The attract mode: the title and the table, then the game playing itself. */
       attract(c) {
         const cyc = this.att % ATTRACT;
-        if (cyc < 8) {
+        if (cyc < 8 && !this.busy) {
           if (this.demoOn) {
             this.demoOn = false;
             game.reset(++this.seed);
@@ -4672,7 +4864,7 @@
           if (((this.att * 2) | 0) % 2) label(c, 'PRESS E TO PLAY · $' + this.price + ' · 1 OR 2 PLAYERS', W / 2, 222, 11, '#7dff9a', 'center');
         } else {
           game.draw(c);
-          label(c, 'DEMO', W / 2, 228, 10, 'rgba(255,255,255,0.8)', 'center');
+          if (!this.busy) label(c, 'DEMO', W / 2, 228, 10, 'rgba(255,255,255,0.8)', 'center'); // (one of the regulars playing: no card)
         }
       },
 
@@ -4701,7 +4893,7 @@
         this.att += dt;
         const every = this.every();
         if (!every) return;
-        if (this.att % ATTRACT >= 8 && !this.demoOn) {
+        if ((this.busy || this.att % ATTRACT >= 8) && !this.demoOn) {
           this.demoOn = true;
           game.reset(++this.seed);
         }
@@ -4711,7 +4903,8 @@
         if (this.demoOn) {
           const n = Math.min(12, Math.ceil(this.drawT / (1 / 30)));
           for (let i = 0; i < n; i++) game.step(this.drawT / n, game.demo(IN));
-          if (game.over) this.att = ATTRACT * Math.ceil(this.att / ATTRACT); // back to the title
+          if (game.over && this.busy) game.reset(++this.seed); // (a regular puts another coin in)
+          else if (game.over) this.att = ATTRACT * Math.ceil(this.att / ATTRACT); // back to the title
         }
         this.drawT = 0;
         const t0 = performance.now();
@@ -4738,13 +4931,23 @@
       buildCabinet(world, d);
     });
     buildHall(world);
+    buildKiddie(world);
     buildCarpet(world);
     buildArtMeshes(world);
     WORLD = null;
   });
 
   // The hall's housekeeping: its art and carpet hidden when Jay is far off, the carpet glowing at
-  // night, the attendant at the change desk.
+  // night, the attendant at the prize counter, and the regulars. Three cabinets have someone playing
+  // (stood at an upright, sat in the racer: their screens play on without the DEMO card) and someone
+  // watching; two look over the prizes at the counter and two chat by the drinks machine. A player steps aside when Jay comes up to
+  // the cabinet, and back when he's gone; who plays what changes while Jay is away. Everyone's solid.
+  // Which way each cabinet's player steps (along the cabinet's u: away from its neighbour).
+  const ASIDE = { dash: 1, reef: -1, sub: -1, rhythm: 1, sprint: -1, catch: -1, stack: 1, serpent: -1 };
+  const LOTS = [['dash', 'serpent', 'sprint'], ['reef', 'catch', 'rhythm'], ['sub', 'stack', 'sprint'], ['rhythm', 'catch', 'dash']];
+  // Two looking over the prizes, two chatting by the drinks machine, two sat on the benches: [x, z, yaw, sat].
+  const BROWSE = [[COUNTER.x + 1.3, COUNTER.z - 2.6, -PI / 2 - 0.3], [COUNTER.x + 1.5, COUNTER.z + 2.7, -PI / 2 + 0.25], [861.6, 103.9, -PI * 0.75], [861.0, 103.3, PI / 4], [HALL.x0 + 0.95, 79.7, PI / 2, 1], [HALL.x0 + 0.95, 106.9, PI / 2, 1]];
+  const _fp = { x: 0, z: 0, yaw: 0 };
   Carnival.define({
     id: 'arcade_life',
     name: 'Arcade Row',
@@ -4753,25 +4956,242 @@
     setup(c) {
       this.c = c;
       this.shown = true;
+      this.lot = 0;
+      // Each regular: a solid box that goes where the figure goes (players, then watchers, then browsers).
+      const H = HALL;
+      this.people = [];
+      for (let i = 0; i < 12; i++) this.people.push({ col: c.movable(H.x0, H.z0, H.x1, H.z1, 0.25, 0.16, 0, KERB + 1.75, 'flesh', VH.COLLIDE.SOLID), k: 0, d: null });
+      this.place();
+      for (let i = 0; i < this.people.length; i++) {
+        const f = this.spot(i, this.people[i]);
+        this.people[i].col.move(f.x, f.z, f.yaw);
+      }
     },
-    idle() {
-      const g = this.c.game, P = g.player.pos;
+    /** Hand the players and watchers their cabinets (this lot's). */
+    place() {
+      const ids = LOTS[this.lot % LOTS.length];
+      for (let i = 0; i < 3; i++) {
+        const d = CABINETS.find((x) => x.id === ids[i]) || null;
+        this.people[i].d = d;
+        this.people[i + 3].d = d;
+        this.people[i].k = 0;
+      }
+      for (const d of CABINETS) d.busy = false;
+    },
+    /** Where regular i stands now (into _fp): a player at the controls or stepped aside (k), a watcher behind. */
+    spot(i, P) {
+      const d = P.d, F = d && (d.F || (d.F = Carnival.Midway.frame(d.frame)));
+      if (i >= 6) {
+        const b = BROWSE[i - 6];
+        _fp.x = b[0];
+        _fp.z = b[1];
+        _fp.yaw = b[2];
+        return _fp;
+      }
+      const seat = d.model === 'sitdown';
+      if (i < 3) {
+        const k = P.k * P.k * (3 - 2 * P.k), side = ASIDE[d.id] || 1;
+        const u = seat ? side * 1.05 * k : side * 1.15 * k, v = seat ? 0.62 - 0.1 * k : 0.85 + 0.25 * k;
+        _fp.x = F.wx(u, v);
+        _fp.z = F.wz(u, v);
+        _fp.yaw = F.yaw + PI + side * 0.9 * k;
+      } else {
+        const u = seat ? -1.0 : -0.8, v = seat ? 1.65 : 1.95;
+        _fp.x = F.wx(u, v);
+        _fp.z = F.wz(u, v);
+        _fp.yaw = F.yaw + PI - 0.35;
+      }
+      return _fp;
+    },
+    idle(dt) {
+      const c = this.c, g = c.game, P = g.player.pos;
       const near = P.x > 780 && P.x < 940 && P.z > 30 && P.z < 170;
       if (near !== this.shown) {
         this.shown = near;
         for (const m of ART.meshes) m.visible = near;
+        if (near) {
+          this.lot++;
+          this.place();
+        }
       }
       if (!near) return;
       const env = g.environment;
       const night = (env && env.nightFactor) || 0;
       if (ART.carpet) ART.carpet.material.emissiveIntensity = 0.04 + 0.55 * night;
-      this.c.figures.add('stand', 846.62, KERB, 95.6, PI / 2, 3);
+      c.figures.add('stand', COUNTER.x - 0.93, KERB, COUNTER.z - 0.4, PI / 2, 3);
+      const s = c.session;
+      for (let i = 0; i < this.people.length; i++) {
+        const R = this.people[i], d = R.d;
+        if (i < 6 && !d) {
+          R.col.enable(false);
+          continue;
+        }
+        if (i < 3) {
+          // Jay coming up to this cabinet (or playing it): step aside; back when he's gone.
+          const dx = P.x - d.x, dz = P.z - d.z;
+          const away = !(s && s.def === d) && dx * dx + dz * dz > 2.6 * 2.6;
+          R.k = clamp(R.k + (away ? -dt : dt) / 0.6, 0, 1);
+          d.busy = R.k === 0;
+        }
+        const f = this.spot(i, R);
+        if (i >= 6 && BROWSE[i - 6][3]) c.figures.add('sit', f.x, KERB + 0.47, f.z, f.yaw, i + this.lot);
+        else if (i < 3 && R.d.model === 'sitdown' && R.k < 0.5) c.figures.add('sit', f.x, KERB + 0.6, f.z, f.yaw, i + this.lot);
+        else c.figures.add('stand', f.x, KERB, f.z, f.yaw, i * 3 + this.lot + 1);
+        R.col.enable(!(i < 3 && R.d.model === 'sitdown' && R.k < 0.5)); // (sat in the racer, the seat's own box does)
+        R.col.move(f.x, f.z, f.yaw);
+      }
     },
     sleepNow() {
       this.shown = false;
       for (const m of ART.meshes) m.visible = false;
+      for (const d of CABINETS) d.busy = false;
     },
   });
+
+  // ---------------------------------------------------- Crabby, the kiddie ride
+  // A big red crab on a sprung plinth by the south door: $1 and it rocks for twenty seconds to its
+  // little tune, Jay astride it with his knees round his ears. Esc gets off at once (it's not high).
+  const CRABBY = { seconds: 20, pivot: KERB + 0.18, hip: 0.86 };
+  function crabbyGeometry() {
+    const g = new VH.GeometryBuilder({});
+    const R = VH.col(0xff5a3c), D = VH.col(0xd23a24), W = VH.col(0xffffff), K = VH.col(0x111111), B = VH.col(0x2b56c9), Y = VH.col(0xffd24a), M = VH.col(0xa9aeb6);
+    g.box(-0.13, -0.02, -0.13, 0.13, 0.26, 0.13, M); //       the spring's column
+    g.box(-0.42, 0.24, -0.36, 0.42, 0.62, 0.4, R); //          the body
+    g.box(-0.36, 0.62, -0.3, 0.36, 0.7, 0.34, D); //           the shell's top
+    g.box(-0.17, 0.7, -0.28, 0.17, 0.79, 0.14, B); //          the saddle
+    for (const sx of [-1, 1]) {
+      g.box(sx * 0.13 - 0.025, 0.7, 0.27, sx * 0.13 + 0.025, 0.96, 0.32, M); // the handlebar's posts
+      g.box(sx * 0.16 - 0.03, 0.6, 0.36, sx * 0.16 + 0.03, 0.86, 0.42, R); //  eye stalks
+      g.box(sx * 0.16 - 0.08, 0.84, 0.33, sx * 0.16 + 0.08, 1.0, 0.47, W); //  eyes
+      g.box(sx * 0.16 - 0.035, 0.88, 0.465, sx * 0.16 + 0.035, 0.95, 0.48, K);
+      g.box(sx * 0.42, 0.34, 0.0, sx * 0.72, 0.46, 0.14, R); //                 the claws: an arm out
+      g.box(sx * 0.62, 0.42, -0.04, sx * 0.86, 0.8, 0.22, R); //                and a big pincer
+      g.box(sx * 0.66, 0.8, 0.02, sx * 0.74, 0.92, 0.16, D);
+      for (const v of [-0.26, -0.06, 0.14]) g.box(sx * 0.42, 0.04, v - 0.04, sx * 0.62, 0.3, v + 0.04, D); // legs
+    }
+    g.box(-0.19, 0.95, 0.27, 0.19, 0.99, 0.32, M); //          the handlebar
+    g.box(-0.2, 0.36, 0.4, 0.2, 0.42, 0.41, K); //             a big smile
+    g.box(-0.43, 0.5, -0.37, 0.43, 0.54, 0.41, Y); //          a yellow band round it
+    return g.build();
+  }
+  const _cq = new THREE.Quaternion(), _ct = new THREE.Quaternion(), _ce = new THREE.Euler(), _cv = new THREE.Vector3();
+  const _cy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -KIDDIE.yaw);
+  Carnival.define({
+    id: 'kiddie',
+    name: 'Crabby',
+    kind: 'kiddie',
+    label: 'Ride Crabby, the kiddie ride',
+    price: 1,
+    scored: false,
+    radius: 1.5,
+    sleep: 60,
+    hint: 'Mouse / right stick  look around   ·   Esc / B  get off',
+    setup(c) {
+      this.c = c;
+      const F = (this.F = Carnival.Midway.frame({ x: KIDDIE.x, z: KIDDIE.z, yaw: KIDDIE.yaw, w: 1.6, d: 1.6 }));
+      this.x = F.wx(0.25, 1.15);
+      this.z = F.wz(0.25, 1.15);
+      const mesh = (this.mesh = new THREE.Mesh(crabbyGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 })));
+      mesh.name = 'crabby';
+      mesh.position.set(KIDDIE.x, CRABBY.pivot, KIDDIE.z);
+      mesh.rotation.set(0, KIDDIE.yaw, 0, 'YXZ');
+      c.game.scene.add(mesh);
+      ART.meshes.push(mesh); // (hidden with the hall's art when Jay is far off)
+    },
+    escape(s) {
+      if (!s.leaving) {
+        s.leaving = true;
+        s.ui.caption('Off you get.', 1500);
+      }
+      return true;
+    },
+    start(s) {
+      const D = s.data, F = this.F;
+      D.phase = 'walk';
+      D.t = 0;
+      D.side = { x: F.wx(0.95, 0.1), z: F.wz(0.95, 0.1) };
+      D.lines = 0;
+    },
+    /** Crabby's rock at time t (0 at rest): into _cq; the hips' point into _cv. */
+    pose(t, amp) {
+      _ce.set(Math.sin(t * 2.3) * 0.11 * amp, KIDDIE.yaw, Math.sin(t * 1.15) * 0.05 * amp, 'YXZ');
+      _cq.setFromEuler(_ce);
+      _cv.set(0, CRABBY.hip + Math.abs(Math.sin(t * 2.3)) * 0.03 * amp, -0.07).applyQuaternion(_cq);
+      _cv.x += KIDDIE.x;
+      _cv.y += CRABBY.pivot;
+      _cv.z += KIDDIE.z;
+    },
+    update(dt, s) {
+      const D = s.data, F = this.F, p = s.game.player;
+      if (D.phase === 'walk') {
+        s.chase(p.pos.x, p.pos.y, p.pos.z, p.heading, 3.6, { height: 1.4 });
+        if (s.leaving) return s.end('left');
+        if (s.walk(D.side.x, D.side.z)) {
+          D.phase = 'ride';
+          s.sound('ding');
+          s.ui.caption('Crabby wakes up and plays its little tune.', 2600);
+        }
+        return;
+      }
+      D.t += dt;
+      // Rocks for its twenty seconds (easing in and out), or settles at once when Jay wants off.
+      const left = CRABBY.seconds - D.t;
+      if (s.leaving && D.phase === 'ride') {
+        D.phase = 'off';
+        D.offT = 0;
+      }
+      if (D.phase === 'off') D.offT += dt;
+      const amp = D.phase === 'off' ? Math.max(0, 1 - D.offT / 0.5) * (D.amp || 1) : clamp(D.t / 1.2, 0, 1) * clamp(left / 1.5, 0, 1);
+      if (D.phase !== 'off') D.amp = amp;
+      this.pose(D.t, amp);
+      this.mesh.quaternion.copy(_cq);
+      s.seat(_cv.x, _cv.y, _cv.z, KIDDIE.yaw, 'astride');
+      s.tilt(_ct.copy(_cq).multiply(_cy)); // (his body tipped with the crab: its rock without its heading)
+      s.chase(_cv.x, _cv.y - 0.4, _cv.z, KIDDIE.yaw, 3.4, { height: 1.2, recentre: true });
+      if (D.phase === 'ride') {
+        const say = [[5, 'Jay\'s knees are up round his ears.'], [10, 'A small boy waiting with his mum gives Jay a long look.'], [15, 'The little tune starts again from the top.']];
+        if (D.lines < say.length && D.t > say[D.lines][0]) s.ui.caption(say[D.lines++][1], 3200);
+        if (left <= 0) {
+          D.phase = 'off';
+          D.offT = 0.5;
+          s.ui.caption('Crabby stops. That\'s your dollar\'s worth.', 2400);
+        }
+      } else if (D.offT >= 0.5) {
+        this.mesh.quaternion.setFromEuler(_ce.set(0, KIDDIE.yaw, 0, 'YXZ'));
+        s.seat(null);
+        p.teleport(D.side.x, D.side.z, KIDDIE.yaw + PI / 2, KERB);
+        s.end(D.t >= CRABBY.seconds ? 'done' : 'left');
+      }
+    },
+    stop() {
+      this.mesh.quaternion.setFromEuler(_ce.set(0, KIDDIE.yaw, 0, 'YXZ'));
+    },
+  });
+
+  // The kiddie ride's plinth, coin box and sign: built with the hall.
+  function buildKiddie(world) {
+    const F = Carnival.Midway.frame({ x: KIDDIE.x, z: KIDDIE.z, yaw: KIDDIE.yaw, w: 1.6, d: 1.6 });
+    const ctx = world.ctxAt(KIDDIE.x, KIDDIE.z), ph = world.physics, C = VH.COLLIDE;
+    ctx.prop.cylinder(KIDDIE.x, KERB, KIDDIE.z, 0.78, 0.74, 0.18, 16, VH.col(0x3a2466), true);
+    ctx.screen.cylinder(KIDDIE.x, KERB + 0.14, KIDDIE.z, 0.785, 0.785, 0.03, 16, VH.col(0xffd24a, 1.6), false);
+    // The coin box on its post, front left.
+    fboxAt(ctx.prop, F, -0.95, 0, 0.35, -0.75, 1.0, 0.55, VH.col(0x8f949c));
+    artQuad(ART.lit, 'kidcoin', F.wx(-0.85, 0.553), KERB + 0.78, F.wz(-0.85, 0.553), F.c, -F.s, 0.18, 0.2);
+    ph.addOrientedBox(F.wx(-0.85, 0.45), F.wz(-0.85, 0.45), 0.1, 0.1, KIDDIE.yaw, 0, KERB + 1.0, 'metal', C.SOLID | C.SHOTS);
+    // The sign on two posts behind.
+    for (const u of [-0.7, 0.7]) fboxAt(ctx.prop, F, u - 0.04, 0, -0.98, u + 0.04, 2.1, -0.9, VH.col(0xc9ced6));
+    fboxAt(ctx.prop, F, -0.78, 1.55, -0.99, 0.78, 2.15, -0.89, VH.col(0xe0403a));
+    artQuad(ART.lit, 'kiddie', F.wx(0, -0.885), KERB + 1.85, F.wz(0, -0.885), F.c, -F.s, 1.5, 0.58);
+    artQuad(ART.lit, 'kiddie', F.wx(0, -0.995), KERB + 1.85, F.wz(0, -0.995), -F.c, F.s, 1.5, 0.58);
+    ph.addOrientedBox(F.wx(0, -0.94), F.wz(0, -0.94), 0.78, 0.06, KIDDIE.yaw, 0, KERB + 2.15, 'metal', C.SOLID | C.SHOTS);
+    // The crab itself, solid to its eyes.
+    ph.addOrientedBox(KIDDIE.x, KIDDIE.z, 0.78, 0.62, KIDDIE.yaw, 0, CRABBY.pivot + 1.0, 'metal', C.SOLID | C.SHOTS);
+  }
+  /** A frame-aligned box on a surface (no collider): a right-angled frame's box in world terms. */
+  function fboxAt(surf, F, u0, y0, v0, u1, y1, v1, col) {
+    F.box(u0, v0, u1, v1, _rb);
+    surf.box(_rb[0], KERB + y0, _rb[1], _rb[2], KERB + y1, _rb[3], col);
+  }
 
   // ---------------------------------------------------- the eight games
   // Side art painters draw a 256 × 680 picture (the name goes up its right-hand edge on top).
@@ -5332,5 +5752,5 @@
     },
   });
 
-  Carnival.Arcade = Object.assign(Arcade, { cabinets: CABINETS, HALL, SPOTS, MODELS, Dash, DASH, Sprint, SPRINT, Sub, SUB, Stack, STACK, Catch, CATCH, Serpent, SERP, Reef, REEF, Conga, CONGA, rng, IN, TX, TY, TA });
+  Carnival.Arcade = Object.assign(Arcade, { cabinets: CABINETS, HALL, SPOTS, ISLE, COUNTER, KIDDIE, MODELS, Dash, DASH, Sprint, SPRINT, Sub, SUB, Stack, STACK, Catch, CATCH, Serpent, SERP, Reef, REEF, Conga, CONGA, rng, IN, TX, TY, TA });
 })();

@@ -85,7 +85,7 @@
  *   carnival.atFair              Jay is inside the fair's fence (the ticket counter shows)
  *   carnival.closedFor           seconds the rides stay shut after an alarm
  *   carnival.figures             instanced riders: begin() / add(kind, x, y, z, yaw, tint) /
- *                                end(); kinds 'sit', 'up' (arms up), 'stand'
+ *                                end(); kinds 'sit', 'up' (arms up), 'stand', 'ride' (astride)
  *   carnival.life                the Neon Strand's moving parts (WharfLife in
  *                                districts/neonstrand.js): the wheel (angle, wheelDriven,
  *                                gondola(i, out)), the Riptide's train (s, v, trainState
@@ -179,13 +179,13 @@
   const el = (tag, cls, text) => VH.util.el(tag, cls, text);
 
   // ---------------------------------------------------------------- figures
-  /** Cheap riders: three instanced meshes (seated, seated with arms up, standing), one draw call each. */
+  /** Cheap riders: four instanced meshes (seated, seated with arms up, standing, astride), one draw call each (none when unused). */
   class Figures {
     constructor(scene, max) {
       this.max = max;
       this.meshes = {};
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
-      for (const kind of ['sit', 'up', 'stand']) {
+      for (const kind of ['sit', 'up', 'stand', 'ride']) {
         const m = new THREE.InstancedMesh(Figures.geometry(kind), mat, max);
         m.count = 0;
         m.frustumCulled = false;
@@ -216,6 +216,19 @@
         g.box(0.2, 0.9, -0.07, 0.29, 1.42, 0.07, top);
         g.box(-0.11, 1.47, -0.11, 0.11, 1.72, 0.11, skin);
         g.box(-0.12, 1.66, -0.12, 0.12, 1.76, 0.1, hair);
+      } else if (kind === 'ride') {
+        // Astride (a carousel horse): hips at y 0, a leg down each side, hands forward on the pole.
+        for (const s of [-1, 1]) {
+          g.box(s * 0.17, -0.4, -0.06, s * 0.3, 0.06, 0.16, legs); //   thigh, down the horse's side
+          g.box(s * 0.18, -0.82, 0.02, s * 0.3, -0.38, 0.14, legs); //  shin
+          g.box(s * 0.17, -0.88, 0.0, s * 0.31, -0.8, 0.24, shoe); //  foot in the stirrup
+          g.box(s * 0.2, 0.3, -0.06, s * 0.29, 0.58, 0.06, top); //    upper arm
+          g.box(s * 0.08, 0.27, 0.04, s * 0.24, 0.36, 0.3, top); //    forearm, forward to the pole
+          g.box(s * 0.03, 0.27, 0.26, s * 0.1, 0.37, 0.34, skin); //   hand
+        }
+        g.box(-0.2, 0.05, -0.12, 0.2, 0.62, 0.1, top);
+        g.box(-0.11, 0.64, -0.11, 0.11, 0.89, 0.11, skin);
+        g.box(-0.12, 0.83, -0.12, 0.12, 0.93, 0.1, hair);
       } else {
         // Seated: hips at y 0, thighs forward, shins down.
         g.box(-0.18, -0.06, -0.08, -0.03, 0.08, 0.38, legs);
@@ -246,7 +259,7 @@
       for (const k in this.meshes) this.meshes[k].n = 0;
     }
 
-    /** One figure: kind 'sit' | 'up' | 'stand'; (x, y, z) the hips (seated) or the feet; yaw the way it faces; q an optional full rotation. */
+    /** One figure: kind 'sit' | 'up' | 'stand' | 'ride'; (x, y, z) the hips (seated, astride) or the feet; yaw the way it faces; q an optional full rotation. */
     add(kind, x, y, z, yaw, tint, q) {
       const M = this.meshes[kind];
       if (!M || M.n >= this.max) return;
@@ -262,6 +275,7 @@
     end() {
       for (const k in this.meshes) {
         const M = this.meshes[k];
+        M.mesh.visible = M.n > 0;
         if (M.mesh.count !== M.n || M.n) {
           M.mesh.count = M.n;
           M.mesh.instanceMatrix.needsUpdate = true;

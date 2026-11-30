@@ -53,7 +53,7 @@
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
-  max-width: 80vw;
+  max-width: 96vw;
 }
 
 .cv-name {
@@ -70,14 +70,17 @@
   display: none;
 }
 
+/* The line of controls: always one line, smaller on narrow windows (the longest, ~110 characters, fits 800 px). */
 .cv-hint {
   margin-top: 0.3rem;
   padding: 0.25rem 0.8rem;
   border-radius: 0.3rem;
   background: rgba(10, 8, 24, 0.55);
-  font-size: 0.85rem;
+  font-size: clamp(0.62rem, 1.3vw, 0.85rem);
   color: rgba(255, 255, 255, 0.85);
-  white-space: pre-wrap;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cv-stats {
@@ -581,7 +584,7 @@ body.at-attraction .hud .hud-banner {
 /* The cabinet's own canvas, shown large while Jay plays it: a bezel, a glow. */
 .cv-arcade {
   position: absolute;
-  top: 53%;
+  top: calc(50% + 2.4rem);
   left: 50%;
   display: none;
   transform: translate(-50%, -50%);
@@ -595,14 +598,10 @@ body.at-attraction .hud .hud-banner {
   display: block;
 }
 
-/* While a cabinet's screen is up, the line of controls stays on one line above it. */
-.cv-overlay:has(.cv-arcade.on) .cv-top {
-  max-width: 98vw;
-}
-
+/* While a cabinet's screen is up, the name and the line of controls sit above it (the screen is pushed
+   down and kept short enough on a low window: 800 × 450 included). */
 .cv-overlay:has(.cv-arcade.on) .cv-hint {
-  font-size: 0.72rem;
-  white-space: nowrap;
+  font-size: clamp(0.6rem, 1.2vw, 0.78rem);
 }
 
 .cv-arcade-screen {
@@ -610,8 +609,8 @@ body.at-attraction .hud .hud-banner {
   width: min(80vw, 96vh, 60rem);
   height: auto;
   aspect-ratio: 4 / 3;
-  max-height: 72vh;
-  max-width: calc(72vh * 4 / 3);
+  max-height: min(72vh, calc(100vh - 9rem));
+  max-width: calc(min(72vh, 100vh - 9rem) * 4 / 3);
   border-radius: 0.5rem;
   image-rendering: pixelated;
 }

@@ -43,19 +43,19 @@
   // (Jay sits on show: seat = hips, feet, hands in the vehicle's frame).
   const SPECS = {
     monster: {
-      name: 'Ground Shaker', make: 'Dunmore', cls: 'pickup', length: 5.0, width: 3.05, height: 3.45, mass: 4200, topSpeed: 40,
-      accel: 0.64, grip: 0.62, seats: 2, wheelbase: 3.3, trackWidth: 2.56, wheelRadius: 0.85,
+      name: 'Ground Shaker', make: 'Dunmore', cls: 'pickup', length: 5.0, width: 3.05, height: 3.45, mass: 4200, topSpeed: 36,
+      accel: 0.5, grip: 0.62, seats: 2, wheelbase: 3.3, trackWidth: 2.56, wheelRadius: 0.85,
       palette: [0x1d4fb8, 0xc8202a, 0x22a35a, 0x16171a, 0x6a2a9a],
       tune: { rear: 0.5, steer: 0.88, assist: 0.85, down: 0.1, h: 0.7, brake: 0.9 }, voice: 'monster', step: 0.85, crush: true,
     },
     bus: {
-      name: 'Citybus', make: 'Hask', cls: 'van', length: 12.0, width: 2.55, height: 3.2, mass: 11500, topSpeed: 28, top: 22,
+      name: 'Citybus', make: 'Hask', cls: 'van', length: 12.0, width: 2.55, height: 3.2, mass: 11500, topSpeed: 28, top: 22, accelG: 0.24,
       accel: 0.14, grip: 0.4, seats: 8, wheelbase: 6.2, trackWidth: 2.1, wheelRadius: 0.5,
       palette: [0xf1f1ee, 0xf2c500, 0xe8e4d8],
       tune: { rear: 0.6, steer: 0.8, assist: 0.85, down: 0.05, h: 0.9, brake: 0.8 }, voice: 'diesel',
     },
     icecream: {
-      name: 'Sundae Van', make: 'Hask', cls: 'van', length: 5.6, width: 2.12, height: 2.95, mass: 3200, topSpeed: 30,
+      name: 'Sundae Van', make: 'Hask', cls: 'van', length: 5.6, width: 2.12, height: 2.95, mass: 3200, topSpeed: 28, top: 27, accelG: 0.3,
       accel: 0.2, grip: 0.42, seats: 2, wheelbase: 3.5, trackWidth: 1.78, wheelRadius: 0.4,
       palette: [0xf6b8cf, 0xbfe8d6, 0xfff1b8, 0xc9d8ff], voice: 'van',
     },
@@ -63,11 +63,11 @@
       name: 'Zipkart', make: 'Bellamy', cls: 'sports', length: 1.9, width: 1.3, height: 0.75, mass: 190, topSpeed: 30,
       accel: 0.8, grip: 0.95, seats: 1, wheelbase: 1.2, trackWidth: 1.08, wheelRadius: 0.14,
       palette: [0xd8202a, 0x1d4fb8, 0x22a35a, 0xf2c500, 0xff6a1a, 0x16171a],
-      tune: { rear: 1.0, steer: 1.3, assist: 0.75, down: 0.4, h: 0.16, brake: 1.25 }, voice: 'kart', camNear: 0.7,
+      tune: { rear: 0.8, steer: 0.85, assist: 1.2, down: 0.6, h: 0.16, brake: 1.25 }, voice: 'kart', camNear: 0.7,
       open: { hip: [0.3, -0.25], foot: [0.14, 0.62], hand: [0.13, 0.47, 0.24] },
     },
     bintruck: {
-      name: 'Refuser', make: 'Hask', cls: 'van', length: 8.7, width: 2.5, height: 3.45, mass: 13000, topSpeed: 28, top: 21,
+      name: 'Refuser', make: 'Hask', cls: 'van', length: 8.7, width: 2.5, height: 3.45, mass: 13000, topSpeed: 28, top: 21, accelG: 0.24,
       accel: 0.13, grip: 0.4, seats: 2, wheelbase: 4.5, trackWidth: 2.0, wheelRadius: 0.52,
       palette: [0xf1f1ee, 0x2a6a3a, 0xe0a81a],
       tune: { rear: 0.6, steer: 0.8, assist: 0.85, down: 0.05, h: 0.95, brake: 0.8 }, voice: 'diesel',
@@ -82,8 +82,8 @@
   };
   // The carmodels.js three: what they get on top of their INFO row.
   const OWN = {
-    limo: { tune: { rear: 0.6, steer: 0.78, assist: 0.5, down: 0.15, h: 0.6, brake: 0.9 }, voice: 'limo', roll: 2.4 },
-    torrent: { voice: 'v8', accelG: 1.02 },
+    limo: { tune: { rear: 0.6, steer: 0.78, assist: 0.5, down: 0.15, h: 0.6, brake: 0.9 }, voice: 'limo', roll: 2.4, top: 46, accelG: 0.42 },
+    torrent: { tune: { rear: 1.1, steer: 0.92, assist: 0.42, down: 0.3, h: 0.52, brake: 0.95 }, voice: 'v8', accelG: 1.02 },
     peregrine: { top: 84, accelG: 1.16, voice: 'hyper' },
   };
   const KIT_TYPES = Object.keys(SPECS);
@@ -862,7 +862,7 @@
     thebowl: [0.1, [['bus', 30], ['torrent', 30], ['icecream', 10]]],
     halcyon: [0.1, [['bus', 40], ['torrent', 16], ['icecream', 8]]],
     coralmarina: [0.1, [['limo', 30], ['peregrine', 5], ['torrent', 16]]],
-    neonstrand: [0.16, [['limo', 40], ['bus', 18], ['torrent', 16], ['peregrine', 3]]],
+    neonstrand: [0.13, [['limo', 34], ['bus', 18], ['torrent', 16], ['peregrine', 3]]],
     oldpaloma: [0.1, [['bus', 24], ['icecream', 14], ['torrent', 14]]],
     palomaheights: [0.14, [['limo', 30], ['peregrine', 16], ['torrent', 12]]],
     palomacove: [0.08, [['icecream', 22], ['torrent', 20]]],
@@ -945,9 +945,10 @@
   }
 
   // ----------------------------------------------------------------- crushing
-  /** Can the monster truck drive over this one (a car, a bike: not a bus, a lorry or another monster)? */
+  /** Can the monster truck drive over this one (a car, a bike: not a van, a bus, a lorry or another monster)? */
+  const CLIMB = 2.1; // the tallest roof its tyres climb (m)
   function crushable(o) {
-    return o.kind === 'car' && !o.removed && o.spec && !o.spec.crush && (o.spec.height || 2) < 2.3 && o.mass < 3500;
+    return o.kind === 'car' && !o.removed && o.spec && !o.spec.crush && (o.spec.height || 2) < CLIMB && o.mass < 3500;
   }
   /** A car's roof line under (lx, lz) in its own frame: bonnet and boot low, the roof in the middle. */
   function roofAt(o, lz) {
@@ -1001,6 +1002,7 @@
         this._flat = 1;
         this._t = Math.random() * 10;
         this._stopCD = 4 + Math.random() * 6; //  bus / bin lorry: seconds before the next stop can begin
+        this._jayCD = 0; //    Jay's bus: seconds before he can pick up at a stop again
         this._dwell = 0; //    seconds left at a stop
         this._jingleT = 0; //  seconds of jingle still playing
         this._hornWas = false;
@@ -1060,7 +1062,7 @@
             const lo = o.worldToLocal(x, z, _p);
             if (Math.abs(lo.x) > o.hx + 0.25 || Math.abs(lo.z) > o.hz + 0.15) continue;
             const r = roofAt(o, lo.z);
-            if (r > top && r < this.pos.y + 1.4) {
+            if (r > top && r < this.pos.y + CLIMB) {
               top = r;
               squash(this, o, 1 / 120);
             }
@@ -1118,8 +1120,8 @@
       /** Jay at the wheel of a bus: stop by a stop and the doors open for whoever's waiting. */
       _jayStop(dt) {
         if (this._dwell > 0) this._dwell -= dt;
-        if (this._dwell > 0 || (this._stopCD -= dt) > 0 || this.speed > 0.4) return;
-        this._stopCD = 0.5;
+        if (this._dwell > 0 || (this._jayCD -= dt) > 0 || this.speed > 0.4) return;
+        this._jayCD = 0.5;
         const fl = Fleet.inst;
         if (!fl) return;
         for (const st of fl.stops()) {
@@ -1127,9 +1129,14 @@
           const lo = this.worldToLocal(st.x, st.z, _p);
           if (lo.x < -7 || lo.x > -1 || Math.abs(lo.z - 4.6) > 5) continue;
           this._dwell = 6;
-          this._stopCD = 14;
-          fl.board(this, st);
-          VH.events.emit('bus:stop', { v: this, stop: st });
+          this._jayCD = 14;
+          const n = fl.board(this, st);
+          // A fare each for whoever gets on.
+          if (n > 0) {
+            game.giveMoney(n * FARE, 'bus');
+            if (game.hud) game.hud.showToast(n === 1 ? 'One passenger on: $' + FARE + ' fare.' : n + ' passengers on: $' + n * FARE + ' in fares.');
+          } else if (game.hud) game.hud.showToast('Nobody waiting at this stop.');
+          VH.events.emit('bus:stop', { v: this, stop: st, boarded: n });
           return;
         }
       }
@@ -1328,7 +1335,8 @@
         const [share, list] = (d && TRAFFIC[d.id]) || TRAFFIC_ANY;
         if (list.length && Math.random() < share) {
           const t = pickType(list, Math.random());
-          if (t) type = t;
+          // (Buses keep to the main avenues.)
+          if (t && (t !== 'bus' || lp.road.width >= 18)) type = t;
         }
         // (An out-of-hours pick from a district's own mix falls back to the usual traffic.)
         if (type && !inHours(type, game && game.environment ? game.environment.hours : 12)) type = undefined;
@@ -1358,7 +1366,35 @@
   // karts in the pits, buses at the depot, ice-cream vans at their pitches, limos at hotel
   // doors, the Peregrine on a drive in Paloma Heights, tractors in the farmyards, a Refuser at
   // the recycling centre. { type, x, z, yaw, color?, icon? } (icon: shown on the map).
-  const FIXED = [];
+  const FIXED = [
+    // The monster trucks: on the Speedway infield, and in the stadium car park.
+    { type: 'monster', x: 200, z: 1600, yaw: HALF, color: 0xc8202a, icon: true },
+    { type: 'monster', x: 72, z: 1312, yaw: HALF, color: 0x1d4fb8, icon: true },
+    // Karts in the Speedway's pit garages, noses to the pit lane.
+    { type: 'kart', x: 125, z: 1571, yaw: Math.PI, color: 0xd8202a, icon: true },
+    { type: 'kart', x: 135, z: 1571, yaw: Math.PI, color: 0x1d4fb8 },
+    { type: 'kart', x: 145, z: 1571, yaw: Math.PI, color: 0xf2c500 },
+    // Ice-cream vans at their pitches: the Sandpiper promenade, Founders Park, Wonder Wharf, Kingfisher Park.
+    { type: 'icecream', x: 345, z: 940, yaw: 0, icon: true },
+    { type: 'icecream', x: -241, z: 155, yaw: HALF, icon: true },
+    { type: 'icecream', x: 889, z: -30, yaw: HALF, icon: true },
+    { type: 'icecream', x: -615, z: -458, yaw: 0, icon: true },
+    // Limos at hotel doors, on the Neon Strand and downtown.
+    { type: 'limo', x: 828.6, z: -282.6, yaw: HALF, color: 0x111214 },
+    { type: 'limo', x: -101.3, z: -355.4, yaw: 0, color: 0xf2f2ee },
+    // The Peregrine: outside a villa in Paloma Heights, and on a mansion drive in Crestline.
+    { type: 'peregrine', x: 848.4, z: -475.4, yaw: -HALF, icon: true },
+    { type: 'peregrine', x: -493, z: -337, yaw: -HALF, icon: true },
+    // Tractors in the farmyards (Haverly, Redwater Ranch).
+    { type: 'tractor', x: -1398, z: -1731, yaw: 0 },
+    { type: 'tractor', x: -659, z: 783, yaw: 0 },
+    // A Refuser at the end of the lorry row, Redwater Recycling Centre.
+    { type: 'bintruck', x: -676, z: 1619.5, yaw: -HALF },
+  ];
+  // Two Citybuses on the Southgate depot's yard, ready to pull out onto Grand Avenue (unless the
+  // depot's own builder parks buses there: then those are the depot's).
+  const FAR = 320; // a parked one further off than this isn't drawn
+  const DEPOT = { x0: -153, x1: -13, z0: 527, z1: 651, buses: [{ x: -40, z: 575, yaw: HALF, r: 4 }, { x: -40, z: 583, yaw: HALF, r: 4 }] };
 
   class Fleet {
     constructor(g) {
@@ -1369,8 +1405,21 @@
       this.ok = !!(g.vehicles && g.vehicles.addFixedSpot);
       this.spots = [];
       this._stops = null;
+      this._depot = false;
       if (!this.ok) return;
-      for (const f of FIXED) this.spots.push(g.vehicles.addFixedSpot(Object.assign({ r: Math.max(6, (SPECS[f.type] ? SPECS[f.type].length : 5) * 0.8) }, f)));
+      for (const f of FIXED) this._fixed(Object.assign({}, f));
+    }
+
+    /** A fixed spot on the ground there (not a roof over it), with the kerbside parking around it kept clear. */
+    _fixed(f) {
+      const V = this.game.vehicles;
+      const len = SPECS[f.type] ? SPECS[f.type].length : LONG[f.type] || 5;
+      f.r = f.r || Math.max(6, len * 0.8);
+      if (f.y === undefined && this.game.world && this.game.world.physics) f.y = this.game.world.physics.groundHeight(f.x, f.z, 3);
+      for (const s of V.spots || []) if (Math.hypot(s.x - f.x, s.z - f.z) < len / 2 + 4) s.used = true;
+      const s = V.addFixedSpot(f);
+      this.spots.push(s);
+      return s;
     }
 
     /** Bus stops: the kerb by each Sunloop Shuttle shelter (fasttravel.js) and the flag stops (busstops below). */
@@ -1409,7 +1458,7 @@
     /** People at the stop get on (up to three walkers near it), and now and then someone gets off. */
     board(bus, stop) {
       const crowd = this.game.crowd;
-      if (!crowd || !crowd.agents) return;
+      if (!crowd || !crowd.agents) return 0;
       const door = bus.localToWorld(-1.5, 5.2, {});
       let n = 0;
       for (const a of crowd.agents) {
@@ -1438,9 +1487,30 @@
         const a = crowd.spawn(out.x, out.z, { heading: bus.yaw - HALF });
         if (a) a.moveSpeed = 1.3;
       }
+      return n;
     }
 
-    update() {}
+    update(dt) {
+      if (!this.ok) return;
+      if (!this._depot) {
+        this._depot = true;
+        const D = DEPOT;
+        if (!this.game.vehicles.fixedSpots.some((s) => s.type === 'bus' && s.x > D.x0 && s.x < D.x1 && s.z > D.z0 && s.z < D.z1)) {
+          for (const b of D.buses) this._fixed(Object.assign({ type: 'bus' }, b));
+        }
+      }
+      // The ones still waiting at their spots aren't drawn from far off (a few pixels, ten draw calls each).
+      if ((this._hideT = (this._hideT || 0) - (dt || 0)) > 0) return;
+      this._hideT = 0.5;
+      const cam = this.game.renderer.camera.position;
+      for (const s of this.spots) {
+        const v = s.v;
+        if (!v || v.removed) continue;
+        const parked = !v.driver && v.fixedSpot === s && Math.abs(v.pos.x - s.x) < 20 && Math.abs(v.pos.z - s.z) < 20;
+        const show = !parked || Math.hypot(v.pos.x - cam.x, v.pos.z - cam.z) < FAR;
+        if (v.model.root.visible !== show) v.model.root.visible = show;
+      }
+    }
 
     reset() {}
 
@@ -1459,7 +1529,8 @@
   // A flag stop every few hundred metres along the avenues (a yellow plate on a pole at the
   // kerb, solid), where the buses pull in; world.busStops for the buses. The fixed spots and
   // the map icons come with it (the builder's System: main.js makes one).
-  const STOP_GAP = 280;
+  const STOP_GAP = 220;
+  const FARE = 3; // what each passenger pays Jay's bus
   const NO_STOPS = new Set(['fort', 'bay', 'airport', 'haverly', 'redwater', 'palomafield']);
   function buildStops(world) {
     const L = world.layout;
@@ -1513,6 +1584,7 @@
   Fleet.TYPES = TYPES;
   Fleet.FIXED = FIXED;
   Fleet.VOICES = VOICES;
+  Fleet.TRAFFIC = TRAFFIC;
   Fleet.crushable = crushable;
   if (VH.Districts && VH.Districts.register) {
     VH.Districts.register({ id: 'fleet', name: 'Bus stops, and the vehicles that wait at their spots', build: buildStops, System: Fleet });

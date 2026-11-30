@@ -147,7 +147,7 @@ Off or Strong in the same place.
 | **Space** | Handbrake (hold it into a corner to drift); on a motorbike, with the throttle on, a wheelie (pad: A, or pull the stick back) |
 | **Shift** | Nitro |
 | **F** | Get out (at speed Jay bails out and rolls) |
-| **H** · **G** | Horn · headlights (siren in a police car) |
+| **H** · **G** | Horn (the jingle in an ice-cream van) · headlights (siren in a police car) |
 | **R** | Next radio station |
 | **Right mouse + left mouse** | Shoot out of the window |
 | **P** | Jay's phone. In a cab: taxi duty on or off. In an ambulance, a police car or a delivery van: odd-job duty on or off |
@@ -426,6 +426,23 @@ up hurt while the bike slides away on its side. Riders in helmets ride in
 traffic (scooters round the university, quads on the farms), bikes stand
 at the kerbs and in car parks, and the spray shops, chop shops, police and
 saves treat them like any car. Hold a wheelie for five seconds for a trophy.
+
+**The bigger garage.** Nine more to drive. The Dunmore Ground Shaker monster
+truck rides on huge tyres and climbs over cars, squashing them flat (two wait
+at the Southbay Speedway and in the stadium car park). The Hask Citybus is
+long, slow and heavy: buses run on the main avenues, pull in at the yellow
+flag stops and the shuttle shelters, open their doors and take on whoever is
+waiting; stop at one yourself and each passenger pays a $3 fare. The Hask
+Sundae Van's horn plays its jingle (vans wait at Sandpiper Beach, Founders
+Park, Wonder Wharf and Kingfisher Park). The Merrow Sovereign Stretch limo
+is long and wallowy and waits at hotel doors; the Dunmore Torrent SS is a
+muscle car with a loud V8 and a loose tail; the Aurel Peregrine is the
+fastest car in the city, about 280 km/h (Paloma Heights and Crestline). The
+Bellamy Zipkart go-kart is tiny and darts about (three in the Speedway pit
+garages, Jay on show at the wheel). The Hask Refuser rubbish lorry does its
+rounds in the mornings, stopping to tip bins, and the Thornbury 90 tractor
+works Haverly Farms and Redwater. The rare ones show on the map where they
+wait; all of them can be sprayed, sold at a chop shop and saved.
 
 **Traffic and people.** Traffic drives on the right, keeps its lane, stops
 at red lights, queues, overtakes parked cars and honks at you. Pedestrians
@@ -790,11 +807,13 @@ vicehaven/
 │   ├── suburbs.js · roadsigns.js   the roadside strips on the roads out of town; direction signs
 │   ├── world.js            turns the layout into chunked meshes, colliders and props
 │   ├── humanoid.js · player.js · camera.js · crowd.js    people, Jay, the camera, the crowds
-│   ├── vehicles/           carmodels (19 cars), vehicle (physics), vehicles (spawning, collisions),
+│   ├── vehicles/           carmodels (22 cars), vehicle (physics), vehicles (spawning, collisions),
 │   │                       traffic (lane AI), feedback (smoke, skids, lights, sound),
 │   │                       aircraft (planes, helicopters, rockets), tank, airsidecars (the
 │   │                       baggage tug, catering truck, follow-me car and fire engine),
-│   │                       bikes (the motorbikes, scooter and quad: models, lean, riders)
+│   │                       bikes (the motorbikes, scooter and quad: models, lean, riders),
+│   │                       fleet (monster truck, bus, ice-cream van, kart, rubbish lorry,
+│   │                       tractor; bus stops, the jingle, crushing, where they wait)
 │   ├── weapons-data.js · weapons-models.js · combat.js · ui-wheel.js   guns, fighting, the wheel
 │   ├── police.js · fx.js   heat, pursuit, helicopter; particles, explosions, light pools
 │   ├── audio.js · audio-drive.js · audio-weapons.js    synthesised sound, engines, the radio
@@ -844,6 +863,7 @@ World conventions: metres and seconds; +Y is up, +X is east, −Z is north.
 - [ ] Getting in: the door opens and shuts behind Jay; the Zephyr's doors go up, vans have a step, the jet's canopy and the tank's hatch open; an occupied car's driver is dragged out (or gets out hands up if Jay has a gun out)
 - [ ] Drive: accelerate, brake, reverse, handbrake drift, nitro (Shift), crash, smoke, fire
 - [ ] Motorbikes: F swings a leg over; lean through a bend, wheelie (Space on the throttle), stoppie, a stunt ramp on the Gravel Rat; hit a wall at speed and Jay's thrown off and gets up; F by a stopped rider shoves them off; F to step off and it stands on its kickstand
+- [ ] The bigger garage: drive the monster truck over a parked car (it climbs and flattens it); stop a Citybus by a yellow flag stop (doors open, people get on, fares paid); H in the ice-cream van plays the jingle; a kart from the Speedway pits; the Peregrine on a long straight
 - [ ] The radio plays in a car; R changes station; a host talks between songs
 - [ ] Traffic stops at red lights; pedestrians wait at crossings and run from gunfire
 - [ ] Get to St. Brigid's for the funeral; cutscenes letterbox; Space skips a line

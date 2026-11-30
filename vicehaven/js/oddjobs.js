@@ -106,7 +106,7 @@
   // The suspects' cars, by level: ordinary at first, quick later.
   const CROOK_CARS = [
     ['halcyon', 'pipit', 'beater', 'mesa', 'tern'],
-    ['halcyon', 'tern', 'sovereign', 'lowrider', 'ironclad'],
+    ['halcyon', 'tern', 'sovereign', 'lowrider', 'ironclad', 'torrent'],
     ['ironclad', 'drifter', 'vireo', 'zephyr', 'sovereign'],
   ];
 

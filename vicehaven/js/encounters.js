@@ -163,7 +163,7 @@
     tourist: { top: 0xff8a3d, trim: 0xff8a3d, shirt: 0xffffff, bottom: 0xd7cdb8, cap: true },
   };
   const VAN_COLOURS = [0x1f3a2a, 0x2a3550, 0x3a3f45];
-  const RACERS = ['vireo', 'zephyr', 'drifter', 'ironclad', 'lowrider'];
+  const RACERS = ['vireo', 'zephyr', 'drifter', 'ironclad', 'lowrider', 'torrent'];
   const BROKEN = ['pipit', 'halcyon', 'beater', 'mesa', 'tern', 'porter'];
   const TARGETS = ['halcyon', 'sovereign', 'tern', 'vireo', 'ironclad', 'mesa', 'pipit'];
   // Places nobody would ask a lift to or race to (interiors, the pier, rooftops,

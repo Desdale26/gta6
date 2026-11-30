@@ -195,6 +195,9 @@
 
   // --------------------------------------------------------------- the shack
   const _pad = { y: 0 };
+  // The camera at the counter: from (u, v) looking at (u, v), in the booth's frame and in the arcade counter's.
+  const SHOT = [-1.6, 6.2, -0.9, -1.5];
+  const SHOT2 = [-1.5, 3.3, -0.6, -1.0];
 
   Carnival.define({
     id: 'shack',
@@ -214,6 +217,12 @@
       this.F = Midway.frame(B);
       this.x = this.F.wx(0, B.d / 2 + 0.25);
       this.z = this.F.wz(0, B.d / 2 + 0.25);
+      // Arcade Row's prize counter is a second way in (carnival-arcade.js): the same list, its own camera.
+      const K = Carnival.Arcade && Carnival.Arcade.COUNTER;
+      if (K) {
+        this.F2 = Midway.frame(K);
+        this.prompts = [{ x: this.F2.wx(0, K.d / 2 + 0.4), z: this.F2.wz(0, K.d / 2 + 0.4), radius: 2.2, label: 'Swap tickets at the prize counter' }];
+      }
       this.capOn = true;
       this.rode = {};
       this.ui = null;
@@ -259,7 +268,8 @@
     },
 
     start(s) {
-      const D = s.data, F = this.F;
+      const D = s.data;
+      const F = (D.F = this.F2 && s.opts.from && s.opts.from.id === 'carnival_shack_1' ? this.F2 : this.F);
       D.phase = 'walk';
       D.sel = 0;
       D.stand = { x: F.wx(0, F.d / 2 + 0.75), z: F.wz(0, F.d / 2 + 0.75), yaw: F.yaw + PI };
@@ -274,8 +284,8 @@
     },
 
     update(dt, s) {
-      const D = s.data, F = this.F, c = s.carnival;
-      c.figures.add('stand', F.wx(-2.2, 1.9), KERB, F.wz(-2.2, 1.9), F.yaw, 5);
+      const D = s.data, F = D.F || this.F, c = s.carnival;
+      c.figures.add('stand', this.F.wx(-2.2, 1.9), KERB, this.F.wz(-2.2, 1.9), this.F.yaw, 5);
       this.rosette.visible = !!c.prizes.crab;
       if (D.phase === 'walk') {
         const P = s.game.player.pos;
@@ -291,8 +301,9 @@
       s.seat(D.stand.x, KERB + Carnival.HIP, D.stand.z, D.stand.yaw, Carnival.ARMS_REST);
       // The camera eases round to look past Jay at the shelves.
       D.camT = Math.min(1, D.camT + dt / 0.8);
-      const k = ease(D.camT), px = F.wx(-1.6, 6.2), pz = F.wz(-1.6, 6.2);
-      s.shot(D.from[0] + (px - D.from[0]) * k, D.from[1] + (KERB + 2.0 - D.from[1]) * k, D.from[2] + (pz - D.from[2]) * k, F.wx(-0.9, -1.5), KERB + 1.75, F.wz(-0.9, -1.5), 50);
+      const V = F === this.F ? SHOT : SHOT2;
+      const k = ease(D.camT), px = F.wx(V[0], V[1]), pz = F.wz(V[0], V[1]);
+      s.shot(D.from[0] + (px - D.from[0]) * k, D.from[1] + (KERB + 2.0 - D.from[1]) * k, D.from[2] + (pz - D.from[2]) * k, F.wx(V[2], V[3]), KERB + 1.75, F.wz(V[2], V[3]), 50);
       // Choosing: keys, and the stick (a push moves one row).
       const pad = s.game.input.pad;
       const py = pad && pad.connected ? pad.move.y : 0;

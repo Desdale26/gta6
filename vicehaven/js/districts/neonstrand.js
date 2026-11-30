@@ -343,6 +343,8 @@
     world.physics.addBox(A.x1 - t, KERB + 4.2, A.z0, A.x1, KERB + A.h, A.z1, 'building', F().ALL);
     ctx.prop.box(A.x0 - 0.2, KERB + A.h, A.z0 - 0.2, A.x1 + 0.4, KERB + A.h + 0.5, A.z1 + 0.2, VH.col(0x3a2360), { bottom: true });
     world.physics.addBox(A.x0, KERB + A.h, A.z0, A.x1, KERB + A.h + 0.5, A.z1, 'building', F().ALL);
+    // Closed but for the doorways on the east: the world needn't draw what's behind it, or (from inside) round it.
+    if (world.occluders) world.occluders.push({ x0: A.x0, y0: 0, z0: A.z0, x1: A.x1, y1: KERB + A.h + 0.5, z1: A.z1, open: 'x1' });
     ctx.interior.topRect(A.x0 + t, A.z0 + t, A.x1 - t, A.z1 - t, KERB + 0.02, VH.col(0x2a2340));
     ctx.interior.box(A.x0 + t, KERB + A.h - 0.6, A.z0 + t, A.x1 - t, KERB + A.h - 0.5, A.z1 - t, VH.col(0x1a1626), { bottom: true });
     // Neon trim: a pink band along the fascia, cyan up the piers.
@@ -487,20 +489,61 @@
     fenceLine(world, ctx, ...P(phx, -phz), ...P(phx, phz), H.floor, 1.1, 0xffd24a);
     fenceLine(world, ctx, ...P(-phx, -phz), ...P(phx, -phz), H.floor, 1.1, 0xffd24a);
     gate(world, 'helter', ...P(-phx + 0.3, phz), ...P(phx, phz), H.floor, 1.1, -1);
-    // The slide: a broad yellow chute spiralling down from the platform.
-    const n = 64, pt = [0, 0, 0, 0];
+    // The slide: a curved yellow chute spiralling down from the platform. Its cross-section (out from
+    // the middle line, up from it) round the shell: a dished bed (its middle where the mat rides, 0.6
+    // up), a low inside wall and a higher, banked outside one, each with a red rim, and the underside.
+    // Swept down the spiral into one shape; brackets back to the tower; solid to the outside wall's top.
+    const PROF = [[-0.62, 0.98], [-0.58, 0.72], [-0.45, 0.63], [-0.2, 0.6], [0.2, 0.6], [0.45, 0.64], [0.58, 0.78], [0.66, 1.3], [0.74, 1.3], [0.74, 0.45], [0.35, 0.3], [-0.35, 0.3], [-0.7, 0.45], [-0.7, 0.98]];
+    const RIM = { 7: 1, 13: 1 }; // the faces from these points to the next are the red rims
+    const CAP = [[0, 1, 13], [1, 12, 13], [1, 2, 12], [2, 11, 12], [2, 3, 11], [3, 4, 11], [4, 10, 11], [4, 5, 10], [5, 6, 10], [6, 9, 10], [6, 7, 9], [7, 8, 9]];
+    const n = 120, pt = [0, 0, 0, 0];
     let pa2 = null;
+    const ring = (t) => {
+      helterAt(t, pt);
+      const c = Math.cos(pt[3]), sn = Math.sin(pt[3]);
+      return PROF.map(([d, h]) => [pt[0] + c * d, pt[1] + h, pt[2] + sn * d]);
+    };
+    const yel = [], rims = [];
+    const tri = (out, a, b, c) => out.push(...a, ...b, ...c);
+    let A = ring(0);
+    for (let i = 1; i <= n; i++) {
+      const B = ring(i / n);
+      for (let k = 0; k < PROF.length; k++) {
+        const k1 = (k + 1) % PROF.length, out = RIM[k] ? rims : yel;
+        tri(out, A[k], B[k], B[k1]);
+        tri(out, A[k], B[k1], A[k1]);
+      }
+      A = B;
+    }
+    // End caps: the top one faces back up the slide, the bottom one down it.
+    for (const [t, dir] of [[0, -1], [1, 1]]) {
+      const R = ring(t), a = pt[3], tx = -Math.sin(a) * dir, tz = Math.cos(a) * dir;
+      for (const [i0, i1, i2] of CAP) {
+        const P0 = R[i0], P1 = R[i1], P2 = R[i2];
+        const ux = P1[0] - P0[0], uy = P1[1] - P0[1], uz = P1[2] - P0[2], vx = P2[0] - P0[0], vy = P2[1] - P0[1], vz = P2[2] - P0[2];
+        const nx = uy * vz - uz * vy, nz = ux * vy - uy * vx;
+        if (nx * tx + nz * tz >= 0) tri(yel, P0, P1, P2);
+        else tri(yel, P0, P2, P1);
+      }
+    }
+    for (const [list, hex] of [[yel, 0xffd24a], [rims, 0xe0403a]]) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+      geo.computeVertexNormals();
+      ctx.prop.merge(geo, _m.identity(), VH.col(hex));
+      geo.dispose();
+    }
+    // Brackets from the tower to the chute's underside every twelfth of a turn, and the solid shell.
     for (let i = 0; i <= n; i++) {
       helterAt(i / n, pt);
       const p = [pt[0], pt[1], pt[2]];
-      if (pa2) {
-        beam(ctx.prop, pa2[0], pa2[1], pa2[2], p[0], p[1], p[2], 1.2, VH.col(0xffd24a));
-        solidBeam(world, pa2[0], pa2[1], pa2[2], p[0], p[1], p[2], 1.2);
-        // A lip on the outer edge.
-        const ao = pt[3], ro = 0.62;
-        const qx = Math.cos(ao) * ro, qz = Math.sin(ao) * ro;
-        beam(ctx.prop, pa2[0] + qx, pa2[1] + 0.75, pa2[2] + qz, p[0] + qx, p[1] + 0.75, p[2] + qz, 0.12, VH.col(0xe0403a));
+      if (i % Math.round(n / (H.turns * 12)) === 0) {
+        const c = Math.cos(pt[3]), sn = Math.sin(pt[3]);
+        const ax = x + c * (H.R + 0.02), az = z + sn * (H.R + 0.02), bx = pt[0] - c * 0.45, bz = pt[2] - sn * 0.45;
+        beam(ctx.prop, ax, pt[1] + 0.05, az, bx, pt[1] + 0.32, bz, 0.12, VH.col(0xc9ced6));
+        solidBeam(world, ax, pt[1] + 0.05, az, bx, pt[1] + 0.32, bz, 0.12);
       }
+      if (pa2) solidBeam(world, pa2[0], pa2[1] + 0.56, pa2[2], p[0], p[1] + 0.56, p[2], 1.48);
       pa2 = p;
     }
     // A mat pile and its sign at the door.

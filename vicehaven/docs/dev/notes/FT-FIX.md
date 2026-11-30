@@ -75,3 +75,13 @@ Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scra
       (_drawMap labels, _fillStreets crowd density), this note.
       dist/vicehaven.html is stale (built Nov 29 20:37, before fc8874a): left for the lead (would bundle
       TOWN-A's half-done gateway.js).
+- [x] session 3 (07:05 Nov 30, after a machine reset; the workflow re-ran this step with the old "tests left"
+      resume note, but everything above was done and the lead committed it in 70feaa9). Tree clean, fasttravel.js
+      unchanged since f5/smoke; node --check OK again. Since my smoke, TOWN-A's gateway.js/lantern.js/town-kit.js
+      and CARS' fleet.js went in (none of their plots is within 200 m of a stop). Last check: f6.mjs (race refusal,
+      W held through a trip, 6 trips) on the committed tree, then the report again.
+      f6.json (07:17): race engaged -> "Not now — you're busy", panel shut; real W held through Civic -> Old
+      Paloma: lands 0.03 m from the landing spot; 6 trips (oldpaloma>cinder, cinder>strand, strand>redwater,
+      redwater>airport, airport>sandpiper, sandpiper>civic): fare = row, clock = minutes + 2, 2.05 s, y 0.15, off
+      road, camera 3.0-3.5 m behind in no collider, nothing within 5 m, 0 page errors (trip 3's +$600 is the Street
+      Rep level-3 bonus, shot f6_trip3). dist (09f2695) has the fixes. Report sent again.
