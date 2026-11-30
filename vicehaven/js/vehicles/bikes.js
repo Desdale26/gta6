@@ -36,13 +36,14 @@
   // Riding positions in the bike's frame (+Z forward, +Y up, ground at 0):
   // where the rider sits, the grips (bars), the footpegs and how far forward he leans.
   // pil: the pillion seat. Jay's joint angles and the kit riders both come from these.
+  // turnG: the hardest it corners (in g) on tarmac; carve: how quickly it turns in (1/s).
   const SPECS = {
     kestrel: {
       name: 'Kestrel RR', make: 'Kobo', cls: 'sports', length: 2.05, width: 0.72, height: 1.15, mass: 290, topSpeed: 64,
       accel: 1.0, grip: 0.85, seats: 2, wheelbase: 1.4, trackWidth: 0.24, wheelRadius: 0.31,
       palette: [0xd8202a, 0x1d4fb8, 0xf2f2ee, 0x16171a, 0xf2c500, 0x22a35a],
       tune: { rear: 0.95, steer: 1.18, assist: 0.5, down: 0.4, h: 0.62, brake: 1.3 },
-      maxLean: 0.8, wheelie: 0.5, voice: 'sport', throwAt: 9.5, float: 0.3,
+      maxLean: 0.8, turnG: 1.25, carve: 11, wheelie: 0.5, voice: 'sport', throwAt: 9.5, float: 0.3,
       seat: { y: 0.86, z: -0.2 }, bars: { x: 0.3, y: 0.9, z: 0.4 }, peg: { x: 0.17, y: 0.38, z: -0.24 }, lean: 0.62, pil: { y: 0.94, z: -0.52 },
     },
     roadhog: {
@@ -50,23 +51,23 @@
       accel: 0.72, grip: 0.62, seats: 2, wheelbase: 1.66, trackWidth: 0.26, wheelRadius: 0.33,
       palette: [0x111214, 0x6e1018, 0x1f3a26, 0xb8862a, 0xe8e6e0],
       tune: { rear: 1.0, steer: 0.72, assist: 0.75, down: 0.2, h: 0.55, brake: 1.0 },
-      maxLean: 0.55, wheelie: 0.3, voice: 'vtwin', throwAt: 10, float: 0.15,
+      maxLean: 0.55, turnG: 0.72, carve: 4.5, wheelie: 0.3, voice: 'vtwin', throwAt: 10, float: 0.15,
       seat: { y: 0.68, z: -0.28 }, bars: { x: 0.4, y: 1.1, z: 0.36 }, peg: { x: 0.24, y: 0.36, z: 0.42 }, lean: -0.06, pil: { y: 0.8, z: -0.62 },
     },
     gravelrat: {
       name: 'Gravel Rat', make: 'Kobo', cls: 'compact', length: 2.12, width: 0.82, height: 1.25, mass: 230, topSpeed: 48,
-      accel: 0.85, grip: 0.72, seats: 1, wheelbase: 1.45, trackWidth: 0.22, wheelRadius: 0.36,
+      accel: 0.85, grip: 0.72, seats: 2, wheelbase: 1.45, trackWidth: 0.22, wheelRadius: 0.36,
       palette: [0xf26a1a, 0x2a55d8, 0xd4ff1e, 0xf2f2ee, 0x22a35a],
       tune: { rear: 1.0, steer: 1.08, assist: 0.6, down: 0.15, h: 0.7, brake: 1.1 },
-      maxLean: 0.72, wheelie: 0.72, voice: 'twostroke', throwAt: 11, offroad: true, pop: 1.22, float: 0.42, hardLand: 24,
-      seat: { y: 0.95, z: -0.15 }, bars: { x: 0.4, y: 1.08, z: 0.4 }, peg: { x: 0.18, y: 0.42, z: -0.1 }, lean: 0.3, pil: null,
+      maxLean: 0.72, turnG: 1.05, carve: 9, wheelie: 0.72, voice: 'twostroke', throwAt: 11, offroad: true, pop: 1.22, float: 0.42, hardLand: 24,
+      seat: { y: 0.95, z: -0.12 }, bars: { x: 0.4, y: 1.08, z: 0.4 }, peg: { x: 0.18, y: 0.42, z: -0.1 }, lean: 0.3, pil: { y: 0.99, z: -0.5 },
     },
     nippy: {
       name: 'Nippy 50', make: 'Bellamy', cls: 'compact', length: 1.8, width: 0.7, height: 1.15, mass: 190, topSpeed: 28, top: 17,
       accel: 0.45, grip: 0.55, seats: 2, wheelbase: 1.22, trackWidth: 0.2, wheelRadius: 0.22,
       palette: [0x9fe0c4, 0xf2c61f, 0xff9cc0, 0xf2f2ee, 0x78b8e8, 0xc8202a],
       tune: { rear: 1.0, steer: 1.05, assist: 0.75, down: 0.05, h: 0.6, brake: 0.9 },
-      maxLean: 0.5, wheelie: 0.35, voice: 'scooter', throwAt: 8, float: 0.3,
+      maxLean: 0.6, turnG: 0.9, carve: 7, wheelie: 0.35, voice: 'scooter', throwAt: 8, float: 0.3,
       seat: { y: 0.8, z: -0.28 }, bars: { x: 0.33, y: 1.02, z: 0.32 }, peg: { x: 0.12, y: 0.3, z: 0.12 }, lean: 0.05, pil: { y: 0.84, z: -0.56 },
     },
     mudpup: {
@@ -74,7 +75,7 @@
       accel: 0.62, grip: 0.7, seats: 2, wheelbase: 1.24, trackWidth: 0.92, wheelRadius: 0.3,
       palette: [0x4b5320, 0xc8202a, 0xf2c61f, 0x1d4fb8, 0x16171a],
       tune: { rear: 0.85, steer: 0.95, assist: 0.8, down: 0.1, h: 0.62, brake: 1.0 },
-      maxLean: 0, wheelie: 0.32, voice: 'quad', throwAt: 13, offroad: true, quad: true, float: 0.25, hardLand: 22,
+      maxLean: 0, turnG: 0.9, carve: 6, wheelie: 0.32, voice: 'quad', throwAt: 13, offroad: true, quad: true, float: 0.25, hardLand: 22,
       seat: { y: 0.86, z: -0.12 }, bars: { x: 0.38, y: 1.0, z: 0.36 }, peg: { x: 0.25, y: 0.36, z: 0.0 }, lean: 0.22, pil: { y: 0.9, z: -0.48 },
     },
   };
@@ -90,10 +91,23 @@
     quad: { idle: 40, red: 260, osc: [[1, 'square', 0.45], [2, 'sawtooth', 0.3], [0.5, 'sine', 0.3]], drive: 3.4, lp: 1.2, q: 2.4, flutter: 0.5, fdepth: 0.2, noise: 1.0, nf: 3.2, gain: 0.85 },
   };
 
-  // How many of a district's traffic and kerbside spots are bikes, and which.
-  const TRAFFIC_SHARE = { sandpiper: 0.2, halcyon: 0.22, downtown: 0.14, oldmarket: 0.16, oldpaloma: 0.14, neonstrand: 0.12, ironside: 0.06, airport: 0.03, fort: 0, bay: 0 };
+  // How many of a district's traffic and kerbside spots are bikes (a few everywhere,
+  // more at the beach, the university and in the old city centre), and which.
+  const TRAFFIC_SHARE = {
+    sandpiper: 0.2, halcyon: 0.22, downtown: 0.16, oldmarket: 0.16, palmcrescent: 0.12, oldpaloma: 0.15, palomacove: 0.14, neonstrand: 0.12,
+    lantern: 0.1, southgate: 0.1, ironside: 0.07, haverly: 0.07, redwater: 0.07, gateway: 0.04, airport: 0.03, fort: 0, bay: 0,
+  };
   const TRAFFIC_BIKES = [['kestrel', 30], ['roadhog', 22], ['nippy', 34], ['gravelrat', 9], ['mudpup', 5]];
   const PARKED_BIKES = [['nippy', 34], ['kestrel', 26], ['roadhog', 22], ['gravelrat', 11], ['mudpup', 7]];
+  // Some districts ride their own: scooters round the university, quads and dirt bikes on the farms.
+  const BIKES_BY_DISTRICT = {
+    halcyon: [['nippy', 50], ['kestrel', 18], ['gravelrat', 14], ['roadhog', 12], ['mudpup', 6]],
+    sandpiper: [['nippy', 40], ['kestrel', 24], ['roadhog', 20], ['gravelrat', 10], ['mudpup', 6]],
+    palomacove: [['nippy', 46], ['kestrel', 20], ['roadhog', 18], ['mudpup', 16]],
+    ironside: [['roadhog', 44], ['kestrel', 24], ['gravelrat', 20], ['nippy', 12]],
+    haverly: [['mudpup', 42], ['gravelrat', 32], ['roadhog', 16], ['nippy', 10]],
+    redwater: [['mudpup', 36], ['gravelrat', 30], ['roadhog', 22], ['nippy', 12]],
+  };
   const PARKED_SHARE = 0.1;
   const HELMETS = [0x16171a, 0xf2f2ee, 0xc8202a, 0x1d4fb8, 0xf2c500];
   const JACKETS = [0x2b2f35, 0x5c3a24, 0x1d2e52, 0x6e1a1a, 0x3a3d42];
@@ -366,14 +380,20 @@
   }
 
   const RIDERS = new Map();
-  /** A seated figure (a rider in a helmet, or a pillion) as one kit mesh, cached per type, seat and colours. */
-  function riderGeo(type, pillion, helmet, jacket) {
-    const key = type + '|' + (pillion ? 1 : 0) + '|' + helmet + '|' + jacket;
+  /**
+   * A seated figure as one kit mesh, cached per type, seat and look: an AI rider in a
+   * helmet, or a pillion in the colours of whoever's riding along ({ top, bottom, skin,
+   * hair, helmet }: crowd.js's look, with a helmet for a rider).
+   */
+  function riderGeo(type, pillion, look) {
+    const helmet = look.helmet;
+    const jacket = look.top;
+    const key = type + '|' + (pillion ? 1 : 0) + '|' + helmet + '|' + jacket + '|' + look.bottom + '|' + look.skin + '|' + look.hair;
     if (RIDERS.has(key)) return RIDERS.get(key);
     const P = ridePose(type, pillion).pts;
     const k = new VH.AircraftKit();
-    const JEANS = 0x2b3a55;
-    const SKIN = 0xc68a62;
+    const JEANS = look.bottom;
+    const SKIN = look.skin;
     for (const sx of [1, -1]) {
       const hx = sx * 0.1;
       const kx = sx * Math.max(0.12, P.peg.x * 0.9);
@@ -400,7 +420,7 @@
       k.box(0.2, 0.07, 0.05, 0, hy - 0.005, hz + 0.135, 0x15191e, -0.15); //   visor
     } else {
       k.sphere(0.115, 0.9, 1.08, 1, 0, hy, hz, SKIN, 12, 9);
-      k.sphere(0.12, 0.95, 0.75, 1.05, 0, hy + 0.04, hz - 0.01, 0x2a1a12, 12, 8); // hair
+      k.sphere(0.12, 0.95, 0.75, 1.05, 0, hy + 0.04, hz - 0.01, look.hair, 12, 8); // hair
     }
     const g = k.geometry();
     RIDERS.set(key, g);
@@ -453,7 +473,7 @@
       this.rider = null; //   the AI's rider (kit figure)
       this.pillion = null; // a passenger on the back
       this._riderOn = false;
-      this._pillionOn = false;
+      this._pillionOn = null;
       this._look = ((opts && opts.seed) || 0) >>> 0;
     }
 
@@ -488,17 +508,22 @@
       this._riderOn = on;
       if (on && !this.rider) {
         const n = this._look;
-        this.rider = this.mesh(riderGeo(this.id, false, HELMETS[n % HELMETS.length], JACKETS[(n >> 3) % JACKETS.length]), mats().rider);
+        this.rider = this.mesh(riderGeo(this.id, false, { helmet: HELMETS[n % HELMETS.length], top: JACKETS[(n >> 3) % JACKETS.length], bottom: 0x2b3a55, skin: 0xc68a62, hair: 0 }), mats().rider);
       }
       if (this.rider) this.rider.visible = on;
     }
 
-    /** A passenger on the back (crew riding along with Jay). */
-    setPillion(on) {
-      if (on === this._pillionOn || !this.spec.pil) return;
-      this._pillionOn = on;
-      if (on && !this.pillion) this.pillion = this.mesh(riderGeo(this.id, true, null, JACKETS[(this._look >> 5) % JACKETS.length]), mats().rider);
-      if (this.pillion) this.pillion.visible = on;
+    /** A passenger on the back (crew riding along with Jay), in their own colours (crowd.js's look). */
+    setPillion(look) {
+      if (look === this._pillionOn || !this.spec.pil) return;
+      this._pillionOn = look;
+      if (look) {
+        const L = look === true ? {} : look;
+        const geo = riderGeo(this.id, true, { helmet: null, top: L.top || JACKETS[(this._look >> 5) % JACKETS.length], bottom: L.bottom || 0x2b3a55, skin: L.skin || 0xc68a62, hair: L.hair === undefined ? 0x2a1a12 : L.hair });
+        if (!this.pillion) this.pillion = this.mesh(geo, mats().rider);
+        else this.pillion.geometry = geo;
+      }
+      if (this.pillion) this.pillion.visible = !!look;
     }
 
     setHeadlights(on) {
@@ -587,6 +612,7 @@
         this._riderGone = false; // the AI's rider was pulled or thrown off
         this._crewT = 0;
         this.voiceRange = 60;
+        this.camNear = 0.8; // camera.js: in closer and lower than for a car
         this._mu0 = this.mu;
       }
 
@@ -595,7 +621,9 @@
       }
 
       createEngineVoice(audio) {
-        return audio.createEngine({ kind: 'compact', cfg: VOICES[this.spec.voice], player: this.driver === 'player' });
+        // (The kind only decides the pops and crackles off the throttle: the sports bike and the cruiser have them.)
+        const v = this.spec.voice;
+        return audio.createEngine({ kind: v === 'sport' ? 'sports' : v === 'vtwin' ? 'muscle' : 'compact', cfg: VOICES[v], player: this.driver === 'player' });
       }
 
       fixedUpdate(dt) {
@@ -604,6 +632,11 @@
         const player = this.driver === 'player';
         this._v0x = this.vel.x;
         this._v0z = this.vel.z;
+        // Jay bailed out at speed: with nobody on it, it goes over.
+        if (this._topple) {
+          if (this.driver) this._topple = false;
+          else if ((this.fallen = Math.min(1, this.fallen + dt * 2.2)) >= 1) this._topple = false;
+        }
         // Lying on its side: nothing drives it, it scrapes to a stop.
         if (this.fallen > 0.5 && !this.driver) {
           inp.accel = 0;
@@ -625,9 +658,24 @@
         }
         if (wantW) inp.handbrake = 0; // (not the rear brake, then)
         if (this.wheelie > 0.25) inp.steer *= 0.4; //  front light: little bite
-        if (this.fallen > 0.05 && this.driver) this.fallen = Math.max(0, this.fallen - dt * 3); // picked up
-        // Knobbly tyres: the dirt bike and the quad lose little grip on grass and gravel.
-        if (s.offroad) this.mu = this._mu0 * (this.surface === 'grass' ? 1.35 : this.surface === 'gravel' ? 1.2 : 1);
+        // A bike carves: at speed the bars hardly turn (the lean does the work), so the
+        // front wheel turns no further than the hardest corner this bike can hold needs.
+        // (An AI rider takes the bends the way traffic.js plans them for a car.)
+        const turnG = player ? s.turnG : Math.max(s.turnG, 1.3);
+        const sp0 = Math.abs(this.vF);
+        const lock = lerp(0.62, 0.15, smoothstep(4, 46, sp0)) * this.tune.steer; // vehicle.js's own
+        const need = Math.atan((turnG * 9.81 * this.wheelbase) / Math.max(1, sp0 * sp0)) * 1.15;
+        if (need < lock) inp.steer *= need / lock;
+        // Picked up: as Jay gets on (or once someone's on it).
+        const e = this.sys.entering;
+        if (this.fallen > 0 && (this.driver || (e && e.v === this && e.phase !== 'walk'))) this.fallen = Math.max(0, this.fallen - dt * 3);
+        // What's under the wheels (Jay's bike only: traffic keeps to the roads), and knobbly
+        // tyres: the dirt bike and the quad lose little grip on grass and dirt.
+        if (player) this._surfaceStep(dt);
+        else this.surface = 'asphalt';
+        // (Road tyres on grass are worse still than a car's: vehicle.js takes 0.68 of the grip.)
+        const sf = this.surface;
+        this.mu = this._mu0 * (s.offroad ? (sf === 'grass' ? 1.45 : sf === 'gravel' ? 1.3 : 1) : sf === 'grass' ? 0.85 : sf === 'gravel' ? 0.9 : 1);
         super.fixedUpdate(dt);
         inp.handbrake = hb;
         inp.steer = steer;
@@ -635,6 +683,24 @@
         if (this._wasGrounded && !this.grounded && this.vel.y > 1 && s.pop) this.vel.y *= s.pop;
         if (!this.grounded && s.float) this.vel.y += 9.81 * 1.45 * s.float * dt;
         this._wasGrounded = this.grounded;
+        // Carving: it follows its front wheel (a yaw rate of v·tan(steer)/L), no harder than
+        // its grip allows, and doesn't slide sideways unless the back wheel's locked (the
+        // handbrake, not a wheelie). Without this a light, short bike spins like a top.
+        const cy = Math.cos(this.yaw);
+        const sy = Math.sin(this.yaw);
+        const vF = this.vel.x * sy + this.vel.z * cy;
+        if (this.grounded && !this.wrecked && this.fallen < 0.5 && Math.abs(vF) > 0.5) {
+          const skid = inp.handbrake > 0 && !wantW;
+          const rough = this.surface === 'grass' ? (s.offroad ? 1 : 0.6) : this.surface === 'gravel' ? (s.offroad ? 1.05 : 0.7) : 1;
+          const cap = (turnG * 9.81 * rough * (VH.weatherGrip || 1)) / Math.max(2, Math.abs(vF));
+          const wT = clamp((vF * Math.tan(this.steer)) / this.wheelbase, -cap, cap);
+          this.omega += (wT - this.omega) * (1 - Math.exp(-(skid ? 1.2 : s.carve) * dt));
+          if (!skid) this.omega = clamp(this.omega, -cap * 1.15, cap * 1.15);
+          const vL = (this.vel.x * cy - this.vel.z * sy) * Math.exp(-(skid ? 0.7 : 6) * dt);
+          this.vel.x = sy * vF + cy * vL;
+          this.vel.z = cy * vF - sy * vL;
+          this.vL = vL;
+        }
 
         // Lean into the turn (the lean a real bike needs: tan = v·ω / g).
         const sp = this.vF;
@@ -663,6 +729,34 @@
         }
       }
 
+      /** A bike glances off what it hits (and its rider takes the knock): crashes dent it less than a car. */
+      damage(amount, source, kind) {
+        super.damage(kind === 'crash' ? amount * 0.45 : amount, source, kind);
+      }
+
+      /**
+       * Grass or dirt under the front wheel, four times a second: a collider tagged 'dirt'
+       * (a motocross track), or a lawn (world.js: parks, fields, verges). Anything else,
+       * the bare ground included (the roads out of town have no collider of their own),
+       * counts as tarmac.
+       */
+      _surfaceStep(dt) {
+        this._surfT = (this._surfT || 0) - dt;
+        if (this._surfT > 0) return;
+        this._surfT = 0.25;
+        const col = this._surfaceCol;
+        const tag = col ? col.tag : 'ground';
+        let surf = 'asphalt';
+        if (tag === 'dirt') surf = 'gravel';
+        else if (tag === 'ground' || tag === 'kerb') {
+          const lawns = game && game.world && game.world.lawns;
+          const x = this.pos.x;
+          const z = this.pos.z;
+          if (lawns) for (const r of lawns) if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) { surf = 'grass'; break; }
+        }
+        this.surface = surf;
+      }
+
       _land(g) {
         const impact = -this.vel.y;
         super._land(g);
@@ -676,7 +770,8 @@
         if (speed < this.spec.throwAt) return;
         if (this.driver === 'player') throwJay(this, speed, other);
         else if (this.driver === 'ai' && !this._riderGone) throwRider(this, speed);
-        else return;
+        else if (this.driver) return;
+        // (One standing on its stand, or rolling on without a rider, is simply knocked over.)
         if (this.twoWheeler) {
           this.fallen = 1;
           this._fallSide = this.lean >= 0 ? 1 : -1;
@@ -691,14 +786,14 @@
         const e = this.sys.entering;
         if (e && e.v === this && e.jacked && e.phase !== 'walk') this._riderGone = true;
         m.setRider(this.driver === 'ai' && !this._riderGone);
-        if (m.stand) m.stand.visible = this._stand > 0.5;
+        if (m.stand) m.stand.visible = this._stand > 0.5 && this.fallen < 0.5;
         // A crew member riding with Jay sits on the back (missions.js: crew inCar).
         this._crewT -= dt;
         if (this._crewT <= 0) {
           this._crewT = 0.5;
-          let on = false;
+          let on = null;
           const crowd = this.driver === 'player' && game && game.crowd;
-          if (crowd) for (const a of crowd.agents) if (a.inCar === this && !a.dead) { on = true; break; }
+          if (crowd) for (const a of crowd.agents) if (a.inCar === this && !a.dead) { on = a.look || true; break; }
           m.setPillion(on);
         }
       }
@@ -806,10 +901,15 @@
         P.kneeL = lerp(R.kneeL, 0.12, this._foot);
         // Hunched over the tank in a wheelie, up on the pegs in the air.
         P.lean = R.lean + (this.grounded ? 0 : 0.12) - this.wheelie * 0.3;
-        // A drive-by: the gun arm comes off the bars and points with the camera.
+        // A drive-by: the gun arm comes off the bars and points where the camera looks
+        // (level from the leaning spine, swung out to the side), and so does his head.
         const aim = p.aiming ? 1 : 0;
-        P.shoulderR = lerp(R.shoulderR, 1.5 + (lookPitch || 0) * 0.8, aim);
+        const rig = game && game.cameraRig;
+        const rel = aim && rig ? Math.atan2(Math.sin(rig.yaw - this.yaw), Math.cos(rig.yaw - this.yaw)) : 0;
+        P.shoulderR = lerp(R.shoulderR, HALF + P.lean + (lookPitch || 0) * 0.8, aim);
         P.elbowR = lerp(R.elbowR, 0.05, aim);
+        P.splayR = lerp(R.splayR, clamp(-rel, -0.5, 1.5), aim);
+        if (aim) P.headYaw = clamp(rel, -1.2, 1.2);
         P.w = 1;
         const anim = this._anim || (this._anim = { speed: 0, grounded: true, vy: 0, crouch: 0, aim: 0, reload: 0, climb: -1, pose: null, sprint: false, backwards: false, land: 0, lookPitch: 0, weaponPose: null });
         anim.pose = P;
@@ -930,22 +1030,31 @@
     if (!VH.events) return;
     // Hard knocks (vehicles.js: walls, cars) throw riders off.
     VH.events.on('vehicle:exit', (e) => {
-      if (e.v && e.v.isBike && !e.bail && !e.thrown) e.v.startDismount();
+      const v = e.v;
+      if (!v || !v.isBike || e.thrown) return;
+      if (!e.bail) v.startDismount();
+      else if (v.twoWheeler) {
+        v._topple = true;
+        v._fallSide = v.lean >= 0 ? 1 : -1;
+      }
     });
     VH.events.on('vehicle:impact', (e) => {
       if (e.v && e.v.isBike) e.v.crash(e.speed, e.other);
       if (e.other && e.other.isBike) e.other.crash(e.speed, e.v);
     });
+    // A good long wheelie gets a word on screen (and five seconds a trophy: achievements.js).
+    VH.events.on('bike:wheelie', (e) => {
+      if (game && game.hud && e.v === game.player.vehicle) game.hud.showToast('Wheelie! ' + e.time.toFixed(1) + ' s');
+    });
     // AI riders in traffic: a share of each district's traffic is bikes.
     const TS = VH.TrafficSystem;
     if (TS && !TS.prototype._bikeWrap) {
       const spawnAt = TS.prototype.spawnAt;
+      // (Only traffic.js spawns this way, with or without a district's own mix.)
       TS.prototype.spawnAt = function (lp, type) {
-        if (!type) {
-          const d = this.world && this.world.districtAt && this.world.districtAt(lp.x, lp.z);
-          const share = d && TRAFFIC_SHARE[d.id] !== undefined ? TRAFFIC_SHARE[d.id] : 0.08;
-          if (Math.random() < share) type = pick(TRAFFIC_BIKES, Math.random());
-        }
+        const d = this.world && this.world.districtAt && this.world.districtAt(lp.x, lp.z);
+        const share = d && TRAFFIC_SHARE[d.id] !== undefined ? TRAFFIC_SHARE[d.id] : 0.08;
+        if (Math.random() < share) type = pick((d && BIKES_BY_DISTRICT[d.id]) || TRAFFIC_BIKES, Math.random());
         return spawnAt.call(this, lp, type);
       };
       TS.prototype._bikeWrap = true;
@@ -956,9 +1065,12 @@
       const build = VS.prototype._buildParkingSpots;
       VS.prototype._buildParkingSpots = function () {
         build.call(this);
+        const world = this.game && this.game.world;
         for (const s of this.spots) {
           const h = VH.math.hash2(Math.round(s.x * 7), Math.round(s.z * 7) + 4111);
-          if (h < PARKED_SHARE) s.type = pick(PARKED_BIKES, h / PARKED_SHARE);
+          if (h >= PARKED_SHARE) continue;
+          const d = world && world.districtAt ? world.districtAt(s.x, s.z) : null;
+          s.type = pick((d && BIKES_BY_DISTRICT[d.id]) || PARKED_BIKES, h / PARKED_SHARE);
         }
       };
       VS.prototype._bikeWrap = true;

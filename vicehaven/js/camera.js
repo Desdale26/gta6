@@ -422,9 +422,11 @@
         targetFov += 4;
       } else {
         cam.near = 0.15;
-        const baseDist = (4.2 + v.hz * 0.95) * mode.dist + this.zoom * 0.8;
-        const dist = (baseDist + sp * 1.6 + v.boostFx * 0.8) * (1 - dba * 0.3);
-        const up = (0.55 + v.height * 0.35) * mode.height;
+        // A motorbike (vehicles/bikes.js) has the camera in closer and lower (camNear < 1).
+        const near = v.camNear || 1;
+        const baseDist = (4.2 + v.hz * 0.95) * mode.dist * near + this.zoom * 0.8;
+        const dist = (baseDist + sp * 1.6 * near + v.boostFx * 0.8) * (1 - dba * 0.3);
+        const up = (0.55 + v.height * 0.35) * mode.height * near;
         const origin = this._shoulder.copy(pv);
         origin.y += up;
         if (dba > 0.01) origin.addScaledVector(this._right.set(-Math.cos(yaw), 0, Math.sin(yaw)), 0.7 * dba);

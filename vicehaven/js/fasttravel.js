@@ -51,7 +51,9 @@
     { id: 'airport', name: 'Airport Terminal', area: 'Vicehaven International', x: -70, z: -1193.75, yaw: 0, kerb: 4.75 },
     { id: 'strand', name: 'Neon Strand', area: 'Isla Paloma · Wonder Wharf', x: 870, z: -72.85, yaw: 0, kerb: 3.85 },
     { id: 'oldpaloma', name: 'Old Paloma', area: 'Isla Paloma · the fort', x: 969.15, z: 490.5, yaw: PI / 2, kerb: 3.85 },
-    { id: 'sunreel', name: 'Sunreel Studios', area: 'Sunreel · Cinder Creek', x: -650.85, z: 94, yaw: PI / 2, kerb: 3.85 },
+    // The west: Cinder Creek's north edge, on Cinder Road across from the Starview Drive-In, so the stop
+    // serves Gateway Park and the farms to the north too (FT-FIX: it was at Sunreel's gate, 635 m from Civic Plaza).
+    { id: 'cinder', name: 'Cinder Creek', area: 'Starview Drive-In · Gateway Park', x: -1000, z: -670.85, yaw: 0, kerb: 3.85 },
     { id: 'halcyon', name: 'Halcyon University', area: 'Halcyon', x: -186.3, z: -749.15, yaw: PI, kerb: 3.85 },
     { id: 'sandpiper', name: 'Sandpiper Beach', area: 'Sandpiper · Southbay Speedway', x: 317.15, z: 1094, yaw: PI / 2, kerb: 3.85 },
     { id: 'redwater', name: 'Redwater', area: 'Redwater · the countryside', x: -963, z: 1202.85, yaw: PI, kerb: 3.85 },
@@ -70,7 +72,9 @@
   }
   const BY_ID = new Map(STOPS.map((s) => [s.id, s]));
   // The order the line on the maps joins them in: round the map, through the middle.
-  const LOOP = ['airport', 'strand', 'oldpaloma', 'sandpiper', 'redwater', 'sunreel', 'civic', 'halcyon'];
+  const LOOP = ['airport', 'strand', 'oldpaloma', 'sandpiper', 'redwater', 'cinder', 'civic', 'halcyon'];
+  // A stop that has moved: what an older save remembers under its old id.
+  const MOVED = { sunreel: 'cinder' };
 
   /** World x, z of the point (a, v) in a stop's frame. */
   function at(s, a, v) {
@@ -428,7 +432,14 @@
   }
   const MV = VH.MapView;
   if (MV && MV.TYPES) {
-    MV.TYPES.shuttle = { name: 'Shuttle stop', cat: 'places', labelAt: 0.35, tip: 'A Sunloop Shuttle stop. Walk up on foot and press E to ride to any stop you have unlocked.' };
+    MV.TYPES.shuttle = {
+      name: 'Shuttle stop', cat: 'places', labelAt: 0.35,
+      // The player's own Interact key (Y on a controller), read each time the card opens.
+      get tip() {
+        const inp = VH.game && VH.game.input;
+        return 'A Sunloop Shuttle stop. Walk up on foot and press ' + (inp ? inp.labelFor('interact') : 'E') + ' to ride to any stop you have unlocked.';
+      },
+    };
     MV.TYPES.shuttleLocked = { name: 'Shuttle stop (locked)', cat: 'places', labelAt: 0.6, tip: 'Walk up to this stop once to add it to the Sunloop Shuttle.' };
   }
 
@@ -487,6 +498,7 @@
       this._padPrev = new Set();
       this._hold = { dir: 0, t: 0 };
       this._onKeyBound = (e) => this._onKey(e);
+      this._onResizeBound = () => this._drawMap();
       this._buildHud();
     }
 
@@ -553,6 +565,9 @@
       if (p.inVehicle) return 'Get out of the vehicle first.';
       if (g.missions && g.missions.run) return BUSY;
       if (g.challenges && g.challenges.run) return BUSY;
+      // A street encounter Jay has joined (a race, a lift, a chase, a wallet to hand back): it's on a clock.
+      const enc = g.encounters && g.encounters.cur;
+      if (enc && enc.engaged) return BUSY;
       const taxi = g.activities && g.activities.taxi;
       if (taxi && (taxi.on || taxi.fare)) return BUSY;
       if (g.oddJobs && g.oddJobs.shift) return BUSY;
@@ -597,6 +612,7 @@
       this._padPrev = new Set(inp.pad && inp.pad.down ? inp.pad.down : []);
       this._hold.dir = 0;
       window.addEventListener('keydown', this._onKeyBound, true);
+      window.addEventListener('resize', this._onResizeBound); // the little map follows the window's size
       // The nearest open stop is highlighted first.
       let best = -1;
       let bestD = Infinity;
@@ -616,12 +632,16 @@
       if (g.audio && g.audio.click) g.audio.click();
     }
 
-    /** Put the panel away. `travelling`: the trip takes over (no mouse lock request, no click). */
-    close(travelling) {
+    /**
+     * Put the panel away. `how`: 'trip' (the trip takes over: no click, and Jay's controls stay off
+     * until he has stepped off at the other end) or 'quiet' (a forced end: no click).
+     */
+    close(how) {
       if (!this.isOpen) return;
       const g = this.game;
       this.isOpen = false;
       window.removeEventListener('keydown', this._onKeyBound, true);
+      window.removeEventListener('resize', this._onResizeBound);
       this.panel.classList.remove('visible');
       document.body.classList.remove('shop-open', 'ft-open');
       const inp = g.input;
@@ -629,9 +649,9 @@
       inp.releaseAll();
       inp.takeMouseDelta();
       inp.takeWheel();
-      inp.enabled = g.state === 'playing' || g.state === 'dialog';
-      if (g.state === 'playing' && !inp.locked) inp.requestLock();
-      if (!travelling && g.audio && g.audio.click) g.audio.click();
+      inp.enabled = how !== 'trip' && (g.state === 'playing' || g.state === 'dialog');
+      if (g.state === 'playing' && !inp.locked) inp.requestLock(); // now, while the key or click still counts as a gesture
+      if (!how && g.audio && g.audio.click) g.audio.click();
     }
 
     _selectable(i) {
@@ -772,7 +792,7 @@
         g.setLineDash([]);
       }
       g.textAlign = 'center';
-      g.font = '600 11px ' + "'Segoe UI', Arial, sans-serif";
+      g.font = '600 ' + (w < 240 ? 10 : 11) + "px 'Segoe UI', Arial, sans-serif"; // a smaller map in a small window
       for (const st of STOPS) {
         const open = this.unlocked.has(st.id);
         const x = X(st.x);
@@ -792,7 +812,8 @@
           g.lineWidth = 3;
           const label = st === this.here ? 'You · ' + st.name : st.name;
           const ty = y < 24 ? y + 18 : y - 11;
-          const tx = Math.max(40, Math.min(w - 40, x));
+          const half = g.measureText(label).width / 2 + 3; // kept inside the map's edges
+          const tx = Math.max(half, Math.min(w - half, x));
           g.strokeText(label, tx, ty);
           g.fillText(label, tx, ty);
         }
@@ -864,12 +885,12 @@
         if (g.audio && g.audio.fail) g.audio.fail();
         return;
       }
-      this.close(true);
-      g.player.money -= fare;
-      VH.events.emit('money:changed', { delta: -fare, reason: 'Sunloop Shuttle' });
-      this.spent += fare;
+      this.close('trip');
       const minutes = minutesFor(from, to);
+      // The fare is taken at the stop (_arrive), so a save made on the way never has Jay paid but not moved.
       this.trip = { from, to, fare, minutes, t: 0, landed: false, lit: false };
+      // Jay stands still, deaf to the keys, until he has stepped off (player.js, combat.js and the phone honour frozen).
+      g.player.frozen = true;
       g.frozenControls = true;
       g.hud.setFade(1, T_OUT * 1000);
       this.cardTitle.textContent = 'Travelling to ' + to.name + '\u2026';
@@ -902,6 +923,9 @@
       const T = this.trip;
       const p = g.player;
       const L = this.landing(T.to);
+      p.money -= T.fare;
+      VH.events.emit('money:changed', { delta: -T.fare, reason: 'Sunloop Shuttle' });
+      this.spent += T.fare;
       p.teleport(L.x, L.z, L.yaw, KERB);
       if (g.cameraRig && g.cameraRig.snapBehind) g.cameraRig.snapBehind(p);
       const env = g.environment;
@@ -940,6 +964,15 @@
     _runTrip(dt) {
       const g = this.game;
       const T = this.trip;
+      const p = g.player;
+      // Down or nicked on the way (nothing should reach him, but): the ride is off.
+      if (p.state === 'dead' || g._arresting) {
+        this.stop();
+        return;
+      }
+      // Held the whole way: a pause, or a dialog closing, hands the keys back, so they're taken again.
+      p.frozen = true;
+      g.input.enabled = false;
       T.t += dt;
       if (!T.landed && T.t >= T_OUT) {
         T.landed = true;
@@ -960,6 +993,13 @@
       this.trip = null;
       this.card.classList.remove('visible');
       g.frozenControls = false;
+      g.player.frozen = false;
+      // His keys back: presses made on the way are dropped (a key still held walks him on).
+      const inp = g.input;
+      inp.clearPresses();
+      inp.takeMouseDelta();
+      inp.takeWheel();
+      inp.enabled = g.state === 'playing' || g.state === 'dialog';
       if (T.landed) {
         this.trips++;
         VH.events.emit('fasttravel:arrived', { from: T.from.id, to: T.to.id, fare: T.fare });
@@ -1047,7 +1087,10 @@
     load(d) {
       d = d || {};
       this.unlocked = new Set([FIRST]);
-      for (const id of Array.isArray(d.unlocked) ? d.unlocked : []) if (BY_ID.has(id)) this.unlocked.add(id);
+      for (const old of Array.isArray(d.unlocked) ? d.unlocked : []) {
+        const id = MOVED[old] || old;
+        if (BY_ID.has(id)) this.unlocked.add(id);
+      }
       this.trips = d.trips | 0;
       this.spent = d.spent | 0;
       if (this.items) this._sync();
@@ -1055,14 +1098,9 @@
 
     /** A forced end (death, arrest, a scene, a new game): no panel, no half-done trip. */
     stop() {
-      if (this.isOpen) this.close(true);
+      if (this.isOpen) this.close('quiet');
       if (this.trip) {
-        const T = this.trip;
-        // Cut short before the stop: the fare comes back, Jay stays where he is.
-        if (!T.landed) {
-          this.game.player.money += T.fare;
-          this.spent -= T.fare;
-        }
+        // Cut short: if it's before the stop, Jay stays where he is and keeps his fare (it's taken at the stop).
         this.game.hud.setFade(0, 200);
         this._endTrip();
       }

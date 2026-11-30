@@ -262,10 +262,14 @@
   text-align: center;
 }
 
-/* Small windows: the map goes, the list stays. */
+/* Small windows: the map shrinks beside the list (every stop still on it), the rows tighten. */
 @media (max-width: 700px), (max-height: 520px) {
+  .ft-body {
+    gap: 0.7rem;
+  }
   .ft-map {
-    display: none;
+    width: min(18rem, 30vw);
+    height: max(7rem, min(20.5rem, calc(100vh - 12.5rem), 40vw));
   }
   .ft-row {
     padding: 0.35rem 0.55rem;

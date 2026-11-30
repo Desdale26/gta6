@@ -144,7 +144,7 @@ Off or Strong in the same place.
 |-----|--------|
 | **W / S** | Accelerate / brake and reverse |
 | **A / D** | Steer |
-| **Space** | Handbrake (hold it into a corner to drift) |
+| **Space** | Handbrake (hold it into a corner to drift); on a motorbike, with the throttle on, a wheelie (pad: A, or pull the stick back) |
 | **Shift** | Nitro |
 | **F** | Get out (at speed Jay bails out and rolls) |
 | **H** · **G** | Horn · headlights (siren in a police car) |
@@ -412,6 +412,21 @@ Street lights, hydrants, bollards, benches, bins and barriers break when
 you hit them. Nitro,
 skid marks and tyre smoke come with every car.
 
+**Motorbikes.** Four two-wheelers and a quad: the Kobo Kestrel RR sports
+bike (fast and twitchy), the Dunmore Roadhog cruiser (slow to turn, loud),
+the Kobo Gravel Rat dirt bike (light, grippy on grass and gravel, springy
+off ramps, easy wheelies), the Bellamy Nippy 50 scooter (slow and silly)
+and the Hask Mud Pup quad bike. They lean into corners, carve rather than
+slide, wheelie (Space with the throttle on) and stoppie under hard braking,
+and stand on a kickstand when parked. Jay swings a leg over and sits
+astride, hands on the bars, leaning with the bike; a crew member rides
+pillion; he shoves a rider off to take a bike, and shoots one-handed from
+the saddle. Hit a wall or a car hard and he's thrown off, tumbles, and gets
+up hurt while the bike slides away on its side. Riders in helmets ride in
+traffic (scooters round the university, quads on the farms), bikes stand
+at the kerbs and in car parks, and the spray shops, chop shops, police and
+saves treat them like any car. Hold a wheelie for five seconds for a trophy.
+
 **Traffic and people.** Traffic drives on the right, keeps its lane, stops
 at red lights, queues, overtakes parked cars and honks at you. Pedestrians
 walk the blocks, wait at crossings, and scatter from gunfire and
@@ -419,7 +434,7 @@ pavement-driving.
 
 **The Sunloop Shuttle (fast travel).** Eight shuttle stops, one per big
 region: Civic Plaza, the airport, the Neon Strand and Old Paloma on Isla
-Paloma, Sunreel Studios, Halcyon University, Sandpiper Beach and Redwater.
+Paloma, Cinder Creek, Halcyon University, Sandpiper Beach and Redwater.
 Each is a teal bus shelter with a lit map board and a sign by the kerb.
 Civic Plaza is open from the start; walk up to any other stop once to add
 it (grey bus on the map until you do, teal after). On foot at an open stop,
@@ -778,7 +793,8 @@ vicehaven/
 │   ├── vehicles/           carmodels (19 cars), vehicle (physics), vehicles (spawning, collisions),
 │   │                       traffic (lane AI), feedback (smoke, skids, lights, sound),
 │   │                       aircraft (planes, helicopters, rockets), tank, airsidecars (the
-│   │                       baggage tug, catering truck, follow-me car and fire engine)
+│   │                       baggage tug, catering truck, follow-me car and fire engine),
+│   │                       bikes (the motorbikes, scooter and quad: models, lean, riders)
 │   ├── weapons-data.js · weapons-models.js · combat.js · ui-wheel.js   guns, fighting, the wheel
 │   ├── police.js · fx.js   heat, pursuit, helicopter; particles, explosions, light pools
 │   ├── audio.js · audio-drive.js · audio-weapons.js    synthesised sound, engines, the radio
@@ -827,6 +843,7 @@ World conventions: metres and seconds; +Y is up, +X is east, −Z is north.
 - [ ] Steal a car (F next to it; F again by an occupied car drags the driver out)
 - [ ] Getting in: the door opens and shuts behind Jay; the Zephyr's doors go up, vans have a step, the jet's canopy and the tank's hatch open; an occupied car's driver is dragged out (or gets out hands up if Jay has a gun out)
 - [ ] Drive: accelerate, brake, reverse, handbrake drift, nitro (Shift), crash, smoke, fire
+- [ ] Motorbikes: F swings a leg over; lean through a bend, wheelie (Space on the throttle), stoppie, a stunt ramp on the Gravel Rat; hit a wall at speed and Jay's thrown off and gets up; F by a stopped rider shoves them off; F to step off and it stands on its kickstand
 - [ ] The radio plays in a car; R changes station; a host talks between songs
 - [ ] Traffic stops at red lights; pedestrians wait at crossings and run from gunfire
 - [ ] Get to St. Brigid's for the funeral; cutscenes letterbox; Space skips a line
@@ -910,8 +927,7 @@ node vicehaven/tools/bundle.mjs && TARGET=dist node vicehaven/tools/smoke.mjs   
 
 ## Known limitations
 
-- **The corner shops are the only interiors; no swimming, boats or
-  motorbikes.** Indoor moments in the story are told on a black screen with
+- **The corner shops are the only interiors; no swimming or boats.** Indoor moments in the story are told on a black screen with
   text and voices.
 - **Aircraft physics is arcade-simple,** and nothing in the story uses the
   airport, the base or the shops yet: they're for free roam.

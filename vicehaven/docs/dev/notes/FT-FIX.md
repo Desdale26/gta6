@@ -1,0 +1,42 @@
+# FT-FIX notes (fixing the FT-REVIEW findings)
+
+Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scratchpad/FT-FIX/
+(cov2/cov3.mjs coverage maths, site/site2.mjs probes of the new west spot, shots in /tmp/vicehaven-shots/)
+
+## Findings: verdicts (from reading code; play-tests below)
+1. HIGH street race not refused: REAL. _why (fasttravel.js ~549) has no g.encounters check. encounters.js:
+   this.cur (one at a time), e.engaged set when Jay joins (race: horn, lift: ride, mugging: <45 m, wallet: picked
+   up, tourist: asked, van: hit). Fix: `g.encounters.cur && cur.engaged` -> BUSY (update() then also closes an
+   open panel when one engages). Other timed things checked: challenges.run (already), Redline MX lap
+   (gateway.js _lapUpdate stops it the moment Jay is off the bike, so never on foot), police reports follow
+   Jay anyway (police.js:491 resolve wherever he is).
+2. MED not frozen in trip: REAL. go() set only g.frozenControls (vehicles read it); close(true) set
+   input.enabled = true (fasttravel.js:632); player.frozen never set (player.js:216 is what stops walking;
+   combat.js:1137 and phone.js:322 also honour p.frozen). NB tools/headless T.hold() forces input.enabled=true,
+   so test walking with real keyboard events (p.keyboard.down) and also T.hold (p.frozen must hold him).
+   Pause mid-trip (pad Menu / Esc) -> resume() sets input.enabled = true: re-assert off each trip frame.
+3. MED coverage: REAL (cov3.mjs, 20 m land grid): now p90 912 m, max 1646, >1 km 7.4%.
+   West stop to Cinder Creek NW, north pavement of Cinder Road at x -1000 (back z -670.85, yaw 0, kerb 3.85):
+   p90 ~790, max ~1300, >1 km ~2.1%. (Reviewer's (-850,-430) is a junction and gives 3.8%.)
+   Site facts (site2.json): road cinder_rd z -660 w14 -> kerb z -667; lots start z -671 (4 m pavement);
+   no building colliders z -682..-666 at x -1045..-855; lamps x -1020/-990 (z -667.7), trees x -1010/-974
+   (z -668.4); north-kerb parking spots only from x -982 east; Dustbowl junction edge x -1043 (40 m);
+   drive-in gate opposite at x -966..-934; nearest place drivein_rows (-1000,-626) 44 m.
+   Moving Halcyon west only 2.1 -> 1.6%: not worth it (brief names the university).
+   Old saves: id 'sunreel' -> new id 'cinder' (alias in load()).
+4. LOW map hidden small windows: REAL (css/fasttravel.css:266). Fix: map shrinks (vw/vh) instead of hiding.
+5. LOW tip 'press E': REAL (fasttravel.js:431). Fix: tip as a getter using input.labelFor('interact').
+
+## Steps
+- [x] read code, verdicts above
+- [x] 1 encounters refusal: _why after the challenges line
+- [x] 2 freeze: close(how) 'trip'|'quiet' (input stays off for 'trip'); go() sets p.frozen + frozenControls; fare
+      now taken in _arrive; _runTrip re-asserts p.frozen / input.enabled=false each frame and stop()s on death or
+      arrest; _endTrip unfreezes, clears presses/mouse/wheel, input back on; stop() no refund any more
+- [x] 3 MV.TYPES.shuttle.tip is a getter (VH.game.input.labelFor('interact'))
+- [x] 4 css media query: map min(18rem,30vw) x max(7rem, min(20.5rem, 100vh-12.5rem, 40vw)); _drawMap label
+      font 10px under 240 px and labels clamped by measured width; resize listener while open (_onResizeBound)
+- [x] 5 STOPS 'cinder' (-1000, -670.85, yaw 0, kerb 3.85), LOOP updated, MOVED {sunreel:'cinder'} in load();
+      README.md:437 stop list (one line, shared file)
+- [ ] tests: headless (race refusal, walk/held keys in trip, panel 640x400, tip with pad, new stop solidity,
+      day/night shots, trips to/from cinder, unlock), node --check, smoke, save-test, validate-story/dry-run

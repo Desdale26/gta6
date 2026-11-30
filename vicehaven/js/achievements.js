@@ -39,6 +39,7 @@
     ['taxi_10', 'Driving', '🚕', 'Fare Play', 'Finish 10 taxi fares.'],
     ['respray', 'Driving', '🎨', 'Fresh Coat', 'Respray a car at a spray shop.'],
     ['ground_crew', 'Driving', '🧳', 'Ground Crew', 'Drive a baggage tug at the airport.'],
+    ['wheelie', 'Driving', '🏍', 'Front Wheel Optional', 'Hold a wheelie on a motorbike for 5 seconds.'],
     ['first_flight', 'Flying', '✈', 'Wheels Up', 'Take off in a plane.'],
     ['heli', 'Flying', '🚁', 'Rotorhead', 'Take off in a helicopter.'],
     ['jet', 'Flying', '🛩', 'Afterburner', 'Take off in the Talon jet.'],
@@ -266,6 +267,9 @@
       });
       VH.events.on('player:arrested', () => this.unlock('busted'));
       VH.events.on('respray:done', () => this.unlock('respray'));
+      VH.events.on('bike:wheelie', (e) => {
+        if (mine(e.v) && e.time >= 5) this.unlock('wheelie');
+      });
       VH.events.on('property:bought', () => this.unlock('landlord'));
       VH.events.on('photo:taken', () => this.unlock('photo'));
       VH.events.on('gunshop:buy', () => this.unlock('gunshop'));
