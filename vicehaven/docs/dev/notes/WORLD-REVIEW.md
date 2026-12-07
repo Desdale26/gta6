@@ -78,3 +78,7 @@ Report goes to docs/dev/reports/WORLD-REVIEW.md (and is returned).
 - Not bugs: airport/fort places = fenced compounds beyond the planner pad (gates; TOWN-C walked); walker locks at some road starts.
 - NEXT: emptiness, calls, roads+drive2+ramps, bump (40 objects), dry-run --dlc, report.
 - dry-run --dlc running -> dryrun.txt (started after bump). validate-story re-run Dec 7: 0 problems, 1 warning (m29 book_van).
+
+## Session 3 (Dec 7 late, HEAD 51c1d78 = 4fab42c + notes) — resumed after the usage cut
+- dryrun.txt from session 2 was killed mid-run (browser closed by the cut). Re-running dry-run --dlc -> dryrun2.txt.
+- Left: open items (Turbine 4 spot, Ironside 'Among the containers', Verde Mall court, corn maze), then report.
