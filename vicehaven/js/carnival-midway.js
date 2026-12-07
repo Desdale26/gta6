@@ -65,13 +65,14 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const el = (tag, cls, text) => VH.util.el(tag, cls, text);
   const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  const Nice = (name) => name.replace(/^the /, 'The '); // a name at the start of a line ('the Golden Grabber')
 
   // ---------------------------------------------------------------- layout
   // The booths: middle (x, z), the way the front faces (yaw), width across, depth; colours; the sign.
   const BOOTHS = {
     shoot: { x: 819, z: -42.6, yaw: 0, w: 12, d: 6, a: 0xe0403a, b: 0xf6f1e4, sign: ['SHARPSHOOTER ALLEY', 'Cork rifles · Ducks · Targets'] },
     hoopla: { x: 830, z: -42.6, yaw: 0, w: 8, d: 6, a: 0x37b8ff, b: 0xffffff, sign: ['RING FLING', 'Hoopla · Ring a peg'] },
-    cans: { x: 839, z: -42.6, yaw: 0, w: 8, d: 6, a: 0x3fae5a, b: 0xffffff, sign: ['TIN CAN TUMBLE', 'Three balls · Knock \'em flat'] },
+    cans: { x: 839, z: -42.6, yaw: 0, w: 8, d: 6, a: 0x3fae5a, b: 0xffffff, sign: ['TIN CAN TUMBLE', 'Fifteen balls · Knock \'em flat'] },
     hoops: { x: 848, z: -42.6, yaw: 0, w: 8, d: 6, a: 0xff8a3c, b: 0xffffff, sign: ['BOARDWALK HOOPS', 'Sink it, win it'] },
     shack: { x: 857.5, z: -42.6, yaw: 0, w: 9, d: 6, a: 0xb45cff, b: 0xffd24a, sign: ['PRIZE SHACK', 'Tickets in · Prizes out'] },
     crab: { x: 815.4, z: -30.5, yaw: PI / 2, w: 7, d: 6, a: 0xff5c95, b: 0xffffff, sign: ['CRAB BONKERS', 'Bonk a crab · Spare the gulls'] },
@@ -926,10 +927,11 @@
       const best = c.best[this.id];
       const rows = [];
       if (this.prize) rows.push(['Tickets', this.prize]);
-      rows.push(['Your best', best ? best + ' ' + (this.unit || 'points') : 'Not played yet']);
+      const played = best || (c.counts[this.id] || 0) > 1; // (this go is counted already; a best of 0 isn't kept)
+      rows.push(['Your best', played ? (best || 0) + ' ' + (this.unit || 'points') : 'Not played yet']);
       const second = s.opts.free || !this.price ? '' : ' (+' + VH.util.formatMoney(this.price) + ')';
       Midway.ui.showCard({
-        title: this.name,
+        title: Nice(this.name),
         sub: this.tagline || '',
         lines: this.howto,
         keys: this.keys,
@@ -993,7 +995,7 @@
         text = a.score === b.score ? 'It\'s a draw!' : a.score > b.score ? 'Player 1 wins!' : 'Player 2 wins!';
         rows = [['Player 1', a.score + ' ' + unit, a.score >= b.score ? 'big' : ''], ['Player 2', b.score + ' ' + unit, b.score >= a.score ? 'big' : '']];
         VH.events.emit('carnival:duel', { id: this.id, p1: a.score, p2: b.score });
-      } else if (this.verdict) text = this.name + ': ' + this.verdict(goes[0]);
+      } else if (this.verdict) text = Nice(this.name) + ': ' + this.verdict(goes[0]);
       if (!early) Midway.note(s.carnival, this.id, tickets);
       s.finish({ score, tickets, completed: !early, text, rows });
     },
@@ -1034,8 +1036,8 @@
     ['turtle', 'Plush sea turtle', 55, 'plush', 0x5aa85a, 'Slow and steady. Mostly slow.'],
     ['shark', 'Plush shark', 75, 'plush', 0x8a96a3, 'Soft teeth. Harmless.'],
     ['cap', 'Wonder Wharf cap', 60, 'cap', 0xe0403a, 'Red, with the wheel on the front. Jay wears it.'],
-    ['armour', 'Bumper-car body armour', 45, 'armour', 0x37b8ff, 'A padded vest from the dodgems crew: full armour.'],
-    ['voucher', '$50 cash voucher', 70, 'cash', 0x7dcf6a, 'Fifty dollars, cash, from the office.'],
+    ['armour', 'Bumper-car body armour', 45, 'armour', 0x37b8ff, 'A padded vest from the dodgems crew: full armour. One a day.'],
+    ['voucher', '$50 cash voucher', 70, 'cash', 0x7dcf6a, 'Fifty dollars, cash, from the office. One a day.'],
     ['gold', 'Gold paint card', 150, 'paint', 0xd4a017, 'Wharf Gold at any Fresh Coat body shop.'],
     ['crab', 'GIANT plush crab', 600, 'giant', 0xff5a3c, 'As big as Jay. The top prize. Hardly anybody wins it.'],
   ].map(([id, name, cost, kind, color, line]) => ({ id, name, cost, kind, color, line }));

@@ -157,6 +157,7 @@
   bottom: 9rem;
   left: 50%;
   transform: translateX(-50%);
+  width: max-content; /* (else left: 50% leaves it half the window to fit in, and a short line wraps) */
   max-width: 70vw;
   padding: 0.4rem 1rem;
   border-radius: 0.4rem;
@@ -312,7 +313,6 @@
   font-weight: 900;
   text-align: center;
   color: #ffd24a;
-  text-transform: capitalize;
 }
 
 .cv-howto-sub {
@@ -636,11 +636,11 @@ body.at-attraction:has(.cv-arcade.on) .hud .hud-bottom-left {
 /* --------------------------------------------- the Prize Shack (carnival-shack.js) */
 .cv-shack {
   position: absolute;
-  top: 50%;
+  top: calc(50% + 2.25rem); /* between the overlay's title strip (5.5rem) and the bottom (1rem) */
   right: 3vw;
   display: none;
   width: min(27rem, 46vw);
-  max-height: 80vh;
+  max-height: min(80vh, calc(100vh - 6.5rem));
   transform: translateY(-50%);
   flex-direction: column;
   padding: 0.9rem 1rem 0.7rem;
@@ -653,6 +653,12 @@ body.at-attraction:has(.cv-arcade.on) .hud .hud-bottom-left {
 .cv-shack.on {
   display: flex;
   animation: cv-card 0.25s ease-out;
+}
+
+/* At the prize list, a caption sits in the room to its left rather than under it. */
+.cv-at-shack .cv-caption {
+  left: calc((100% - min(27rem, 46vw) - 3vw) / 2);
+  max-width: calc(100% - min(27rem, 46vw) - 3vw - 2rem);
 }
 
 .cv-shack-head {

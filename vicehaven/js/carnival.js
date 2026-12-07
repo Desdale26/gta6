@@ -699,7 +699,9 @@
       });
       VH.events.on('camera:mode', () => {
         const s = this.session;
-        if (s && s.def.kind === 'ride') s.view = s.view === 'eye' ? 'chase' : 'eye';
+        if (!s || s.def.kind !== 'ride') return;
+        s.view = s.view === 'eye' ? 'chase' : 'eye';
+        this.overlay.caption(s.view === 'eye' ? 'View: from your seat' : 'View: from outside', 1400);
       });
       VH.events.on('player:died', () => this._force('died'));
       VH.events.on('player:arrested', () => this._force('arrested'));
@@ -766,7 +768,7 @@
         const z = 128 + i * 11;
         const x = ix0 + 2 + 6 + 0.7; // in front of the counter
         if (DEFS.find((d) => d.id === 'food_' + id)) return;
-        DEFS.push({ id: 'food_' + id, name, kind: 'food', label: 'Buy ' + name.replace(/^An? /, 'a ').replace(/^Hot/, 'hot').replace(/^Candy/, 'candy'), x, z, radius: 2.4, price, heal, icon, line, food: true, sleep: 0, barks: [bark] });
+        DEFS.push({ id: 'food_' + id, name, kind: 'food', label: 'Buy ' + name.replace(/^(An?|Hot|Candy) /, (w) => w.toLowerCase()), x, z, radius: 2.4, price, heal, icon, line, food: true, sleep: 0, barks: [bark] });
       });
     }
 
@@ -1236,9 +1238,13 @@
       const own = {};
       for (const d of DEFS) if (d.serialize) own[d.id] = d.serialize();
       // Saved while on a ride: the save has Jay where the seat was (perhaps fifty metres up); he loads at its way out.
-      const ex = this.session && this.session.def.exit;
+      // At a stall or a cabinet: on the floor where he stands to play (sat in the racer, the save has him in its seat).
+      const s = this.session;
+      const ex = s && s.def.exit;
+      const st = s && !ex && s.data.stand;
       const out = { v: SAVE_V, tickets: this.tickets, earned: this.earned, best: Object.assign({}, this.best), counts: Object.assign({}, this.counts), prizes: Object.assign({}, this.prizes), own };
       if (ex) out.exit = { x: ex.x, z: ex.z, y: ex.y, yaw: ex.yaw || 0 };
+      else if (st && typeof st.x === 'number') out.exit = { x: st.x, z: st.z, y: this.game.physics.groundHeight(st.x, st.z, KERB + 1.2), yaw: st.yaw || 0 };
       return out;
     }
 

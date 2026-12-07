@@ -10,8 +10,8 @@
  * Midway.PRIZES:
  *   plush toys     for Jay's shelf: counted on the phone page and in the stats
  *   the cap        the Wonder Wharf cap: Jay wears it (and can take it off here)
- *   armour         full body armour, there and then
- *   cash voucher   $50
+ *   armour         full body armour, there and then (one vest a day)
+ *   cash voucher   $50 (one a day)
  *   gold paint     Wharf Gold on the colour card at every Fresh Coat (sprayshops.js)
  *   giant crab     the top prize: an achievement, and a gold rosette on the
  *                  shack's own giant crab that says it's Jay's
@@ -39,6 +39,10 @@
   const RIDES = ['wheel', 'riptide', 'skyhook', 'carousel', 'helter', 'dodgems'];
   // One-off prizes (the rest can be had again and again).
   const ONCE = { cap: 1, gold: 1, crab: 1 };
+  // One a day (a day is 24 minutes of play): a good player wins seventy tickets for a couple of dollars,
+  // so a voucher or a vest as often as he liked would be a money tree.
+  const DAILY = { armour: 1, voucher: 1 };
+  const DAY = 24 * 60;
 
   // ------------------------------------------------------------ the dressing
   // Shelves on the back wall, plush toys on them, the giant crab on top, the
@@ -168,25 +172,31 @@
 
     show(on) {
       this.el.classList.toggle('on', !!on);
+      if (this.el.parentNode) this.el.parentNode.classList.toggle('cv-at-shack', !!on); // (captions move left of the list)
       this._ver = -1;
     }
 
-    /** Redraw the rows when something changed (ver: the shack's count of swaps). */
-    render(c, sel, capOn, ver) {
-      if (c.tickets === this._t && sel === this._sel && capOn === this._cap && ver === this._ver) return;
+    /** Redraw the rows when something changed (ver: the shack's count of swaps; wait(id): a one-a-day prize
+     *  already had today). */
+    render(c, sel, capOn, ver, wait) {
+      let gone = '';
+      for (const id in DAILY) gone += wait(id) > 0 ? '1' : '0';
+      if (c.tickets === this._t && sel === this._sel && capOn === this._cap && ver === this._ver && gone === this._gone) return;
       this._t = c.tickets;
       this._sel = sel;
       this._cap = capOn;
       this._ver = ver;
+      this._gone = gone;
       this.have.textContent = 'You have ' + c.tickets + ' 🎟';
       PRIZES.forEach((P, i) => {
         const R = this.rows[i], n = c.prizes[P.id] || 0;
         const got = ONCE[P.id] && n > 0;
+        const later = DAILY[P.id] && wait(P.id) > 0;
         R.row.classList.toggle('sel', i === sel);
-        R.row.classList.toggle('poor', !got && c.tickets < P.cost);
+        R.row.classList.toggle('poor', !got && (later || c.tickets < P.cost));
         R.row.classList.toggle('got', !!got);
         R.own.textContent = P.kind === 'cap' && n ? (capOn ? 'wearing it' : 'yours') : got ? 'yours' : n ? '×' + n : '';
-        R.cost.textContent = P.kind === 'cap' && n ? (capOn ? 'Take it off' : 'Put it on') : got ? '✓' : P.cost + ' 🎟';
+        R.cost.textContent = P.kind === 'cap' && n ? (capOn ? 'Take it off' : 'Put it on') : got ? '✓' : later ? 'Tomorrow' : P.cost + ' 🎟';
       });
       const R = this.rows[sel];
       if (R && R.row.scrollIntoView) R.row.scrollIntoView({ block: 'nearest' });
@@ -195,9 +205,11 @@
 
   // --------------------------------------------------------------- the shack
   const _pad = { y: 0 };
-  // The camera at the counter: from (u, v) looking at (u, v), in the booth's frame and in the arcade counter's.
-  const SHOT = [-1.6, 6.2, -0.9, -1.5];
-  const SHOT2 = [-1.5, 3.3, -0.6, -1.0];
+  // The camera at the counter: from (u, v) looking at (u, v), its height and the target's, the lens; in the booth's
+  // frame and in the arcade counter's (low and close: the shelves, with the hall's PRIZE COUNTER sign out of the
+  // picture, above the overlay's title).
+  const SHOT = [-1.6, 6.2, -0.9, -1.5, 2.0, 1.75, 50];
+  const SHOT2 = [-1.4, 2.5, -0.5, -1.0, 1.68, 1.46, 46];
 
   Carnival.define({
     id: 'shack',
@@ -225,6 +237,7 @@
       }
       this.capOn = true;
       this.rode = {};
+      this.daily = {}; // DAILY prize id → the play time it can be had again
       this.ui = null;
       this.ver = 0; // swaps made (the list redraws when it changes)
       // The rosette on the giant crab once it's Jay's.
@@ -277,10 +290,14 @@
       // Start on the dearest prize Jay can have now.
       let best = 0;
       PRIZES.forEach((P, i) => {
-        if (P.cost <= s.carnival.tickets && !(ONCE[P.id] && s.carnival.prizes[P.id])) best = i;
+        if (P.cost <= s.carnival.tickets && !(ONCE[P.id] && s.carnival.prizes[P.id]) && !this.wait(P.id)) best = i;
       });
       D.sel = best;
       if (!this.ui) this.ui = new ShackUI(s.carnival.overlay.root);
+      // The arcade's counter is the Prize Counter (its own sign says so); the list is the same.
+      const counter = F === this.F2;
+      s.ui.title(counter ? 'the Prize Counter' : this.name, this.hint);
+      this.ui.title.textContent = counter ? 'Prize Counter' : 'Prize Shack';
     },
 
     update(dt, s) {
@@ -303,7 +320,7 @@
       D.camT = Math.min(1, D.camT + dt / 0.8);
       const V = F === this.F ? SHOT : SHOT2;
       const k = ease(D.camT), px = F.wx(V[0], V[1]), pz = F.wz(V[0], V[1]);
-      s.shot(D.from[0] + (px - D.from[0]) * k, D.from[1] + (KERB + 2.0 - D.from[1]) * k, D.from[2] + (pz - D.from[2]) * k, F.wx(V[2], V[3]), KERB + 1.75, F.wz(V[2], V[3]), 50);
+      s.shot(D.from[0] + (px - D.from[0]) * k, D.from[1] + (KERB + V[4] - D.from[1]) * k, D.from[2] + (pz - D.from[2]) * k, F.wx(V[2], V[3]), KERB + V[5], F.wz(V[2], V[3]), V[6]);
       // Choosing: keys, and the stick (a push moves one row).
       const pad = s.game.input.pad;
       const py = pad && pad.connected ? pad.move.y : 0;
@@ -316,7 +333,15 @@
         s.sound('tick');
       }
       if (s.pressed('interact') || s.pressed('jump') || s.pressed('fire')) this.swap(s, PRIZES[D.sel]);
-      this.ui.render(c, D.sel, this.capOn, this.ver);
+      this.ui.render(c, D.sel, this.capOn, this.ver, this._waitFn || (this._waitFn = (id) => this.wait(id)));
+    },
+
+    /** Seconds of play until a one-a-day prize can be had again (0: now; and if the play clock went back,
+     *  a new game, the stamp is stale). */
+    wait(id) {
+      const t = DAILY[id] && this.daily[id];
+      const w = t ? t - (this.c.game.playTime || 0) : 0;
+      return w > 0 && w <= DAY ? w : 0;
     },
 
     /** Swap tickets for a prize, and do what it does. */
@@ -334,6 +359,11 @@
         s.sound('buzz', { gain: 0.5 });
         return;
       }
+      if (this.wait(P.id) > 0) {
+        s.ui.caption(P.kind === 'armour' ? 'One vest a day from the dodgems crew: come back tomorrow.' : 'One voucher a day from the office: come back tomorrow.', 2600);
+        s.sound('buzz', { gain: 0.5 });
+        return;
+      }
       if (c.tickets < P.cost) {
         s.ui.caption('You need ' + (P.cost - c.tickets) + ' more tickets for the ' + P.name.replace(/^\$50 /, '').toLowerCase() + '.', 2400);
         s.sound('buzz', { gain: 0.5 });
@@ -346,6 +376,7 @@
       }
       c.spend(P.cost);
       c.prizes[P.id] = n + 1;
+      if (DAILY[P.id]) this.daily[P.id] = (g.playTime || 0) + DAY;
       this.ver++;
       let line = P.name + '! ' + P.line;
       if (P.kind === 'cap') {
@@ -384,13 +415,15 @@
 
     serialize() {
       const won = this.c && this.c.midway ? Object.assign({}, this.c.midway.won) : {};
-      return { cap: this.capOn, rode: Object.assign({}, this.rode), won };
+      return { cap: this.capOn, rode: Object.assign({}, this.rode), won, daily: Object.assign({}, this.daily) };
     },
 
     load(d) {
       this.capOn = !(d && d.cap === false);
       this.rode = {};
       if (d && d.rode) for (const id of RIDES) if (d.rode[id]) this.rode[id] = 1;
+      this.daily = {};
+      if (d && d.daily) for (const id in DAILY) if (typeof d.daily[id] === 'number') this.daily[id] = d.daily[id];
       if (this.c) {
         this.c.midway = { won: {} };
         if (d && d.won) for (const k in d.won) if (typeof d.won[k] === 'number') this.c.midway.won[k] = d.won[k];
@@ -440,7 +473,7 @@
         if (best) row(nice(d), 'best ' + best + ' ' + (d.unit || 'points'), 'gone', 'done'); // (the Golden Grabber, once the story takes it)
         continue;
       }
-      row(nice(d), best ? 'best ' + best + ' ' + (d.unit || 'points') : 'not played', money(d.price || 0), won[d.id] ? 'done' : '');
+      row(nice(d), best || c.counts[d.id] ? 'best ' + (best || 0) + ' ' + (d.unit || 'points') : 'not played', money(d.price || 0), won[d.id] ? 'done' : ''); // (a best of 0 isn't kept)
     }
     if (c.best.dodgems) row('Dodgems best', c.best.dodgems + ' points', '');
     section('Prizes');

@@ -665,7 +665,9 @@
         const sp0 = Math.abs(this.vF);
         const lock = lerp(0.62, 0.15, smoothstep(4, 46, sp0)) * this.tune.steer; // vehicle.js's own
         const need = Math.atan((turnG * 9.81 * this.wheelbase) / Math.max(1, sp0 * sp0)) * 1.15;
-        if (need < lock) inp.steer *= need / lock;
+        // (Jay's full stick is that much; an AI rider's steer is the exact angle traffic.js wants,
+        // so it's only capped there: scaled down, the rider ran wide and wandered out of the lane.)
+        if (need < lock) inp.steer = player ? inp.steer * (need / lock) : clamp(inp.steer, -need / lock, need / lock);
         // Picked up: as Jay gets on (or once someone's on it).
         const e = this.sys.entering;
         if (this.fallen > 0 && (this.driver || (e && e.v === this && e.phase !== 'walk'))) this.fallen = Math.max(0, this.fallen - dt * 3);

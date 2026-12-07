@@ -44,6 +44,7 @@
   const CARS = 7;
   const CAR_R = 1.1; //       a car's bumper, as a circle
   const ROUND = 90; //        seconds a go
+  const CHASERS = 2; //       fair drivers after Jay at once in a game
   const TINTS = [0xe0403a, 0x37b8ff, 0xffd24a, 0x7dcf6a, 0xff5c95, 0xb45cff, 0xff8a3c];
 
   const dodgems = {
@@ -105,6 +106,7 @@
           reverse: 0,
           spark: 0,
           hitT: 0,
+          peel: 0, //                    after bumping Jay: off after someone else for a few seconds
           col: c.movable(DG.x0 - 0.3, DG.z0 - 0.3, DG.x1 + 0.3, DG.z1 + 0.3, 0.92, 1.3, 0, DG.floor + 1.12, 'metal'), // to the seat back
           pole: c.movable(DG.x0 - 0.3, DG.z0 - 0.3, DG.x1 + 0.3, DG.z1 + 0.3, 0.06, 0.06, 0, DG.floor + 5.75, 'pole', VH.COLLIDE.SOLID), // up to the grid
         };
@@ -142,6 +144,7 @@
         car.z += car.vz * dt;
         car.spark = Math.max(0, car.spark - dt * 3);
         if (car.hitT > 0) car.hitT -= dt;
+        if (car.peel > 0) car.peel -= dt;
         // The rails: bounce off.
         const r = CAR_R;
         if (car.x < DG.x0 + r) { car.x = DG.x0 + r; if (car.vx < 0) car.vx = -car.vx * 0.6; car.spark = 1; }
@@ -199,7 +202,10 @@
       const J = A.i === 0 ? A : B, O = A.i === 0 ? B : A;
       const jIn = A.i === 0 ? aIn : bIn, oIn = A.i === 0 ? bIn : aIn;
       if (closing < 1.1 || O.hitT > 0) return;
-      O.hitT = 0.7;
+      O.hitT = 1.5;
+      // Whoever it was goes off after someone else for a while: a fair driver has a bump and moves on.
+      O.peel = 3 + hash(O.i * 11 + this.round.t) * 2.5;
+      O.think = Math.min(O.think, 0.4);
       const s = jay;
       if (jIn >= oIn) {
         s.data.bumps++;
@@ -213,20 +219,25 @@
         s.data.taken++;
         s.ui.stat('taken', 'Bumped by others', s.data.taken);
         s.ui.big('OOF!', 500);
-        s.shake(0.9);
+        s.shake(closing > 4 ? 0.8 : 0.45);
       }
     },
 
-    /** A fair driver: pick someone to chase (often Jay, in a game), steer at them, back out of corners. */
+    /** A fair driver: pick someone to chase (Jay sometimes, in a game, but never more than CHASERS of them at
+     *  once, and not again straight after a bump), steer at them, back out of corners. */
     ai(car, dt, jay, fierce) {
       car.think -= dt;
       if (car.think <= 0) {
         car.think = 2.5 + hash(car.i * 7 + this.round.t) * 3.5;
         const r = hash(car.i * 13 + Math.floor(this.round.t * 3));
-        if (fierce && r < 0.5) car.target = 0;
-        else if (r < 0.8) car.target = Math.floor(hash(car.i + this.round.t) * CARS);
+        let chasing = 0;
+        if (fierce) for (const o of this.cars) if (o !== car && o.target === 0) chasing++;
+        const jayOk = fierce && car.peel <= 0 && chasing < CHASERS;
+        if (jayOk && r < 0.35) car.target = 0;
+        else if (r < 0.8) car.target = fierce ? 1 + Math.floor(hash(car.i + this.round.t) * (CARS - 1)) : Math.floor(hash(car.i + this.round.t) * CARS);
         else car.target = -1;
-        if (car.target === car.i) car.target = -1;
+        if (car.target === car.i || (car.target === 0 && !jayOk)) car.target = -1;
+        if (car.peel > 0) car.think = Math.min(car.think, car.peel + 0.1);
         car.tx = DG.x0 + 4 + hash(car.i * 3 + this.round.t) * (DG.x1 - DG.x0 - 8);
         car.tz = DG.z0 + 4 + hash(car.i * 5 + this.round.t) * (DG.z1 - DG.z0 - 8);
       }
@@ -402,9 +413,11 @@
           s.ui.stat('bumps', 'Bumps', 0);
           s.ui.stat('taken', 'Bumped by others', 0);
           s.ui.stat('score', 'Points', 0);
+          s.ui.caption('Bump them, dodge them: fewer knocks, bigger bonus!', 3500);
         }
       } else if (D.phase === 'play') {
         D.t -= dt;
+        this.round.t += dt; // (the drivers' choices are hashed on it: without this they never change their minds)
         s.ui.timer(D.t);
         if (D.t <= 0 || s.leaving) {
           D.early = D.t > 0;
@@ -427,15 +440,16 @@
         // Out of the car and stood beside it: the results, and he walks off when he likes (the other
         // cars stay parked while he's on the floor). Changing his mind before the start walks him out.
         if (D.leg === 0 && s.walk(D.sx, D.sz, DG.floor, 0.4)) {
-          // Points for bumps, and a bonus for staying out of trouble.
-          const clean = Math.max(0, 50 - D.taken * 5);
-          const score = s.score + (D.early ? 0 : clean);
-          // A first go wins a couple; a fierce driver about twenty-five.
-          const tickets = D.early ? Math.min(25, Math.round(D.bumps * 0.35)) : clamp(Math.round(D.bumps * 0.35 + clean / 10), 2, 25);
+          // Points for bumps, and a bonus for staying out of trouble (a careful driver is bumped ten-odd
+          // times a go, a reckless one fifty).
+          const clean = D.early ? 0 : Math.max(0, 80 - D.taken * 4);
+          const score = s.score + clean;
+          // A first go wins a couple; a careful driver about ten; a fierce one twenty-odd.
+          const tickets = D.early ? Math.min(25, Math.round(D.bumps * 0.6)) : clamp(Math.round(D.bumps * 0.6 + clean / 8), 2, 25);
           // Turned to the way out, so the camera comes round behind him looking at it.
           const J = s.game.player;
           J.heading = J.prevHeading = Math.atan2(DG.door.x - J.pos.x, DG.door.z - J.pos.z);
-          s.finish({ score, tickets, completed: !D.early, text: D.bumps + (D.bumps === 1 ? ' bump' : ' bumps') + ', bumped ' + D.taken + (D.taken === 1 ? ' time' : ' times') });
+          s.finish({ score, tickets, completed: !D.early, text: D.bumps + (D.bumps === 1 ? ' bump' : ' bumps') + ', bumped ' + D.taken + (D.taken === 1 ? ' time' : ' times') + (clean ? ' · careful driving +' + clean : '') });
           s.ui.caption('The way out is the gap in the rail by the pay box.', 3000);
           return;
         } else if (D.leg === 1 && s.walk(DG.door.x, DG.door.z)) D.leg = 2;
@@ -1120,7 +1134,9 @@
         // At the top the view tips down to the ground far below (and stays there for the fall).
         D.pb = (D.pb || 0) + ((stage === 'top' || stage === 'fall' ? -0.35 : -0.05) - (D.pb || 0)) * Math.min(1, dt * 1.5);
         if (s.view === 'eye') s.eye(SK.x + SK.hipR + 0.12, y + 0.72, SK.z, yaw, { pitch: D.pb, yawLimit: 1.9, pitchMin: -1.0, pitchMax: 0.9, fov: c(s)._baseFov + 4 + k * 16, shake: stage === 'brake' ? 0.5 : stage === 'climb' ? 0.05 : k * 0.6 });
-        else s.chase(SK.x + SK.hipR, y, SK.z, yaw - 0.6, 10, { height: 0.6, fov: c(s)._baseFov + k * 8 });
+        // The chase view sits out in front and to one side, looking back at him and the column (behind him the
+        // tower and the ring of seats are in the way).
+        else s.chase(SK.x + SK.hipR, y, SK.z, yaw + Math.PI - 0.5, 10, { height: 0.6, fov: c(s)._baseFov + k * 8 });
         if (c(s).audio) c(s).audio.ride(stage === 'climb' ? 0.12 : stage === 'brake' ? 0.5 : 0.04, k, { clank: stage === 'climb' ? 2.2 : 0, dt });
         if (s.leaving && !D.told) {
           D.told = true;

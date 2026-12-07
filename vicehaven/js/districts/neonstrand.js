@@ -567,8 +567,21 @@
       const ctx = world.ctxAt((a.x + b.x) / 2, (a.z + b.z) / 2);
       for (const s of [-0.6, 0.6]) beam(ctx.prop, a.x + lx * s, a.y + 0.5, a.z + lz * s, b.x + lx * s, b.y + 0.5, b.z + lz * s, 0.16, red);
       beam(ctx.prop, a.x, a.y + 0.2, a.z, b.x, b.y + 0.2, b.z, 0.32, red);
-      // Where the track runs low, fence it (track and train) so nobody stands in the train's way.
-      solidBeam(world, a.x, a.y + 0.85, a.z, b.x, b.y + 0.85, b.z, 1.7, 2.85);
+      // Where the track runs low, fence it (track and train) so nobody stands in the train's way: solid from the
+      // ground, with a rail either side under it where the gap below is tall enough to want to walk into. Where
+      // there's head room under it (up the lift), only the track and the train are solid.
+      const under = Math.min(a.y, b.y) - 0.05; // (the bulbs' bottoms)
+      if (under < 1.95) {
+        solidBeam(world, a.x, a.y + 0.85, a.z, b.x, b.y + 0.85, b.z, 1.7, 2.85);
+        if (under > KERB + 0.6) {
+          for (const s of [-0.8, 0.8]) {
+            for (const y of [KERB + 0.45, KERB + 0.95]) if (y < under - 0.12) beam(ctx.prop, a.x + lx * s, y, a.z + lz * s, b.x + lx * s, y, b.z + lz * s, 0.06, VH.col(0xffd24a));
+            const c2 = path[(i + 2) % n], under2 = Math.min(b.y, c2.y) - 0.05; // (a post at the fence's far end too)
+            if (i % 2 === 0) ctx.prop.box(a.x + lx * s - 0.04, KERB, a.z + lz * s - 0.04, a.x + lx * s + 0.04, Math.min(KERB + 1.0, under - 0.08), a.z + lz * s + 0.04, VH.col(0xffd24a));
+            if (!(under2 > KERB + 0.6 && under2 < 1.95)) ctx.prop.box(b.x + lx * s - 0.04, KERB, b.z + lz * s - 0.04, b.x + lx * s + 0.04, Math.min(KERB + 1.0, under - 0.08), b.z + lz * s + 0.04, VH.col(0xffd24a));
+          }
+        }
+      } else if (under < 3.2) world.physics.addOrientedBox((a.x + b.x) / 2, (a.z + b.z) / 2, 0.85, l / 2, Math.atan2(dx, dz), under, Math.max(a.y, b.y) + 1.7, 'pole', F().SOLID | F().SHOTS);
       if (i % 2 === 0) beam(ctx.prop, a.x - lx * 0.7, a.y + 0.38, a.z - lz * 0.7, a.x + lx * 0.7, a.y + 0.38, a.z + lz * 0.7, 0.12, VH.col(0x5a5f66));
       if (i % 5 === 0) {
         ctx.prop.box(a.x - 0.22, KERB, a.z - 0.22, a.x + 0.22, a.y + 0.1, a.z + 0.22, white);

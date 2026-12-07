@@ -11,9 +11,10 @@
  *   hoopla    Ring Fling: eight rings at pegs on a stepped table; aim left or
  *             right, hold to swing the power, let go when the marker is on a
  *             peg (a ringer scores in full, a leaner half)
- *   cans      Tin Can Tumble: three balls at a pyramid of six tins, three
- *             pyramids a go; the tins fly, bounce and fall (a small physics
- *             sim: a tin counts when it's off the shelf)
+ *   cans      Tin Can Tumble: fifteen balls and 75 seconds for five pyramids
+ *             (weighted grey tins, wind, ten tins in the last two); the tins
+ *             fly, bounce and fall (a small physics sim: a tin counts when
+ *             it's off the shelf)
  *   striker   the Bell Ringer: seven swings of the mallet; hold to lift (the
  *             power runs up and back), let go at the top, press again as the
  *             head lands; the puck flies up the scale and maybe rings the bell
@@ -1435,7 +1436,7 @@
     ],
     keys: 'Mouse / right stick / W A S D  aim   ·   Click / Space / RT  throw',
     prize: 'One for every 20 points',
-    barks: ['Knock \'em flat! Three balls, three dollars!', 'Tin Can Tumble! Clear the shelf, win a prize!', 'Aim low, they all come down! Step up!'],
+    barks: ['Knock \'em flat! Fifteen balls, three dollars!', 'Tin Can Tumble! Clear the shelf, win a prize!', 'Aim low, they all come down! Step up!'],
     statKeys: { round: 1, balls: 1, wind: 1 },
 
     tickets(score) {

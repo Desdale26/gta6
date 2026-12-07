@@ -854,18 +854,17 @@
       }
     }
 
-    /** Is someone standing in the road at this point? (traffic brakes for them) */
-    blockingPoint(x, z, r) {
+    /** Is someone standing in the road at this point? (traffic brakes for them) The person, or null. `except`: one a car is already going round. */
+    blockingPoint(x, z, r, except) {
       for (const a of this.agents) {
         if (!a.onRoad && a.state !== 'flee' && !a.brain) continue;
-        if (a.dead && a.down && a.down.rest) {
-          // Bodies in the road are obstacles too.
-        }
+        if (a === except) continue;
+        // (Bodies in the road are obstacles too: traffic.js goes round them.)
         const dx = a.pos.x - x;
         const dz = a.pos.z - z;
-        if (dx * dx + dz * dz < r * r) return true;
+        if (dx * dx + dz * dz < r * r) return a;
       }
-      return false;
+      return null;
     }
 
     /** Cars hitting people. */

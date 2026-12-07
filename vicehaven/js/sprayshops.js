@@ -57,6 +57,9 @@
   const CLOSE = 1.3;
   const HOLD = 2.4;
   const OPEN = 1.3;
+  // Stopped a little short (a bus has only a metre to spare in the shallower booths), a car that
+  // fits still gets the card: the shop rolls it the rest of the way in before the door comes down.
+  const PULL = 1.6;
 
   let K = null; // the frame helpers from stores.js
 
@@ -371,6 +374,8 @@
       this.job = null; //   a respray under way
       this._used = null; // the shop just used: no card until the car has left it
       this._told = null;
+      this._shortTold = null; // the shop that's told Jay to pull right in (this visit)
+      this._shortT = 0;
       this._stickX = 0;
       this._shown = '';
       if (!this.ok) return;
@@ -387,7 +392,9 @@
         if (Math.abs(v.pos.x - s.centre.x) > 16 || Math.abs(v.pos.z - s.centre.z) > 16) continue;
         const [u, q] = local(s.f, v.pos.x, v.pos.z);
         const half = v.hz || 2.3;
-        if (u > s.a + T + 0.3 && u < s.a + s.GW - T - 0.3 && q - half > s.vb0 - 0.2 && q + half < s.vb1 - T + 0.2) return s;
+        const back = s.vb1 - T + 0.2;
+        const slack = 2 * half + 0.3 < back - s.vb0 ? PULL : 0;
+        if (u > s.a + T + 0.3 && u < s.a + s.GW - T - 0.3 && q - half > s.vb0 - 0.2 - slack && q + half < back) return s;
       }
       return null;
     }
@@ -414,6 +421,27 @@
       if (want && !this.card) this._open(v);
       else if (!want && this.card) this._close();
       if (this.card) this._cardInput(v);
+      if (!s && v && v.driver === 'player' && !busy) this._shortOf(v, dt);
+    }
+
+    /** Nosed into the booth but stopped with the back still under the door: a word (once a visit). */
+    _shortOf(v, dt) {
+      const { T, local } = kit();
+      let at = null;
+      for (const s of this.list) {
+        if (Math.abs(v.pos.x - s.centre.x) > 16 || Math.abs(v.pos.z - s.centre.z) > 16) continue;
+        const [u, q] = local(s.f, v.pos.x, v.pos.z);
+        if (u > s.a + T && u < s.a + s.GW - T && q + (v.hz || 2.3) > s.vb0 + 1) at = s;
+      }
+      if (!at) this._shortTold = null;
+      if (!at || this._shortTold === at || Math.abs(v.speed) > 0.4 || v.kind !== 'car' || v.isPolice || (v.model && v.model.livery)) {
+        this._shortT = 0;
+        return;
+      }
+      this._shortT += dt;
+      if (this._shortT < 1.2) return;
+      this._shortTold = at;
+      this.game.hud.showToast('Pull right in: the door has to come down behind you.');
     }
 
     /** Cars only, and not a fleet livery: anything else gets a word from the shop (once). */
@@ -583,7 +611,9 @@
         return;
       }
       this._close();
-      this.job = { s, v, t: 0, paint: PAINTS[this.pick], q, applied: false, cleared: false, cues: 0 };
+      // (Short of the door line: how far it's rolled in first.)
+      const tail = kit().local(s.f, v.pos.x, v.pos.z)[1] - (v.hz || 2.3);
+      this.job = { s, v, t: 0, paint: PAINTS[this.pick], q, applied: false, cleared: false, cues: 0, pull: Math.max(0, s.vb0 + 0.15 - tail) };
       g.frozenControls = true;
       v.vel.x = 0;
       v.vel.z = 0;
@@ -595,11 +625,20 @@
     _runJob(dt) {
       const j = this.job;
       const g = this.game;
-      j.t += dt;
       if (j.v.wrecked || j.v.removed || !g.player.inVehicle || g.player.vehicle !== j.v) {
         this._finish();
         return;
       }
+      if (j.pull > 0) {
+        const d = Math.min(j.pull, dt * 2.2);
+        j.pull -= d;
+        j.v.pos.x += j.s.f.vx * d;
+        j.v.pos.z += j.s.f.vz * d;
+        j.v.vel.x = 0;
+        j.v.vel.z = 0;
+        return;
+      }
+      j.t += dt;
       let k;
       if (j.t < CLOSE) k = smooth(j.t / CLOSE);
       else if (j.t < CLOSE + HOLD) k = 1;
@@ -652,6 +691,7 @@
       g.cameraShot = null;
       this._setDoor(j.s, 0);
       this._used = j.s;
+      this._shortTold = j.s; // (no word about pulling in while it backs out)
       const p = g.player;
       if (p.inVehicle && g.cameraRig.snapToCar) g.cameraRig.snapToCar(p.vehicle);
       if (!j.applied) return;

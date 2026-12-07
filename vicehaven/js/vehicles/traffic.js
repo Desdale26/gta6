@@ -55,6 +55,7 @@
       this.plow = !!opts.plow;
       if (this.plow) this.ignoreRed = true;
       this._personGap = Infinity;
+      this._bodyAhead = null; // someone lying in the lane ahead (knocked down, or worse)
       this._hardAhead = false;
     }
 
@@ -463,10 +464,17 @@
         }
         return b.side * 3.3 * (b.leaving ? 1 - b.leaving / 1.2 : Math.min(1, b.t / 0.8));
       }
-      const o = this._blockedBy;
+      let o = this._blockedBy;
       const plow = this.plow;
       // A plough goes round anything slow (a queue at the lights too); others only round a parked or broken-down car.
-      const parkedish = o && o.pos && !o.removed && (plow ? o.speed < 2 && o.driver !== 'player' : o.speed < 0.3 && (o.wrecked || !o.controller || o.driver !== 'ai' || o.controller.finished || o.controller.atEnd));
+      let parkedish = o && o.pos && !o.removed && (plow ? o.speed < 2 && o.driver !== 'player' : o.speed < 0.3 && (o.wrecked || !o.controller || o.driver !== 'ai' || o.controller.finished || o.controller.atEnd));
+      // Or someone lying in the lane (a body would otherwise hold the traffic up until it's cleared away).
+      const body = this._bodyAhead;
+      if (!parkedish && body && this._personGap <= this._gapAhead + 0.01) {
+        if (!this._bodyStub || this._bodyStub.agent !== body) this._bodyStub = { agent: body, pos: body.pos, hx: 0.5, hz: 1, speed: 0, removed: false };
+        o = this._bodyStub;
+        parkedish = true;
+      }
       if (!parkedish || this._gapAhead > (plow ? 18 : 12) || v.speed > (plow ? 7 : 1.5)) {
         this._waitT = 0;
         return 0;
@@ -569,6 +577,7 @@
       let bestSpeed = 0;
       let blocker = null;
       let person = Infinity; // Jay on foot or a pedestrian: even a plough stops for them
+      let body = null;
       const pt = this._tmp4 || (this._tmp4 = {});
       const list = this.sys.vehicles.list;
       const player = this.sys.game.player;
@@ -616,13 +625,15 @@
             }
           }
         }
-        if (crowd && crowd.blockingPoint && crowd.blockingPoint(pt.x, pt.z, 1.3)) {
+        const ped = crowd && crowd.blockingPoint ? crowd.blockingPoint(pt.x, pt.z, 1.3, this._bypass && this._bypass.car.agent) : null;
+        if (ped) {
           const gap = s - v.hz - 0.8;
           person = Math.min(person, gap);
           if (gap < best) {
             best = gap;
             bestSpeed = 0;
           }
+          if (!body && (ped.dead || ped.state === 'down')) body = ped;
         }
         if (best < s) break;
       }
@@ -630,6 +641,7 @@
       this._speedAhead = bestSpeed;
       this._blockedBy = blocker;
       this._personGap = person;
+      this._bodyAhead = body;
       // Jay's own car isn't shoved aside (you can box a runaway in).
       this._hardAhead = !!(blocker && blocker.pos && blocker.driver === 'player');
     }

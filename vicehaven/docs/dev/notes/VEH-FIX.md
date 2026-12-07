@@ -43,3 +43,52 @@ Findings: docs/dev/reports/VEH-REVIEW.md (+ .json). Reviewer scripts reused from
   traffic.js (+37: _jamT/_jamLimit gridlock breaker using _ringWith (blocker ring of up to 5) and
   _roomBehind, reverses 1.6 s). Neither tested/logged in these notes. Scratch scripts remount.mjs,
   soak.mjs (BASE=1 env disables the ring breaker), bikesoak.mjs exist. Now: verify + finish F5, F6.
+- F5 progress: remount.mjs passes (thrown at 20 m/s -> back on and riding in 3.75 s, moved 14 m, not with
+  Jay standing by; AI shunt 10 m/s on a nippy stays on, 13 thrown; Jay at 10 thrown). thrown.mjs (new: wraps
+  bike crash, logs what an AI rider was thrown by + its history): the remaining throws were bikes riding into
+  PARKED cars at the kerb, a signal pole on a junction corner, kerb props, and head-on into oncoming traffic
+  after a turn. ROOT CAUSE: bikes.js fixedUpdate scaled inp.steer by need/lock for AI too, so an AI rider
+  steered only ~20-40% of the angle traffic.js asked for -> ran wide and wandered. FIX bikes.js ~667: AI is
+  clamped to need instead (player scaling kept). lanetrack.mjs (sandpiper 150 s, half bikes): bike offset from
+  lane line p95 1.94 -> 0.24 m, max 5.93 -> 0.87 (cars 0.23/1.25); curves p95 2.04 -> 1.26 (cars 1.51).
+- F5 after the steer fix: thrown.mjs sandpiper half-bikes 300 s: 5 thrown -> 1 (a Mesa turning left across a
+  kestrel at 15.9 m/s closing: a real smash); AI-bike bumps 27 -> 12. downtown 300 s: 1 (pole, before fix).
+- F6 soaks (soak.mjs, with the ring breaker + bike steer fix): dtE downtown 300 s: 1 ring broken in 2.5 s, no
+  stall >= 30 s (longest still 14.5 s); spE sandpiper: 1 ring 2.5 s, none; dtF downtown: 0 rings, none; dtG
+  (-97,-300 17h): 3 rings, longest 3.5 s, none; spNF (ordinary cars only): a halcyon held 70 s at (158,1054) by a
+  PERSON on the road (pGap 1.4, blk null) with 2 queued -> TODO look at pedestrians standing in that junction.
+  BASE=1 sandpiper (breaker off): no ring formed that run (random).
+- F7 code done (sprayshops.js): PULL 1.6 m slack in shopAt for a vehicle that fits (2*hz+0.3 < booth), job.pull
+  rolls it in along +q (f.vx,f.vz) at 2.2 m/s before the door timeline starts (j.t frozen). spray.mjs written.
+- F8 ROOT: world.js _buildGround subtracts outer road SEGMENTS from the y=0 ground grass but not the
+  intersections: all 169 junctions outside the core had grass level with the tarmac (z-fight; grass won in
+  Sandpiper). FIX world.js ~373: subtract outer intersections too. probe.mjs: (160,1050), (0,920), (288,660),
+  (-96,-760) now hit only 'road'; shot probe_sp_after shows tarmac.
+- F7 DONE + hint: sprayshops.js _shortOf(): nose > 1 m into a booth, stopped 1.2 s, back still out (beyond the
+  slack) -> toast 'Pull right in: the door has to come down behind you.' once a visit (not while backing out
+  after a respray: _finish sets _shortTold). spray.mjs (real W/Space/E): bus 0.6 m short in all 4 shops -> card,
+  rolled in to tail 0.15 inside, door down, nose 0.55 m (spray_1) / 2.55 m clear of the back wall, recoloured,
+  repaired, backed out with S, no card/hint after; bus 0.09 short spray_1 ok; bus 2.4 short -> no card, the
+  hint; halcyon mid-booth (pull 0) ok; bintruck 0.76 short spray_2 ok. Pictures spray_f7_0_before /
+  _2_door (forecourt still: bus inside, door coming down). (paid -270 in the first run = the daily
+  'respray' task's reward.) Note: headless shot() ignores game.cameraShot (renderOnce): use still().
+- F6 extra (found in spNF/pblock.mjs): a BODY lying in the lane (a pedestrian knocked down crossing, onRoad
+  true) held traffic 21.5 s / 70 s until the crowd cleared it (deadTime > 25 s AND out of sight). FIX:
+  crowd.js blockingPoint returns the person (or null) and skips `except`; traffic.js _senseAhead notes
+  _bodyAhead (dead or state 'down'), _bypassStep treats it like a parked car (stub {agent,pos,hx .5,hz 1}),
+  the bypassed body is skipped while going round. body.mjs: 3 halcyons stop, wait (a red light ahead too),
+  go round with 1.9-2.5 m centre clearance, no damage. (Bodies with onRoad false were never obstacles:
+  unchanged, cars drive over them as before.)
+- NEXT: final soaks (dt + sp with bikes, spNF), then node --check, smoke, save-test, validate-story/dry-run
+  (world.js ground touched -> run them), report.
+- Final soaks (all fixes in): dtH downtown 300 s: 2 rings broken in <= 3 s, no stall; 1 nippy thrown at 14.6 m/s
+  239 m from Jay (a real smash; its rider expired out of range, so no remount there). spNF2 (cars only):
+  clean, longest still 11.5 s. halH halcyon 240 s: clean. Totals for F6 over 8 soaks: 7 rings, all broken in
+  2.5-3.5 s, no car stopped >= 30 s except the body case (now fixed). validate-story: 0 problems.
+- NOW: smoke test, save-test, then report.
+- FINAL CHECKS: node --check bikes/traffic/crowd/sprayshops/world OK; smoke 73/73 ("all checks passed");
+  save-test all passed; validate-story 0 problems (1 old warning). busai.mjs regression: 9/12 stops pulled in
+  and boarded 1-3; the 3 misses were the TEST (bikes.js swaps a share of traffic.spawnAt calls for bikes even
+  with an explicit type -> re-roll added; oldmarket/Westgate-vistaverde: the test's spawn lane wasn't on the
+  stop's line, lo.x 21 m / already past). In game only traffic.js calls spawnAt (random mix), so harmless.
+- Report written: docs/dev/reports/VEH-FIX.md. DONE.

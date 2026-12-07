@@ -373,6 +373,11 @@
       for (const seg of layout.segments) {
         if (seg.minX < -edge || seg.maxX > edge || seg.minZ < -edge || seg.maxZ > edge) rects = subtractRect(rects, seg);
       }
+      // And their junctions (the grass level with the tarmac showed through one in Sandpiper).
+      for (const j of layout.intersections) {
+        const hole = { minX: j.x - j.halfX, maxX: j.x + j.halfX, minZ: j.z - j.halfZ, maxZ: j.z + j.halfZ };
+        if (hole.minX < -edge || hole.maxX > edge || hole.minZ < -edge || hole.maxZ > edge) rects = subtractRect(rects, hole);
+      }
       const white = VH.col(0xffffff);
       for (const r of rects) {
         // Split into chunk-sized tiles so each lands in (and is culled with) its chunk.

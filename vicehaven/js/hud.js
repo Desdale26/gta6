@@ -594,7 +594,9 @@
       VH.events.on('money:changed', (e) => this._flashMoney(e.delta));
       VH.events.on('interaction:focus', (e) => this._setPrompt(e.item));
       VH.events.on('camera:mode', (e) => {
-        this.showToast('Camera: ' + e.mode.label);
+        // (At a fair attraction V changes the attraction's own view, and it says so itself.)
+        const fair = VH.game && VH.game.carnival;
+        if (!(fair && fair.session)) this.showToast('Camera: ' + e.mode.label);
         this.tick('camera');
       });
       VH.events.on('player:jump', () => this.tick('jump'));

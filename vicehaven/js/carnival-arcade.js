@@ -1669,11 +1669,12 @@
     hookUp: 64, //      how far above the tower's top the block swings
     g: 1100, //         a dropped block's fall
     swing: 70, //       the swing's half-width (px)
-    period0: 3.0, //    the swing's period at the start, and what each floor takes off it (to the least)
-    periodK: 0.03,
+    period0: 3.4, //    the swing's period at the start, and what each floor takes off it (to the least)
+    periodK: 0.025,
     periodMin: 1.4,
-    perfect: 0.03, //   a perfect drop: within this many seconds of the swing of dead centre (4 px at the least)
-    grow: 6, //         what a perfect drop gives back
+    perfect: 0.045, //  a perfect drop: within this many seconds of the swing of dead centre (4 px at the least)
+    grow: 8, //         what a perfect drop gives back
+    runMax: 5, //       a run of perfect drops adds 5 a drop, up to this many
     sway: 9, //         the tower's sway (px) at 30 floors up
     lives: 3,
   };
@@ -1849,7 +1850,7 @@
         this.run++;
         this.perfects++;
         this.best = Math.max(this.best, this.run);
-        const pts = 25 + 5 * (this.run - 1);
+        const pts = 25 + 5 * Math.min(S.runMax, this.run - 1);
         this.score += pts;
         this.flash = 1;
         this.pop('PERFECT +' + pts, x, y - 34, '#ffd24a');
@@ -4524,12 +4525,14 @@
     teddy(ctx.propMatte, K.x - 0.1, KERB + 1.08, dz0 + 0.35, 0.9, 0xff8ab0);
     teddy(ctx.propMatte, K.x - 0.1, KERB + 1.08, dz1 - 0.35, 0.9, 0x8ad8ff);
     artQuad(ART.glow, 'desk', bx + 0.03, KERB + 3.55, K.z, 0, -1, 4.8, 0.84);
+    // (The two lower shelves: plush animals sat up facing the hall, the Prize Shack's own shape.)
+    const plush = { box: (x0, y0, z0, x1, y1, z1, c) => ctx.propMatte.box(x0, y0, z0, x1, y1, z1, c) };
     for (const y of [1.45, 1.95, 2.45]) {
       ctx.prop.box(bx, KERB + y, dz0, bx + 0.45, KERB + y + 0.04, dz1, VH.col(0xd9d2c4));
       for (let z = dz0 + 0.3; z < dz1 - 0.2; z += 0.55) {
         const k = Math.round(z * 7 + y * 3);
         if (y > 2) teddy(ctx.propMatte, bx + 0.22, KERB + y + 0.04, z, 0.8, NEONS[k % NEONS.length]);
-        else ctx.propMatte.box(bx + 0.07, KERB + y + 0.04, z - 0.15, bx + 0.37, KERB + y + 0.3 + (k % 3) * 0.04, z + 0.15, VH.col(NEONS[k % NEONS.length]));
+        else Carnival.Midway.PLUSH.sit(plush, bx + 0.22, KERB + y + 0.04, z, 0.34 + (k % 3) * 0.03, VH.col(NEONS[k % NEONS.length]), VH.col(0xfff6e8), PI / 2);
       }
     }
     // A queue pen in front of the counter: rope barriers out from each end.
