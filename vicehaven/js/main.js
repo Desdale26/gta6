@@ -1509,7 +1509,7 @@
       for (const s of this.vehicles.spots || []) {
         if (s.vehicle && !s.vehicle.removed) continue;
         s.vehicle = null;
-        s.used = this.vehicles.list.some((v) => Math.hypot(v.pos.x - s.x, v.pos.z - s.z) < 6);
+        s.used = !!s.blocked || this.vehicles.list.some((v) => Math.hypot(v.pos.x - s.x, v.pos.z - s.z) < 6);
       }
       this.vehicles._streamTimer = 0;
       const at = this.player.pos;

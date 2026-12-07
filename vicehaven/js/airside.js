@@ -4338,7 +4338,9 @@
         }
         case 'descend': {
           h.pitch = dampAngle(h.pitch, 0, 2, dt);
-          const blocked = this._obs.some((o) => Math.hypot(o.x - H2.x, o.z - H2.z) < 13);
+          // Only something on the pad (under the 5.25 m rotor, or on the painted square) waves it
+          // off: Jay waiting at the side to take it doesn't.
+          const blocked = this._obs.some((o) => Math.hypot(o.x - H2.x, o.z - H2.z) < 6.5 + o.r);
           h.t += dt;
           if (blocked) {
             h.y = moveTowards(h.y, 22, dt * 2);

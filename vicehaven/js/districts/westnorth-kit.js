@@ -495,7 +495,7 @@
     const V = game && game.vehicles;
     if (!V || !V.spots) return;
     for (const s of V.spots) {
-      if (s.road && rects.some((r) => s.x > r[0] && s.x < r[2] && s.z > r[1] && s.z < r[3])) s.used = true;
+      if (s.road && rects.some((r) => s.x > r[0] && s.x < r[2] && s.z > r[1] && s.z < r[3])) s.used = s.blocked = true;
     }
   }
 

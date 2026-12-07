@@ -43,6 +43,8 @@
       this._gapAhead = Infinity;
       this._speedAhead = 0;
       this._stuckT = 0;
+      this._jamT = 0;
+      this._jamLimit = 0;
       this._honkT = 0;
       this._reverseT = 0;
       this.maxSpeed = opts.maxSpeed || null;
@@ -345,6 +347,18 @@
         if (this._stateT <= 0) this.state = 'drive';
       }
 
+      // Gridlock: stopped nose to nose with a car that is (perhaps round a ring of them) waiting
+      // on us: two turning across each other in a junction. After a few seconds one of them
+      // backs off (sooner the one with room behind it) and the other goes on past.
+      if (speed < 0.6 && this._gapAhead < 4 && this._gapAhead <= stopDist && this._ringWith(v)) {
+        if (!this._jamT) this._jamLimit = (this._roomBehind(v) ? 2.5 : 5) + Math.random() * 2.5;
+        this._jamT += dt;
+        if (this._jamT > this._jamLimit) {
+          this._jamT = 0;
+          this._reverseT = 1.6;
+        }
+      } else this._jamT = 0;
+
       // Stuck (blocked for ages, or wedged against a wall): back up and try again.
       if (speed < 0.6 && acc > 0.5) this._stuckT += dt;
       else this._stuckT = Math.max(0, this._stuckT - dt * 2);
@@ -502,6 +516,29 @@
       }
       // Walls both sides: a plough just goes straight through the car.
       return 0;
+    }
+
+    /** Is whatever stops us stopped by us in turn (directly, or round a ring of up to five cars)? */
+    _ringWith(v) {
+      let o = this._blockedBy;
+      for (let k = 0; k < 5 && o; k++) {
+        if (o === v) return true;
+        const c = o.controller;
+        if (!c || o.driver !== 'ai' || o.wrecked || o.speed > 0.6 || !c._blockedBy || !(c._gapAhead < 4)) return false;
+        o = c._blockedBy;
+      }
+      return false;
+    }
+
+    /** Room to back up: nothing within 5 m behind us. */
+    _roomBehind(v) {
+      const lo = this._tmp10 || (this._tmp10 = {});
+      for (const o of this.sys.vehicles.list) {
+        if (o === v || o.removed || Math.abs(o.pos.x - v.pos.x) > 14 || Math.abs(o.pos.z - v.pos.z) > 14) continue;
+        v.worldToLocal(o.pos.x, o.pos.z, lo);
+        if (lo.z < 0 && lo.z > -(v.hz + o.hz + 5) && Math.abs(lo.x) < v.hx + o.hx + 0.3) return false;
+      }
+      return true;
     }
 
     /** Stopped and not about to go (parked, wrecked, abandoned, at the end of its run)? */

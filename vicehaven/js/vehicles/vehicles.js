@@ -904,7 +904,7 @@
         if (all || !v.persistent) this.remove(v);
       }
       for (const s of this.spots) {
-        s.used = false;
+        s.used = !!s.blocked; // (a driveway, a gate, a fixed spot's kerb: never parked in)
         s.vehicle = null;
       }
       this.nitro = 0.6;

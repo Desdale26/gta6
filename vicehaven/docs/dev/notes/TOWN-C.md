@@ -104,7 +104,10 @@ Jobs (FILL-TOWN.md TOWN-C; WORLD.md "What is left for the builders"):
       validate-story: 0 problems (m29 warning only). Smoke test running (smoke.log in scratch).
       Story places checked: 'airport_fire_station' is havoc-air's (mine is airport_west_fire_station); fort_breakwater
       (-1300,0) is on the untouched parade; voss_* spots kept clear (helipad/fountain keep-outs, pool spot house side).
-- [ ] 6 Final checks (session 2, after the 5-hour cut; lead committed fea53dc; machine rebooted, idle):
+- [x] 6 Final checks (session 2, after the 5-hour cut; lead committed fea53dc; machine rebooted, idle):
       session 1 left: smoke.log 73/73 "all checks passed" (finished 18:43, file headers edited 18:41 so rerun);
       dryrun.log (18:58): d01/d02 ok, d03/d04 HANG, d05 "Target closed" (likely memory pressure then) -> rerun.
-      node --check on fort/airfield/outskirts/bay/havoc-air: ok. Smoke rerun -> scratch smoke2.log.
+      node --check on fort/airfield/outskirts/bay/havoc-air: ok. Smoke rerun (idle machine): 73/73 "all checks passed", 962 calls.
+      save-test: all save checks passed (26 ok, EXIT 0). validate-story: 0 problems (m29 warning only).
+      dry-run --dlc (idle): 51/51 runs passed (45 jobs) in 354 s, "All clear" -> session 1's d03/d04/d05 misses were load.
+- [x] 7 Report written: docs/dev/reports/TOWN-C.md. DONE.

@@ -36,6 +36,11 @@
     update(v, dt) {
       this.lane.update(v, dt);
     }
+
+    /** Run out of road: traffic goes round it (traffic.js _parked). */
+    get atEnd() {
+      return !!this.lane.atEnd;
+    }
   }
 
   /** The cruiser: keeps re-aiming at the car in front. */
@@ -47,6 +52,7 @@
       const lp = game.roadnet.nearestLane(v.pos.x, v.pos.z, v.yaw);
       if (lp) this.lane.initAt(lp);
       this._t = 0;
+      this.finished = false; // pulled up by the car it chased: traffic goes round it (traffic.js _parked)
     }
 
     update(v, dt) {
@@ -65,7 +71,8 @@
         if (lp && lp.dist > 7) this.lane.initAt(lp);
       }
       // Caught up with a stopped (or smashed) car: pull up beside it.
-      if (gone || (Math.hypot(t.pos.x - v.pos.x, t.pos.z - v.pos.z) < 11 && t.speed < 2)) {
+      this.finished = gone || (Math.hypot(t.pos.x - v.pos.x, t.pos.z - v.pos.z) < 11 && t.speed < 2);
+      if (this.finished) {
         v.input.accel = v.speed > 0.5 ? -1 : 0;
         v.input.steer = 0;
         v.input.handbrake = v.speed < 4 ? 1 : 0;

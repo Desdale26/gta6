@@ -7,10 +7,12 @@
   "CARS",
   "FAIR-FIX1",
   "TOWN-B",
-  "VEH-REVIEW"
+  "VEH-REVIEW",
+  "FAIR-REVIEW",
+  "TOWN-C"
  ],
  "notes": {
-  "TOWN-C": "WHERE YOU ARE: a 5-hour usage limit cut you off. Your notes show steps 1-5 done and verified (the fort interior, the airport infield and edges, the Crestline gardens, the bay boats in js/bay.js, the whole-map emptiness 0 empty) plus docs and validate-story; the lead committed everything. Only your final checks are left: the smoke test (it was running when you were cut off), the save test, tools/dry-run.mjs --dlc, then the report (also written to docs/dev/reports/TOWN-C.md). Do not rebuild anything.",
-  "FAIR-REVIEW": "WHERE YOU ARE: a 5-hour usage limit cut you off just after you started: your notes have the step list but nothing done yet. Start at step 0."
+  "VEH-FIX": "WHERE YOU ARE: the weekly usage limit cut you off (it has reset). Your notes show F1-F4 fixed and verified. js/vehicles/bikes.js (+48 lines) and js/vehicles/traffic.js (+37 lines) also carry code your notes don't mention - most likely your unfinished F5 (AI riders thrown) and F6 (junction gridlock); the lead committed it as it was in the WIP commit after 91c7aab. Read `git diff 91c7aab -- vicehaven/js/vehicles/bikes.js vicehaven/js/vehicles/traffic.js`, finish and test F5 and F6, then F7, F8 and the final checks. Keep your notes up to date after each finding.",
+  "WORLD-REVIEW": "WHERE YOU ARE: the weekly usage limit cut you off (it has reset). Your notes show step 0 done, validate-story run, and your test scripts written in your scratch folder (sol.sh, nav.js, probe.mjs, walkup.mjs, calls.mjs, roads.mjs) - they are still there. Carry on from step 1. The vehicle fixer (traffic.js, vehicles.js, fleet.js, bikes.js) and the funfair fixer (carnival files) may be editing alongside you; judge their areas on what is on disk and say so."
  }
 }

@@ -953,10 +953,21 @@
   /** A car's roof line under (lx, lz) in its own frame: bonnet and boot low, the roof in the middle. */
   function roofAt(o, lz) {
     const t = clamp(lz / Math.max(0.5, o.hz), -1, 1);
-    return o.pos.y + (o.spec.height || 1.4) * (o._flat || 1) * (0.62 + 0.38 * (1 - t * t));
+    const lying = o.fallen ? 1 - 0.45 * o.fallen : 1; // (a bike on its side is lower)
+    return o.pos.y + (o.spec.height || 1.4) * (o._flat || 1) * lying * (0.62 + 0.38 * (1 - t * t));
   }
+  // What of the monster truck touches a car it drives over, in its own frame (shapes.monster):
+  // the tyres (a point a little ahead of each hub, as wide as the tread), and between them the
+  // axles and diffs (which lift their pair of wheels) and the frame rails (which lift the body).
+  // [x, z, clearance above the ground, reach, first wheel of the axle (-1: the frame)]
+  const TYRE_LEAD = 0.5; // (so a tyre reaches a car just before the bumper does)
+  const CONTACTS = [];
+  for (const [z, w] of [[1.65, 0], [-1.65, 2]]) for (const x of [-0.9, -0.45, 0, 0.45, 0.9]) CONTACTS.push([x, z, x ? 0.74 : 0.62, 0.14, w]);
+  for (const z of [0.95, 0, -0.95]) for (const x of [0.52, -0.52]) CONTACTS.push([x, z, 0.97, 0.1, -1]);
   /** Squash a car under the wheels: flatter, and a dent's worth of damage the first time. */
   function squash(mon, o, dt) {
+    if (o._sqN === mon._crushN) return; // (once a step, however many tyres and axles are on it)
+    o._sqN = mon._crushN;
     const f0 = o._flat || 1;
     const f = Math.max(0.42, f0 - dt * 2.2);
     if (f === f0) return;
@@ -966,6 +977,8 @@
     o.wake();
     if (f0 > 0.85 && f <= 0.85) {
       const src = mon.driver === 'player' ? 'player' : mon;
+      // A rider is thrown clear rather than flattened with the bike.
+      if (o.isBike && o.crash) o.crash(Math.max(14, o.spec.throwAt || 0), mon);
       if (o.driver === 'ai') {
         // Whoever was driving it has had enough.
         o.controller = null;
@@ -976,6 +989,54 @@
       o.damage(o.wrecked ? 0 : 420, src, 'crash');
       VH.events.emit('vehicle:crushed', { v: mon, other: o });
     }
+  }
+
+  // ------------------------------------------------------- bus passengers
+  /** Walk to a bus's front door and get on (gone), unless it leaves first. */
+  function boarding(crowd, bus, door) {
+    const t0 = game.time;
+    return {
+      update(ag) {
+        const dx = door.x - ag.pos.x;
+        const dz = door.z - ag.pos.z;
+        const d = Math.hypot(dx, dz);
+        ag.heading = Math.atan2(dx, dz);
+        ag.moveSpeed = d > 3 ? 1.9 : 1.3;
+        ag.anim.phone = 0;
+        if (d < 0.7 || bus.removed || bus._dwell <= 0 || game.time - t0 > 9) {
+          if (d < 2.5 && !bus.removed) crowd.remove(ag);
+          else ag.brain = null;
+        }
+      },
+    };
+  }
+  /** Wait at a stop for the next bus: stand facing the road (some on their phones). */
+  function waiting(stop, spot) {
+    return {
+      stop,
+      spot,
+      update(ag, dt) {
+        // Knocked down or frightened: off they go like anyone else.
+        if (ag.state === 'flee' || ag.health < ag.maxHealth) {
+          ag.brain = null;
+          ag.anim.phone = 0;
+          return;
+        }
+        const dx = spot.x - ag.pos.x;
+        const dz = spot.z - ag.pos.z;
+        if (dx * dx + dz * dz > 0.09) {
+          ag.heading = Math.atan2(dx, dz);
+          ag.moveSpeed = 1.1;
+        } else {
+          ag.moveSpeed = 0;
+          ag.heading = VH.math.dampAngle(ag.heading, stop.yaw, 3, dt);
+          ag.anim.phone = ag.id % 3 === 0 ? 1 : 0;
+        }
+      },
+      expired(ag, d) {
+        return d > 150;
+      },
+    };
   }
 
   // ------------------------------------------------------------- the class
@@ -1048,30 +1109,53 @@
         const sn = Math.sin(this.yaw);
         const reach = this.hz + 4;
         const rise = Math.max(0.02, Math.abs(this.vF) * (1 / 120) * 1.1);
-        let sum = 0;
-        for (let i = 0; i < 4; i++) {
-          const w = this._wheelPos[i];
-          const x = this.pos.x + w.x * c + w.z * sn;
-          const z = this.pos.z - w.x * sn + w.z * c;
-          let top = this._ground[i];
-          for (const o of L) {
-            if (o === this || !crushable(o)) continue;
-            const dx = o.pos.x - this.pos.x;
-            const dz = o.pos.z - this.pos.z;
-            if (dx * dx + dz * dz > reach * reach) continue;
-            const lo = o.worldToLocal(x, z, _p);
-            if (Math.abs(lo.x) > o.hx + 0.25 || Math.abs(lo.z) > o.hz + 0.15) continue;
+        const lead = this.vF < -0.5 ? -TYRE_LEAD : TYRE_LEAD;
+        const G = this._ground;
+        const top = this._top || (this._top = [0, 0, 0, 0]);
+        for (let i = 0; i < 4; i++) top[i] = G[i];
+        let belly = 0;
+        this._crushN = (this._crushN || 0) + 1;
+        for (const o of L) {
+          if (o === this || !crushable(o)) continue;
+          const dx = o.pos.x - this.pos.x;
+          const dz = o.pos.z - this.pos.z;
+          if (dx * dx + dz * dz > reach * reach) continue;
+          // The tyres climb onto it (a tread's width either side of the hub, the front of the tyre first).
+          for (let i = 0; i < 4; i++) {
+            const w = this._wheelPos[i];
+            const wz = w.z + lead;
+            const lo = o.worldToLocal(this.pos.x + w.x * c + wz * sn, this.pos.z - w.x * sn + wz * c, _p);
+            if (Math.abs(lo.x) > o.hx + 0.42 || Math.abs(lo.z) > o.hz + 0.42) continue;
             const r = roofAt(o, lo.z);
-            if (r > top && r < this.pos.y + CLIMB) {
-              top = r;
+            if (r > G[i] + 0.05 && r < this.pos.y + CLIMB) {
+              o._crushT = this.sys.time;
+              if (r > top[i]) top[i] = r;
               squash(this, o, 1 / 120);
             }
           }
+          // One that fits between the tyres meets an axle or the frame: it rides up over it and
+          // crushes it (rather than passing through it).
+          for (const k of CONTACTS) {
+            const lo = o.worldToLocal(this.pos.x + k[0] * c + k[1] * sn, this.pos.z - k[0] * sn + k[1] * c, _p);
+            if (Math.abs(lo.x) > o.hx + k[3] || Math.abs(lo.z) > o.hz + k[3]) continue;
+            const r = roofAt(o, lo.z);
+            const j = k[4];
+            const g = j < 0 ? (G[0] + G[1] + G[2] + G[3]) / 4 : (G[j] + G[j + 1]) / 2;
+            const up = r - k[2] - g;
+            if (up <= 0 || r - k[2] > this.pos.y + CLIMB) continue;
+            o._crushT = this.sys.time;
+            squash(this, o, 1 / 120);
+            if (j < 0) belly = Math.max(belly, up);
+            else for (let n = j; n < j + 2; n++) top[n] = Math.max(top[n], G[n] + up);
+          }
+        }
+        let sum = 0;
+        for (let i = 0; i < 4; i++) {
           // Climb onto a roof no steeper than a ramp; come off it at once (and drop).
-          const want = Math.max(0, top - this._ground[i]);
+          const want = Math.max(0, top[i] - G[i], belly);
           this._crushG[i] = want > this._crushG[i] ? Math.min(want, this._crushG[i] + rise) : want;
-          this._ground[i] += this._crushG[i];
-          sum += this._ground[i];
+          G[i] += this._crushG[i];
+          sum += G[i];
         }
         this._groundAvg = Math.max(this._groundAvg, sum / 4);
       }
@@ -1292,8 +1376,12 @@
         if (ca || cb) {
           const mon = ca ? a : b;
           const o = ca ? b : a;
-          // Head on at walking pace it still shoves (so it can't sit inside a car).
-          if (mon.speed > 1.2 || o.pos.y + 0.3 < mon.pos.y) {
+          // Only its tyres, axles and frame meet a car (_ground4 rides them over it); the body
+          // and bumpers clear any roof lower than they are. So no bounce while it's on the car,
+          // or the car fits under it. Head on at walking pace it still shoves (so it can't sit
+          // inside a car).
+          const under = this.time - (o._crushT || -9) < 0.2 || o.pos.y + o.height < mon.pos.y + 1.6;
+          if ((mon.speed > 1.2 && under) || o.pos.y + 0.3 < mon.pos.y) {
             o.lastContact = this.time;
             return;
           }
@@ -1318,7 +1406,7 @@
             // Room for it: the spots either side on this kerb are kept clear.
             const near = spots.filter((o) => o !== s && o.road === s.road && Math.abs(o.heading - s.heading) < 0.1 && Math.hypot(o.x - s.x, o.z - s.z) < len);
             if (near.some((o) => o.longType)) continue;
-            for (const o of near) o.used = true;
+            for (const o of near) o.used = o.blocked = true;
             s.longType = true;
           }
           s.type = type;
@@ -1408,6 +1496,19 @@
       this._depot = false;
       if (!this.ok) return;
       for (const f of FIXED) this._fixed(Object.assign({}, f));
+      // Gunfire, a crash, a fight near a stop: the people waiting there run like anyone else.
+      VH.events.on('crowd:threat', (e) => {
+        const crowd = g.crowd;
+        for (const st of this._stops || []) {
+          if (!st.q || !st.q.length || Math.abs(st.x - e.x) > e.radius + 4 || Math.abs(st.z - e.z) > e.radius + 4) continue;
+          for (const a of st.q) {
+            if (a.removed || a.dead || !a.brain || a.brain.stop !== st || Math.hypot(a.pos.x - e.x, a.pos.z - e.z) > e.radius) continue;
+            a.brain = null;
+            a.anim.phone = 0;
+            if (crowd && crowd._flee) crowd._flee(a, e.x, e.z, 5 + Math.random() * 4);
+          }
+        }
+      });
     }
 
     /** A fixed spot on the ground there (not a roof over it), with the kerbside parking around it kept clear. */
@@ -1416,7 +1517,7 @@
       const len = SPECS[f.type] ? SPECS[f.type].length : LONG[f.type] || 5;
       f.r = f.r || Math.max(6, len * 0.8);
       if (f.y === undefined && this.game.world && this.game.world.physics) f.y = this.game.world.physics.groundHeight(f.x, f.z, 3);
-      for (const s of V.spots || []) if (Math.hypot(s.x - f.x, s.z - f.z) < len / 2 + 4) s.used = true;
+      for (const s of V.spots || []) if (Math.hypot(s.x - f.x, s.z - f.z) < len / 2 + 4) s.used = s.blocked = true;
       const s = V.addFixedSpot(f);
       this.spots.push(s);
       return s;
@@ -1455,31 +1556,28 @@
       return best;
     }
 
-    /** People at the stop get on (up to three walkers near it), and now and then someone gets off. */
+    /** People at the stop get on (whoever's waiting there, and a walker passing by), and now and then someone gets off. */
     board(bus, stop) {
       const crowd = this.game.crowd;
       if (!crowd || !crowd.agents) return 0;
       const door = bus.localToWorld(-1.5, 5.2, {});
       let n = 0;
+      if (stop.q) {
+        for (const a of stop.q) {
+          if (n >= 4) break;
+          if (a.dead || a.removed || a.state === 'down' || !a.brain || a.brain.stop !== stop) continue;
+          n++;
+          a.brain = boarding(crowd, bus, door);
+        }
+        stop.q.length = 0;
+        stop.next = this.game.time + 25 + Math.random() * 35; // (the next ones turn up a while later)
+      }
       for (const a of crowd.agents) {
-        if (n >= 3) break;
+        if (n >= 4) break;
         if (a.dead || a.removed || a.persistent || a.brain || a.held || a.state !== 'walk' || a.faction !== 'civilian') continue;
         if (Math.hypot(a.pos.x - stop.x, a.pos.z - stop.z) > 16) continue;
         n++;
-        const t0 = this.game.time;
-        a.brain = {
-          update(ag, dt) {
-            const dx = door.x - ag.pos.x;
-            const dz = door.z - ag.pos.z;
-            const d = Math.hypot(dx, dz);
-            ag.heading = Math.atan2(dx, dz);
-            ag.moveSpeed = d > 3 ? 1.9 : 1.3;
-            if (d < 0.7 || bus.removed || bus._dwell <= 0 || game.time - t0 > 9) {
-              if (d < 2.5 && !bus.removed) crowd.remove(ag);
-              else ag.brain = null;
-            }
-          },
-        };
+        a.brain = boarding(crowd, bus, door);
       }
       // Someone gets off.
       if (Math.random() < 0.6 && crowd.spawn) {
@@ -1490,8 +1588,64 @@
       return n;
     }
 
+    /**
+     * People waiting at the stops round Jay for the next bus (one to three in the day, fewer
+     * at night), standing on the pavement by the kerb. They turn up out of sight (as the
+     * crowd's walkers do), and after a bus has taken them the next ones come along a while later.
+     */
+    _waiting(dt) {
+      if ((this._waitT = (this._waitT || 0) - dt) > 0) return;
+      this._waitT = 1;
+      const g = this.game;
+      const crowd = g.crowd;
+      if (!crowd || !crowd.spawn || !crowd.enabled || g.state !== 'playing') return;
+      const at = g.player.pos;
+      const night = (g.environment && g.environment.nightFactor) || 0;
+      for (const st of this.stops()) {
+        const d = Math.hypot(st.x - at.x, st.z - at.z);
+        if (d > 120) continue;
+        const q = st.q || (st.q = []);
+        for (let i = q.length - 1; i >= 0; i--) {
+          const a = q[i];
+          if (a.removed || a.dead || !a.brain || a.brain.stop !== st) q.splice(i, 1);
+        }
+        if (g.time < (st.next || 0)) continue;
+        const h = VH.math.hash2(Math.round(st.x * 3) + 17, Math.round(st.z * 3) + 401);
+        const want = night > 0.6 ? (h < 0.45 ? 1 : 0) : 1 + Math.floor(h * 3);
+        while (q.length < want) {
+          const spot = this._waitSpot(st, q);
+          if (!spot || (d < 80 && g.isVisible(spot.x, spot.y + 1, spot.z, 1.2))) break;
+          const a = crowd.spawn(spot.x, spot.z, { heading: st.yaw, y: spot.y });
+          a.brain = waiting(st, spot);
+          q.push(a);
+        }
+      }
+    }
+
+    /** A free place to stand at a stop: on the pavement a step back from the kerb, along it either side of the pole. */
+    _waitSpot(st, q) {
+      if (!st.spots) {
+        st.spots = [];
+        const ph = this.game.physics;
+        const F = VH.COLLIDE;
+        const fx = Math.sin(st.yaw);
+        const fz = Math.cos(st.yaw);
+        const kerb = ph.groundHeight(st.x - fx * 1.9, st.z - fz * 1.9, 3);
+        for (const [along, back] of [[1.4, 1.9], [-1.5, 2.1], [2.6, 2.0], [-2.7, 1.8], [0.7, 2.6], [-0.6, 2.8]]) {
+          const x = st.x - fx * back + fz * along;
+          const z = st.z - fz * back - fx * along;
+          const y = ph.groundHeight(x, z, kerb + 1);
+          if (Math.abs(y - kerb) > 0.2 || (F && ph.overlaps(x, z, 0.35, y + 0.3, y + 1.7, F.SOLID))) continue;
+          st.spots.push({ x, y, z });
+        }
+      }
+      for (const sp of st.spots) if (!q.some((a) => a.brain.spot === sp)) return sp;
+      return null;
+    }
+
     update(dt) {
       if (!this.ok) return;
+      this._waiting(dt || 0);
       if (!this._depot) {
         this._depot = true;
         const D = DEPOT;
@@ -1512,7 +1666,12 @@
       }
     }
 
-    reset() {}
+    reset() {
+      for (const st of this._stops || []) {
+        if (st.q) st.q.length = 0;
+        st.next = 0;
+      }
+    }
 
     blips(out) {
       if (!this.ok) return;

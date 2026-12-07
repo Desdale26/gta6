@@ -768,6 +768,9 @@
       crash(speed, other) {
         if (this.wrecked || this.removed) return;
         if (speed < this.spec.throwAt) return;
+        // Traffic nudging traffic (a shunt in a queue, two scraping past in a junction): an AI
+        // rider rides it out (traffic.js has it shaken); a real smash still throws them.
+        if (this.driver === 'ai' && other && other.driver === 'ai' && speed < this.spec.throwAt * 1.5) return;
         if (this.driver === 'player') throwJay(this, speed, other);
         else if (this.driver === 'ai' && !this._riderGone) throwRider(this, speed);
         else if (this.driver) return;
@@ -1011,6 +1014,7 @@
   /** An AI rider comes off: a person on the road (crowd.js), knocked flying. */
   function throwRider(v, speed) {
     const crowd = game && game.crowd;
+    const traffic = v.role === 'traffic';
     v._riderGone = true;
     v.driver = null;
     v.controller = null;
@@ -1022,7 +1026,51 @@
     const a = crowd.spawn(at.x, at.z, { y: v.pos.y, heading: v.yaw });
     a.pos.y = v.pos.y + 0.5;
     a.knock(v._v0x * 0.7, 3 + speed * 0.12, v._v0z * 0.7, clamp((speed - 6) * 3, 5, 60), 'crash', 2);
+    // Once up again, a rider from the traffic picks the bike up and rides on (so it doesn't
+    // lie in the road for good, with the traffic queued behind it).
+    if (traffic) a.brain = remount(v);
     VH.events.emit('bike:thrown', { v, speed, player: false, agent: a });
+  }
+
+  /** The thrown rider's brain once back on their feet: walk back to the bike and ride off on it, unless it's gone, taken, or Jay is standing over it. */
+  function remount(v) {
+    return {
+      update(a) {
+        const crowd = game.crowd;
+        const P = game.player;
+        const e = game.vehicles.entering;
+        const jay = !P.inVehicle && Math.hypot(P.pos.x - v.pos.x, P.pos.z - v.pos.z) < 5;
+        if (a.dead || v.removed || v.wrecked || v.driver || (e && e.v === v) || jay) {
+          a.brain = null;
+          if (jay && crowd._flee) crowd._flee(a, P.pos.x, P.pos.z, 5);
+          return;
+        }
+        a.state = 'walk';
+        a.anim.sprint = false;
+        const dx = v.pos.x - a.pos.x;
+        const dz = v.pos.z - a.pos.z;
+        if (dx * dx + dz * dz > 1.2) {
+          a.heading = Math.atan2(dx, dz);
+          a.moveSpeed = 1.8;
+          return;
+        }
+        // Back on: the kit rider takes over from the person, and a fresh lane driver.
+        crowd.remove(a);
+        v._riderGone = false;
+        v.driver = 'ai';
+        v.role = 'traffic';
+        v.input.handbrake = 0;
+        const ctl = new VH.LaneDriver(game.traffic);
+        const lp = game.roadnet && game.roadnet.nearestLane(v.pos.x, v.pos.z, v.yaw, 10);
+        if (lp) ctl.initAt(lp);
+        ctl.state = 'shaken'; // (a moment to gather themselves)
+        ctl._stateT = 1;
+        v.controller = ctl;
+      },
+      expired(a, d) {
+        return d > 150;
+      },
+    };
   }
 
   // ------------------------------------------------------------- hooks
