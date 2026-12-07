@@ -36,3 +36,10 @@ Findings: docs/dev/reports/VEH-REVIEW.md (+ .json). Reviewer scripts reused from
 - [ ] F7 LOW bus barely fits spray_1 (sprayshops.js ~390)
 - [ ] F8 LOW grass square at Sandpiper junction (160,1048)
 - [ ] final checks: node --check, smoke, save-test (validate-story/dry-run if districts touched)
+
+## Resume 2 (Dec 7, after the weekly limit)
+- The lead committed WIP a53c8f9: bikes.js (+48: AI-vs-AI shunt < 1.5x throwAt doesn't throw; a thrown
+  traffic rider gets a remount() brain: walks back, rides on with a fresh LaneDriver in 'shaken') and
+  traffic.js (+37: _jamT/_jamLimit gridlock breaker using _ringWith (blocker ring of up to 5) and
+  _roomBehind, reverses 1.6 s). Neither tested/logged in these notes. Scratch scripts remount.mjs,
+  soak.mjs (BASE=1 env disables the ring breaker), bikesoak.mjs exist. Now: verify + finish F5, F6.
