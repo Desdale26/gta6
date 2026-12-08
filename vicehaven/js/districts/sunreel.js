@@ -100,7 +100,8 @@
    * A fake front on the city set: a facade on the street side, plywood and
    * scaffolding behind, a shopfront at street level. side 'w' (west of the
    * street, facing east) or 'e'. holes: [[z0, z1]] where the ground floor
-   * is sugar glass (no collider).
+   * is sugar glass: a pane of its own (world.sunreelGlass, SunreelLife) that
+   * a car, a bullet or Jay at a sprint breaks, and that is solid till then.
    */
   function front(world, side, x, z0, z1, h, o) {
     o = o || {};
@@ -115,19 +116,30 @@
     ctx.b.wall(start, 0, -s, len, h - gf, wall, null, [0, bays, 0, (h - gf) / 3.4], [o.ww || 0.5, o.wh || 0.6, o.style === undefined ? 1 : o.style, o.seed || 0.41]);
     // Cornice.
     ctx.prop.box(Math.min(x, x + s * 0.6), KERB + h - 0.5, z0, Math.max(x, x + s * 0.6), KERB + h, z1, VH.colMul(wall, 0.8));
+    // (The sugar-glass holes: nothing of the shopfront in them but the pane.)
+    const holes = (o.holes || []).slice().sort((p, q) => p[0] - q[0]);
+    const inHole = (z, m) => holes.some(([a, b]) => z > a - m && z < b + m);
+    const outside = (a0, a1) => {
+      const out = [];
+      let cur = a0;
+      for (const [a, b] of holes) {
+        if (a > cur) out.push([cur, Math.min(a, a1)]);
+        cur = Math.max(cur, b);
+      }
+      if (cur < a1) out.push([cur, a1]);
+      return out.filter(([a, b]) => b - a > 0.01);
+    };
     // Ground floor: pilasters, a fascia, glass, an awning.
     const fas = VH.col(o.fascia || 0x2b3b4a);
     ctx.prop.box(Math.min(x, x + s * 0.3), KERB + gf - 1.0, z0, Math.max(x, x + s * 0.3), KERB + gf, z1, fas);
-    ctx.prop.box(Math.min(x, x - s * 0.1), KERB, z0, Math.max(x, x - s * 0.1), KERB + gf - 1.0, z1, VH.col(o.glass || 0x26313c));
-    for (let z = z0; z <= z1 + 1e-6; z += len / Math.max(1, Math.round(len / 5))) ctx.prop.box(Math.min(x, x + s * 0.35) - 0.0, KERB, z - 0.3, Math.max(x, x + s * 0.35), KERB + gf - 1.0, z + 0.3, VH.colMul(wall, 0.9));
+    for (const [a, b] of outside(z0, z1)) ctx.prop.box(Math.min(x, x - s * 0.1), KERB, a, Math.max(x, x - s * 0.1), KERB + gf - 1.0, b, VH.col(o.glass || 0x26313c));
+    for (let z = z0; z <= z1 + 1e-6; z += len / Math.max(1, Math.round(len / 5))) if (!inHole(z, -0.3)) ctx.prop.box(Math.min(x, x + s * 0.35) - 0.0, KERB, z - 0.3, Math.max(x, x + s * 0.35), KERB + gf - 1.0, z + 0.3, VH.colMul(wall, 0.9));
     if (o.awning) for (let z = z0 + 0.5, k = 0; z < z1 - 0.5; z += 1.0, k++) K().tiltBox(ctx.prop, x + s * 1.1, KERB + gf - 1.3, z + 0.5, 2.2, 0.08, 1.0, Math.PI / 2, s * 0.3, k % 2 ? 0xf4efe2 : o.awning);
     // Warm light in the shop after dark.
-    if (o.lit) ctx.screen.box(Math.min(x - s * 0.15, x - s * 0.12), KERB + 0.6, z0 + 1, Math.max(x - s * 0.15, x - s * 0.12), KERB + gf - 1.3, z1 - 1, VH.col(o.lit, 0.55));
+    if (o.lit) for (const [a, b] of outside(z0 + 1, z1 - 1)) ctx.screen.box(Math.min(x - s * 0.15, x - s * 0.12), KERB + 0.6, a, Math.max(x - s * 0.15, x - s * 0.12), KERB + gf - 1.3, b, VH.col(o.lit, 0.55));
     // Plywood behind and the scaffold that holds it up.
     const back = x - s * 0.4;
     // (The breakaway holes go through the plywood too: a car goes right through.)
-    const holes = (o.holes || []).slice().sort((p, q) => p[0] - q[0]);
-    const inHole = (z, m) => holes.some(([a, b]) => z > a - m && z < b + m);
     {
       let cur = z0;
       const ply = (a, b, y0) => ctx.wood.box(Math.min(back, back - s * 0.1), y0, a, Math.max(back, back - s * 0.1), KERB + h, b, VH.col(0xc8b48a));
@@ -151,13 +163,18 @@
         K().block(world, xa, 0, z - 0.2, xb, KERB + (h - 1) * (1 - k / 6) + 0.2, z + 0.2, 'metal');
       }
     }
-    // Colliders: the whole front (pilasters too), minus the sugar-glass holes on the ground floor.
+    // Colliders: the whole front (pilasters too); the fascia over a hole, and its pane (breakable: SunreelLife).
     const cx0 = Math.min(x + s * 0.35, back - s * 0.1), cx1 = Math.max(x + s * 0.35, back - s * 0.1);
     world.physics.addBox(cx0, KERB + gf, z0 - 0.3, cx1, KERB + h, z1 + 0.3, 'building');
     let cur = z0 - 0.3;
-    for (const [a, b] of (o.holes || []).slice().sort((p, q) => p[0] - q[0])) {
+    for (const [a, b] of holes) {
       if (a > cur) world.physics.addBox(cx0, 0, cur, cx1, KERB + gf, a, 'building');
       cur = Math.max(cur, b);
+      world.physics.addBox(cx0, KERB + gf - 1.0, a, cx1, KERB + gf, b, 'building');
+      const col = world.physics.addBox(cx0, 0, a, cx1, KERB + gf - 1.0, b, 'glass', F().ALL);
+      const list = world.sunreelGlass || (world.sunreelGlass = []);
+      col.brk = { sunreel: true, i: list.length };
+      list.push({ col, cols: [col], x, s, a0: a, a1: b, y0: KERB, y1: KERB + gf - 1.0, hex: o.glass || 0x26313c, parts: [] });
     }
     if (cur < z1) world.physics.addBox(cx0, 0, cur, cx1, KERB + gf, z1 + 0.3, 'building');
     return ctx;
@@ -376,14 +393,20 @@
         world.physics.addBox(L.xw + 0.7, 0, z - 0.5, L.xw + 1.7, Y + 9.5, z + 0.5, 'building');
       }
       ctx.prop.box(L.xw, Y + 9.5, L.bank.z0, L.xw + 2, Y + 10.5, L.bank.z1, VH.col(0xeae4d6));
-      ctx.prop.box(L.xw - 0.12, KERB + 0.3, L.bank.win[0], L.xw - 0.08, KERB + 3.4, L.bank.win[1], VH.col(0xbfe0f0));
-      const m = L.miller;
-      ctx.prop.box(L.xw - 0.1, KERB + 0.3, m.z0 + 2, L.xw - 0.06, KERB + 3.5, m.z1 - 2, VH.col(0xd8f0ff));
+      // The two panes and the hat stands behind Miller's go with the sugar glass when it breaks (SunreelLife).
+      const pane = (a0) => (world.sunreelGlass || []).find((g) => g.a0 === a0) || { parts: [], cols: [] };
+      pane(L.bank.win[0]).parts.push(['box', L.xw - 0.12, KERB + 0.3, L.bank.win[0], L.xw - 0.08, KERB + 3.4, L.bank.win[1], 0xbfe0f0]);
+      const m = L.miller, mp = pane(m.z0 + 2);
+      mp.parts.push(['box', L.xw - 0.1, KERB + 0.3, m.z0 + 2, L.xw - 0.06, KERB + 3.5, m.z1 - 2, 0xd8f0ff]);
       // Hat stands in the window.
       for (let z = m.z0 + 4; z < m.z1 - 3; z += 3) {
-        ctx.prop.box(L.xw - 1.2, KERB, z - 0.04, L.xw - 1.1, KERB + 1.4, z + 0.04, VH.col(0x2b2f35));
-        ctx.prop.cylinder(L.xw - 1.15, KERB + 1.4, z, 0.35, 0.35, 0.06, 10, VH.col(0x3a2a1a), true);
-        ctx.prop.cylinder(L.xw - 1.15, KERB + 1.46, z, 0.18, 0.16, 0.2, 10, VH.col(0x3a2a1a), true);
+        mp.parts.push(['box', L.xw - 1.2, KERB, z - 0.04, L.xw - 1.1, KERB + 1.4, z + 0.04, 0x2b2f35]);
+        mp.parts.push(['cyl', L.xw - 1.15, KERB + 1.4, z, 0.35, 0.35, 0.06, 0x3a2a1a]);
+        mp.parts.push(['cyl', L.xw - 1.15, KERB + 1.46, z, 0.18, 0.16, 0.2, 0x3a2a1a]);
+        // Solid while they stand (from the prop yard behind, the window is open); they go when the glass does.
+        const hc = world.physics.addBox(L.xw - 1.5, 0, z - 0.35, L.xw - 0.8, KERB + 1.66, z + 0.35, 'prop', F().SOLID | F().SHOTS);
+        if (mp.col) hc.brk = mp.col.brk;
+        mp.cols.push(hc);
       }
     }
     W.sign(world, { x: L.xw + 0.35, y: KERB + 4.1, z: (L.miller.z0 + L.miller.z1) / 2, yaw: Math.PI / 2, w: 14, h: 1.0, lines: ["MILLER'S FINE HATS"], style: 'plaque', oneSided: true });
@@ -778,10 +801,128 @@
         [-1062, 538, -1036, 562], [-864, 538, -840, 562], [-962, 646, -938, 672], // western street ends, approach
         [-1014, 190, -990, 212], // prop yard gate
       ]);
+      // The sugar-glass windows (front(): world.sunreelGlass): one small mesh; a broken pane's
+      // vertices are folded away and its colliders switched off until the crew put it back.
+      this.game = game;
+      this.glass = (game.world && game.world.sunreelGlass) || [];
+      if (this.glass.length) {
+        this._buildGlass(game.world);
+        VH.events.on('vehicle:hitStatic', (e) => {
+          const ref = e.col && e.col.brk;
+          if (!ref || !ref.sunreel || !e.v) return;
+          // Any car through it at more than a crawl (it's made to break: the car carries on).
+          if (Math.hypot(e.v.vel.x, e.v.vel.z) > 1.5) this.breakPane(ref.i, e.v.pos.x, e.v.pos.z, e.v.vel.x, e.v.vel.z);
+        });
+        VH.events.on('combat:ray', (e) => this._ray(e));
+        VH.events.on('combat:npcRay', (e) => this._ray(e));
+      }
     }
-    update() {}
+
+    _buildGlass(world) {
+      const b = new VH.GeometryBuilder();
+      for (const g of this.glass) {
+        g.v0 = b.count;
+        const x0 = Math.min(g.x, g.x - g.s * 0.1), x1 = Math.max(g.x, g.x - g.s * 0.1);
+        b.box(x0, g.y0, g.a0, x1, g.y1, g.a1, VH.col(g.hex));
+        for (const q of g.parts) {
+          if (q[0] === 'box') b.box(q[1], q[2], q[3], q[4], q[5], q[6], VH.col(q[7]));
+          else b.cylinder(q[1], q[2], q[3], q[4], q[5], q[6], 10, VH.col(q[7]), true);
+        }
+        g.v1 = b.count;
+        g.broken = false;
+        g.t = 0;
+      }
+      const mesh = new THREE.Mesh(b.build(), world.materials.prop);
+      mesh.name = 'sunreel sugar glass';
+      mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false;
+      mesh.updateMatrix();
+      const g0 = this.glass[0];
+      world.chunkAt(g0.x, (g0.a0 + g0.a1) / 2).group.add(mesh);
+      this.mesh = mesh;
+    }
+
+    /** Fold pane i's vertices onto one point (broken) or put them back. */
+    _show(g, on) {
+      const pos = this.mesh.geometry.attributes.position;
+      const a = pos.array, o = g.v0 * 3, n = (g.v1 - g.v0) * 3;
+      if (!on) {
+        if (!g.orig) g.orig = a.slice(o, o + n);
+        for (let i = o; i < o + n; i += 3) { a[i] = g.orig[0]; a[i + 1] = g.orig[1]; a[i + 2] = g.orig[2]; }
+      } else if (g.orig) a.set(g.orig, o);
+      pos.needsUpdate = true;
+    }
+
+    /** Pane i smashes (hit at x, z, by something going vx, vz): glass and hats fly, the way is open. */
+    breakPane(i, x, z, vx, vz) {
+      const g = this.glass[i];
+      if (!g || g.broken) return false;
+      g.broken = true;
+      g.t = 0;
+      for (const c of g.cols) { c._flags0 = c.flags; c.flags = 0; c.disabled = true; }
+      this._show(g, false);
+      const game = this.game;
+      const zc = Math.max(g.a0, Math.min(g.a1, z));
+      if (game.fx && game.fx.glass) {
+        for (let k = 0; k < 9; k++) game.fx.glass(g.x - g.s * 0.05, g.y0 + 0.4 + Math.random() * (g.y1 - g.y0 - 0.6), g.a0 + Math.random() * (g.a1 - g.a0), 14);
+        game.fx.glass(g.x, g.y0 + 1.2, zc, 20);
+      }
+      const au = game.audio, P = game.player.pos;
+      if (au && au.bulletImpact) {
+        const d = Math.hypot(P.x - g.x, P.z - zc);
+        const gain = Math.max(0, 1 - d / 70);
+        if (gain > 0) for (let k = 0; k < 3; k++) au.bulletImpact('glass', 0, gain * (1 - k * 0.2));
+      }
+      if (vx || vz) {
+        if (game.cameraRig && game.cameraRig.shake && game.player.vehicle && Math.hypot(game.player.vehicle.pos.x - g.x, game.player.vehicle.pos.z - zc) < 8) game.cameraRig.shake(0.2);
+      }
+      return true;
+    }
+
+    _mend(g) {
+      g.broken = false;
+      for (const c of g.cols) { c.flags = c._flags0 === undefined ? F().ALL : c._flags0; c.disabled = false; }
+      this._show(g, true);
+    }
+
+    /** A bullet's path (combat:ray): through a pane, or stopped in it, breaks it. */
+    _ray(e) {
+      const dist = Math.max(0, e.dist || 0);
+      for (let i = 0; i < this.glass.length; i++) {
+        const g = this.glass[i];
+        if (g.broken || Math.abs(e.dx) < 1e-6) continue;
+        const t = (g.x - e.ox) / e.dx;
+        if (t < 0 || t > dist + 0.5) continue;
+        const z = e.oz + e.dz * t, y = e.oy + e.dy * t;
+        if (z < g.a0 || z > g.a1 || y < g.y0 - 0.05 || y > g.y1 + 0.05) continue;
+        this.breakPane(i, g.x, z, 0, 0);
+      }
+    }
+
+    update(dt) {
+      if (!this.glass.length) return;
+      const game = this.game, p = game.player, P = p.pos;
+      for (let i = 0; i < this.glass.length; i++) {
+        const g = this.glass[i];
+        if (g.broken) {
+          // The crew put it back once nobody is near: half a minute on, and Jay well away.
+          g.t += dt;
+          if (g.t > 30 && Math.hypot(P.x - g.x, P.z - (g.a0 + g.a1) / 2) > 70) this._mend(g);
+          continue;
+        }
+        // Jay at a sprint (not a walk or a run) goes straight through it.
+        if (p.vehicle || P.z < g.a0 + 0.2 || P.z > g.a1 - 0.2 || P.y > g.y1 - 1) continue;
+        const dx = g.x - P.x, gap = Math.abs(dx) - 0.75;
+        if (gap > 0.6) continue;
+        const toward = p.vel.x * Math.sign(dx);
+        if (toward > 5.6) this.breakPane(i, P.x, P.z, p.vel.x, p.vel.z);
+      }
+    }
+
     stop() {}
-    reset() {}
+    reset() {
+      for (const g of this.glass) if (g.broken) this._mend(g);
+    }
   }
 
   // -------------------------------------------------------------- register

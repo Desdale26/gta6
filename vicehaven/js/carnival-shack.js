@@ -360,7 +360,7 @@
         return;
       }
       if (this.wait(P.id) > 0) {
-        s.ui.caption(P.kind === 'armour' ? 'One vest a day from the dodgems crew: come back tomorrow.' : 'One voucher a day from the office: come back tomorrow.', 2600);
+        s.ui.caption(P.kind === 'armour' ? 'One vest a day: come back tomorrow.' : 'One voucher a day: come back tomorrow.', 2600);
         s.sound('buzz', { gain: 0.5 });
         return;
       }

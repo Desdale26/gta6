@@ -136,7 +136,7 @@
    * drawn steps), with a stepped parapet on its open side drawn exactly as its
    * colliders, and a parapet across its top end.
    */
-  function wallStair(world, x, z, dir, len, w, y0, y1, openSide) {
+  function wallStair(world, x, z, dir, len, w, y0, y1, openSide, noEnd) {
     const ctx = world.ctxAt(x, z);
     K().stairs(world, ctx.concrete, x, z, dir, len, w, y0, y1, sc(STONE_LT), { rails: false, tag: 'stairs' });
     const dx = dir === 'e' ? 1 : dir === 'w' ? -1 : 0;
@@ -152,7 +152,8 @@
       const px1 = x + dx * a1 + ox * (w / 2 + 0.35), pz1 = z + dz * a1 + oz * (w / 2 + 0.35);
       sbox(world, 'concrete', Math.min(px0, px1), KERB, Math.min(pz0, pz1), Math.max(px0, px1), yTop, Math.max(pz0, pz1), STONE, 'wall');
     }
-    // Across the top end, so nobody walks off it.
+    // Across the top end, so nobody walks off it (noEnd: a landing carries on from it).
+    if (noEnd) return;
     const ex = x + dx * len, ez = z + dz * len;
     if (dx) sbox(world, 'concrete', Math.min(ex, ex + dx * 0.35), KERB, Math.min(z - w / 2, z + oz * (w / 2 + 0.35)), Math.max(ex, ex + dx * 0.35), y1 + 1.0, Math.max(z + w / 2, z + oz * (w / 2 + 0.35)), STONE, 'wall');
     else sbox(world, 'concrete', Math.min(x - w / 2, x + ox * (w / 2 + 0.35)), KERB, Math.min(ez, ez + dz * 0.35), Math.max(x + w / 2, x + ox * (w / 2 + 0.35)), y1 + 1.0, Math.max(ez, ez + dz * 0.35), STONE, 'wall');
@@ -623,9 +624,36 @@
   };
   const CHURCH = 0xf1e3c0;
 
-  /** A town house on the plaza: windows with teal shutters, a flat roof with a parapet, a balcony or two. */
-  function townHouse(world, x0, z0, x1, z1, h, wall, front, seed) {
-    K().building(world, x0, z0, x1, z1, h, { wall, roof: 0xb8a890, style: 1, ww: 0.42, wh: 0.62, bay: 3.2, floorH: 3.3, seed, parapet: 0.8 });
+  /**
+   * A town house on the plaza: windows with teal shutters, a flat roof with a parapet, a balcony or two.
+   * o = { sides (building faces), roof: { n|s|e|w: false (no parapet: a taller neighbour's wall) or
+   * [[a0, a1], ...] (gaps in it, where a stair comes up) } }. The parapet is solid: people walk the roofs.
+   */
+  function townHouse(world, x0, z0, x1, z1, h, wall, front, seed, o) {
+    o = o || {};
+    K().building(world, x0, z0, x1, z1, h, { wall, roof: 0xb8a890, style: 1, ww: 0.42, wh: 0.62, bay: 3.2, floorH: 3.3, seed, parapet: false, sides: o.sides });
+    {
+      const bctx = world.ctxAt((x0 + x1) / 2, (z0 + z1) / 2);
+      const pc = VH.colMul(VH.col(wall), 0.85), t = 0.3, py0 = KERB + h, py1 = py0 + 0.8;
+      const edges = { n: [x0, x1, z0, z0 + t, true], s: [x0, x1, z1 - t, z1, true], w: [z0, z1, x0, x0 + t, false], e: [z0, z1, x1 - t, x1, false] };
+      for (const side of Object.keys(edges)) {
+        const gaps = o.roof && o.roof[side];
+        if (gaps === false) continue;
+        const [a0, a1, c0, c1, alongX] = edges[side];
+        let cur = a0;
+        const piece = (a, b) => {
+          if (b - a < 0.05) return;
+          const bx = alongX ? [a, py0, c0, b, py1, c1] : [c0, py0, a, c1, py1, b];
+          bctx.b.box(bx[0], bx[1], bx[2], bx[3], bx[4], bx[5], pc);
+          world.physics.addBox(bx[0], bx[1], bx[2], bx[3], bx[4], bx[5], 'wall', F().ALL);
+        };
+        for (const [g0, g1] of (gaps || []).slice().sort((p, q) => p[0] - q[0])) {
+          piece(cur, g0);
+          cur = Math.max(cur, g1);
+        }
+        piece(cur, a1);
+      }
+    }
     // Shutters and balconies on the front face (+x 'e' or -x 'w').
     const ctx = world.ctxAt((x0 + x1) / 2, (z0 + z1) / 2);
     const fx = front === 'e' ? x1 : x0, s = front === 'e' ? 1 : -1;
@@ -649,7 +677,13 @@
     K().block(world, lx - 0.08, KERB + h, z0 + 1.96, lx + 0.08, ry, z0 + 2.12, 'pole');
     K().block(world, lx - 0.08, KERB + h, z1 - 2.12, lx + 0.08, ry, z1 - 1.96, 'pole');
     const laundry = [0xffffff, 0xe86a6a, 0x7ab0e0, 0xf0c040, 0xffffff, 0x9ad08a];
-    for (let z = z0 + 2.6, i = 0; z < z1 - 2.6; z += 1.3, i++) ctx.prop.box(lx - 0.02, ry - 0.9, z, lx + 0.02, ry - 0.05, z + 0.9, VH.col(laundry[(i + Math.round(seed * 10)) % laundry.length]), { bottom: true });
+    let lz1 = z0 + 2.6;
+    for (let z = z0 + 2.6, i = 0; z < z1 - 2.6; z += 1.3, i++) {
+      ctx.prop.box(lx - 0.02, ry - 0.9, z, lx + 0.02, ry - 0.05, z + 0.9, VH.col(laundry[(i + Math.round(seed * 10)) % laundry.length]), { bottom: true });
+      lz1 = z + 0.9;
+    }
+    // (The washing is in the way too: round it by the posts, not through it. Shots go through.)
+    world.physics.addBox(lx - 0.06, ry - 0.9, z0 + 2.6, lx + 0.06, ry - 0.05, lz1, 'cloth', F().SOLID);
     K().beam(ctx.prop, lx, ry, z0 + 2.04, lx, ry, z1 - 2.04, 0.02, VH.col(0xdddddd));
   }
 
@@ -697,6 +731,60 @@
     ctx.prop.orientedBox(bx, bz, 0.4, 0.3, yaw, KERB, KERB + 0.55, VH.col(0xb88a58));
     ctx.prop.orientedBox(bx, bz, 0.34, 0.24, yaw, KERB + 0.55, KERB + 0.62, VH.col(goods[0]));
     world.physics.addOrientedBox(bx, bz, 0.4, 0.3, yaw, 0, KERB + 0.55, 'crate', F().ALL);
+  }
+
+  /** A stone stair up from one flat roof to its taller neighbour ('n' or 's'): stepped parapets both sides, open at the top. */
+  function roofStair(world, x, z, dir, len, w, y0, y1) {
+    K().stairs(world, world.ctxAt(x, z).concrete, x, z, dir, len, w, y0, y1, sc(STONE_LT), { rails: false, tag: 'stairs' });
+    const dz = dir === 's' ? 1 : -1, n = Math.ceil(len);
+    for (let i = 0; i < n; i++) {
+      const za = z + (dz * i * len) / n, zb = z + (dz * (i + 1) * len) / n;
+      const yTop = y0 + ((y1 - y0) * (i + 1)) / n + 1.0;
+      for (const s2 of [-1, 1]) {
+        const xa = x + s2 * (w / 2), xb = x + s2 * (w / 2 + 0.35);
+        sbox(world, 'concrete', Math.min(xa, xb), y0, Math.min(za, zb), Math.max(xa, xb), yTop, Math.max(za, zb), STONE, 'wall');
+      }
+    }
+  }
+
+  /**
+   * The houses round the square and the way onto their roofs (the story's gunmen stand on them; Jay
+   * follows): a stone stair up the south end of each row, from the square to a landing at the end
+   * house's roof, and a stair up from each roof to its taller neighbour, along the back.
+   */
+  function plazaRoofs(world) {
+    const Pz = PLAZA;
+    const W = 1.2, IN = 0.3 + 0.35 + W / 2; // a roof stair's centre: in from the back wall past the parapet and its own side wall
+    const rows = [
+      { list: Pz.west, x0: Pz.wx0, x1: Pz.wx1, front: 'e', back: Pz.wx0, sx: 1, seed: 0.31, step: 0.13 },
+      { list: Pz.east, x0: Pz.ex0, x1: Pz.ex1, front: 'w', back: Pz.ex1, sx: -1, seed: 0.37, step: 0.11 },
+    ];
+    for (const R of rows) {
+      const n = R.list.length, cx = R.back + R.sx * IN;
+      const opts = R.list.map(() => ({ roof: {} }));
+      const stairs = [];
+      for (let i = 0; i + 1 < n; i++) {
+        const zs = R.list[i][1], hA = R.list[i][2], hB = R.list[i + 1][2];
+        const low = hA < hB ? i : i + 1, high = hA < hB ? i + 1 : i;
+        opts[low].roof[low === i ? 's' : 'n'] = false;
+        opts[high].roof[high === i ? 's' : 'n'] = [[cx - W / 2, cx + W / 2]];
+        const rise = Math.abs(hB - hA), len = Math.max(1.9, rise * 1.6);
+        stairs.push(low === i ? [cx, zs - len, 's', len, KERB + hA, KERB + hB] : [cx, zs + len, 'n', len, KERB + hB, KERB + hA]);
+      }
+      // The way up from the square: along the end house's south wall, from its front corner to a landing at the back.
+      const L = R.list[n - 1], zE = L[1], hE = L[2], sw = 1.4, zc = zE + sw / 2;
+      const fx = R.front === 'e' ? R.x1 - 0.4 : R.x0 + 0.4, dir = R.sx > 0 ? 'w' : 'e', len = 16;
+      const lx0 = fx - R.sx * len, lx1 = lx0 - R.sx * 2.0; // the landing: 2 m on from the top step
+      opts[n - 1].roof.s = [[Math.min(lx0, lx1) + 0.1, Math.max(lx0, lx1) - 0.1]];
+      opts[n - 1].sides = { s: 'blank' };
+      R.list.forEach(([z0, z1, h, wall], i) => townHouse(world, R.x0, z0, R.x1, z1, h, wall, R.front, R.seed + i * R.step, opts[i]));
+      for (const st of stairs) roofStair(world, st[0], st[1], st[2], st[3], W, st[4], st[5]);
+      wallStair(world, fx, zc, dir, len, sw, KERB, KERB + hE, 1, true);
+      const ex = lx1 - R.sx * 0.35;
+      sbox(world, 'concrete', Math.min(lx0, lx1), KERB, zE, Math.max(lx0, lx1), KERB + hE, zE + sw, STONE_LT, 'stairs');
+      sbox(world, 'concrete', Math.min(lx0, ex), KERB, zE + sw, Math.max(lx0, ex), KERB + hE + 1.0, zE + sw + 0.35, STONE, 'wall');
+      sbox(world, 'concrete', Math.min(lx1, ex), KERB, zE, Math.max(lx1, ex), KERB + hE + 1.0, zE + sw, STONE, 'wall');
+    }
   }
 
   /** The bell tower: a stone shaft round a solid newel pier, a square stair up its four sides to the belfry. */
@@ -912,9 +1000,8 @@
     pave(world, 990, 187.5, 1152, 412.5, 0xc8b28a, 'plazaTop', KERB + 0.012, 3);
     pave(world, sq.x0 + 6, sq.z0 + 8, sq.x1 - 6, sq.z1 - 6, 0xe0d2b4, 'plazaTop', KERB + 0.03, 4);
     pave(world, Pz.fountain.x - 10, Pz.fountain.z - 10, Pz.fountain.x + 10, Pz.fountain.z + 10, 0xb89a72, 'plazaTop', KERB + 0.045, 2);
-    // --- the houses round the square (the plaza roofs)
-    Pz.west.forEach(([z0, z1, h, wall], i) => townHouse(world, Pz.wx0, z0, Pz.wx1, z1, h, wall, 'e', 0.31 + i * 0.13));
-    Pz.east.forEach(([z0, z1, h, wall], i) => townHouse(world, Pz.ex0, z0, Pz.ex1, z1, h, wall, 'w', 0.37 + i * 0.11));
+    // --- the houses round the square (the plaza roofs), and the stairs onto them
+    plazaRoofs(world);
     // Café Inés on the corner: an awning over three tables, the counter with its glass cake dome.
     const C = Pz.cafe;
     const cctx = world.ctxAt(1000, 200);

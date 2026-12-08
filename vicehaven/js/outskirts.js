@@ -447,8 +447,15 @@
     for (let z = -370; z < 375; z += 30) {
       if (!world.onRoad(-502.3, z, 1, 'z')) world.addProp('streetlight', -502.3, 0, z, Math.PI / 2, 1);
       if (!world.onRoad(-517.7, z + 15, 1, 'z')) world.addProp('streetlight', -517.7, 0, z + 15, -Math.PI / 2, 1);
-      // Median palms, but not in a junction.
-      if (Math.abs(z) % 60 < 30 && !world.onRoad(-510, z + 7, 4, 'z')) world.addProp('palmTall', -510, 0, z + 7, z, 1);
+    }
+    // Palms along both verges (Crestline has no median: its centre line is the double yellow), each
+    // midway between two lamps on its side, clear of the cross streets and the mansions' gates.
+    for (const [px, z0, side] of [[-501.4, -355, 'w'], [-518.6, -340, 'e']]) {
+      for (let z = z0; z < 375; z += 30) {
+        if (plain.some((L) => L.gate === side && Math.abs(z - (L.z0 + L.z1) / 2) < (L.voss ? 6 : 4) + 2.5)) continue;
+        if (world.onRoad(px, z, 3, 'z')) continue;
+        world.addProp('palmTall', px, 0, z, z, 1);
+      }
     }
     // Barriers at the dead ends.
     for (const z of [-379, 379]) for (let x = -515; x <= -505; x += 3.4) world.addProp('barrier', x, 0, z, 0, 1);

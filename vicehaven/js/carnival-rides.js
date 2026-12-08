@@ -449,7 +449,9 @@
           // Turned to the way out, so the camera comes round behind him looking at it.
           const J = s.game.player;
           J.heading = J.prevHeading = Math.atan2(DG.door.x - J.pos.x, DG.door.z - J.pos.z);
-          s.finish({ score, tickets, completed: !D.early, text: D.bumps + (D.bumps === 1 ? ' bump' : ' bumps') + ', bumped ' + D.taken + (D.taken === 1 ? ' time' : ' times') + (clean ? ' · careful driving +' + clean : '') });
+          // (the bonus a row of its own, so the title stays one line in a small window)
+          const rows = clean ? [['Careful driving', '+' + clean], ['Points', score, 'big']] : null;
+          s.finish({ score, tickets, rows, completed: !D.early, text: D.bumps + (D.bumps === 1 ? ' bump' : ' bumps') + ', bumped ' + D.taken + (D.taken === 1 ? ' time' : ' times') });
           s.ui.caption('The way out is the gap in the rail by the pay box.', 3000);
           return;
         } else if (D.leg === 1 && s.walk(DG.door.x, DG.door.z)) D.leg = 2;

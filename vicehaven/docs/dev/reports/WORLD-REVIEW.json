@@ -1,0 +1,77 @@
+{
+ "summary": "I finished the review on HEAD 51c1d78 (4fab42c plus notes). The full report is in /home/user/gta6/vicehaven/docs/dev/reports/WORLD-REVIEW.md and the running log in /home/user/gta6/vicehaven/docs/dev/notes/WORLD-REVIEW.md. I found 3 high, 5 medium and 4 low problems. I changed nothing except my notes, the report and scratch files.\n\nSteps 0-7 are all done:\n- Walk-ups: 139 of 179 climb targets passed on the first real-key walk, and I re-checked every failure. The story-place walk passed 532 of 562.\n- Solidity: 79 rectangles over every 3.0/4.0 district and the bridges came back clean, apart from findings 11-12 and the carnival's 6 \"invisible\" clusters. Those clusters are the arcade regulars' moving bodies, which the tool can't tell apart from objects.\n- Bump test: 48 objects of 30 kinds, and all 48 stopped Jay.\n- Emptiness: 0 empty cells, 93 open, 0 plot.\n- Driving: 46 of the 52 new roads and causeways were driven end to end. The other 6 stopped when my test driver crashed into AI traffic; nothing fixed was in the way.\n- Stunt jumps: all 12 launch (1.95-2.2 s in the air). I re-drove Meridian Yard flyer and Quay jump from inside their fences, because my first run had started outside them.\n- Draw calls: Medium stays under 1,000 everywhere (worst 992). High goes over 1,000 at 14 of 29 spots, and nothing goes over 1,400.\n- Stories: validate-story gives 0 problems (just the old m29 warning). dry-run --dlc passed 51/51 on HEAD this session.\n\nThe open items from my last notes:\n- Turbine 4 is reachable from Haverly Lane through the spur gate (a 67 s walk).\n- Jay can walk into Ironside's \"Among the containers\" through its 0.76 m gap.\n- The Verde Mall court spot and the corn maze place are real but low.\n\nThings I checked that are not bugs: the anchor, arcade and signal roofs (by design you get on them through a door and a fade-out), the clinic helipad (helicopter only), and the downtown terrace ramp at -60,18 (not a stunt jump).",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "Plaza Paloma roofs (story place plaza_roofs) can't be reached",
+   "file": "js/districts/oldpaloma.js",
+   "detail": "plaza_roofs (oldpaloma.js:1693) and the spot 'A roof on Plaza Paloma' (:1708) are flat roofs (roof:true) at y 10.55 and 11.35. A search downward from both roofs found no walkable route below those heights: no stair, ladder or hatch, and townHouse gives no roof access. d21_ring_twice (dlc-act3b.js:222-225) narrates 'Off the belfry ledge and onto the roofs' with the objective 'Clear the roofs on the west side'. Jay can only shoot from below. The job still passes the dry-run, but the place can't be reached."
+  },
+  {
+   "severity": "high",
+   "title": "Coral Marina lighthouse can't be entered or climbed",
+   "file": "js/districts/coralmarina.js",
+   "detail": "coralmarina.js:164-165: the plinth collider rises to KERB+0.6 = 0.75 m, 0.59 m above the 0.16 m breakwater walkway, which is more than a walking step. :173: two octagon boxes make the tower solid from 0 to the top. :181: the door is only a drawn box, and there is no stair or gallery access. d07_champions_since_day_one (dlc-act1b.js:519-558) narrates boxes carried 'out of the lighthouse', Toby 'in the doorway' and 'Push them back from the lighthouse door'. The spot 'The foot of the lighthouse' (:390) sits on the plinth."
+  },
+  {
+   "severity": "high",
+   "title": "Fort watchtowers: ladder drawn, no way up",
+   "file": "js/fort.js",
+   "detail": "All six towers (fort.js:41 TOWERS, watchtower() :136-160) have ladder rungs drawn up one leg (:157-158) and a solid platform with a parapet at y 8 (soldiers are placed there, :1855). There is no ladder or climb mechanism anywhere in js/ and no stair, so Jay can't climb any tower. This breaks the brief's rule that a ladder that looks climbable must be climbable."
+  },
+  {
+   "severity": "medium",
+   "title": "Lantern fire station place and engine-house spot have an object for x",
+   "file": "js/districts/lantern.js",
+   "detail": "lantern.js:802 sets FS.bays = [] and refills it with staff car-park bay objects {x,z,yaw}. This overwrites the engine-door x list from :605. registerPlaces then uses FS.bays[1] as x for 'lantern_fire_station' (:998) and FS.bays[2] for 'The engine house' spot (:1011). A runtime place dump shows lantern_fire_station x = '[object Object]', so its distances are NaN and no job can use either. The engine bay's own uses (:654-680) come before :802 and are fine."
+  },
+  {
+   "severity": "medium",
+   "title": "Solid approach-light posts stand on the centre line of Mill Lane",
+   "file": "js/airfield.js",
+   "detail": "airfield.js:262-264 puts approach lights at x r.x0-90 to -390 every 30 m, five across at z \u00b12.5 m spacing. One row falls on Mill Lane (districts.js:834: axis z, x -1300, width 12). airfield.js:130 makes stalks taller than 0.6 m solid, so five poles (0.1 m wide, 1.26 m tall) stand on the double yellow line at x -1300, z -1455 to -1445. The road-lane collider scan found them, and the screenshot c6_mill_lane_lights shows the lamps on the centre line. Cars in their lanes just miss them; overtaking cars hit them."
+  },
+  {
+   "severity": "medium",
+   "title": "Solid palms stand on the centre line of Crestline Drive",
+   "file": "js/outskirts.js",
+   "detail": "outskirts.js:451 ('Median palms') adds 13 palmTall props with solid trunks (0.6 m, 8 m tall) at x -510, every 60 m from z -363 to 327. Crestline Drive is citygen.js:25: width 14, median 0, so one lane each way and no median. The trees stand on the double yellow line, in the road. The road-lane scan found 13 'prop' colliders in the lane, and the screenshot c6_crestline shows a palm in the middle of the road just past a stop line."
+  },
+  {
+   "severity": "medium",
+   "title": "Draw calls over 1,000 on the High preset at 14 of 29 spots",
+   "file": "js/world.js",
+   "detail": "Measured at 1280x720, pitch -0.08, 13:00, 4 yaws per spot (calls.jsonl). Re-measured on HEAD (calls-head.jsonl): Lantern fire station from Lamplighter St, yaw 0: 1,217; Kingfisher Park from Cypress: 1,151; Lantern school from Cinder Rd: 1,141; downtown smoke spot: 1,126; Crestline Drive: 1,120. Earlier run: Vista Verde 1,124; fort gate 1,112; Gateway 1,078; Halcyon 1,063; 80 m over Lantern 1,046; Sunreel 1,030; Sandpiper 1,020; Southgate market lane 1,006; Cinder Creek 1,004. None is over 1,400. Medium maximum is 992 (Lantern fire station). High uses drawDistance 950 against Medium's 720 (settings.js:28). TOWN-A's breakdown points at the signs, one draw call each (world.js _buildSigns)."
+  },
+  {
+   "severity": "medium",
+   "title": "Spot 'The clubhouse, Redline MX' is inside the solid clubhouse",
+   "file": "js/districts/gateway.js",
+   "detail": "The spot at (-1325,-826) (gateway.js:2066) is inside the shed box cb -1331 to -1312, -834 to -818 (:451-452), which is solid up to 3.55 m. Screenshot c5_MX_clubhouse_spot shows Jay pressed against the wall. No current story place resolves to it, but places.js _resolve3 (:310) hands extra spots to the next story place of that kind ('cafe') in Gateway, which would then be unreachable."
+  },
+  {
+   "severity": "low",
+   "title": "Spare spots and a landmark place sit on top of things",
+   "file": "js/districts/vistaverde.js",
+   "detail": "(a) 'Inside the Verde Mall court' (vistaverde.js:701, at -96,726) is inside the fountain basin: radius 3.2, centred on -98,726 (:98-103), collider top 0.70. Walking, Jay stops at the rim (x -94.5). With a jump he stands at y 0.70 on the water, which is drawn at 0.65-0.67 (c7_mall_jumped). (b) The corn_maze landmark place (haverly.js:1142, at -1572.4,-1371.3) is on a picnic table (haverly.js:647, at -1572,-1372), so its y is 0.93 (c5_corn_maze_place). (c) 'The foot of the lighthouse' (coralmarina.js:390) is on the 0.75 m plinth, which a walking step can't reach."
+  },
+  {
+   "severity": "low",
+   "title": "Gateway Cargo 'On the containers': the 'pallet steps' are one 0.95 m stack",
+   "file": "js/districts/gateway.js",
+   "detail": "The comment at gateway.js:1181 says 'steps of pallets lead up'. The code at :1190-1193 places one single-layer palletStack (top KERB+0.95 = 1.1 m) under a container top of 2.74 m. Walking alone can't reach the spot (:2094). It works with the jump key (checks1: on top with jump)."
+  },
+  {
+   "severity": "low",
+   "title": "Sunreel sugar-glass windows: glass and pilasters drawn but walk-through, nothing breaks",
+   "file": "js/districts/sunreel.js",
+   "detail": "front() draws the ground-floor glass and the pilasters across the whole frontage, holes included (sunreel.js:119-125). The colliders skip the holes (:154), and there is no break effect. Solidity reports 2 ghost clusters: x -962.9, z 319.9 (12.8 m, 213 hits) and z 277.1 (11.3 m, 189 hits). These are Miller's Hats and the bank. The holes are deliberate for the stunts, but Jay walks through unbroken glass and solid-looking pillars."
+  },
+  {
+   "severity": "low",
+   "title": "Gateway riders'-camp awnings: Jay standing on the table walks through the canopy",
+   "file": "js/districts/town-kit.js",
+   "detail": "Solidity reports 4 ghost clusters at x -1366.5, -1355.5, -1344.5, -1333.5, z -731.6, y 2.55, from town-kit.js:437 (awning canopy) via gateway.js:465-468. Each canopy is 1.6 m above the picnic table under it (table top 0.93), so Jay on the table passes through the awning."
+  }
+ ]
+}

@@ -1186,10 +1186,20 @@
         for (let k = 0; k < n; k++) TK.container(world, x, z, PI / 2, KERB + k * 2.59, CG_COLOURS[(seed * 5 + k * 3) % CG_COLOURS.length], 12.2, false, r === 0 ? -1 : r === 3 ? 1 : 0);
         if (bi === 0 && r === 0 && c === 1) CG.lowTops.push({ x, z, y: KERB + 2.59 });
       }
-      // Pallet steps up to the low row on the spine side.
+      // Pallet steps up to the low row on the spine side: six stacks of empty pallets against the first
+      // row's west face, three more pallets each (a step of 0.43 m), up to the middle container's top.
       if (bi === 0) {
-        const c = world.ctxAt(X0 - 0.8, Z0 + 18.75);
-        palletStack(world, c.detail, X0 - 0.75, Z0 + 18.75, PI / 2, 1, 0xc8a46a);
+        const c = world.ctxAt(X0 - 0.8, Z0 + 15.75);
+        const sx0 = X0 - 0.85, sx1 = X0 + 0.14, rise = 2.59 / 6, ph = rise / 3;
+        for (let k = 1; k <= 6; k++) {
+          const za = Z0 + 11.75 + k, zb = za + 1.0;
+          for (let i = 0; i < 3 * k; i++) {
+            const y = KERB + i * ph;
+            c.detail.box(sx0 + 0.04, y, za + 0.06, sx1 - 0.04, y + ph - 0.035, zb - 0.06, VH.col(i % 4 === 3 ? 0x8a6a44 : 0x9a7a50)); // the blocks
+            c.detail.box(sx0, y + ph - 0.035, za, sx1, y + ph, zb, VH.col(0xb08c5c)); // the top boards
+          }
+          world.physics.addBox(sx0, 0, za, sx1, KERB + rise * k, zb, 'crate', F().ALL);
+        }
       }
     }
     // The reach stacker in the emptied block, a container held up across its nose.
@@ -2063,7 +2073,7 @@
           { x: MX.stand.top ? MX.stand.top.back - 1 : -1382, z: -772, y: MX.stand.top ? MX.stand.top.y : KERB + 2.9, yaw: -PI / 2, kinds: ['motocross', 'stadium', 'overlook'], name: 'The Redline Stand' },
           { x: MX.tower.x0 + 2.5, z: MX.tower.z0 + 3, y: KERB + MX.tower.h, yaw: -PI / 2, kinds: ['rooftop', 'overlook', 'motocross'], name: 'The roof of the timing tower, Redline MX' },
           { x: MX.pits.x0 + 14, z: (MX.pits.z0 + MX.pits.z1) / 2, yaw: PI / 2, kinds: ['motocross', 'garage', 'yard'], name: 'The pits, Redline MX' },
-          { x: -1325, z: -826, yaw: -PI / 2, kinds: ['cafe', 'bar', 'storefront', 'motocross'], name: 'The clubhouse, Redline MX' },
+          { x: -1332.4, z: -824.6, yaw: -PI / 2, kinds: ['cafe', 'bar', 'storefront', 'motocross'], name: 'The clubhouse, Redline MX' }, // on the veranda by the café counter
           { x: MX.south.x0 + 16, z: MX.south.z0 + 10, yaw: -PI / 2, kinds: ['diner', 'cafe', 'park'], name: 'The Redline Grill' },
           { x: -1340, z: -848, yaw: PI, kinds: ['parking', 'street'], name: 'The car park, Redline MX' },
           { x: -1500, z: -776, yaw: -PI / 2, kinds: ['motocross', 'field', 'track'], name: 'The infield, Redline MX' },

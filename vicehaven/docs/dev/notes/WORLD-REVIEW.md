@@ -82,3 +82,19 @@ Report goes to docs/dev/reports/WORLD-REVIEW.md (and is returned).
 ## Session 3 (Dec 7 late, HEAD 51c1d78 = 4fab42c + notes) — resumed after the usage cut
 - dryrun.txt from session 2 was killed mid-run (browser closed by the cut). Re-running dry-run --dlc -> dryrun2.txt.
 - Left: open items (Turbine 4 spot, Ironside 'Among the containers', Verde Mall court, corn maze), then report.
+- Code re-checked at HEAD (all still true): lantern.js:802 FS.bays overwrite -> :998/:1011 (places.json: lantern_fire_station x=[object Object]);
+  coralmarina.js:161-183 lighthouse (plinth box KERB+0.6 at :165, octagon colliders to the top :173, door prop only :181);
+  fort.js:157-158 ladder rungs only (no ladder mechanic anywhere in js/); oldpaloma.js:1693/1708 roof places, d21 dlc-act3b.js:222-225;
+  gateway.js:1181-1193 'pallet steps' = one 0.95 m pallet stack (KERB+0.95) to a 2.74 container top; gateway.js:451 clubhouse box vs spot :2066;
+  vistaverde.js:98-103 fountain r3.2 at (-98,726) vs spot (-96,726) :701; haverly.js:647 picnic table (-1572,-1372) vs corn_maze place :1142;
+  ironside.js:1052-1061 container rows 3.2 m pitch, 2.44 deep (0.76 m slits), col -541..-528.7; spot -540,1430 = in the slit (:1523);
+  outskirts.js:451 palms on the centre line of Crestline Drive (citygen.js:25 width 14, median 0 -> one lane each way).
+- places.json: no story place currently resolves to the bad extra spots (latent: _resolve3 places.js:310 hands them to the next place of that kind).
+- checks7.mjs (Ironside slit walk/drop, Turbine 4 walk from the -360 spur, Verde Mall fountain walk) to run after the dry-run.
+- dry-run --dlc on HEAD 51c1d78: 51/51 runs passed (45 jobs), no place errors (dryrun2.txt). Running checks7.
+- checks7: Ironside slit walkable (Jay walks E along z 1430 through the 0.76 m gap to -532) -> not a bug; Turbine 4 reached from the lane
+  via the -360 spur gate (67 s real-key walk) -> not a bug; Verde Mall: walk stops at the rim -94.5, with a jump Jay stands at y 0.70 on the water.
+- calls-head.jsonl (HEAD, High): fire stn 1217, park 1151, school 1141, downtown 1126, Crestline 1120; Medium max 992.
+- ramps: the two 'no lip' runs (Meridian Yard flyer -140,36; Quay jump 380,500) started outside their yard fences; from inside
+  (checks9) they launch: 25.2 m/s 2.05 s air / 20.4 m/s 1.95 s. All 12 activities.js JUMPS launch; -60,18 is a plaza terrace ramp.
+- REPORT WRITTEN: docs/dev/reports/WORLD-REVIEW.md (3 high, 5 medium, 4 low). Step 7 done. Review finished.

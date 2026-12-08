@@ -435,6 +435,8 @@
     ctx.detail.orientedBox(cx, cz, w / 2, d / 2, yaw, KERB + 2.3, KERB + 2.36, can);
     // The crown: a smaller raised panel over the middle.
     ctx.detail.orientedBox(cx, cz, w / 2 - 0.5, d / 2 - 0.5, yaw, KERB + 2.36, KERB + 2.52, VH.colMul(can, 1.08));
+    // The canopy is solid too (someone up on a table under it meets it, not their head through it).
+    world.physics.addOrientedBox(cx, cz, w / 2, d / 2, yaw, KERB + 2.3, KERB + 2.52, 'awning', F().SOLID);
     for (const sf of [-1, 1]) {
       const [px, pz] = fr(sf * d / 2, 0);
       ctx.detail.orientedBox(px, pz, w / 2, 0.01, yaw, KERB + 2.0, KERB + 2.3, VH.colMul(can, 0.85));

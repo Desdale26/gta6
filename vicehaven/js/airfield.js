@@ -258,9 +258,9 @@
         lamp(world, r.x0 - 60, z, 0xff4a3a, 2.6);
         lamp(world, r.x1 + 60, z, 0xff4a3a, 2.6);
       }
-      // Approach lights west of the runway (east of it is the bay).
+      // Approach lights west of the runway (east of it is the bay); none in a road (Mill Lane crosses them).
       for (let x = r.x0 - 90; x > r.x0 - 390; x -= 30) {
-        for (let k = -2; k <= 2; k++) lamp(world, x, r.z + k * 2.5, 0xffffff, 2.8, 1.2);
+        for (let k = -2; k <= 2; k++) if (!world.onRoad(x, r.z + k * 2.5, 1)) lamp(world, x, r.z + k * 2.5, 0xffffff, 2.8, 1.2);
       }
       // Windsock pole (the sock itself waves in the runtime) and a sign board.
       const ws = { x: r.x0 + 40, z: z0 - 30 };

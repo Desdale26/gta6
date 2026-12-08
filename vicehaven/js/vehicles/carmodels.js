@@ -2926,8 +2926,9 @@
       this.root.visible = !!v;
     }
 
+    /** cast: true or 2 every part; 1 the body shell alone (it carries the whole silhouette); false none. */
     setShadows(cast) {
-      for (const m of this.meshes) m.castShadow = !!cast;
+      for (const m of this.meshes) m.castShadow = cast === true || cast >= 2 || (!!cast && m === this.paintMesh);
     }
 
     dispose() {

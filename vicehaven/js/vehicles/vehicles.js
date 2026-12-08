@@ -881,7 +881,8 @@
       for (const v of this.list) {
         v.updateVisual(dt, alpha, night);
         const d = Math.hypot(v.renderPos.x - cam.x, v.renderPos.z - cam.z);
-        const cast = d < 70;
+        // Shadows: every part close by, the body alone further out (2 / 1: a car model; others cast whole), none past 70 m.
+        const cast = d < 25 ? 2 : d < 70 ? 1 : 0;
         if (cast !== v._castShadow) {
           v._castShadow = cast;
           v.model.setShadows(cast);

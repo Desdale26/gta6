@@ -698,7 +698,7 @@
           extra.push(
             { x: -57.5, z: 700, yaw: PI, kinds: ['parking'], name: 'Verde Mall car park, north' },
             { x: -23.5, z: 760, yaw: 0, kinds: ['parking', 'corner'], name: 'Verde Mall car park, by Grand Avenue' },
-            { x: -96, z: 726, yaw: -PI / 2, kinds: ['storefront', 'diner'], name: 'Inside the Verde Mall court' },
+            { x: -91.5, z: 726, yaw: -PI / 2, kinds: ['storefront', 'diner'], name: 'Inside the Verde Mall court' }, // by the fountain (r 3.2 at -98, 726), not in it
             { x: -80, z: 700, yaw: -PI / 2, kinds: ['storefront', 'street'], name: "Outside Baxter's" },
           );
         }

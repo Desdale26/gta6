@@ -1472,7 +1472,7 @@
       const extra = places.extra[D];
       if (extra) {
         extra.push(
-          { x: 849, z: 102, yaw: Math.PI / 2, kinds: ['arcade', 'storefront', 'club'], name: 'Arcade Row' },
+          { x: 862.5, z: 89, yaw: Math.PI / 2, kinds: ['arcade', 'storefront', 'club'], name: 'Arcade Row' }, // (on the arcade's floor: the back of the hall is the shut stock room)
           { x: 920, z: 140, yaw: -Math.PI / 2, kinds: ['park', 'fair', 'boardwalk'], name: 'The Riptide' },
           { x: 862, z: 40, yaw: -Math.PI / 2, kinds: ['park', 'overlook', 'fair'], name: 'The Wonder Wheel' },
           { x: 813, z: 128, yaw: Math.PI / 2, kinds: ['diner', 'storefront'], name: 'Wonder Wharf food stalls' },

@@ -172,6 +172,11 @@
   opacity: 1;
 }
 
+/* With a results card up, a caption drops to the foot of the screen so the card never covers it. */
+.cv-overlay:has(.cv-card.on) .cv-caption {
+  bottom: 1.2rem;
+}
+
 .cv-meter {
   position: absolute;
   bottom: 5rem;

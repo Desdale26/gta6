@@ -18,8 +18,8 @@
   const ORIGIN = -768;
   const DETAIL_FAR = 320; // the detail surfaces' reach (m from the chunk's nearest edge)
   // Flat paint and rooms behind glass (sub-pixel and deep in the haze further off) are drawn within
-  // MINOR_FAR of a chunk; a sign's painted face within SIGN_PX times its size (about three pixels at
-  // 720p: beyond that it is its backing board's colour anyway), never nearer than MINOR_FAR.
+  // MINOR_FAR of a chunk; a sign's painted face within SIGN_PX times its size (its smaller side: about
+  // three pixels at 720p, beyond that it is its backing board's colour anyway), never nearer than MINOR_FAR.
   const MINOR_FAR = 400;
   const SIGN_PX = 200;
   const KERB = 0.15;
@@ -889,9 +889,9 @@
       this._far.push({ obj, far2: far * far, near: true });
     }
 
-    /** A sign's painted face is drawn out to SIGN_PX times its size (see update()). */
+    /** A sign's painted face is drawn out to SIGN_PX times its size (its smaller side; see update()). */
     _farSign(chunk, mesh, spec) {
-      const far = Math.max(MINOR_FAR, SIGN_PX * Math.max(spec.w, spec.h));
+      const far = Math.max(MINOR_FAR, SIGN_PX * Math.min(spec.w, spec.h));
       mesh.userData.far2 = far * far;
       (chunk.signs || (chunk.signs = [])).push(mesh);
     }
@@ -971,12 +971,12 @@
     update(dt, camPos) {
       this.props.update(dt, camPos);
       // 3.0: the world is three times the size. Chunks wholly beyond the fog
-      // (99.5% fogged at 2.3 / density) aren't drawn; the haze already hid them.
+      // (98% fogged at 2.0 / density: under 2% of them shows) aren't drawn; the haze already hid them.
       this._cullT = (this._cullT || 0) - dt;
       if (this._cullT <= 0 && camPos) {
         this._cullT = 0.2;
         const fog = this.scene.fog;
-        const far = fog && fog.density ? 2.3 / fog.density : Infinity;
+        const far = fog && fog.density ? 2.0 / fog.density : Infinity;
         const h = CHUNK / 2;
         for (const c of this.chunks.values()) {
           const dx = Math.max(0, Math.abs(camPos.x - c.center.x) - h);

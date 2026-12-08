@@ -799,11 +799,11 @@
     // The staff car park on the east side, off Lamplighter Street.
     const Sf = FS.staff;
     WN.pave(world, Sf.x0, FS.z0 + FS.edge, Sf.x1, Sf.z1, 0xa8a8a8, 'asphaltTop', KERB + 0.016);
-    FS.bays = [];
+    FS.staffBays = []; // (FS.bays stays the engine doors' x list: the places use it)
     for (const [xr, yaw] of [[Sf.x0, -PI / 2], [Sf.x1 - 5, PI / 2]]) {
       for (let z = Sf.z0 + 1.3; z < Sf.z1 - 1.2; z += 2.6) {
         TK.paint(world, xr + 2.5, z - 1.3, 2.5, 0.06, 0, 0xf2f2ee, KERB + 0.02);
-        FS.bays.push({ x: xr + 2.5, z, yaw });
+        FS.staffBays.push({ x: xr + 2.5, z, yaw });
       }
     }
   }
@@ -959,7 +959,7 @@
     }
     set.build(world);
     const fs = FS.shellSet;
-    for (const b of FS.bays) {
+    for (const b of FS.staffBays) {
       seed++;
       if ((seed * 13) % 10 < 4) continue;
       fs.add(b.x, b.z, b.yaw, { seed, spot: (seed * 7) % 4 === 0 ? WN.parkedSpot(b.x, b.z, b.yaw, seed) : null });

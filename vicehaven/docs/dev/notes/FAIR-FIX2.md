@@ -21,9 +21,24 @@ Reviewer's scripts reused from scratchpad/FAIR-REVIEW/ (dodge.mjs, arcade.mjs, s
 - [ ] final checks: node --check, smoke, save-test, validate-story/dry-run (touched districts)
 
 ## Log
+- Dec 7 23:40 restart (5-hour limit cut the last run at ~10:10). Lead committed 4fab42c: node --check all, validate-story 0, smoke 73/73, save-test passed (LEAD.md). cap800.mjs had run: dodgems GO caption one line at 800 (c8_dodgems_go_800 looked at); voucher 'come back tomorrow' caption wraps to 2 lines at 800 (c8_voucher_800) -> shorten. New from the lead: world reviewer's 6 'invisible' boxes 861-869,84-110 (arcade regulars' flesh boxes, carnival-arcade.js ~4963) and 'Arcade Row (849,102) has no walking route': check both.
+
+- F4 regression, real keys (arcade.mjs stack x3): at 4fab42c perfect 27-33 t, good(2-frame lag + demo's +-5 px) 380-555 pts 5-7 t, careful 1, random 1. stacksim 'late50' (sd 23, +50 ms) reproduces that bot (1/3/4 t). Tuned once more: perfect .045 -> .05 (= Crab Conga's perfect window), grow 8 -> 12. stacksim: expert 26/30/32, good+33 13/16/18 (was 3/13/17), careful+33 7/16/18, late50 1/4/13, novice 1/5/12, random 0-1. Real keys after: perfect 27-33 t, good 650-1215 pts 8-15 t, careful 1, random 1. How-to still true.
+
+- 800 px checks (cap800.mjs, dodge.mjs KEEP=1 W=800 H=450): dodgems GO caption one line; shack 'come back tomorrow' captions wrapped at 800 -> shortened to 'One voucher a day: come back tomorrow.' / 'One vest a day: ...' (one line, c8_voucher_800). Dodgems card title '11 bumps, bumped 13 times · careful driving +28' wrapped at 800 -> the bonus is now a card row (rows [['Careful driving','+N'],['Points',score,'big']], carnival-rides.js ~452); and the walk-off caption sat under the card at 800x450 -> css .cv-overlay:has(.cv-card.on) .cv-caption { bottom: 1.2rem } (carnival.css ~175). dodge_card_careful_800 looked at: title one line, caption below the card.
+
+- Draw calls (calls.mjs/calls2.mjs = reviewer's + counter/shack/coaster spots, 8 yaws): medium day doors 571-580, inside 597-620, counter 619, shack 906, station 948, queue 961, midway 879-925; medium night doors 568-576, inside 594, counter 619, station 964, queue 954. coasterNorth (925,160) facing W 1047 (new spot, not the reviewer's): pre-F6 code (old2/ mirror) 1020 there too; breakdown (FAIR-FIX1/calls2.mjs): 516 city chunks to the fog, 224 vehicles, 86 people, fair chunks ~33: not the fair's, as FAIR-FIX1 found.
+- World reviewer's items: (a) 6 INVISIBLE 861-869,84-110 = arcade_life's 12 movable 'flesh' boxes: enabled at their setup spots while the fair sleeps (figures hidden) -> the audit (Jay far) sees boxes, no figures. In play Jay can't reach them without waking it, but now sleepNow() and idle()'s near->false disable every box (carnival-arcade.js ~5018, ~5051); idle re-enables each per frame when near. (b) story spot 'Arcade Row' (849,102) was behind FAIR-FIX1's partition (x 858.5: the shut stock room; no story place uses it now, golden_grabber is the only place there) -> moved to (862.5, 89) on the arcade floor (neonstrand.js ~1475; hallspot.mjs grid: clear 861-864 x 86-91).
+
+- (a) needed one more: the fair starts asleep (awake=false) so sleepNow never runs when Jay starts far off: setup now leaves each box disabled (carnival-arcade.js ~4970). solidity 855,75,875,118: 0 ghost 0 invisible (was 6 invisible, carnival-arcade.js:4966). regulars.mjs: boxes on at spawn 0, in the hall 11 (the racer's sat player uses the seat's box), far away 0, back 12; walking W into the pair by the drinks machine stops Jay at 861.58 (reg_bump: both drawn); (b) real-key walk from outside the middle door (878,96) to (862.5,89): 3.8 s, arrives 862.42,88.94 y 0.15 (reg_spot looked at).
+
+- Final (Dec 8 ~00:20): node --check all 8 touched files OK; smoke 73/73 'all checks passed' (calls 919); save-test all passed.
+
+- validate-story: 0 problems (1 old warning m29 book_van). dry-run --dlc: 51/51 runs passed (45 jobs, 439 s). Report written: docs/dev/reports/FAIR-FIX2.md. FAIR-FIX2 DONE.
 
 ## Next
-- regression: stack cabinet with real keys (FAIR-REVIEW/arcade.mjs stack), dodgems caption at 800 px, draw calls at the counter / doors.
-- final: node --check all touched, smoke, save-test, validate-story, dry-run --dlc (neonstrand.js touched).
+- nothing: done (lead to commit).
+- (done this run: regression stack/800 px/draw calls, world reviewer's two items, node --check, smoke, save-test, validate-story)
+
 ## Files touched
-js/carnival-rides.js (F1, F2), js/carnival-shack.js (F3, F8, F10 phone), js/carnival-midway.js (F3 lines, F9 sign, F10), js/carnival-arcade.js (F4 STACK, F8 shelves), js/carnival.js (F5, F7, F10 food), js/districts/neonstrand.js (F6), js/hud.js (F7, one handler), js/carnival-games.js (F9 bark/header), css/carnival.css (F8 .cv-shack, F10 .cv-howto-title).
+js/carnival-rides.js (F1, F2, card row), js/carnival-shack.js (F3, F8, F10 phone), js/carnival-midway.js (F3 lines, F9 sign, F10), js/carnival-arcade.js (F4 STACK, F8 shelves), js/carnival.js (F5, F7, F10 food), js/districts/neonstrand.js (F6), js/hud.js (F7, one handler), js/carnival-games.js (F9 bark/header), css/carnival.css (F8 .cv-shack, F10 .cv-howto-title, caption under a card). This run also: carnival-arcade.js (Stack tune, regulars' boxes), carnival-shack.js (captions), neonstrand.js (Arcade Row spot).

@@ -1672,8 +1672,8 @@
     period0: 3.4, //    the swing's period at the start, and what each floor takes off it (to the least)
     periodK: 0.025,
     periodMin: 1.4,
-    perfect: 0.045, //  a perfect drop: within this many seconds of the swing of dead centre (4 px at the least)
-    grow: 8, //         what a perfect drop gives back
+    perfect: 0.05, //   a perfect drop: within this many seconds of the swing of dead centre (4 px at the least)
+    grow: 12, //        what a perfect drop gives back
     runMax: 5, //       a run of perfect drops adds 5 a drop, up to this many
     sway: 9, //         the tower's sway (px) at 30 floors up
     lives: 3,
@@ -4968,6 +4968,7 @@
       for (let i = 0; i < this.people.length; i++) {
         const f = this.spot(i, this.people[i]);
         this.people[i].col.move(f.x, f.z, f.yaw);
+        this.people[i].col.enable(false); // (solid once idle() draws them, when Jay's near)
       }
     },
     /** Hand the players and watchers their cabinets (this lot's). */
@@ -5015,7 +5016,7 @@
         if (near) {
           this.lot++;
           this.place();
-        }
+        } else for (const R of this.people) R.col.enable(false); // (nobody drawn, nothing to bump)
       }
       if (!near) return;
       const env = g.environment;
@@ -5048,6 +5049,7 @@
       this.shown = false;
       for (const m of ART.meshes) m.visible = false;
       for (const d of CABINETS) d.busy = false;
+      for (const R of this.people || []) R.col.enable(false); // (the figures are hidden: their boxes go too, till Jay's back)
     },
   });
 

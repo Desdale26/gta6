@@ -644,7 +644,7 @@
     tc.wood.box(ax - 0.4, KERB + 3.6, ez - 2.7, ax + 0.4, KERB + 3.9, ez + 2.7, VH.col(0x8a6a48));
     VH.Landmarks.sign(world, { x: ax - 0.45, y: KERB + 3.05, z: ez, yaw: -Math.PI / 2, w: 3.4, h: 0.8, lines: ['IN YOU GO', 'Find the scarecrow · ring the bell'], style: 'plaque' });
     // Bales to sit on, picnic tables, a rules board, a hay trailer parked in the low corner.
-    for (const [x, z] of [[-1572, -1372], [-1572, -1364], [-1564, -1340], [-1556, -1340]]) K.picnicTable(world, x, z, 0);
+    for (const [x, z] of [[-1572, -1378.4], [-1572, -1364], [-1564, -1340], [-1556, -1340]]) K.picnicTable(world, x, z, 0); // (off the straw path to the door)
     for (let i = 0; i < 6; i++) {
       const x = -1556 + (i % 3) * 3.2, z = -1384 + Math.floor(i / 3) * 6;
       K.bale(world, x, KERB, z, x + 2.2, KERB + 0.55, z + 1.1);

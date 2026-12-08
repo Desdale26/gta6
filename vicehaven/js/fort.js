@@ -38,7 +38,7 @@
   const HELIPADS = [{ x: -1180, z: -320 }, { x: -1180, z: -262 }];
   const HQ = { x0: -1185, x1: -1140, z0: -110, z1: -72 };
   const BARRACKS = [-205, -165, -125].map((z) => ({ x0: -1362, x1: -1292, z0: z, z1: z + 18 }));
-  const TOWERS = [[-1488, -388], [-1488, 388], [-1132, -388], [-1132, 388], [-1132, -24], [-1132, 24]];
+  const TOWERS = [[-1488, -388, 'e'], [-1488, 388, 'e'], [-1132, -388, 's'], [-1132, 388, 'w'], [-1132, -24, 'w'], [-1132, 24, 'w']]; // x, z, the side its stair is on
   const TOWER_Y = 8;
   const FUEL = [[-1462, 140], [-1462, 168], [-1462, 196]];
   const RADAR = { x: -1460, z: -320 };
@@ -132,8 +132,12 @@
     else world.physics.addBox(fixed - t, 0, a0, fixed + t, W.h + 1, a1, 'wall', F().ALL);
   }
 
-  /** A watchtower: four legs, a platform with a parapet, a roof, a searchlight. */
-  function watchtower(world, x, z) {
+  /**
+   * A watchtower: four legs, a platform with a parapet, a roof, a searchlight, and a steep steel
+   * stair up to it from the compound side (boxed in down to the ground, rails both sides) that
+   * comes up through a gap in the parapet.
+   */
+  function watchtower(world, x, z, side) {
     const ctx = world.ctxAt(x, z);
     const steel = VH.col(0x4d5444);
     const olive = VH.col(0x5d6b3c);
@@ -147,17 +151,39 @@
     // Platform (soldiers stand on it), parapet and roof.
     ctx.prop.box(x - 2.2, y - 0.25, z - 2.2, x + 2.2, y, z + 2.2, olive, { bottom: true });
     world.physics.addBox(x - 2.2, y - 0.25, z - 2.2, x + 2.2, y, z + 2.2, 'platform', F().ALL);
-    for (const [a, b, c, d] of [[-2.2, -2.2, 2.2, -2.05], [-2.2, 2.05, 2.2, 2.2], [-2.2, -2.2, -2.05, 2.2], [2.05, -2.2, 2.2, 2.2]]) {
-      ctx.prop.box(x + a, y, z + b, x + c, y + 1.1, z + d, olive);
+    // The parapet, open over the stair's head on its side (ux, uz: from the tower out to the stair).
+    const ux = side === 'e' ? 1 : side === 'w' ? -1 : 0, uz = side === 's' ? 1 : side === 'n' ? -1 : 0, gw = 0.62;
+    const para = (x0, z0, x1, z1) => {
+      ctx.prop.box(x0, y, z0, x1, y + 1.1, z1, olive);
+      world.physics.addBox(x0, y, z0, x1, y + 1.1, z1, 'parapet', F().SOLID | F().CAMERA);
+    };
+    for (const [sd, a, b, c, d] of [['n', -2.2, -2.2, 2.2, -2.05], ['s', -2.2, 2.05, 2.2, 2.2], ['w', -2.2, -2.2, -2.05, 2.2], ['e', 2.05, -2.2, 2.2, 2.2]]) {
+      if (sd !== side) para(x + a, z + b, x + c, z + d);
+      else if (uz === 0) {
+        para(x + a, z - 2.2, x + c, z - gw);
+        para(x + a, z + gw, x + c, z + 2.2);
+      } else {
+        para(x - 2.2, z + b, x - gw, z + d);
+        para(x + gw, z + b, x + 2.2, z + d);
+      }
     }
-    world.physics.addBox(x - 2.2, y, z - 2.2, x + 2.2, y + 1.1, z - 2.05, 'parapet', F().SOLID | F().CAMERA);
-    world.physics.addBox(x - 2.2, y, z + 2.05, x + 2.2, y + 1.1, z + 2.2, 'parapet', F().SOLID | F().CAMERA);
-    world.physics.addBox(x - 2.2, y, z - 2.2, x - 2.05, y + 1.1, z + 2.2, 'parapet', F().SOLID | F().CAMERA);
-    world.physics.addBox(x + 2.05, y, z - 2.2, x + 2.2, y + 1.1, z + 2.2, 'parapet', F().SOLID | F().CAMERA);
     for (const [dx, dz] of [[-2.1, -2.1], [2.1, -2.1], [-2.1, 2.1], [2.1, 2.1]]) ctx.prop.box(x + dx - 0.06, y, z + dz - 0.06, x + dx + 0.06, y + 2.6, z + dz + 0.06, steel);
     ctx.prop.box(x - 2.6, y + 2.6, z - 2.6, x + 2.6, y + 2.85, z + 2.6, olive, { bottom: true });
-    // Ladder up one leg.
-    for (let ly = 0.4; ly < y; ly += 0.45) ctx.prop.box(x + 1.75, ly, z - 1.3, x + 1.85, ly + 0.05, z - 0.7, steel);
+    // The stair: 50 degrees, steps drawn solid to the ground (its collider is the same wedge), a
+    // handrail each side solid from the ground up to the rail (under the rail it is inside the stair).
+    const run = (y - KERB) / Math.tan((50 * Math.PI) / 180), sw = 1.2;
+    const fx = x + ux * (2.2 + run), fz = z + uz * (2.2 + run);
+    const dir = { e: 'w', w: 'e', s: 'n', n: 's' }[side], yaw = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[dir];
+    VH.WNKit.stairs(world, ctx.prop, fx, fz, dir, run, sw, 0, y, 0x4d5444, { rails: false, tag: 'metal' });
+    for (const s2 of [-1, 1]) {
+      const ox = -uz * s2 * (sw / 2 - 0.05), oz = ux * s2 * (sw / 2 - 0.05);
+      VH.WNKit.beam(ctx.prop, fx + ox, 1.0, fz + oz, x + ux * 2.2 + ox, y + 1.0, z + uz * 2.2 + oz, 0.05, steel);
+      for (let k = 0; k <= 4; k++) {
+        const t = k / 4, px = fx - ux * run * t + ox, pz = fz - uz * run * t + oz, py = y * t;
+        ctx.prop.box(px - 0.035, py, pz - 0.035, px + 0.035, py + 1.0, pz + 0.035, steel);
+      }
+      world.physics.addRamp(x + ux * (2.2 + run / 2) + ox, z + uz * (2.2 + run / 2) + oz, 0.05, run / 2, yaw, 0, 1.0, y + 1.0, 'railing', F().SOLID);
+    }
     ctx.screen.box(x - 0.35, y + 1.3, z - 0.35, x + 0.35, y + 1.7, z + 0.35, VH.col(0xf4f7ff, 1.8));
   }
 
@@ -684,7 +710,7 @@
       for (let z = GATE.z0 + 1; z < GATE.z1 - 0.5; z += 2.4) gctx.prop.box(W.x1 + 8, 0, z, W.x1 + 8.6, 0.25, z + 1.2, VH.col(0xe0b12e)); // road blockers, lowered
       (world.signs || (world.signs = [])).push({ x: W.x1 + 0.35, y: 2.2, z: GATE.z0 - 14, yaw: Math.PI / 2, w: 11, h: 2.6, lines: ['FORT BREAKWATER', 'RESTRICTED AREA', 'NO UNAUTHORISED ENTRY'], style: 'brand' });
       (world.signs || (world.signs = [])).push({ x: W.x1 + 0.35, y: 2.2, z: GATE.z1 + 14, yaw: Math.PI / 2, w: 11, h: 2.6, lines: ['WARNING', 'USE OF DEADLY FORCE', 'AUTHORISED'], style: 'brand' });
-      for (const [x, z] of TOWERS) watchtower(world, x, z);
+      for (const [x, z, side] of TOWERS) watchtower(world, x, z, side);
       // Buildings.
       block(world, HQ.x0, HQ.z0, HQ.x1, HQ.z1, 8.5, 0xc9c1a8, 2, 11);
       (world.signs || (world.signs = [])).push({ x: (HQ.x0 + HQ.x1) / 2, y: 6.6, z: HQ.z1 + 0.12, yaw: 0, w: 14, h: 1.4, lines: ['HEADQUARTERS · FORT BREAKWATER'], style: 'monolith' });

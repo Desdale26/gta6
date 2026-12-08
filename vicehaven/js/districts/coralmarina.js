@@ -158,29 +158,106 @@
     edge(world, SEA + 0.6, z1, B.x1 + 8, z1, KERB);
     edge(world, B.x1 + 8, z0, B.x1 + 8, z1, KERB);
     for (let x = SEA + 10; x < B.x1 - 8; x += 20) W.lamp(world, x, z0 + 0.4, 0xffe2a0, 2.2, 0.9, KERB);
-    // The lighthouse: a white tower with red bands on a round base, a gallery, the lantern.
+    // The lighthouse: a white tower with red bands on a round base, a gallery, the lantern. Hollow: a door
+    // on the landward side, a spiral stair up the inside to the gallery door (like the fort lighthouse).
     const L = B.light;
     const ctx = world.ctxAt(L.x, L.z);
-    ctx.concrete.cylinder(L.x, -8, L.z, L.r + 2.6, L.r + 2.6, 8 + KERB + 0.6, 16, VH.col(0xb8b2a6), true);
-    world.physics.addBox(L.x - L.r - 2.6, -8, L.z - L.r - 2.6, L.x + L.r + 2.6, KERB + 0.6, L.z + L.r + 2.6, 'stone');
-    const y0 = KERB + 0.6;
-    for (let k = 0; k < 5; k++) {
-      const ya = y0 + (k * L.h) / 5, yb = y0 + ((k + 1) * L.h) / 5;
-      const r0 = L.r - (k * 0.9) / 5, r1 = L.r - ((k + 1) * 0.9) / 5;
-      ctx.b.cylinder(L.x, ya, L.z, r0, r1, yb - ya, 16, VH.col(k % 2 ? 0xc8302c : 0xf4f2ec), false);
+    const y0 = KERB + 0.4; // the plinth: a step up from the walk (and two easy steps on the landward side)
+    ctx.concrete.cylinder(L.x, -8, L.z, L.r + 2.6, L.r + 2.6, 8 + y0, 16, VH.col(0xb8b2a6), true);
+    VH.SouthKit.disc(world, L.x, L.z, L.r + 2.6, -8, y0, 'stone');
+    W.stairs(world, ctx.concrete, L.x - L.r - 4.0, L.z, 'e', 2.0, 4.4, KERB, y0, 0xb8b2a6, { rails: false, tag: 'stone' });
+    const N = 16, T = 0.4, BANDS = 5, bh = L.h / BANDS, top = y0 + L.h;
+    const rAt = (k) => L.r - ((k + 0.5) * 0.9) / BANDS; // a band's mid radius (the tower steps in a little each band)
+    const bandAt = (y) => Math.max(0, Math.min(BANDS - 1, Math.floor((y - y0) / bh)));
+    const yG = top - 2.6; // the gallery floor
+    const doorA = Math.PI; // the door faces the walk (west)
+    const exitA = 0; // the gallery door faces the sea (east)
+    const near = (a, b2) => Math.abs(Math.atan2(Math.sin(a - b2), Math.cos(a - b2))) < 0.01;
+    for (let k = 0; k < BANDS; k++) {
+      const ya = y0 + k * bh, yb = ya + bh, rw = rAt(k), half = (rw + T / 2) * Math.sin(Math.PI / N) + 0.04;
+      const hex = k % 2 ? 0xc8302c : 0xf4f2ec;
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        const px = L.x + Math.cos(a) * rw, pz = L.z + Math.sin(a) * rw;
+        const spans = [];
+        if (k === 0 && near(a, doorA)) spans.push([ya + 2.3, yb]);
+        else if (k === BANDS - 1 && near(a, exitA)) { spans.push([ya, yG]); spans.push([yG + 2.2, yb]); }
+        else spans.push([ya, yb]);
+        for (const [s0, s1] of spans) {
+          ctx.concrete.orientedBox(px, pz, T / 2, half, -a, s0, s1, VH.col(hex));
+          world.physics.addOrientedBox(px, pz, T / 2, half, -a, s0 <= y0 + 0.01 ? 0 : s0, s1, 'wall', F().ALL);
+        }
+      }
     }
-    // An octagon of two boxes hugs the round tower (and its door).
-    for (const yaw of [0, Math.PI / 4]) world.physics.addOrientedBox(L.x, L.z, L.r + 0.25, L.r + 0.25, yaw, 0, y0 + L.h, 'building');
-    const top = y0 + L.h;
-    ctx.prop.cylinder(L.x, top, L.z, L.r + 0.6, L.r + 0.6, 0.35, 16, VH.col(0x2b2f35), true);
-    ctx.prop.cylinder(L.x, top + 0.35, L.z, L.r + 0.55, L.r + 0.55, 1.0, 16, VH.col(0x2b2f35), false);
+    // The door's frame, a lamp over it, the green door standing open against the inside wall.
+    const r0 = rAt(0), dx = L.x - r0 - T / 2 - 0.03;
+    ctx.prop.box(dx - 0.1, y0 + 2.3, L.z - 0.85, dx + 0.12, y0 + 2.5, L.z + 0.85, VH.col(0x1f3a26), { bottom: true });
+    for (const s2 of [-1, 1]) ctx.prop.box(dx - 0.1, y0, L.z + s2 * 0.75 - 0.08, dx + 0.12, y0 + 2.3, L.z + s2 * 0.75 + 0.08, VH.col(0x1f3a26));
+    W.solid(world, ctx.prop, L.x - r0 + T / 2 + 0.02, y0, L.z + 0.62, L.x - r0 + T / 2 + 1.12, y0 + 2.2, L.z + 0.68, 0x1f3a26, null, 'wood', F().SOLID | F().SHOTS);
+    ctx.prop.box(dx - 0.38, y0 + 2.95, L.z - 0.04, dx, y0 + 3.02, L.z + 0.04, VH.col(0x2b2f35), { bottom: true });
+    ctx.screen.box(dx - 0.5, y0 + 2.62, L.z - 0.12, dx - 0.26, y0 + 2.95, L.z + 0.12, VH.col(0xffe2a0, 2.2), { bottom: true });
+    // Portholes up the landward side, lit at night.
+    for (const yy of [8, 14]) {
+      const k = bandAt(y0 + yy), px = L.x - rAt(k) - T / 2 - 0.02;
+      ctx.screen.box(px - 0.02, y0 + yy, L.z - 0.35, px + 0.02, y0 + yy + 0.7, L.z + 0.35, VH.col(0xffe2a0, 0.6));
+    }
+    // Inside: the newel and the spiral stair (sixteen treads a turn, 0.25 m apart), each tread out to the wall
+    // of the band it is in; a level landing round to the gallery door; a lamp every turn; the ceiling.
+    ctx.concrete.cylinder(L.x, y0, L.z, 0.32, 0.32, yG - y0, 8, VH.col(0xe8e2d4), false);
+    world.physics.addBox(L.x - 0.3, 0, L.z - 0.3, L.x + 0.3, yG, L.z + 0.3, 'pole', F().SOLID | F().SHOTS);
+    const rise = 0.25, steps = Math.round((yG - y0) / rise), dA = (Math.PI * 2) / 16, ri = 0.32;
+    const a0 = doorA + Math.PI / 2 + 0.25; // the first tread is round to the right of the door
+    const tread = (a, ty, hex) => {
+      const ro = rAt(bandAt(ty - 0.01)) - T / 2 - 0.02, rm = (ri + ro) / 2, hr = (ro - ri) / 2, ht = ro * Math.tan(dA / 2) + 0.05;
+      const cx = L.x + Math.cos(a) * rm, cz = L.z + Math.sin(a) * rm;
+      ctx.interior.orientedBox(cx, cz, hr, ht, -a, ty - 0.14, ty, VH.col(hex), VH.col(0xd8cbb0));
+      world.physics.addOrientedBox(cx, cz, hr, ht, -a, ty - 0.3, ty, 'stairs', F().SOLID | F().SHOTS);
+    };
+    for (let i = 0; i < steps; i++) tread(a0 + dA * (i + 0.5), y0 + rise * (i + 1), i % 2 ? 0xc9bca2 : 0xbcae92);
+    const aEnd = a0 + dA * steps;
+    let aExit = exitA;
+    while (aExit < aEnd + 0.5) aExit += Math.PI * 2;
+    for (let a = aEnd + dA * 0.5; a < aExit + dA * 1.5; a += dA) tread(a, yG, 0xc9bca2);
+    // (The gaps between the bands' rings at the joins: a lip of floor so the tread ends meet the wall.)
+    const rT = rAt(BANDS - 1);
+    {
+      const sx = L.x + Math.cos(exitA) * rT, sz = L.z + Math.sin(exitA) * rT, half = (rT + T / 2) * Math.sin(Math.PI / N) + 0.04;
+      ctx.concrete.orientedBox(sx, sz, T / 2 + 0.25, half, -exitA, yG - 0.3, yG, VH.col(0xd8cbb0));
+      world.physics.addOrientedBox(sx, sz, T / 2 + 0.25, half, -exitA, yG - 0.3, yG, 'stone', F().SOLID | F().SHOTS);
+    }
+    for (let y = y0 + 2.4; y < yG; y += 4) {
+      const a = a0 + ((y - y0) / rise) * dA - 0.6, rl = rAt(bandAt(y)) - T / 2 - 0.06;
+      const lx = L.x + Math.cos(a) * rl, lz = L.z + Math.sin(a) * rl;
+      ctx.screen.box(lx - 0.1, y + 1.2, lz - 0.1, lx + 0.1, y + 1.5, lz + 0.1, VH.col(0xfff1c8, 1.8), { bottom: true });
+    }
+    ctx.interior.cylinder(L.x, top - 0.1, L.z, rT - T / 2, rT - T / 2, 0.1, N, VH.col(0xe8e2d4), false);
+    world.physics.addBox(L.x - (rT - T / 2) * 0.7, top - 0.1, L.z - (rT - T / 2) * 0.7, L.x + (rT - T / 2) * 0.7, top, L.z + (rT - T / 2) * 0.7, 'wall', F().SHOTS | F().CAMERA);
+    // The gallery: a ring deck on brackets round the top band, a railing all round.
+    const gr0 = rT + T / 2, gr1 = gr0 + 1.25;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2, gm = (gr0 + gr1) / 2, gh = gr1 * Math.sin(Math.PI / N) + 0.05;
+      const px = L.x + Math.cos(a) * gm, pz = L.z + Math.sin(a) * gm;
+      ctx.prop.orientedBox(px, pz, (gr1 - gr0) / 2 + 0.05, gh, -a, yG - 0.3, yG, VH.col(0x2b2f35));
+      world.physics.addOrientedBox(px, pz, (gr1 - gr0) / 2 + 0.05, gh, -a, yG - 0.3, yG, 'metal', F().SOLID | F().SHOTS);
+      const bx = L.x + Math.cos(a) * (gr0 + 0.3), bz = L.z + Math.sin(a) * (gr0 + 0.3);
+      ctx.prop.orientedBox(bx, bz, 0.3, 0.08, -a, yG - 1.0, yG - 0.3, VH.col(0x2b2f35));
+      const rx = L.x + Math.cos(a) * (gr1 - 0.05), rz = L.z + Math.sin(a) * (gr1 - 0.05);
+      ctx.prop.orientedBox(rx, rz, 0.04, gh, -a, yG + 1.0, yG + 1.08, VH.col(0x2b2f35));
+      ctx.prop.orientedBox(rx, rz, 0.03, gh, -a, yG + 0.5, yG + 0.55, VH.col(0x2b2f35));
+      ctx.prop.box(rx - 0.04, yG, rz - 0.04, rx + 0.04, yG + 1.08, rz + 0.04, VH.col(0x2b2f35));
+      world.physics.addOrientedBox(rx, rz, 0.08, gh, -a, yG, yG + 1.08, 'railing', F().SOLID | F().SHOTS);
+    }
+    // The lantern room on top: a dark ring, glazing bars round the light, a red cap, the vane.
+    ctx.prop.cylinder(L.x, top, L.z, gr0 + 0.1, gr0 + 0.1, 0.35, 16, VH.col(0x2b2f35), true);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2, mx = L.x + Math.cos(a) * 1.85, mz = L.z + Math.sin(a) * 1.85;
+      ctx.prop.box(mx - 0.05, top + 0.35, mz - 0.05, mx + 0.05, top + 3.15, mz + 0.05, VH.col(0x2b2f35));
+    }
     ctx.screen.cylinder(L.x, top + 0.35, L.z, 1.7, 1.7, 2.8, 12, VH.col(0xfff4c8, 2.6), false);
     ctx.prop.cylinder(L.x, top + 3.15, L.z, 2.1, 0.3, 1.6, 12, VH.col(0xc8302c), true);
     ctx.prop.cylinder(L.x, top + 4.75, L.z, 0.15, 0.08, 1.2, 6, VH.col(0x2b2f35), true);
     world.beacons.push({ x: L.x, y: top + 6.2, z: L.z });
-    // Door and portholes, the keeper's store beside it.
-    ctx.prop.box(L.x - L.r - 0.05, y0, L.z - 0.7, L.x - L.r + 0.2, y0 + 2.2, L.z + 0.7, VH.col(0x1f3a26));
-    for (const yy of [8, 14, 19]) ctx.screen.box(L.x - L.r + 0.6 - 0.05, y0 + yy, L.z - 0.35, L.x - L.r + 0.75, y0 + yy + 0.7, L.z + 0.35, VH.col(0xffe2a0, 0.6));
+    // The keeper's store beside it.
     W.solid(world, ctx.b, L.x - 14, KERB, B.z - 1.9, L.x - 8, KERB + 2.6, B.z + 1.9, 0xf4f2ec, null, 'building');
     W.gable(ctx.prop, L.x - 14.3, B.z - 2.1, L.x - 7.7, B.z + 2.1, KERB + 2.6, 1.0, 'x', 0xc8302c, 0xf4f2ec);
     world.seawallGaps = (world.seawallGaps || []).concat([[z0 - 0.3, z1 + 0.3]]);
@@ -387,7 +464,7 @@
           { x: (CLUB.crab.x0 + CLUB.crab.x1) / 2, z: CLUB.crab.z1 + 4, yaw: Math.PI, kinds: ['diner', 'storefront'], name: 'Coral Crab Shack' },
           { x: CLUB.park.x0 + 10, z: -868, yaw: Math.PI / 2, kinds: ['parking', 'apartment_front'], name: 'The Coral Point car park' },
           { x: (CLUB.pool.x0 + CLUB.pool.x1) / 2, z: CLUB.pool.z1 + 6, yaw: Math.PI, kinds: ['park', 'mansion', 'bar'], name: 'The yacht club pool' },
-          { x: B.light.x - 6, z: B.z, yaw: Math.PI / 2, kinds: ['overlook', 'pier'], name: 'The foot of the lighthouse' },
+          { x: B.light.x - 4.6, z: B.z, yaw: Math.PI / 2, kinds: ['overlook', 'pier'], name: 'The foot of the lighthouse' }, // on the plinth by the door
         );
       }
     },
