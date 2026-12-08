@@ -26,7 +26,7 @@
   // The Hustle update (v2.0): Rep and Dailies first (others report to them), the Phone last.
   const WORLD_SYSTEMS = ['Stores', 'SprayShops', 'GunShops', 'ChopShops', 'Airfield', 'Airside', 'Terminal', 'AirportLife', 'Cabin', 'AirportHavoc', 'PlaneSteal', 'Fort', 'Ambient', 'Weather', 'Properties', 'WorldPickups', 'Rep', 'Dailies', 'OddJobs', 'Encounters', 'Stashes', 'Achievements', 'StoryLog', 'Carnival', 'FastTravel', 'Phone'];
   const SEEN_KEY = 'vicehaven.seen.map-v1.1'; // set once the player has opened the new map
-  const NEWS_KEY = 'vicehaven.seen.news-v2.3'; // set once the v2.3 notice has been shown
+  const NEWS_KEY = 'vicehaven.seen.news-v3.0'; // set once the v3.0 notice has been shown
   const NIGHT_TIP_KEY = 'vicehaven.seen.night-tip';
   const CDN_THREE = 'https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js';
 
@@ -1361,7 +1361,7 @@
       });
     },
 
-    /** Once, a few seconds into play: what v2.2 added. */
+    /** Once, a few seconds into play: what v3.0 added. */
     _newsTip(dt) {
       if (this._newsShown) return;
       if (document.body.classList.contains('cutscene') || this.state !== 'playing') return;
@@ -1378,7 +1378,7 @@
       if (seen) return;
       this.hud.notify({
         title: 'New in Vicehaven ' + VH.VERSION.replace(/\.0$/, ''),
-        text: 'At Vicehaven International you can now walk down a jet bridge onto the plane, all the way to the flight deck (E in the captain\'s seat takes the controls). Planes come and go every minute or so, and the airport can be wrecked: glass smashes, airliners catch fire and evacuate down their slides, and the fire engines are yours to steal.',
+        text: 'The city is the whole bay now: twelve new districts, Isla Paloma over the bridge, and farms, parks and a beach round the edges. Ride a motorbike, take the monster truck or a bus, hop on the Sunloop Shuttle, try every ride and game at Wonder Wharf, and after the third story job a new story opens: Chasing the Firecrest. What\'s new on the title screen has the lot.',
         icon: '★',
         duration: 14000,
       });

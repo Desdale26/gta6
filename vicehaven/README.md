@@ -15,14 +15,28 @@ buying the city block by block with money Jay once helped steal.
   each (plus *The Velvet Tide*, three jobs at the boardwalk club), five big choices that change who lives, who leaves and how it ends,
   and three endings: over 7,000 lines of dialogue, about 5½ hours of story
   and 2¼ hours of side stories.
+- **A second story, *Chasing the Firecrest*:** a summer treasure hunt for
+  a lost racing car, 30 jobs in four acts and four side chains of 15 more
+  (about 7½ hours), with its own cast, five choices and three endings.
 - **Between jobs:** 25 taxi fares, 6 street races, 10 cars on Dex's list,
   8 bounties, 5 turf wars, 12 stunt jumps and 30 hidden lanterns.
-- **The city:** downtown towers, Old Market alleys, Palm Crescent's pastel
-  streets, the Harbor Point boardwalk and pier, the Saltmarsh container port
-  and the walled mansions of Crestline Estates, with a running day and night.
-- **18 cars, 23 weapons, police with five heat levels and a helicopter,
-  traffic that obeys the lights, crowds that run, three radio stations.**
-- **New in v2.3 (Airport Havoc update):** walk down a jet bridge onto the
+- **The city is the whole bay:** downtown towers, Old Market alleys, Palm
+  Crescent's pastel streets, the Harbor Point boardwalk and pier, the
+  Saltmarsh container port and the walled mansions of Crestline Estates,
+  then twelve more districts round them and on Isla Paloma across the
+  bridge, and farms, parks, a dirt track and a beach round the edges, with
+  a running day and night and no empty land.
+- **28 road vehicles and five motorbikes, 23 weapons, police with five heat
+  levels and a helicopter, traffic that obeys the lights, crowds that run,
+  three radio stations.**
+- **New in v3.0 (Across the Bay update):** twelve new districts and the
+  island of Isla Paloma with two bridges; six more round the edges (Haverly
+  Farms, Gateway Park, Lantern Heights, Southgate, Redwater, Paloma Cove);
+  the *Chasing the Firecrest* story; motorbikes; a monster truck, buses
+  that pick people up, an ice-cream van and six more to drive; the Sunloop
+  Shuttle (fast travel); and Wonder Wharf, a funfair where every ride,
+  stall and arcade game works.
+- **v2.3 (Airport Havoc update):** walk down a jet bridge onto the
   plane and up to the flight deck (and take it), a landing or takeoff every
   minute or so, and havoc: smashing glass, a security alert that empties
   the terminal, airliners that catch fire and evacuate down their slides,
@@ -337,6 +351,42 @@ balcony. Tuli on the door won't let you in with the police after you.
 - **Stunt jumps.** Twelve ramps around the docks, building sites and the
   outskirts. Hit one fast for a slow-motion jump.
 - **Lanterns.** Thirty red paper lanterns hidden around the city.
+
+### Chasing the Firecrest (the new story, v3.0)
+
+*Seven parts. Seven riddles. One lost racing car somewhere across the bay.
+And mind the road.* Fifty years ago Dess Marlow won the Southbay 500 in a
+car called the Firecrest, drove out of the Speedway with the cup on the
+passenger seat and was never seen again. Before she vanished she took seven
+parts off her car and hid them round the bay, each with a riddle pointing
+to the next. This summer a tin box turns up in a Cinder Creek storage unit,
+and Pip Marlow, her granddaughter, has it. Pip is banned from driving, so
+she hires the best driver in Vicehaven.
+
+It opens after the main story's third job (*Ten and Two*), and it stands on
+its own: play it before, during or after the main story, whichever ending
+you got. It has its own tab in **Story so far**.
+
+- **30 jobs in four acts** (*Lot 17*, *Hiding in Plain Sight*, *Isla
+  Paloma*, *The Last Lap*), about five hours, across all twelve new
+  districts, the island and the airport: car chases, a stunt-double job on a
+  film set, a night climb up the Halcyon clock tower, flying lessons, a
+  bell festival on the plaza roofs and a lot of riddles.
+- **The people:** Pip (impatient, says "crap" when she stalls), Professor
+  Quill (the expert on why the car is at the bottom of the bay; carsick),
+  his twelve-year-old grandson Milo (who solves the riddles in seconds and
+  corrects your grammar), June the driving examiner, Hob of the Paloma
+  Flying Club (marks every landing out of ten), Chet Valiant (a faded film
+  star who won't go over thirty), Dash Lockwood (a TV treasure hunter who
+  always gets there first and takes the wrong thing) and Leo Castellane, the
+  hotel king, whose family story rests on that race.
+- **Five choices:** four along the way (they change who turns up and what
+  people say later) and one at the very end, which picks one of three
+  endings.
+- **Four side chains, 15 jobs** (about two and a half hours): *Take Two*
+  (Chet's stunts), *Dual Control* (June's driving lessons, by the book),
+  *Summer Series* (races at the Southbay Speedway with Pip) and *Marks Out
+  of Ten* (flying jobs for Hob).
 
 ---
 
@@ -696,6 +746,24 @@ the way out (turning round at the fort's gate and the ends of Airport
 Road). Green signs and gantries point the way to the airport, the base,
 Northgate and back downtown, and taxi fares now go to and from all of it.
 
+**Across the bay (v3.0).** Twelve new districts round the old city.
+South, past Palm Crescent: **Sandpiper Beach** (hotels, the promenade, the
+beach and a skate park), **Vista Verde** (houses with lawns and driveways,
+Verde Mall and the school), **Ironside** (the scrapyard, the power station
+and the rail yard) and **The Bowl** (Mariner Stadium, the Southbay
+Speedway and the Expo Hall). West: **Sunreel Studios** (sound stages, the
+backlot and a Western set) and **Cinder Creek** (the Starview Drive-In, the
+truck stop, self storage and a water tower you can climb). North:
+**Halcyon University** (the clock tower, the Quad and the library) and
+**Coral Marina** (condo towers, the yacht club, the marina's jetties and a
+lighthouse on the breakwater). Over the **Paloma Bridge** (two suspension
+towers) or the **Southbay Causeway** lies **Isla Paloma**: the **Neon
+Strand** (big hotels, the convention centre and Wonder Wharf), **Old
+Paloma** (Plaza Paloma with stairs up onto its rooftops, the harbour and
+Fort San Paloma with its lighthouse), **Paloma Heights** (villas, the
+botanical gardens, the observatory and the Paloma Estate) and **Paloma
+Field**, the island's airfield and flying club.
+
 **No empty land.** The countryside ring round the city is now six more
 districts: **Haverly Farms** north of the airport (crop fields in strips
 of colour, farmhouses, barns, silos, paddocks of cows, sheep and horses,
@@ -726,6 +794,24 @@ farm's output right now); and the **Redwater Recycling Centre**, where you
 can drive up onto the skip deck, throw junk over the rail, smash bottles
 into the banks and browse the re-use shop.
 
+**In town.** In Gateway Park: **Redline MX**, a 1.1 km dirt track with
+berms, six jumps, a grandstand and pits with dirt bikes (ride a lap against
+the clock; your best is saved), the **Long Stay** car park (three levels,
+drive up the ramps), the **cargo yard** (forklifts, lorries, a warehouse
+bay to walk into, containers to climb by the pallet steps) and the **car
+pound** (a car crusher and an auction). In Lantern Heights: the school,
+**Kingfisher Park** (pond, bandstand, playground) and the fire station
+(drive the fire engine out of the bay, climb the drill tower). In
+Southgate: the retail park, the **Market Hall** (stalls, The Kettle tea
+stall, a clock tower whose hands keep the game's time), the **Multiplex**
+(walk into Screen 1 and climb its tiers) and the tram and bus depot (drive
+through the bus wash). On **Paloma Cove**: a campsite, a beach club with a
+pool, beach huts, rock pools, kayak hire and a lifeguard tower to climb.
+Fort Breakwater has a parade ground, a rifle range, an assault course and a
+museum; the airport has a second fire station and a viewing deck; the
+Crestline mansions have gardens with tennis courts and hedge mazes; and
+boats sail slow loops round the bay.
+
 **Daytime on / off.** Press **T** (D-pad right on a controller) at any time:
 the sun comes straight up and stays up, even in story scenes. Press it again
 for the day and night cycle. The pause menu has the same switch, and so does
@@ -752,7 +838,7 @@ press **E**. Every eight minutes of play is payday, and the takings from
 everything Jay owns go straight into his pocket. Gold houses on the map are
 for sale, green ones are yours.
 
-**Achievements and 100%.** 68 achievements (story, driving, flying,
+**Achievements and 100%.** 81 achievements (story, driving, flying,
 combat, crime, the hustle, exploring and life) pop up as you earn them and stay earned across new
 games. **Pause → Progress** shows your completion: story jobs, side
 stories, races and jobs, stunt jumps, lanterns, districts, businesses,
@@ -944,7 +1030,7 @@ World conventions: metres and seconds; +Y is up, +X is east, −Z is north.
 - [ ] Wait a couple of minutes in free roam: a street encounter (pulsing !) starts nearby; ignore it and it goes away
 - [ ] Find the cash stash on the Civic Plaza terrace near the start: a chime as you get close, then the CASH STASH pop
 - [ ] Upgrade a business at its sign with E: the sign shows a star and the payday note itemises the upgrade
-- [ ] The title screen says v2.3 and What's new lists Airport Havoc, the airport, Story so far and the Hustle update
+- [ ] The title screen says v3.0 · Across the Bay update, What's new lists the new story, the new districts, Wonder Wharf, motorbikes, the bigger garage and the shuttle, then Airport Havoc and the older updates, and a few seconds into play a one-time notice says what's new in 3.0
 - [ ] Vicehaven International: walk in from the kerb through the sliding doors, check-in, security (a gun sets the arch off), the concourse, a gate and down a jet bridge to the plane's door, back out through baggage reclaim; watch a plane taxi in, unload, board, push back and take off; travellers queue, sit, board and collect bags
 - [ ] In the terminal: shoot a pane of glass (it shatters, walk through), a board (static, then dark), a planter and a case on the belt (clothes everywhere); the alarm, amber lights, the PA and Delayed/Cancelled boards; people run out of the doors dropping cases; the security officers draw; two minutes later "the alert is over"
 - [ ] Drive at the terminal's front doors at speed: the bollards go flat, the doors smash and the car is in the hall
