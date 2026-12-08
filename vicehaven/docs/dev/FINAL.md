@@ -1,0 +1,28 @@
+# VICEHAVEN — the final checks before 3.0
+
+Read docs/dev/COMMON.md first. Everything in docs/dev/reports/ is what the builders, reviewers and fixers did; read the ones your section names. The lead is writing the version 3.0.0 notes alongside you: do not edit js/core.js (VH.VERSION), the What's new screen in js/ui.js (`_buildWhatsNew`), the news notice in js/main.js (`NEWS_KEY`, `_newsTip`) or the top of README.md (above "## Running it in Microsoft Edge").
+
+## FINAL-WORLD — re-check the world fixes (reviewer)
+WORLD-FIX (reports/WORLD-FIX.md; the findings it fixed are in reports/WORLD-REVIEW.md and .json) changed core code as well as districts. Be adversarial and independent: do not reuse its scripts or trust its numbers; write your own checks, through real key presses where a player would, and look at your own screenshots.
+1. **Each of the 12 fixes:** walk up the Plaza Paloma roof stairs to all ten roofs and the two story places; through the Coral Marina lighthouse door to the gallery; up all six fort watchtowers; the Lantern fire-station place and engine-house spot (and the jobs that use them); drive Mill Lane and Crestline along both lanes; stand on the moved spots (MX clubhouse veranda, Verde Mall, corn maze, the foot of the lighthouse); climb the Gateway pallet steps; the riders'-camp awnings and picnic tables; the Sunreel sugar-glass panes.
+2. **What they could have broken:**
+   - world.js chunk fog culling (~979) and sign far distance (~894): fly the helicopter and drive fast in clear midday, dusk, night, rain and the thickest fog, and look from the high places (lighthouse galleries, the Skyhook top, a skyscraper helipad). Compare the same camera spots against the build before the change (`git worktree add --detach <scratch>/old 0edcda1~1`, bundle or serve it the same way) and report anything that now pops in, vanishes or leaves holes in the skyline at middle distance.
+   - vehicles.js/carmodels.js car shadows past 25 m: no flicker or jump as a car crosses 25 m, near shadows unchanged.
+   - sunreel.js breakable panes: the jobs and chases that pass through Sunreel (grep the places it registers and js/data for them), police and AI cars hitting panes, Jay inside a shop when a pane mends, save and load near a broken pane, the hat stands.
+   - oldpaloma.js new stairs and parapets: nothing now blocks a door, a shop front, a pavement, a road, a parking spot or a story place; DLC job d21 (js/data/dlc-act3b.js) still plays through (the dry-run, then walk its route), and its objective text matches where the gunmen are (WORLD-FIX noted "the west side" against the east row).
+   - fort.js stairs next to Hangar 2, coralmarina.js lighthouse, gateway.js pallets and veranda, town-kit.js awnings (Jay still walks under them and can use the tables), haverly.js corn maze table, vistaverde.js spot, airfield.js lamps, outskirts.js palms: solidity in small rectangles over each, z-fighting, floating, the sky showing through.
+3. Draw calls at the review's busiest views on High and Medium (under 1,000 is the aim), and `tools/emptiness.mjs` once.
+Report only real problems, each with evidence (coordinates, numbers, file:line, screenshots you looked at); high = broken or unreachable, medium = clearly wrong, low = polish.
+
+## FINAL-PLAY — a first-time player's play-through of the 3.0 content (reviewer)
+The other reviews went deep on one area each (reports FT-REVIEW, VEH-REVIEW, FAIR-REVIEW, WORLD-REVIEW). Your job is breadth through a newcomer's eyes: play as a 12-year-old who has never seen the game, with real keys, at 1280x720 and at a small 800x450 window, and touch every new thing once. For each, ask: can I find it (map, blips, hints, phone), do I know what to press (prompts show the right key, `labelFor`), does it work, is it fun, does the text read right?
+1. A new game from the title screen: the first minutes, the title-screen DLC line, the pause menu.
+2. The Sunloop Shuttle: find a stop from the map, ride to three others, the cost and the trip.
+3. Every motorbike (Kestrel, Roadhog, Gravel Rat, Nippy, Mudpup) and every new vehicle (monster truck, Citybus with stops and fares, ice-cream van and its jingle on H, the limo, Torrent, Peregrine, kart, Refuser, tractor): find it as a player would, get in, drive, the camera, get out; a wheelie.
+4. Wonder Wharf: every ride, every midway stall and every arcade cabinet once (play each for real, not just open it), the Prize Shack and the prize counter; the instructions on each how-to card match what the game does.
+5. The new districts from the road: drive Gateway, Lantern, Southgate, Paloma Cove, Haverly and Redwater once and stop at each landmark the README names (grep README.md "What's in the city" onwards); the Redline MX lap timer once.
+6. DLC "Chasing the Firecrest": `tools/dry-run.mjs --dlc` once, then play its first job (d01) for real from the trigger to the end and say how it plays (it has never had a human-style play-through).
+Report only real problems a player would hit, each with evidence (what you pressed, what happened, screenshots you looked at); high = broken or stuck, medium = confusing or clearly wrong, low = polish or text.
+
+## FINAL-FIX-WORLD and FINAL-FIX-PLAY — the fixers
+Verify each finding of your reviewer (they can be wrong), fix every real one including the lows, minimal and local, in the file that builds the thing; re-run what proves each; then the full checks in COMMON.md plus validate-story and `dry-run.mjs --dlc`. The two fixers run at the same time: FINAL-FIX-WORLD owns the district, world, vehicle-shadow and landmark files WORLD-FIX touched; FINAL-FIX-PLAY owns the rest. If a fix needs the other's file, keep it to a few lines and re-read the file right before each edit.
