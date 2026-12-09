@@ -47,10 +47,10 @@
   const gunDriver = (id, car, at, to) => Object.assign(driver(id, car, at, to), { weapon: 'pistol', hostile: true });
   /** A friendly named character standing about at a place. */
   const friend = (id, at, faction) => (faction ? { id, char: id, faction, at, behavior: 'idle', hostile: false } : { id, char: id, at, behavior: 'idle', hostile: false });
-  /** A group of Guest Services gunmen on the plaza roofs: two with SMGs, one with a rifle. */
-  const roofGroup = (group) => [
-    { id: group + '_smg', group, faction: 'guest_services', at: 'plaza_roofs', count: 2, weapon: 'smg', behavior: 'attack', hostile: true },
-    { id: group + '_rifle', group, faction: 'guest_services', at: 'plaza_roofs', count: 1, weapon: 'rifle', behavior: 'attack', hostile: true },
+  /** A group of Guest Services gunmen on the plaza roofs (at: which roof): two with SMGs, one with a rifle. */
+  const roofGroup = (group, at) => [
+    { id: group + '_smg', group, faction: 'guest_services', at, count: 2, weapon: 'smg', behavior: 'attack', hostile: true },
+    { id: group + '_rifle', group, faction: 'guest_services', at, count: 1, weapon: 'rifle', behavior: 'attack', hostile: true },
   ];
 
   // =====================================================================
@@ -190,11 +190,11 @@
       },
       { music: 'action', checkpoint: true },
       {
-        spawn: [...roofGroup('roofs_a'), ...roofGroup('roofs_b')],
+        spawn: [...roofGroup('roofs_a', 'plaza_roofs_west'), ...roofGroup('roofs_b', 'plaza_roofs')],
       },
       {
         if: 'dlc_dash_left',
-        then: [{ spawn: roofGroup('roofs_c') }],
+        then: [{ spawn: roofGroup('roofs_c', 'plaza_roofs_market') }],
         else: [],
       },
       {

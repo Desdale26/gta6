@@ -440,6 +440,8 @@ The police (`vpd`) work as in the main game: heat from crimes seen, the helicopt
 | `plaza_cafe` | oldpaloma | diner | Celeste's café on Paloma Plaza: three tables outside, doughnuts under a glass cover, a counter Odie taps |
 | `bell_tower` | oldpaloma | church | the church on Paloma Plaza and its bell tower, the bell visible in the arch |
 | `plaza_roofs` | oldpaloma | rooftop | the flat roofs round the plaza, washing lines, festival bunting |
+| `plaza_roofs_west` | oldpaloma | rooftop | the roofs on the plaza's west side, next door to the café (d21's first lot) |
+| `plaza_roofs_market` | oldpaloma | rooftop | the end roof on the plaza's east side, over the market stalls (d21's third lot) |
 | `old_lanes` | oldpaloma | alley | the narrow lanes of Old Paloma, steps and arches |
 | `fort_light` | oldpaloma | overlook | the fort lighthouse and Odie Wren's blue door |
 | `powder_store` | oldpaloma | warehouse | the powder store in the fort's wall, bricked up fifty years ago; after d27 an open arch with the Firecrest inside |

@@ -657,7 +657,9 @@
           wantW = hb > 0 || !!(pad && pad.connected && pad.move && pad.move.y < -0.6);
         }
         if (wantW) inp.handbrake = 0; // (not the rear brake, then)
-        if (this.wheelie > 0.25) inp.steer *= 0.4; //  front light: little bite
+        // Front up: past 60% of this bike's own wheelie (0.3 rad on a Roadhog, 0.72 on a Gravel Rat), so every bike's counts.
+        const upAt = 0.6 * s.wheelie;
+        if (this.wheelie > upAt) inp.steer *= 0.4; //  front light: little bite
         // A bike carves: at speed the bars hardly turn (the lean does the work), so the
         // front wheel turns no further than the hardest corner this bike can hold needs.
         // (An AI rider takes the bends the way traffic.js plans them for a car.)
@@ -724,7 +726,7 @@
         let st = 0;
         if (player && this.twoWheeler && this.grounded && inp.accel < -0.7 && sp > 8 && !hb) st = 0.2 * smoothstep(8, 20, sp);
         this.stoppie += clamp(st - this.stoppie, -1.8 * dt, 1.2 * dt);
-        if (this.wheelie > 0.25 && player) this._wheelieT = (this._wheelieT || 0) + dt;
+        if (this.wheelie > upAt && player) this._wheelieT = (this._wheelieT || 0) + dt;
         else if (this._wheelieT) {
           if (this._wheelieT > 2) VH.events.emit('bike:wheelie', { v: this, time: this._wheelieT });
           this._wheelieT = 0;

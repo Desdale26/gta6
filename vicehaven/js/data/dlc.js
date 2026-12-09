@@ -321,6 +321,8 @@
     plaza_cafe: { district: 'oldpaloma', kind: 'diner', desc: "Celeste's café on Paloma Plaza: three tables outside, doughnuts under a glass cover, a counter Odie taps" },
     bell_tower: { district: 'oldpaloma', kind: 'church', desc: 'the church on Paloma Plaza and its bell tower, the bell visible in the arch' },
     plaza_roofs: { district: 'oldpaloma', kind: 'rooftop', desc: 'the flat roofs round the plaza, washing lines and festival bunting' },
+    plaza_roofs_west: { district: 'oldpaloma', kind: 'rooftop', desc: "the roofs on the plaza's west side, next door to the café" },
+    plaza_roofs_market: { district: 'oldpaloma', kind: 'rooftop', desc: "the end roof on the plaza's east side, over the market stalls" },
     old_lanes: { district: 'oldpaloma', kind: 'alley', desc: 'the narrow lanes of Old Paloma, steps and arches' },
     fort_light: { district: 'oldpaloma', kind: 'overlook', desc: "the fort lighthouse and Odie Wren's blue door" },
     powder_store: { district: 'oldpaloma', kind: 'warehouse', desc: "the powder store in the fort's wall, bricked up fifty years ago; later an open arch with the Firecrest inside" },

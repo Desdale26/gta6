@@ -457,6 +457,9 @@
       for (const a of ACTIONS) {
         this._prevHeld[a] = this._held[a];
         this._held[a] = inp.down(a);
+        // Read as held keys here, so the game's queued presses go: kept, they would act once Jay is
+        // free (an E from the how-to card starting another paid go, a Space shutting the results card unread).
+        inp.discard(a);
       }
     }
     pressed(a) {
@@ -648,7 +651,7 @@
       this.defs = DEFS;
       this.byId = {};
       this._dt = 0;
-      this._card = null; // { t, resolve } the results card waiting to be closed
+      this._card = null; // { t, held, armed } the results card waiting to be closed (held: Jay waits for it)
       this._escAt = 0;
       this._baseFov = (game.settings && game.settings.get('graphics.fov')) || 60;
       this._camQ = new THREE.Quaternion();
@@ -854,6 +857,7 @@
     _begin(d, opts) {
       const g = this.game;
       const p = g.player;
+      if (this._card) this._closeCard(); // (a go started from code while the last one's results were up)
       if (!opts.free && d.price) {
         p.money -= d.price;
         VH.events.emit('money:changed', { delta: -d.price, reason: d.name });
@@ -919,7 +923,13 @@
         this.overlay.show(true);
         this.overlay.title('', '');
         this.overlay.results(text || d.name, rows, 'E / Space / A  carry on');
-        this._card = { t: 0 };
+        // Jay waits while it's read: E can't start another go under it, Space doesn't hop. Walking off closes it too.
+        this._card = { t: 0, held: !g.frozenControls, armed: false };
+        if (this._card.held) {
+          g.player.frozen = true;
+          g.player.keepPresses = true;
+          g.interaction.enabled = false;
+        }
         if (this.audio) (tickets > 0 ? this.audio.win() : this.audio.lose());
       }
       if (s.opts.resolve) s.opts.resolve(result);
@@ -1000,8 +1010,19 @@
     }
 
     _closeCard() {
+      const c = this._card;
       this._card = null;
       this.overlay.show(false);
+      // Jay goes free again (unless a scene has him now); the press that closed it does nothing else.
+      const g = this.game;
+      if (c && c.held && !this.session && !g.frozenControls) {
+        g.player.frozen = false;
+        g.player.keepPresses = false;
+        g.interaction.enabled = true;
+        g.input.discard('interact');
+        g.input.discard('jump');
+        g.input.discard('crouch');
+      }
     }
 
     /** Something frightening near the fair: whoever's riding gets off, and the rides shut for a while. */
@@ -1107,7 +1128,17 @@
       if (this._card) {
         this._card.t += dt;
         this.overlay.tick(dt);
-        if (g.input.consume('interact') || g.input.consume('jump') || this._card.t > 7) this._closeCard();
+        const c = this._card, inp = g.input;
+        // Walking off closes it, once the keys held at the end of the go (the dodgems' W) have been let go.
+        const moving = inp.down('moveForward') || inp.down('moveBack') || inp.down('moveLeft') || inp.down('moveRight') || Math.abs(inp.pad.move.x) + Math.abs(inp.pad.move.y) > 0.4;
+        if (!moving) c.armed = true;
+        if (p.isDead) this._closeCard();
+        else if (c.t < 0.5) {
+          // A press from the last moment of the go isn't "carry on".
+          inp.discard('interact');
+          inp.discard('jump');
+          inp.discard('crouch');
+        } else if (inp.consume('interact') || inp.consume('jump') || inp.consume('crouch') || (c.armed && moving) || c.t > 7) this._closeCard();
       }
       if (!awake) return;
       if (this.closedFor > 0) this.closedFor -= dt;

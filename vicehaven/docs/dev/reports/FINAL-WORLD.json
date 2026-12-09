@@ -1,0 +1,47 @@
+{
+ "summary": "I re-checked the 12 WORLD-FIX fixes on HEAD 36ad00d/c588e34 with my own scripts, real key presses and screenshots. All 12 work when played. I found 1 medium problem and 6 lows, and nothing high: nothing is broken or out of reach. The full report is at /home/user/gta6/vicehaven/docs/dev/reports/FINAL-WORLD.md and the log at /home/user/gta6/vicehaven/docs/dev/notes/FINAL-WORLD.md.\n\nChecked and clean:\n- **Plaza Paloma:** all 10 roofs, both story places and both stairs walked.\n- **Coral Marina lighthouse:** walked from the door to the gallery in 10 s and round it; the railing stops Jay.\n- **Fort:** all 6 watchtowers reached y 8.\n- **Pallets:** up to the container top at 2.74.\n- **Moved spots:** MX veranda, Verde Mall, corn maze and the foot of the lighthouse.\n- **Lantern:** the fire-station place and the engine-house spot walked.\n- **Roads:** Mill Lane and Crestline driven end to end in both lanes. There were no hits on anything fixed; every collision was with AI traffic.\n- **Awnings:** Jay walks under them. On a table he can only crouch.\n- **Sugar glass:** running stops at the pane and sprinting breaks it. The d04 ramp jump at 18-33 m/s goes through Miller's with no damage, and the pane mends before take two.\n- **Plaza stairs:** nothing sits on a road, a door, a place or a parked-car spot.\n- **Dry-run:** d04 and d21 pass.\n- **Solidity:** 19 rectangles came back clean. The fort and lighthouse were out of the tool's reach, so I also ran a scratch copy of it there: 0/0.\n- **Fog cull and sign distance:** I compared against the old build (0edcda1~1) at 16 camera spots in 5 skies on High. The only pixel differences were toasts, traffic and rain.\n- **Car shadows:** no visible change as a car passes 25 m.\n- **Emptiness:** 0 empty, 93 open, 0 plot.\n\nThe emptiness tool wrote emptiness.png to the repo root; I moved it into scratch. I also removed the worktree I made for the old build.",
+ "findings": [
+  {
+   "severity": "medium",
+   "title": "d21 objectives send Jay to the wrong roofs",
+   "file": "js/data/dlc-act3b.js",
+   "detail": "The objectives say 'Clear the roofs on the west side' (:223), 'Clear the roofs on the east side' (:255) and 'One more lot. Over the market' (:264). All three groups of gunmen spawn at plaza_roofs (:52-53, :193, :197), which is one roof in the east row (oldpaloma.js:1780). I ran missions._spawnPeople with d21's three groups: all 9 gunmen stood at x 1136-1145, z 284-287, y 10.55, on the east house at z 270-300. The roofs can now be walked, but the west row (x 990-1010) is empty when the objective sends Jay there."
+  },
+  {
+   "severity": "low",
+   "title": "Coral Marina lighthouse: sky shows through inside; stair treads see-through from below",
+   "file": "js/districts/coralmarina.js",
+   "detail": "Looking up from inside (shots w12_lh_inside_up, w13_lh_spiral_lookup): blue rings of sky show at the 4 band joints, because the wall boxes have no bottom faces (:187) and each band steps in 0.18 m. The top is open to the sky: the 'ceiling' is a 0.1 m ring, because the cylinder has caps=false (:233). The treads have no undersides (:213), so from below they look like outlines."
+  },
+  {
+   "severity": "low",
+   "title": "Sugar glass stops bullets without breaking at steep angles and from behind",
+   "file": "js/districts/sunreel.js",
+   "detail": "I fired using the game's own trace and the same 'combat:ray' event the game sends. From the street, shots at 0°, 30° and 45° broke the bank pane; shots at 55° and 65° did not. From behind (-968), shots at 0° and 30° did not break it. Cause: the glass collider is 0.85 m deep (:174, from x+0.35 to x-0.5), but _ray only counts the pane if it lies within dist+0.5 of where the bullet stopped (:895)."
+  },
+  {
+   "severity": "low",
+   "title": "A pane mends around a car parked in its window",
+   "file": "js/districts/sunreel.js",
+   "detail": "The mend only checks Jay's distance (:910). I broke Miller's pane, parked a vireo across the window (-963,320), walked 82 m away and waited 32 s. The pane mended through the car. At the car door (-962.2,321.6), pressing F did not get Jay in. Breaking the pane again (sprinting into it or shooting it) frees the car."
+  },
+  {
+   "severity": "low",
+   "title": "plaza_roofs and the 'A roof on Plaza Paloma' spot are inside the now-solid washing line",
+   "file": "js/districts/oldpaloma.js",
+   "detail": "The washing line's collider (:686) runs along the middle of each house roof (x = (x0+x1)/2), and both places use that same x: plaza_roofs at (1140,285, y 10.55; :1780) and the spot at (1000,276, y 11.35; :1795). A collider query at Jay's body height returns 'cloth' at both points. Jay walking to plaza_roofs stops 0.4 m short (1141.1,284.9)."
+  },
+  {
+   "severity": "low",
+   "title": "Miller's window flickers (z-fighting) when seen from behind",
+   "file": "js/districts/sunreel.js",
+   "detail": "The back face of the inner window box (:400, L.xw-0.1) sits in the same plane as the back face of the pane box (_buildGlass :825, x-0.1). Vertical stripes show in w13_miller_behind. The bank pane, whose inner box is 2 cm further back, is clean in w13_bank_behind."
+  },
+  {
+   "severity": "low",
+   "title": "High preset: the start view is still over the 1,000 draw-call aim",
+   "file": "js/world.js",
+   "detail": "I measured the review's 29 views x 4 yaws at 1280x720, 13:00, clear, after calling VH.settings.applyPreset (headless boot(q) does not apply the preset). At the downtown start spot (6,70) facing west on High: 1,017 and 1,059 calls in two runs. WORLD-FIX reported a High maximum of 980. A breakdown of 1,027 calls there: chunk surfaces 607, shadows 130, people 68, cars about 70. Every other view is at or under 981 on High; Medium is at most 838. It is within the 1,400 budget."
+  }
+ ]
+}

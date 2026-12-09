@@ -397,7 +397,7 @@
       const pane = (a0) => (world.sunreelGlass || []).find((g) => g.a0 === a0) || { parts: [], cols: [] };
       pane(L.bank.win[0]).parts.push(['box', L.xw - 0.12, KERB + 0.3, L.bank.win[0], L.xw - 0.08, KERB + 3.4, L.bank.win[1], 0xbfe0f0]);
       const m = L.miller, mp = pane(m.z0 + 2);
-      mp.parts.push(['box', L.xw - 0.1, KERB + 0.3, m.z0 + 2, L.xw - 0.06, KERB + 3.5, m.z1 - 2, 0xd8f0ff]);
+      mp.parts.push(['box', L.xw - 0.12, KERB + 0.3, m.z0 + 2, L.xw - 0.08, KERB + 3.5, m.z1 - 2, 0xd8f0ff]); // (behind the pane's back face, not in it)
       // Hat stands in the window.
       for (let z = m.z0 + 4; z < m.z1 - 3; z += 3) {
         mp.parts.push(['box', L.xw - 1.2, KERB, z - 0.04, L.xw - 1.1, KERB + 1.4, z + 0.04, 0x2b2f35]);
@@ -891,8 +891,11 @@
       for (let i = 0; i < this.glass.length; i++) {
         const g = this.glass[i];
         if (g.broken || Math.abs(e.dx) < 1e-6) continue;
-        const t = (g.x - e.ox) / e.dx;
-        if (t < 0 || t > dist + 0.5) continue;
+        // Where the path meets the glass's collider: its street face or its shop face, whichever comes
+        // first (a shot at a slant, or from inside, stops there, short of the pane's own plane).
+        const c = g.col, tIn = ((e.dx > 0 ? c.minX : c.maxX) - e.ox) / e.dx, tOut = ((e.dx > 0 ? c.maxX : c.minX) - e.ox) / e.dx;
+        if (tOut < 0 || tIn > dist + 0.1) continue;
+        const t = Math.max(0, tIn);
         const z = e.oz + e.dz * t, y = e.oy + e.dy * t;
         if (z < g.a0 || z > g.a1 || y < g.y0 - 0.05 || y > g.y1 + 0.05) continue;
         this.breakPane(i, g.x, z, 0, 0);
@@ -907,7 +910,7 @@
         if (g.broken) {
           // The crew put it back once nobody is near: half a minute on, and Jay well away.
           g.t += dt;
-          if (g.t > 30 && Math.hypot(P.x - g.x, P.z - (g.a0 + g.a1) / 2) > 70) this._mend(g);
+          if (g.t > 30 && Math.hypot(P.x - g.x, P.z - (g.a0 + g.a1) / 2) > 70 && !this._blocked(g)) this._mend(g);
           continue;
         }
         // Jay at a sprint (not a walk or a run) goes straight through it.
@@ -917,6 +920,21 @@
         const toward = p.vel.x * Math.sign(dx);
         if (toward > 5.6) this.breakPane(i, P.x, P.z, p.vel.x, p.vel.z);
       }
+    }
+
+    /** A car left across the empty frame, or somebody standing in it: the crew wait till it's clear. */
+    _blocked(g) {
+      const c = g.col, game = this.game;
+      for (const v of game.vehicles.list) {
+        if (v.removed || Math.abs(v.pos.x - g.x) > 8 || v.pos.z < g.a0 - 8 || v.pos.z > g.a1 + 8) continue;
+        const cy = Math.cos(v.yaw), sy = Math.sin(v.yaw);
+        const ex = Math.abs(v.hx * cy) + Math.abs(v.hz * sy), ez = Math.abs(v.hx * sy) + Math.abs(v.hz * cy);
+        if (v.pos.x + ex > c.minX && v.pos.x - ex < c.maxX && v.pos.z + ez > g.a0 && v.pos.z - ez < g.a1) return true;
+      }
+      for (const a of game.crowd.agents) {
+        if (!a.removed && Math.abs(a.pos.x - g.x) < 1.2 && a.pos.z > g.a0 - 0.4 && a.pos.z < g.a1 + 0.4) return true;
+      }
+      return false;
     }
 
     stop() {}

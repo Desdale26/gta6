@@ -66,6 +66,13 @@
     K().tiles(world, Math.min(x0, x1) - 0.1, Math.min(z0, z1) - 0.1, Math.max(x0, x1) + 0.1, Math.max(z0, z1) + 0.1, (a, b, c, d, ctx) => ctx.wood.box(a, y, b, c, y + 0.18, d, VH.col(0x6b5a44)));
   }
 
+  /** The underside of an orientedBox (geometry.js leaves it out): a face looking down at height y. */
+  function under(surf, cx, cz, hx, hz, yaw, y, color) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const P = (lx, lz) => [cx + lx * c + lz * s, y, cz - lx * s + lz * c];
+    surf.polygon([P(-hx, -hz), P(hx, -hz), P(hx, hz), P(-hx, hz)], color);
+  }
+
   // ---------------------------------------------------------- the jetties
   function buildJetties(world) {
     const W = K();
@@ -185,6 +192,8 @@
         else spans.push([ya, yb]);
         for (const [s0, s1] of spans) {
           ctx.concrete.orientedBox(px, pz, T / 2, half, -a, s0, s1, VH.col(hex));
+          // (Each band steps in a little: its underside shows from inside, as does a lintel's.)
+          if (s0 > y0 + 0.01) under(ctx.concrete, px, pz, T / 2, half, -a, s0, VH.col(hex));
           world.physics.addOrientedBox(px, pz, T / 2, half, -a, s0 <= y0 + 0.01 ? 0 : s0, s1, 'wall', F().ALL);
         }
       }
@@ -211,6 +220,7 @@
       const ro = rAt(bandAt(ty - 0.01)) - T / 2 - 0.02, rm = (ri + ro) / 2, hr = (ro - ri) / 2, ht = ro * Math.tan(dA / 2) + 0.05;
       const cx = L.x + Math.cos(a) * rm, cz = L.z + Math.sin(a) * rm;
       ctx.interior.orientedBox(cx, cz, hr, ht, -a, ty - 0.14, ty, VH.col(hex), VH.col(0xd8cbb0));
+      under(ctx.interior, cx, cz, hr, ht, -a, ty - 0.14, VH.col(hex));
       world.physics.addOrientedBox(cx, cz, hr, ht, -a, ty - 0.3, ty, 'stairs', F().SOLID | F().SHOTS);
     };
     for (let i = 0; i < steps; i++) tread(a0 + dA * (i + 0.5), y0 + rise * (i + 1), i % 2 ? 0xc9bca2 : 0xbcae92);
@@ -231,6 +241,15 @@
       ctx.screen.box(lx - 0.1, y + 1.2, lz - 0.1, lx + 0.1, y + 1.5, lz + 0.1, VH.col(0xfff1c8, 1.8), { bottom: true });
     }
     ctx.interior.cylinder(L.x, top - 0.1, L.z, rT - T / 2, rT - T / 2, 0.1, N, VH.col(0xe8e2d4), false);
+    {
+      // Its face, seen from the stair: out to the corners of the sixteen-sided wall (tucked into it).
+      const rc = (rT - T / 2) / Math.cos(Math.PI / N) + 0.05, ring = [];
+      for (let i = 0; i < N; i++) {
+        const a = ((i + 0.5) / N) * Math.PI * 2;
+        ring.push([L.x + Math.cos(a) * rc, top - 0.1, L.z + Math.sin(a) * rc]);
+      }
+      ctx.interior.polygon(ring, VH.col(0xe8e2d4));
+    }
     world.physics.addBox(L.x - (rT - T / 2) * 0.7, top - 0.1, L.z - (rT - T / 2) * 0.7, L.x + (rT - T / 2) * 0.7, top, L.z + (rT - T / 2) * 0.7, 'wall', F().SHOTS | F().CAMERA);
     // The gallery: a ring deck on brackets round the top band, a railing all round.
     const gr0 = rT + T / 2, gr1 = gr0 + 1.25;
@@ -238,6 +257,7 @@
       const a = (i / N) * Math.PI * 2, gm = (gr0 + gr1) / 2, gh = gr1 * Math.sin(Math.PI / N) + 0.05;
       const px = L.x + Math.cos(a) * gm, pz = L.z + Math.sin(a) * gm;
       ctx.prop.orientedBox(px, pz, (gr1 - gr0) / 2 + 0.05, gh, -a, yG - 0.3, yG, VH.col(0x2b2f35));
+      under(ctx.prop, px, pz, (gr1 - gr0) / 2 + 0.05, gh, -a, yG - 0.3, VH.col(0x2b2f35));
       world.physics.addOrientedBox(px, pz, (gr1 - gr0) / 2 + 0.05, gh, -a, yG - 0.3, yG, 'metal', F().SOLID | F().SHOTS);
       const bx = L.x + Math.cos(a) * (gr0 + 0.3), bz = L.z + Math.sin(a) * (gr0 + 0.3);
       ctx.prop.orientedBox(bx, bz, 0.3, 0.08, -a, yG - 1.0, yG - 0.3, VH.col(0x2b2f35));

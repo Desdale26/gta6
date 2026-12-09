@@ -1738,7 +1738,7 @@
       return c;
     }
 
-    /** Per frame. Draws the radar (and the full map when it is open). */
+    /** Per frame. Draws the radar (the full map draws in updateFull). */
     update(dt, state) {
       if (state) this._state = state;
       const st = this._state;
@@ -1752,10 +1752,8 @@
         this._reducedCheck = 0.5;
         this._reduced = document.body.classList.contains('reduced-flashing');
       }
-      if (this._fullOpen) {
-        this._drawFull();
-        return;
-      }
+      // The full map (mapview.js) draws itself in updateFull; the radar waits under it.
+      if (this._fullOpen) return;
       if (!this._visible) return;
       this._acc += dt;
       const dpr = clamp(window.devicePixelRatio || 1, 1, 3);

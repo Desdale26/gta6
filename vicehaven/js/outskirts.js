@@ -435,14 +435,16 @@
     // 4.0: the gardens (gardens(), from mansion()): each lot's number, the fountains' water, the map's list.
     const gardenFountainList = [];
     layout.estateGardens = [];
+    const poolList = [];
     plain.forEach((L, i) => {
-      L.gardens = { index: i, fountains: gardenFountainList, out: layout.estateGardens };
+      L.gardens = { index: i, fountains: gardenFountainList, out: layout.estateGardens, pools: poolList };
     });
     for (const L of plain) {
       const spotsHere = mansion(world, L, rng, dist, L.voss);
       spots.push(...spotsHere);
     }
     gardenFountains(world, gardenFountainList);
+    estatePools(world, poolList);
     // Lamps along Crestline Drive.
     for (let z = -370; z < 375; z += 30) {
       if (!world.onRoad(-502.3, z, 1, 'z')) world.addProp('streetlight', -502.3, 0, z, Math.PI / 2, 1);
@@ -517,11 +519,7 @@
     const pw = isVoss ? 26 : 12;
     const pd = isVoss ? 7 : 5;
     ctx.concrete.box(px - pd / 2 - 1.2, 0, gz - pw / 2 - 1.2, px + pd / 2 + 1.2, 0.2, gz + pw / 2 + 1.2, VH.col(0xefe9dd), { skip: { top: false } });
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(pd, pw), world.materials.fountainWater || world.materials.water);
-    water.rotation.x = -Math.PI / 2;
-    water.position.set(px, 0.24, gz);
-    water.name = 'pool';
-    world.chunkAt(px, gz).group.add(water);
+    L.gardens.pools.push({ x: px, z: gz, hx: pd / 2, hz: pw / 2 }); // (its water: estatePools())
     for (let k = -1; k <= 1; k += 2) world.addProp('palm', px + k * (pd / 2 + 3), 0, gz - pw / 2 - 2, k * 1.3, 0.95);
     for (let z = L.z0 + 8; z < L.z1 - 6; z += 14) world.addProp('palmTall', (L.x0 + L.x1) / 2 + (L.gate === 'e' ? 12 : -12), 0, z, z, 0.9 + rng.range(0, 0.2));
     // Hedges along the drive.
@@ -1013,6 +1011,27 @@
     // A stone terrace round the pool (under its surround).
     world.ctxAt(g.px, g.gz).plazaTop.topRect(g.px - g.pd / 2 - 4.5, g.gz - g.pw / 2 - 3.5, g.px + g.pd / 2 + 4.5, g.gz + g.pw / 2 + 3.5, 0.03, VH.col(0xe8e0d0), 4);
     return out;
+  }
+
+  /** The pools' water behind the houses: one mesh for the whole estate, like the fountains' (one draw call, not one a pool). */
+  function estatePools(world, list) {
+    if (!list.length) return;
+    const pos = [], idx = [];
+    for (const p of list) {
+      const base = pos.length / 3;
+      pos.push(p.x - p.hx, 0.24, p.z - p.hz, p.x + p.hx, 0.24, p.z - p.hz, p.x + p.hx, 0.24, p.z + p.hz, p.x - p.hx, 0.24, p.z + p.hz);
+      idx.push(base + 3, base + 2, base + 1, base + 3, base + 1, base);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const nor = new Float32Array(pos.length);
+    for (let k = 1; k < nor.length; k += 3) nor[k] = 1;
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setIndex(idx);
+    geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, world.materials.fountainWater || world.materials.water);
+    mesh.name = 'estate pools water';
+    world.root.add(mesh);
   }
 
   /** The gardens' fountains' water: one mesh for the whole estate. */

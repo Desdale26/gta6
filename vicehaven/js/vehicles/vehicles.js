@@ -887,6 +887,12 @@
           v._castShadow = cast;
           v.model.setShadows(cast);
         }
+        // Past 70 m a car's trim and wheels are one mesh (CarModel.setFar): 3 draw calls, not 7.
+        const far = d >= 70;
+        if (far !== v._far && v.model.setFar) {
+          v._far = far;
+          v.model.setFar(far);
+        }
       }
     }
 

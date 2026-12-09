@@ -106,6 +106,77 @@
   color: var(--vh-muted);
 }
 
+/* Short windows (a laptop at 150%, a small Edge window): the logo, the story line and every button
+   fit above the footer. Past that (big interface text) the column scrolls. */
+@media (max-height: 640px) {
+  .title-left {
+    justify-content: safe center;
+    gap: 1.5rem;
+    padding-top: 1rem;
+    padding-bottom: 3rem;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .logo-title .logo-word {
+    font-size: 4.2rem;
+  }
+
+  .title-left .title-dlc {
+    margin-top: 0.9rem;
+  }
+
+  .title-menu .menu-btn {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+}
+
+@media (max-height: 520px) {
+  .title-left {
+    gap: 0.9rem;
+    padding-top: 0.6rem;
+    padding-bottom: 2.6rem;
+  }
+
+  .logo-title .logo-word {
+    font-size: 3.1rem;
+  }
+
+  .logo-title .logo-sub {
+    margin-top: 0.35rem;
+    font-size: 0.78rem;
+  }
+
+  .title-left .title-dlc {
+    margin-top: 0.6rem;
+    padding: 0.35rem 0.7rem 0.4rem;
+    gap: 0.1rem;
+  }
+
+  .title-left .title-dlc-name {
+    font-size: 1.12rem;
+  }
+
+  .title-left .title-dlc-line {
+    font-size: 0.78rem;
+  }
+
+  .title-menu {
+    gap: 0.3rem;
+  }
+
+  .title-menu .menu-btn {
+    font-size: 0.98rem;
+    padding-top: 0.36rem;
+    padding-bottom: 0.36rem;
+  }
+
+  .title-footer {
+    bottom: 0.8rem;
+  }
+}
+
 /* ---------------------------------------------------------------- pause */
 .screen-pause,
 .screen-settings,

@@ -1,0 +1,53 @@
+{
+ "summary": "I played all six FINAL-PLAY steps with real keys at 1280x720, and the title, first minutes and pause menu again at 800x450, on HEAD 36ad00d (3.0.0). Most of 3.0 works for a newcomer:\n- Title, What's new and Credits.\n- The Sunloop Shuttle: stops found and unlocked, three paid rides, fares, the clock and 'not enough cash' all correct.\n- All 5 motorbikes and the 9 new vehicles: prompt, F in, drive, camera, F out. The jingle on H, the monster truck crushing a car, and Citybus fares ('3 passengers on: $9 in fares.') work.\n- All 6 rides, 8 stalls and 8 arcade cabinets played, plus the Prize Shack and prize counter. The how-to cards match the games.\n- The Redline MX lap timer (1:32.77, +$300) and every README landmark prompt tried in Gateway, Lantern, Southgate, Haverly, Redwater and Paloma Cove.\n- `dry-run.mjs --dlc --once`: 45/45 passed.\n\nTwo problems every player will meet:\n- Pressing M throws an error ('Something went wrong: this._drawFull is not a function').\n- At the funfair, key presses stay queued after a stall or cabinet go. E starts another paid go, and Space closes the results card before it can be read.\n\nAlso: the title screen breaks at 800x450, and d01's first chase looks too punishing. My scripted driver never got Pip's Drifter to the truck stop; a person should try it to confirm. Plus four low items.\n\nI edited only docs/dev/notes/FINAL-PLAY.md and wrote the full report to /home/user/gta6/vicehaven/docs/dev/reports/FINAL-PLAY.md. Scripts and screenshots are in /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scratchpad/FINAL-PLAY/ (shots/).\n\nNot covered: d01 after the truck stop (only the dry-run covers it; my driver wrecks cars against walls), clean drives past every landmark, and the lifeguard tower climb.",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "F0: Pressing M to open the map throws 'this._drawFull is not a function'",
+   "file": "js/minimap.js",
+   "detail": "How it happens: M is read in _vehicleInput (main.js:1043, toggleMap). Later in the same frame, _drawGameplay (main.js:1717) calls minimap.update. That sees _fullOpen (set by mapview.js:558) and calls this._drawFull() at minimap.js:1756, but the function no longer exists since the map moved to mapview.js.\n\nWhat the player sees: the first time each session the HUD shows 'Something went wrong: this._drawFull is not a function — the game will try to keep running. Details are in the console (F12).' The map itself still opens.\n\nEvidence: pmap.mjs (real frame loop, page.keyboard M): 1 open gave 1 runtime error plus the notice; 3 more opens gave 3 more errors. Screenshot: shots/pmap_closed_1280.png. The game's own first tip tells the player to press M. Pause → City map is not affected."
+  },
+  {
+   "severity": "medium",
+   "title": "F4: Carnival key presses stay queued after a go: E starts another paid go, Space hides the results card",
+   "file": "js/carnival.js",
+   "detail": "Cause: during a go, presses are read as held-key edges (Session.pressed, carnival.js:462). Meanwhile interaction.update returns before it consumes 'interact' while disabled (interaction.js:45 vs :76), and the player keeps presses (keepPresses, carnival.js:870; player.js:220).\n\n(a) E: the how-to card says 'E / Space / A Play' (carnival-midway.js:939). An E pressed there is still queued when the go ends. _release re-enables interaction (carnival.js:936), the stale E is used straight away, and the stall starts again and charges again.\n- p4f (real KeyboardEvents): Ring Fling went from 'E on how-to: $497 s1 count' to 'go over: $494 s2 walk RESULTS'.\n- p4g (real frame loop): at Crab Bonkers, Esc to leave refunded $3, then a new session reopened the how-to card (the queue held [interact,1]).\n- So every go started with E chains into another paid one.\n\n(b) Space: presses made during the go close the results card on the frame it appears (carnival.js:1110), and Jay hops afterwards.\n- p4h: crab, shoot and dash with 6 presses each: queue [jump,4], the card lasted 0 s, 2 presses were left over.\n- With no presses the card stays the full 7 s.\n\nSuggested fix: discard or clear presses when a session starts and ends."
+  },
+  {
+   "severity": "medium",
+   "title": "F1: The title screen overflows at 800x450",
+   "file": "css/menus.css",
+   "detail": "What breaks: the logo's top is at y=-26 (cut off). The menu runs from 234 to 476 px, so Quit is below the 450 px window. The footer 'v3.0 · Across the Bay update' (415-429 px) is drawn over the Credits button.\n\nWhy: .title-left (gap 2.6rem, logo 5.4rem, centred) has no small-height rule, and the DLC block (css/storylog.css:980) adds about 100 px. A save adds Continue as a 7th button, which makes it worse.\n\nEvidence: shots/p1_title_800.png. 1280x720 is fine (p1_title_1280.png)."
+  },
+  {
+   "severity": "medium",
+   "title": "F7: The first chase in d01 'Lot 17' looks too punishing (needs a person to confirm)",
+   "file": "js/data/dlc-act1a.js",
+   "detail": "After Jay leaves the storage yard, the two Guest Services Sovereigns ram Pip's Drifter every 1.5-3 s at 8-20 m/s. They are HuntDriver cars (missions.js:428: lane.maxSpeed 30, speedMul 1.3), spawned at dlc-act1a.js:148-149.\n- Run p6h: 9 rams in 15 s on the straight at 73 km/h.\n- In one try they pinned the Drifter at the yard exit (-868,-447) for about 40 s.\n- In 5 tries with my key driver, the Drifter (damageScale 0.4) was wrecked 27-88 s after leaving the yard and never reached the truck stop about 400 m away.\n\nCaveat: my driver also hits traffic and the median palms on Westgate Parkway, so a person should try this.\n\nAn assisted run (Drifter damage cut to a tenth) reached the truck stop, got heat 2 and 'Lose Guest Services and the police round the trailer park'. My bot then got stuck and was arrested; the fail screen reads right.\n\nThe opening plays well: 'E Start “Lot 17”', the title cards, the auction and lot 17 scenes with Space skipping each line, 'Get in Pip's Drifter' (a walk of about 70 m), and 'F Get in Pip's Drifter'."
+  },
+  {
+   "severity": "low",
+   "title": "F2: At 800x450 the 'New in Vicehaven 3.0' notice is hidden behind the minimap",
+   "file": "js/main.js",
+   "detail": "From its third line on, the 14-second notice from _newsTip runs behind the minimap: shots/p1_notice83_800.png. At 1280x720 it fits (p2_panel_sandpiper_1280.png). It also lands during Dex's first phone call. The lead owns _newsTip, so the fix is a layout change to the notice stack or a shorter text."
+  },
+  {
+   "severity": "low",
+   "title": "F3: Roadhog and Mud Pup wheelies never earn the 'Wheelie!' toast or the trophy",
+   "file": "js/vehicles/bikes.js",
+   "detail": "bikes.js:727 only counts a wheelie above 0.25 rad, and these two lift right around that line (spec wheelie 0.3 and 0.32).\n- Roadhog with Space held for 8 s traced 0.23-0.30 rad; its longest run above the line was 1.7 s. No toast.\n- Mud Pup traced 0.24-0.32 rad, with runs of about 2 s.\n- The 5-second trophy promised in What's new ('hold one for five seconds') is out of reach on both.\n- Kestrel, Gravel Rat and Nippy are easy: 7.9 s, toast and trophy.\n\nScript: p3c.mjs."
+  },
+  {
+   "severity": "low",
+   "title": "F5: Paloma Cove 'kayak hire' looks usable but isn't",
+   "file": "js/districts/palomacove.js",
+   "detail": "The README lists 'kayak hire'. The hut's prompt is 'Ask about the kayaks', and the line says 'The sea is calm today: paddle out to the end of the jetty and back.' (palomacove.js:734, :841). But neither the kayaks on the rack nor the two at the jetty can be hired or used. Willow Lake's 'Hire a rowing boat $8' does work."
+  },
+  {
+   "severity": "low",
+   "title": "F6 (pre-existing): every knock-out says 'Take it easy on those drops.'",
+   "file": "js/main.js",
+   "detail": "main.js:413-414 shows 'Knocked out: Take it easy on those drops.' on every player:died event, whatever the cause. Seen after car wrecks and fires during the district drives and d01."
+  }
+ ]
+}

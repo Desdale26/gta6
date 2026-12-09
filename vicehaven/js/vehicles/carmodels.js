@@ -2640,6 +2640,62 @@
     return INTERIOR_MATS;
   }
 
+  /**
+   * A car seen from far off (CarModel.setFar): its trim and its four wheels at rest, one geometry on the
+   * one trim material, cached with the body it belongs to (so once per type, or per livery colour).
+   */
+  const farTrims = new WeakMap();
+  function farTrim(model) {
+    const B = model._B;
+    let out = farTrims.get(B.trim);
+    if (out) return out;
+    const parts = [[B.trim, null]];
+    for (const w of model.wheels) {
+      const m = new THREE.Matrix4().makeTranslation(w.x, w.radius, w.z);
+      if (w.x < 0) m.multiply(new THREE.Matrix4().makeRotationY(Math.PI));
+      parts.push([w.mesh.geometry, m]);
+    }
+    let nv = 0, ni = 0;
+    for (const [g] of parts) {
+      nv += g.attributes.position.count;
+      ni += g.index ? g.index.count : g.attributes.position.count;
+    }
+    out = new THREE.BufferGeometry();
+    const v = new THREE.Vector3();
+    for (const name of Object.keys(B.trim.attributes)) {
+      const size = B.trim.attributes[name].itemSize, arr = new Float32Array(nv * size);
+      let o = 0;
+      for (const [g, m] of parts) {
+        const a = g.attributes[name], n = g.attributes.position.count;
+        if (a && a.itemSize === size) arr.set(a.array.subarray(0, n * size), o);
+        if (m && (name === 'position' || name === 'normal')) {
+          for (let k = o; k < o + n * 3; k += 3) {
+            v.set(arr[k], arr[k + 1], arr[k + 2]);
+            if (name === 'position') v.applyMatrix4(m);
+            else v.transformDirection(m);
+            arr[k] = v.x;
+            arr[k + 1] = v.y;
+            arr[k + 2] = v.z;
+          }
+        }
+        o += n * size;
+      }
+      out.setAttribute(name, new THREE.BufferAttribute(arr, size));
+    }
+    const idx = new Uint32Array(ni);
+    let o = 0, base = 0;
+    for (const [g] of parts) {
+      const n = g.attributes.position.count;
+      if (g.index) for (let k = 0; k < g.index.count; k++) idx[o++] = base + g.index.array[k];
+      else for (let k = 0; k < n; k++) idx[o++] = base + k;
+      base += n;
+    }
+    out.setIndex(new THREE.BufferAttribute(idx, 1));
+    out.computeBoundingSphere();
+    farTrims.set(B.trim, out);
+    return out;
+  }
+
   // ------------------------------------------------------------ CarModel
   const E = {
     headOn: [4, 3.8, 3.3], headOff: [0.15, 0.15, 0.15],
@@ -2851,6 +2907,7 @@
 
     /** Open (any amount) or shut: while either door is open the body has its openings and the cabin shows. */
     setDoorOpen(side, open) {
+      if (open && this._isFar) this.setFar(false); // (the far trim is the shut car's)
       if (!this._doors) this._buildDoors();
       this._doorOpen[side > 0 ? 0 : 1] = !!open;
       const any = this._doorOpen[0] || this._doorOpen[1];
@@ -2929,6 +2986,29 @@
     /** cast: true or 2 every part; 1 the body shell alone (it carries the whole silhouette); false none. */
     setShadows(cast) {
       for (const m of this.meshes) m.castShadow = cast === true || cast >= 2 || (!!cast && m === this.paintMesh);
+    }
+
+    /**
+     * Far off (vehicles.js: past 70 m, where it casts no shadow either) the trim and the wheels are drawn
+     * as one mesh at rest (the wheels' turn and spin are under a pixel there): 3 draw calls, not 7.
+     */
+    setFar(on) {
+      on = !!on && !(this._doors && this._doors.cut);
+      if (on === !!this._isFar) return;
+      this._isFar = on;
+      if (on) {
+        if (!this._farMesh) {
+          this._farMesh = new THREE.Mesh(farTrim(this), trimMaterial());
+          this._farMesh.name = 'trim-far';
+          this._farMesh.castShadow = false;
+          this._farMesh.receiveShadow = true;
+          this.body.add(this._farMesh);
+        }
+        this._farMesh.geometry = farTrim(this); // (a livery respray builds a new body)
+      }
+      if (this._farMesh) this._farMesh.visible = on;
+      this.trimMesh.visible = !on;
+      for (const w of this.wheels) w.mesh.visible = !on;
     }
 
     dispose() {

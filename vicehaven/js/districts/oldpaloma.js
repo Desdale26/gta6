@@ -1775,9 +1775,13 @@
       add('plaza_cafe', { name: 'Café Inés, Plaza Paloma', x: Pz.cafe.x0 + 4, z: 189.2, yaw: 0, kind: 'diner' });
       // In the belfry by the bell (the stair comes up in the corner beside it).
       add('bell_tower', { name: 'The bell tower of San Albero', x: (Tw.x0 + Tw.x1) / 2, z: (Tw.z0 + Tw.z1) / 2 + 2.0, y: op.yB, yaw: PI, kind: 'church' });
-      // The flat roofs on the square's east side (they look straight across at the belfry).
-      const er = Pz.east[3];
-      add('plaza_roofs', { name: 'The roofs round Plaza Paloma', x: (Pz.ex0 + Pz.ex1) / 2, z: (er[0] + er[1]) / 2, y: KERB + er[2], yaw: -PI / 2, kind: 'rooftop', roof: true });
+      // The flat roofs on the square's east side (they look straight across at the belfry); d21's
+      // other two lots are on the west row next to the café and on the east row's end roof, over the
+      // market. Each on the square side of the roof, clear of the washing line down its middle.
+      const er = Pz.east[3], wr = Pz.west[1], mr = Pz.east[4];
+      add('plaza_roofs', { name: 'The roofs round Plaza Paloma', x: Pz.ex0 + 5, z: (er[0] + er[1]) / 2, y: KERB + er[2], yaw: -PI / 2, kind: 'rooftop', roof: true });
+      add('plaza_roofs_west', { name: 'The west roofs, Plaza Paloma', x: Pz.wx1 - 5, z: (wr[0] + wr[1]) / 2, y: KERB + wr[2], yaw: PI / 2, kind: 'rooftop', roof: true });
+      add('plaza_roofs_market', { name: 'The roof over the market, Plaza Paloma', x: Pz.ex0 + 5, z: (mr[0] + mr[1]) / 2, y: KERB + mr[2], yaw: -PI / 2, kind: 'rooftop', roof: true });
       // The old lane by the church (steps, the arch, the bakery) and the fishing harbour.
       add('old_lanes', { name: 'The old lanes, by the bakery', x: op.lane.x, z: op.lane.z, yaw: 0, kind: 'alley' });
       const hb = world.oldPaloma.harbour;
@@ -1792,7 +1796,7 @@
           { x: (Pz.market.x0 + Pz.market.x1) / 2, z: 359, yaw: 0, kinds: ['market', 'storefront', 'street'], name: 'Mercado de Paloma' },
           { x: Pz.band.x + 6.5, z: Pz.band.z + 4, yaw: -PI / 2, kinds: ['park', 'plaza'], name: 'The bandstand' },
           { x: Pz.fountain.x + 6, z: Pz.fountain.z - 7, yaw: PI, kinds: ['plaza', 'park', 'corner'], name: 'The fountain, Plaza Paloma' },
-          { x: (Pz.wx0 + Pz.wx1) / 2, z: (Pz.west[3][0] + Pz.west[3][1]) / 2, y: KERB + Pz.west[3][2], yaw: PI / 2, kinds: ['rooftop'], name: 'A roof on Plaza Paloma', roof: true },
+          { x: Pz.wx1 - 5, z: (Pz.west[3][0] + Pz.west[3][1]) / 2, y: KERB + Pz.west[3][2], yaw: PI / 2, kinds: ['rooftop'], name: 'A roof on Plaza Paloma', roof: true },
           { x: Fo.gate.x + 24, z: Fo.z0 + 3, y: TOP, yaw: PI, kinds: ['rooftop', 'overlook'], name: 'On the fort rampart', roof: true },
           { x: 1046, z: Fo.z0 - 70, yaw: PI / 2, kinds: ['parking', 'street'], name: 'The fort car park' },
           { x: 1070, z: Fo.z1 + 32, yaw: 0, kinds: ['pier', 'dock', 'overlook'], name: 'The old fort quay' },
