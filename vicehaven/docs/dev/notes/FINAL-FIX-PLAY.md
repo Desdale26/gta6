@@ -87,3 +87,10 @@ Do not edit core.js VERSION, ui.js _buildWhatsNew, main.js NEWS_KEY/_newsTip, RE
   health.' t56.mjs: each of the 10 sources gives its own line.
 - NEXT: final checks (node --check, smoke, save-test, validate-story, dry-run --dlc), then the report.
 - dry-run --dlc: 51/51 runs passed (45 jobs) in 219 s, d01 included. validate-story 0 problems (1 old warning m29).
+- Final checks: node --check on all 8 touched js files ok; validate-story 0 problems; dry-run --dlc 51/51; smoke 73/73
+  (with the hud.js trim change). save-test then FAILED 'a note says the job will start again': my hud.js rule (never
+  trim the newest card) let Gus's phone text, added in the same frame on Continue, push out the 'left off' note.
+  REVERTED js/hud.js to the original trim (the lead had committed it in 2abc938, so the revert is a diff now);
+  save-test all passed; t2 800x450 news card still whole over the radar (CSS alone does F2). Smoke re-run on the final
+  state in the background (smoke2.out).
+- Smoke re-run on the final state (hud.js reverted): 73/73. Report written: docs/dev/reports/FINAL-FIX-PLAY.md. DONE.
