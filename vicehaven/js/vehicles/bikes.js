@@ -657,7 +657,7 @@
           wantW = hb > 0 || !!(pad && pad.connected && pad.move && pad.move.y < -0.6);
         }
         if (wantW) inp.handbrake = 0; // (not the rear brake, then)
-        // Front up: past 60% of this bike's own wheelie (0.3 rad on a Roadhog, 0.72 on a Gravel Rat), so every bike's counts.
+        // Front up: past 60% of this bike's own wheelie (0.18 rad of a Roadhog's 0.3, 0.43 of a Gravel Rat's 0.72), so every bike's counts.
         const upAt = 0.6 * s.wheelie;
         if (this.wheelie > upAt) inp.steer *= 0.4; //  front light: little bite
         // A bike carves: at speed the bars hardly turn (the lean does the work), so the

@@ -423,11 +423,14 @@
   /**
    * Comes after Jay (Halberd boxing in Lulu): through traffic on the roads
    * while he's far, then straight at his car to ram it. Jay on foot: pulls
-   * up short of him.
+   * up short of him. A job can make it gentler (the spawn entry's `hunt`):
+   * `start` (head start, s), `ram` (closing speed at contact, m/s), `back`
+   * (how long it eases off after each ram, s).
    */
   class HuntDriver {
-    constructor(engine, v) {
+    constructor(engine, v, opts) {
       this.game = engine.game;
+      this.opts = opts || null; // (kept for a checkpoint retry)
       this.lane = new VH.LaneDriver(this.game.traffic, { aggressive: true, speedMul: 1.3, ignoreRed: true, gap: 0.7, plow: true });
       this.lane.maxSpeed = 30;
       v.plow = true; // through traffic; it's never heavier than Jay's car (see vehicles._resolvePair)
@@ -439,7 +442,9 @@
       this._l = {};
       this._l0 = {};
       this.ownCrashes = true; // its crashes, into Jay's car too, are its own doing (vehicle.damage)
-      this._startT = 2.5; // engines starting: Jay gets a head start (and again after a checkpoint retry)
+      this._startT = (opts && opts.start) || 2.5; // engines starting: Jay gets a head start (and again after a checkpoint retry)
+      this._ram2 = Math.pow((opts && opts.ram) || 10, 2);
+      this._back = (opts && opts.back) || 0.9;
       this._backT = 0; // just rammed him: ease off so two hunters can't pin his car to a wall
       this._bumpCool = 0;
       this._pinT = 0; // how long it's been leaning on his stopped car
@@ -458,8 +463,8 @@
       const d = Math.hypot(dx, dz) || 1;
       if ((v.vel.x * dx + v.vel.z * dz) / d > -(other.vel.x * dx + other.vel.z * dz) / d) this._ramT = this.game.time;
       if (this._bumpCool > 0) return;
-      this._backT = 0.9;
-      this._bumpCool = 2.2;
+      this._backT = this._back;
+      this._bumpCool = Math.max(2.2, this._back + 1.3);
     }
 
     update(v, dt) {
@@ -525,6 +530,9 @@
           if (lp && lp.dist > 6) this.lane.initAt(lp);
         }
         this.lane.update(v, dt);
+        // A gentle one doesn't come up on his car faster than it can brake to its shove (from the lanes'
+        // 30 m/s at 45 m no car could, and a crawling Drifter was hit at 19 m/s).
+        if (this.opts && p.inVehicle && dist < 110) this._capClosing(v, tgt, dist, 10);
         this._checkStuck(v, dt);
         return;
       }
@@ -561,7 +569,7 @@
       const closingNow = ((v.vel.x - tgt.vel.x) * (tgt.pos.x - v.pos.x) + (v.vel.z - tgt.vel.z) * (tgt.pos.z - v.pos.z)) / Math.max(dist, 0.1);
       const gapNow = Math.max(0, dist - v.hz - (tgt.hz || 1) - 0.5);
       // His car standing still (in the yard, at the gate): pull up to it, as the police box him in.
-      const allowed = tgt.speed < 3 ? Math.min(Math.sqrt(100 + 12 * gapNow), Math.sqrt(14 * Math.max(0, gapNow - 1.5)) + 2) : Math.sqrt(100 + 12 * gapNow);
+      const allowed = tgt.speed < 3 ? Math.min(Math.sqrt(this._ram2 + 12 * gapNow), Math.sqrt(14 * Math.max(0, gapNow - 1.5)) + 2) : Math.sqrt(this._ram2 + 12 * gapNow);
       if (closingNow > allowed + 2) v.input.accel = -1;
       else if (closingNow > allowed) v.input.accel = Math.min(v.input.accel, 0);
       if (v.speed > 8 && this._wallAhead < v.speed * 0.8 + 3) v.input.accel = -1;
@@ -570,6 +578,14 @@
       if (this._blocked && v.speed > 7) v.input.accel = v.speed > 9 ? -1 : 0;
       if (headOn && v.speed > 8) v.input.accel = -1;
       this._checkStuck(v, dt);
+    }
+
+    /** Off the gas (or braking) while closing on his car faster than it could slow to the shove by contact. */
+    _capClosing(v, tgt, dist, k) {
+      const closing = ((v.vel.x - tgt.vel.x) * (tgt.pos.x - v.pos.x) + (v.vel.z - tgt.vel.z) * (tgt.pos.z - v.pos.z)) / Math.max(dist, 0.1);
+      const allowed = Math.sqrt(this._ram2 + k * Math.max(0, dist - v.hz - (tgt.hz || 1) - 0.5));
+      if (closing > allowed + 2) v.input.accel = -1;
+      else if (closing > allowed) v.input.accel = Math.min(v.input.accel, 0);
     }
 
     /** Walls ahead push the steering away (Jay's car doesn't count). */
@@ -1089,6 +1105,7 @@
         // (A car caught mid-jack still says 'ai' but has nobody driving it.)
         const ai = v.driver === 'ai' && v.controller ? (v.controller instanceof HuntDriver ? 'hunt' : 'drive') : null;
         cars[id] = { x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: v.yaw, health: v.health, ai };
+        if (ai === 'hunt' && v.controller.opts) cars[id].hunt = v.controller.opts;
       }
       const actors = {};
       for (const [id, a] of run.actors) {
@@ -1134,7 +1151,7 @@
           v.plow = false;
         } else if (c.ai === 'hunt') {
           v.driver = 'ai';
-          v.controller = new HuntDriver(this, v); // a fresh one: Jay gets his head start again
+          v.controller = new HuntDriver(this, v, c.hunt); // a fresh one: Jay gets his head start again
         }
       }
       for (const [id, a] of Array.from(run.actors)) {
@@ -1611,7 +1628,7 @@
               a.inCar = car;
               car.driver = 'ai';
               const after = run.cars.get(e.to);
-              if (after && after === game.player.vehicle) car.controller = new HuntDriver(this, car);
+              if (after && after === game.player.vehicle) car.controller = new HuntDriver(this, car, e.hunt);
               else {
                 car.controller = new TourDriver(this, car, this._place(e.to) || { x: car.pos.x, z: car.pos.z });
                 if (after) car.controller.follow = true;
@@ -3147,6 +3164,19 @@
     tryRetry() {
       const r = this._retry;
       if (!r || this.run || this.game.time > r.until) return false;
+      // Just arrested: main.js takes Jay to the precinct 2.3 s on (real time). A retry before that put him
+      // back in his car, then the arrest pulled him out to the precinct with the job running on without him.
+      if (this.game._arresting) {
+        if (!this._retryLater) {
+          this._retryLater = setInterval(() => {
+            if (this.game._arresting) return;
+            clearInterval(this._retryLater);
+            this._retryLater = null;
+            this.tryRetry();
+          }, 100);
+        }
+        return true;
+      }
       this._retry = null;
       this._retriedFrom = r.m.id;
       if (r.checkpoint && r.cpFlags) {

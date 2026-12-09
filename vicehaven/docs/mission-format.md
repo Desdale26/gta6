@@ -253,7 +253,7 @@ ambient lines that play while the step runs (car banter), and `objective:
 | `{ goto: 'place', vehicle: true\|false\|'carId', stop: true, radius: 6 }` | Get to the place (in a car, on foot, or in a specific car; `stop` means come to a stop there) |
 | `{ spawnCar: 'getaway', type: 'vireo', at: 'place', color: 0xff5a1f }` | Put a car there, and give it a mission id |
 | `{ getIn: 'getaway' }` or `{ getIn: 'any' }` | Jay gets into that car, or any car |
-| `{ spawn: [{ id?, char?, faction?, at, count?, weapon?, behavior }] }` | Place people. `behavior`: `idle`, `guard`, `patrol`, `attack`, `flee`, `cower`, `follow`, `drive` (in a spawned car, with `car: 'carId'`), `wander`. `hostile` defaults from the faction |
+| `{ spawn: [{ id?, char?, faction?, at, count?, weapon?, behavior }] }` | Place people. `behavior`: `idle`, `guard`, `patrol`, `attack`, `flee`, `cower`, `follow`, `drive` (in a spawned car, with `car: 'carId'` and `to`: a place, or the car Jay is in, which it then hunts and rams; `hunt: { start, ram, back }` makes that gentler: head start in s, contact speed in m/s, easing off after each ram in s), `wander`. `hostile` defaults from the faction |
 | `{ join: ['rico'] }` / `{ leave: ['rico'] }` | Characters become crew: they follow Jay, ride in his car and fight |
 | `{ leave: ['leon'], vanish: true }` | Gone at once, no getting out (a disappearing act) |
 | `{ leave: ['otis'], into: 'vpd_central' }` | Gets out and walks in through that place's door (a prisoner handed in) |

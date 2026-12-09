@@ -731,7 +731,7 @@
     const hx = rx - 8, hz = rz;
     T().cabin(world, { x0: hx - 2, z0: hz - 2.5, x1: hx + 2, z1: hz + 2.5 }, 'e', { wall: 0x5ab8d8, roof: 0xf2f2ee });
     G().board(world, { x: hx + 2.03, y: KERB + 2.9, z: hz, yaw: PI / 2, w: 3, h: 0.45, lines: ['KAYAK HIRE'], style: 'brand', colors: { bg: ['#e8862a', '#c4601a'], fg: '#ffffff' }, frame: false, solid: false });
-    world.interactables.push({ id: 'cove_kayak', kind: 'coveInfo', x: hx + 3.2, y: KERB + 1, z: hz, radius: 1.8, label: 'Ask about the kayaks', what: 'kayak' });
+    world.interactables.push({ id: 'cove_kayak', kind: 'coveKayak', x: hx + 3.2, y: KERB + 1, z: hz, radius: 1.8, label: 'Hire a kayak', price: 6 });
     // The jetty: a timber deck on piles from the sand out over the water, rails along it, a ladder down at the end.
     const y = KERB, z0 = J.z - J.w / 2, z1 = J.z + J.w / 2;
     WN.tiles(world, P.x1 - 6, z0, J.x1, z1, (a, b, c, d, ctx) => {
@@ -798,7 +798,22 @@
       if (game.interaction && game.interaction.on) {
         game.interaction.on('coveBuy', (item, player) => this._buy(item, player));
         game.interaction.on('coveInfo', (item) => this._info(item));
+        game.interaction.on('coveKayak', (item, player) => this._kayak(item, player));
       }
+    }
+
+    /** The kayak hire: pay at the hut, paddle out to the end of the jetty and back (as Willow Lake's rowing boats). */
+    _kayak(item, player) {
+      if (player.money < item.price) {
+        VH.events.emit('notify', { title: 'Not enough cash', text: 'A kayak is ' + VH.util.formatMoney(item.price) + ' an hour.', icon: '✕', tone: 'bad' });
+        return 1;
+      }
+      player.money -= item.price;
+      VH.events.emit('money:changed', { delta: -item.price, reason: 'Paloma Cove' });
+      this.paddles = (this.paddles || 0) + 1;
+      const SIGHTS = ['a turtle poking its head up and going straight back down', 'a crab clinging to the jetty piles', 'little silver fish darting under the kayak', 'a pelican diving for its lunch', 'a seagull that tries to land on your paddle'];
+      VH.events.emit('notify', { title: 'Out on the water', text: 'Life jacket on, you paddle out past the end of the jetty and back' + (this.paddles === 1 ? ', in circles for the first bit. ' : '. ') + 'You see ' + SIGHTS[(this.paddles + 1) % SIGHTS.length] + '.', icon: '🛶', tone: 'good' });
+      return 5;
     }
 
     _clear() {
@@ -838,12 +853,11 @@
         desk: ['Cove Beach Club', ['"Day passes are free this week. Towels on the left, smiles on the right."', '"The pool is shallow at the steps end. No bombing, please."', '"Lost a flip-flop? We have a whole box of left ones."']],
         lifeguard: ['Lifeguard', ['"Swim between the flags. And put some sun cream on, you look like a lobster."', '"I did see a dolphin this morning. Probably. It might have been a bin bag."', '"Red flag means no swimming. Yellow flag means be careful. No flag means I am on my break."']],
         rockpool: ['The rock pool', ['A tiny crab waves a claw at you. Rude.', 'There is a starfish, three snails and a very small, very cross fish.', 'Something squishy closes up when your shadow falls on it. An anemone!']],
-        kayak: ['Kayak hire', ['"The sea is calm today: paddle out to the end of the jetty and back."', '"Life jackets on, paddles the right way up. Most people get that wrong."', '"Back by five or the kayaks charge overtime. Joking. Mostly."']],
         toll: ['Toll plaza', ['"Toll paid, flip-flops on! Enjoy the cove."', '"Free crossing for anybody wearing sunglasses. Lucky you."', '"Mind the seagulls on the causeway, they think they own it."']],
       }[item.what];
       if (!L) return 1;
       this._k = ((this._k || 0) + 1) % 3;
-      VH.events.emit('notify', { title: L[0], text: L[1][this._k], icon: { dj: '🎧', desk: '🏖', lifeguard: '🛟', rockpool: '🦀', kayak: '🛶', toll: '🎫' }[item.what] });
+      VH.events.emit('notify', { title: L[0], text: L[1][this._k], icon: { dj: '🎧', desk: '🏖', lifeguard: '🛟', rockpool: '🦀', toll: '🎫' }[item.what] });
       return 2;
     }
 

@@ -1756,10 +1756,12 @@ body.shop-open .hud-weapon {
 body.armed .hud-hints {
   top: 11.6rem;
 }
-/* Notifications stop above the radar (on short screens fewer cards fit). */
+/* Notifications stop above the radar (on short screens fewer cards fit): older cards past that line go
+   (hud.js notify). The newest is never cut off: a long one (the 3.0 news is nine lines) in a short window
+   or with big interface text runs on over the radar, drawn above it, while it shows. */
 .hud-notify-stack {
   max-height: max(7rem, calc(100vh - 8.6rem - 14rem - 3.4rem));
-  overflow: hidden;
+  z-index: 1;
 }
 /* Driving: the district name goes above the speedometer, not across it. */
 body.driving .hud-banner {

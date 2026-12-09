@@ -1,7 +1,7 @@
-FINAL-FIX-WORLD report: the 7 FINAL-WORLD findings (on HEAD c588e34). All 7 were real, and all 7 are fixed. Log: docs/dev/notes/FINAL-FIX-WORLD.md. Scripts and shots: scratch FINAL-FIX-WORLD/ (ft1-ft7, cw1-cw3, calls.mjs).
+FINAL-FIX-WORLD report: the 7 FINAL-WORLD findings (on HEAD c588e34). All 7 were real, and all 7 are fixed. Log: docs/dev/notes/FINAL-FIX-WORLD.md. Scripts and shots: scratch FINAL-FIX-WORLD/ (ft1-ft9, cw1-cw3, calls.mjs).
 
 SUMMARY
-I checked every finding with my own scripts before changing anything, then fixed each one in the file that builds the thing and re-ran what proves it. RESULTS_LINE
+I checked every finding with my own scripts before changing anything, then fixed each one in the file that builds the thing and re-ran what proves it. The fort lighthouse needed no change: Old Paloma already draws its undersides. Everything passes: node --check, solidity 0/0 over every fix, validate-story with 0 problems, dry-run --dlc 51/51, smoke 73/73 and save-test 26/26. On High the review's busiest views now peak at 963 draw calls.
 
 MEDIUM
 M1. d21's objectives sent Jay to the wrong roofs: fixed.
@@ -27,7 +27,7 @@ L1. Coral Marina lighthouse, sky inside and see-through treads: fixed (coralmari
 - A ceiling disc at top - 0.1, out to the 16-sided wall's corners.
 - Proof (ft4): the sky hidden and the background painted magenta, from the floor, mid-stair and the landing (twice): 0% magenta. Through the doorway, looking out, 9.6%, as it should be.
 - Shots ft2_lh_inside_up, ft2_lh_door_up, ft2_lh_gallery_below, ft3_lh_ceiling and ft3_lh_spiral_p0/p04: solid treads, lintels, ceiling and gallery. The play camera on the stair still shows Jay.
-- The fort lighthouse also measured 0% (FORT_LINE).
+- The fort lighthouse needs no change. It also measured 0% magenta, and a count of the faces inside its shaft found an underside under every tread (182 faces looking down, 166 looking up; e.g. y 1.26 under the 1.40 tread) and under the ceiling. Old Paloma is built inside SouthKit.withUndersides (oldpaloma.js:1749, south-kit.js:64-91), which draws those undersides for it; Coral Marina is not, hence its own helper. Shots ft5_fort_floor_up and ft5_fort_spiral_p04 show solid treads.
 
 L2. Sugar glass was bulletproof at a slant and from behind: fixed. _ray (sunreel.js:891) now tests where the path meets the glass collider's street or shop face, not the pane's own plane.
 - Proof: I fired the game's own trace plus 'combat:ray' at both panes from the street, at true angles of 0, 30, 45, 55, 65 and 75° on both sides, and from inside at 0, 30 and 40°. All break.
@@ -57,9 +57,9 @@ CHECKS
   - Sunreel fronts, both Plaza Paloma rows and the Crestline pools: 0/0.
   - The lighthouse (the reviewer's all-points copy): 0/0.
 - validate-story: 0 problems (the old m29 warning).
-- DRYRUN_LINE
-- SMOKE_LINE
-- SAVE_LINE
+- dry-run --dlc: 51 / 51 runs passed (45 jobs) in 393 s, "All clear" (d21 included).
+- smoke (source, nice -10, with FINAL-FIX-PLAY's browser running at the same time): 73 ok, 0 not ok, "all checks passed", including the final High render (draw calls under budget, 794).
+- save-test: 26 ok, 0 not ok, "all save checks passed".
 
 Edits outside my files (kept small):
 - dlc-act3b.js and dlc.js (above);

@@ -410,8 +410,21 @@
       document.getElementById('game-canvas').addEventListener('click', () => {
         if (this.state === 'playing' && !this.input.locked) this.input.requestLock();
       });
-      VH.events.on('player:died', () => {
-        this.hud.notify({ title: 'Knocked out', text: 'Take it easy on those drops.', icon: '✕', tone: 'bad' });
+      VH.events.on('player:died', (e) => {
+        // What did it (player.js damage and knock sources; a car on a bike crash is the bike's).
+        const s = e && e.source;
+        const why = {
+          fall: 'Take it easy on those drops.',
+          explosion: 'You were still inside when it blew up. Once it is on fire, get out (' + this.input.labelFor('vehicle') + ').',
+          blast: 'Caught in an explosion. Keep well back from them.',
+          fire: 'Too close to the flames.',
+          bullet: 'Shot down. Find cover and keep an eye on your health.',
+          melee: 'You lost that fight.',
+          car: 'Hit by a car. Watch the road.',
+          crash: 'Thrown off your bike.',
+          bail: 'Jumping out at that speed hurts.',
+        }[s && typeof s === 'object' ? 'crash' : s];
+        this.hud.notify({ title: 'Knocked out', text: why || 'You ran out of health.', icon: '✕', tone: 'bad' });
       });
       VH.events.on('vehicle:enter', (e) => {
         this._autoSaveSoon();

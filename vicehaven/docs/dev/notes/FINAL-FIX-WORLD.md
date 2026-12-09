@@ -46,3 +46,18 @@ Do not edit core.js VERSION, ui.js _buildWhatsNew, main.js NEWS_KEY/_newsTip, RE
   reviewer's sol-all copy 576,-1066,596,-1054 (CM lighthouse) 0/0. validate-story: 0 problems, 1 warning (old m29).
   dry-run d21_ring_twice alone: passed. Full --dlc running -> scratch dryrun.txt.
 - ft5 fort lighthouse shots (ft5_fort_*): treads look solid from below there?? -> geometry probe next (count down faces).
+
+## Session 2 (Dec 9, resumed after the usage limit) — HEAD 054268a (the lead committed session 1's work)
+- dry-run --dlc (session 1) finished: 51 / 51 runs passed (45 jobs) in 393 s, All clear (scratch dryrun.txt).
+- NEXT: ft7 geometry probe (up/down faces inside the CM and fort shafts) to settle the fort lighthouse; then smoke, save-test; report placeholders.
+- [x] fort lighthouse settled (ft7/ft8/ft9 geometry probes): its shaft has 182 down-facing / 166 up-facing triangles in 'interior 9,7';
+  each tread has a bottom quad at top-0.14 (e.g. y 1.26 under the 1.40 tread, 1.51 under 1.65 ...), plus the ceiling at 22.65. Why:
+  Old Paloma builds inside S().withUndersides (oldpaloma.js:1749, south-kit.js:64-91), which adds the underside to every box,
+  orientedBox and cylinder that starts above KERB+0.3; Coral Marina does not build that way, hence its under() helper.
+  With ft4's 0% magenta and the ft5 stills (ft5_fort_floor_up, ft5_fort_spiral_p04: solid treads): NO change needed at the fort.
+- NEXT: smoke, save-test, then the report placeholders.
+- [x] node --check on the 8 touched js files: OK. validate-story re-run: 0 problems, 1 warning (old m29). Report: FORT_LINE and DRYRUN_LINE filled.
+- smoke running (scratch smoke.txt; FINAL-FIX-PLAY's browser is up at the same time). Then save-test, then SMOKE/SAVE/RESULTS lines.
+- [x] smoke (source, nice -10, FINAL-FIX-PLAY's browser running too): 73 ok, 0 not ok, 'all checks passed', exit 0; draw calls under budget (794). NEXT: save-test.
+- [x] save-test: 26 ok, 0 not ok, 'all save checks passed', exit 0. NEXT: fill SMOKE/SAVE/RESULTS lines, return the report.
+- [x] report placeholders filled (RESULTS, SMOKE, SAVE; FORT and DRYRUN earlier). Done: returning the report.

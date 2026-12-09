@@ -38,6 +38,8 @@
   const gsCar = (id, at) => ({ spawnCar: id, type: 'sovereign', at, color: GS_TEAL });
   /** Somebody behind the wheel of a spawned car, driving to a place (or after a car Jay is in: then they ram). */
   const driver = (id, car, at, to, faction) => ({ id, faction: faction || 'guest_services', hostile: false, at, behavior: 'drive', car, to });
+  /** d01's Guest Services drivers after Pip's Drifter: gentler than a later chase. */
+  const gsEasy = (id, car) => Object.assign(driver(id, car, car, 'pip_car'), { hunt: { start: 4, ram: 7, back: 1.8 } });
   /** A riddle on a black screen, under one line saying where it was found. */
   const rhyme = (found, lines) => ({ blackout: [['caption', found]].concat(lines.map((l) => ['caption', l])) });
 
@@ -69,7 +71,8 @@
     steps: [
       { blackout: [['caption', 'CHASING THE FIRECREST'], ['caption', 'Act One: Lot 17'], ['caption', "A text, a little after noon, from a number Jay doesn't know:"]] },
       { text: 'pip', message: FIRST_TEXT },
-      pipCar('cinder_storage'),
+      // Inside the gate, nose out to Starview Road: Jay can drive straight out when the teal cars come.
+      Object.assign(pipCar('cinder_storage'), { heading: Math.PI }),
       { music: 'off' },
       { camera: 'cinder_storage', seconds: 4, say: [['caption', 'Cinder Creek Storage. Saturday auction. 3:30 p.m.']] },
       { camera: 'cinder_water_tower', seconds: 3 },
@@ -159,7 +162,9 @@
           ['jay', "Then you'll know where it is."],
         ],
       },
-      { spawn: [driver('gs_driver1', 'gs_car1', 'gs_car1', 'pip_car'), driver('gs_driver2', 'gs_car2', 'gs_car2', 'pip_car')] },
+      // The story's first chase, so they go easy (missions.js HuntDriver): a longer head start, shoves rather than
+      // rams (Pip's light Drifter was kicked into the traffic at 120 km/h), and a breather after each one.
+      { spawn: [gsEasy('gs_driver1', 'gs_car1'), gsEasy('gs_driver2', 'gs_car2')] },
       { music: 'action', checkpoint: true },
       {
         goto: 'cinder_truckstop', vehicle: 'pip_car', stop: false, radius: 30,
