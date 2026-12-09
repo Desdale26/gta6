@@ -86,3 +86,4 @@ Do not edit core.js VERSION, ui.js _buildWhatsNew, main.js NEWS_KEY/_newsTip, RE
   blast, fire, bullet, melee, car (hit by a car), crash / an AI car (thrown off the bike), bail, else 'You ran out of
   health.' t56.mjs: each of the 10 sources gives its own line.
 - NEXT: final checks (node --check, smoke, save-test, validate-story, dry-run --dlc), then the report.
+- dry-run --dlc: 51/51 runs passed (45 jobs) in 219 s, d01 included. validate-story 0 problems (1 old warning m29).
