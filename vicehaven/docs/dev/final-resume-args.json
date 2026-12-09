@@ -1,0 +1,7 @@
+{
+ "done": [],
+ "notes": {
+  "FINAL-WORLD": "WHERE YOU ARE: the 5-hour usage limit cut you off after about 13 minutes (it has reset). Your notes show the reading done and step 1 partly done: the fire-station place and the Plaza Paloma real-key walks (all 10 roofs and both places, OK). Your scratch folder still has lib.mjs, w1.mjs, and w2.mjs / w3.mjs / w3b.mjs (Coral Marina lighthouse, the six fort watchtowers, the Gateway pallet steps, the moved spots, the camp awnings, a lighthouse retry and a collider query at 574,-1063) whose results are NOT in your notes: re-run them and log the results, then carry on with the rest of step 1, steps 2 and 3. Note in your log after every finished script. HEAD is now 36ad00d: the lead's version 3.0.0 notes (core.js, ui.js What's new and credits, main.js news notice, README) - no world code changed since 0edcda1.",
+  "FINAL-PLAY": "WHERE YOU ARE: the 5-hour usage limit cut you off after about 13 minutes (it has reset), while you were reading. Your scratch folder has lib.mjs and p1.mjs; nothing is logged yet. Start at step 1. HEAD is now 36ad00d: version 3.0.0 (title screen 'v3.0 · Across the Bay update', a new What's new screen, a one-time news notice 20 s into play, credits and README) - check those too as part of step 1. Note in your log after every finished step, with what you pressed and saw, so a restart loses nothing."
+ }
+}
