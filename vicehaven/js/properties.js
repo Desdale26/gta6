@@ -424,11 +424,17 @@
     blips(out) {
       if (!this.ok) return;
       const money = VH.util.formatMoney;
+      // Every frame (the radar): the label is only rebuilt when the price line changes.
       for (const p of this.list) {
-        if (this.owned[p.id]) {
-          const cost = this.upgradeCost(p);
-          out.push({ x: p.sign.x, z: p.sign.z, type: 'owned', label: p.name + (cost ? ' · upgrade ' + money(cost) : ' · fully upgraded'), noRim: true });
-        } else out.push({ x: p.sign.x, z: p.sign.z, type: 'property', label: p.name + ' · ' + money(p.price), noRim: true });
+        const own = !!this.owned[p.id];
+        const key = own ? this.upgradeCost(p) : -1;
+        let b = p._blip;
+        if (!b || b._key !== key) {
+          b = p._blip = own
+            ? { x: p.sign.x, z: p.sign.z, type: 'owned', label: p.name + (key ? ' · upgrade ' + money(key) : ' · fully upgraded'), noRim: true, _key: key }
+            : { x: p.sign.x, z: p.sign.z, type: 'property', label: p.name + ' · ' + money(p.price), noRim: true, _key: key };
+        }
+        out.push(b);
       }
     }
 

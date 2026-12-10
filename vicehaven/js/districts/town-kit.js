@@ -200,6 +200,7 @@
             mesh.receiveShadow = true;
             mesh.computeBoundingSphere();
             mesh.name = 'parked cars: ' + name;
+            mesh.matrixAutoUpdate = false;
             group.add(mesh);
             this.meshes.push(mesh);
           }

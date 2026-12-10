@@ -355,6 +355,14 @@
       this.stats.props = this.props.count;
       this.stats.colliders = physics.count;
       this.props.setSignalState(this.signalState);
+      // The world root and the chunk groups never move: their matrices are set once here, so three.js no
+      // longer recomputes the world matrix of every chunk mesh beneath them each frame (8k objects).
+      this.root.matrixAutoUpdate = false;
+      this.root.updateMatrix();
+      for (const chunk of this.chunks.values()) {
+        chunk.group.matrixAutoUpdate = false;
+        chunk.group.updateMatrix();
+      }
       progress(1, 'City ready');
     }
 
@@ -846,6 +854,8 @@
           mesh.rotation.set(-Math.PI / 2, 0, spec.yaw || 0);
           mesh.position.set(spec.x, spec.y, spec.z);
           mesh.receiveShadow = true;
+          mesh.matrixAutoUpdate = false;
+          mesh.updateMatrix();
           ctx.chunk.group.add(mesh);
           this._farSign(ctx.chunk, mesh, spec);
           continue;
@@ -858,6 +868,8 @@
           mesh.rotation.y = spec.yaw + (side > 0 ? 0 : Math.PI);
           mesh.receiveShadow = true;
           mesh.name = 'sign ' + spec.lines[0];
+          mesh.matrixAutoUpdate = false;
+          mesh.updateMatrix();
           ctx.chunk.group.add(mesh);
           this._farSign(ctx.chunk, mesh, spec);
         }

@@ -435,6 +435,7 @@
             if (part.depth) mesh.customDepthMaterial = part.depth;
             mesh.computeBoundingSphere();
             mesh.name = 'props:' + type;
+            mesh.matrixAutoUpdate = false; // the instances carry the placement; the mesh itself never moves
             group.add(mesh);
             const key = chunk + '|' + type;
             if (!this.batches.has(key)) this.batches.set(key, []);
@@ -473,6 +474,7 @@
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
       mesh.name = 'props:signal-lamps';
+      mesh.matrixAutoUpdate = false;
       group.add(mesh);
       this.signalLamps.push({ mesh, entries });
       this.meshes.push({ mesh, def, cx, cz, radius });

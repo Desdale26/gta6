@@ -786,6 +786,10 @@
 
       const cam = game.renderer.camera.position;
       const player = game.player;
+      // The cars fast enough to knock someone down (_carCheck), found once a frame, not once a person.
+      const movers = this._movers || (this._movers = []);
+      movers.length = 0;
+      for (const v of game.vehicles.list) if (v.speed >= 2.5) movers.push(v);
       for (const a of this.agents) {
         const dist = Math.hypot(a.pos.x - cam.x, a.pos.z - cam.z);
         a.camDist = dist;
@@ -871,8 +875,9 @@
     _carCheck(a) {
       // Passengers sit at their car's position: never "run over" by it (or any car).
       if (a.hidden || a.inCar) return;
-      const vs = this.game.vehicles;
-      for (const v of vs.list) {
+      // (Only the cars moving at the start of the frame: a knock only ever slows a car down.)
+      for (const v of this._movers) {
+        if (v.removed) continue;
         const sp = v.speed;
         if (sp < 2.5) continue;
         const dx = a.pos.x - v.pos.x;
