@@ -14,6 +14,7 @@ No server/ yet (MP-SERVER builds it in parallel). Test against a scratch stub un
 8. [ ] Checks: node --check, smoke, save-test, validate-story, dry-run --dlc
 
 ## Done
+- Run 2 (fresh start after the usage limit): re-read COMMON, MP, MP_DESIGN (§0-6, 7.5, 9-12). Reading hook sites now.
 
 ## File:line map
 
