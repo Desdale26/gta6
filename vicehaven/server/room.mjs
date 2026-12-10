@@ -1,0 +1,1165 @@
+/*
+ * room.mjs — one world of VICEHAVEN Online (MP_DESIGN.md §4.3): its players, the world clock and
+ * weather, names and chat, the relay of records and events by interest, the limits, the snapshot for
+ * late joiners, and the claims of parked-spot vehicles. Stage 2 (shared streets) and stage 3
+ * (trouble together) fill the seams marked "stage 2" and "stage 3" (§4.7).
+ *
+ * No platform code. The adapter (worker.js on Cloudflare, local.mjs on Node) gives it:
+ *   sockets  { send(text), close(code, why), terminate?(), attach?(info) }
+ *   now()    server time in ms;   random()   0..1;   token()   a 128-bit hex string
+ * and calls room.open(sock) → conn, room.message(conn, text), room.closed(conn, code), and
+ * room.tick() every TICK_MS (100 ms) while anyone is connected.
+ *
+ * Privacy: nothing here stores chat (a line lives in one tick's send buffer) or reads anything
+ * about a connection beyond what its messages say.
+ */
+
+import {
+  PROTOCOL, CLOSE, LIMITS, MAX_SPEED, RANGE, P, P_MIN, P_LEN, MODE, FLAG, V_MIN, V_LEN, D_MIN, D_LEN,
+  LOOK_LEN, WEATHER, CLOCK, EVENTS, argShape, LINES, cellOf,
+} from './protocol.mjs';
+import { cleanName, dedupeName, filterChat } from './filter.mjs';
+
+const SHAPES = {};
+for (const code of Object.keys(EVENTS)) SHAPES[code] = argShape(EVENTS[code].args);
+
+const ID_RE = /^[\w-]{1,24}$/;
+const WEAPON_RE = /^[\w-]{0,24}$/;
+const TYPE_RE = /^[\w-]{1,32}$/;
+
+function defaultToken() {
+  const b = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(b);
+  let s = '';
+  for (const x of b) s += (x < 16 ? '0' : '') + x.toString(16);
+  return s;
+}
+
+/** Bytes of a string as UTF-8 (without allocating). */
+function utf8Length(s) {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) n += 1;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c <= 0xdbff) {
+      n += 4;
+      i++;
+    } else n += 3;
+  }
+  return n;
+}
+
+function isInt(x, lo, hi) {
+  return typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi;
+}
+
+/** An angle in mrad, wrapped into −3142..3142 (angles are cyclic: wrapping is not a range error). */
+function wrapAngle(x) {
+  if (typeof x !== 'number' || !Number.isFinite(x) || Math.abs(x) > 1e7) return null;
+  let a = Math.round(x);
+  const full = 6283;
+  while (a > 3142) a -= full;
+  while (a < -3142) a += full;
+  return a;
+}
+
+/** A spot id: a whole number (a string of digits counts as one) or a short id string. 0: none. */
+function spotKey(x) {
+  if (typeof x === 'number') return Number.isInteger(x) && x >= 0 && x <= 2 ** 53 ? x : null;
+  if (typeof x === 'string') {
+    if (/^\d{1,15}$/.test(x)) return Number(x);
+    return ID_RE.test(x) ? x : null;
+  }
+  return null;
+}
+
+/** Check and normalise one event's arguments against its shape; null if they don't fit. */
+function eventArgs(shape, ev) {
+  const n = ev.length - 1;
+  let need = 0;
+  for (const a of shape) if (!a.optional) need++;
+  if (n < need || n > shape.length) return null;
+  const out = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = ev[i + 1];
+    let y;
+    switch (shape[i].type) {
+      case 'i':
+        y = isInt(x, -1e7, 1e7) ? Math.round(x) : null;
+        break;
+      case 'f':
+        y = isInt(x, -1e7, 1e7) ? Math.round(x * 1000) / 1000 : null;
+        break;
+      case 's':
+        y = typeof x === 'string' && ID_RE.test(x) ? x : null;
+        break;
+      case 'v':
+        y = typeof x === 'string' ? (ID_RE.test(x) ? x : null) : isInt(x, -1e7, 1e7) ? Math.round(x * 1000) / 1000 : null;
+        break;
+      case 'n':
+        y = isInt(x, 0, RANGE.nid) && Number.isInteger(x) ? x : null;
+        break;
+      case 'k':
+        y = spotKey(x);
+        break;
+      case 'p':
+        y = isInt(x, 1, 255) && Number.isInteger(x) ? x : null;
+        break;
+      case 't':
+        y = typeof x === 'string' && x.length <= 2000 ? x : null;
+        break;
+      default:
+        y = null;
+    }
+    if (y === null) return null;
+    out[i] = y;
+  }
+  return out;
+}
+
+/** A hello's look: six colours 0..0xFFFFFF and the style bits. null if broken. */
+function validLook(look) {
+  if (!Array.isArray(look) || look.length !== LOOK_LEN) return null;
+  const out = [];
+  for (let i = 0; i < LOOK_LEN; i++) {
+    const x = look[i];
+    if (!isInt(x, 0, 0xffffff) || !Number.isInteger(x)) return null;
+    out.push(i === LOOK_LEN - 1 ? x & 7 : x);
+  }
+  return out;
+}
+
+function speedLimit(mode) {
+  if (mode === MODE.driving || mode === MODE.passenger) return MAX_SPEED.vehicle;
+  if (mode === MODE.ground || mode === MODE.climb || mode === MODE.entering) return MAX_SPEED.foot;
+  return MAX_SPEED.free;
+}
+
+export class WorldRoom {
+  /**
+   * opts: { id, label, now, random, token, test, debug(line), onReport({ count, hold }),
+   *         onEnd(), onEpoch({ t0, h0, label }), onAdmin(op, conn) → true if handled, epoch }
+   */
+  constructor(opts = {}) {
+    this.id = opts.id || 'w-1';
+    this.label = opts.label || 'Vicehaven 1';
+    this.now = opts.now || Date.now;
+    this.random = opts.random || Math.random;
+    this.token = opts.token || defaultToken;
+    this.test = !!opts.test;
+    this.debug = opts.debug || null;
+    this.onReport = opts.onReport || (() => {});
+    this.onEnd = opts.onEnd || (() => {});
+    this.onEpoch = opts.onEpoch || null;
+    this.onAdmin = opts.onAdmin || null;
+    this._reset(opts.epoch);
+  }
+
+  _reset(epoch) {
+    const now = this.now();
+    // The world clock: one game hour per real minute from h0 at t0 (a new world starts at 9:00).
+    if (epoch && typeof epoch.t0 === 'number') this.clock = { h0: epoch.h0 ?? CLOCK.h0, t0: epoch.t0, rate: CLOCK.rate };
+    else {
+      this.clock = { h0: CLOCK.h0, t0: now, rate: CLOCK.rate };
+      if (this.onEpoch) this.onEpoch({ t0: now, h0: CLOCK.h0, label: this.label });
+    }
+    // The weather: clear for the first few minutes, then weather.js's own cycle.
+    this.weather = { s: 'clear', from: 'clear', at: now, next: now + WEATHER.first * 1000 };
+    this.conns = new Set(); //       every open socket (waiting for hello, or in the world)
+    this.players = new Map(); //     id → conn, in the world
+    this.gone = new Map(); //        id → { id, name, look, build, token, joinOrder, leftAt, dropped }
+    this.vehicles = new Map(); //    nid → { owner, V, at, seq, D, dseq, x, z, leftAt }
+    this.claims = new Map(); //      nid → owner id: who owns which networked vehicle (stage 2: any nid)
+    this.spots = new Map(); //       spotId → { gen, list: Map<gen, { owner, nid }> }
+    this.positions = new Map(); //   id → { x, y, z, at } last good position, metres (stage-3 range checks)
+    this.entities = new Map(); //    stage 2: nid → { owner, cell, kind, d, e, at }
+    this.cells = new Map(); //       stage 2: cell → { owner, since }
+    this.locks = new Map(); //       stage 3: storeId → hold-up lock
+    this.events = { route: (code) => (EVENTS[code] ? EVENTS[code].route : null) };
+    this.tickNo = 0;
+    this.joins = 0;
+    this.lastOwnership = now;
+    this.lastReport = 0;
+    this.ended = false;
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Sockets.
+
+  /** A socket has opened (routed here by the matchmaker). Returns its connection handle. */
+  open(sock) {
+    const now = this.now();
+    this.ended = false;
+    const conn = {
+      sock,
+      id: 0,
+      state: 'hello',
+      opened: now,
+      heard: now,
+      strikes: 0,
+      strikeAt: now,
+      recordStrikeAt: 0,
+      recv: { buf: new Array(LIMITS.rateHard + 1).fill(-Infinity), i: 0 },
+      ok: { buf: new Array(LIMITS.rateAvg * (LIMITS.rateWindow / 1000)).fill(-Infinity), i: 0 },
+    };
+    this.conns.add(conn);
+    return conn;
+  }
+
+  /**
+   * Rebuild a player after the Durable Object was evicted and woken (Cloudflare only): the socket
+   * survived, its attachment says who it was. No welcome is sent; the next `s` brings it up to date.
+   */
+  adopt(sock, info) {
+    const conn = this.open(sock);
+    if (!info || !isInt(info.id, 1, 255) || this.players.has(info.id)) return conn;
+    this._enter(conn, info.id, info.name, info.look, info.build || '', info.token, info.joinOrder || ++this.joins);
+    return conn;
+  }
+
+  /** A frame from a socket. */
+  message(conn, data) {
+    if (conn.state === 'closed') return;
+    const now = this.now();
+    conn.heard = now;
+    // More than 40 in any second: flooding.
+    const r = conn.recv;
+    r.buf[r.i] = now;
+    r.i = (r.i + 1) % r.buf.length;
+    if (now - r.buf[r.i] < 1000) return this._kick(conn, CLOSE.FLOOD, LINES.flood, 'kicked');
+    if (conn.state === 'hello') return this._hello(conn, data, now);
+    if (typeof data !== 'string') return this._strike(conn, 'a binary frame');
+    if (data.length > LIMITS.maxMessage || (data.length * 3 > LIMITS.maxMessage && utf8Length(data) > LIMITS.maxMessage)) {
+      return this._strike(conn, 'a message over ' + LIMITS.maxMessage + ' bytes');
+    }
+    // More than 12 a second over 3 s: the extra ones are dropped.
+    const ok = conn.ok;
+    if (now - ok.buf[ok.i] < LIMITS.rateWindow) return this._say(conn, null, 'over the message rate');
+    ok.buf[ok.i] = now;
+    ok.i = (ok.i + 1) % ok.buf.length;
+    let msg;
+    try {
+      msg = JSON.parse(data);
+    } catch (e) {
+      return this._strike(conn, 'not JSON');
+    }
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return this._strike(conn, 'not an object');
+    switch (msg.t) {
+      case 'u':
+        return this._update(conn, msg, now);
+      case 'nm':
+        return this._rename(conn, msg, now);
+      case 'admin':
+        if (this.test) return this._admin(conn, msg, now);
+        return this._strike(conn, 'admin (TEST is off)');
+      case 'hello':
+        return this._strike(conn, 'a second hello');
+      default:
+        return this._strike(conn, 'unknown type ' + String(msg.t).slice(0, 12));
+    }
+  }
+
+  /** The socket closed (the client, the network, or us). */
+  closed(conn, code) {
+    if (conn.state === 'closed') return;
+    if (conn.state === 'hello') {
+      conn.state = 'closed';
+      this.conns.delete(conn);
+      return;
+    }
+    this._leave(conn, code === 1000 || code === 1001 ? 'quit' : 'timeout');
+  }
+
+  /** Every TICK_MS while anyone is connected. */
+  tick() {
+    const now = this.now();
+    this.tickNo++;
+    for (const conn of this.conns) {
+      if (conn.state === 'hello' && now - conn.opened > LIMITS.helloMs) this._close(conn, CLOSE.BAD_HELLO, LINES.badHello);
+      else if (conn.state === 'in' && now - conn.heard > LIMITS.silenceMs) {
+        this._leave(conn, 'timeout');
+        this._close(conn, CLOSE.TIMEOUT, LINES.timeout);
+      }
+    }
+    if (now >= this.weather.next) this._setWeather(this._nextWeather(this.weather.s), now, WEATHER.blend);
+    if (now - this.lastOwnership >= LIMITS.ownershipMs) {
+      this.lastOwnership = now;
+      this.ownershipPass(now);
+    }
+    this._expire(now);
+    for (const conn of this.players.values()) this._send(conn, now);
+    if (this.players.size && now - this.lastReport >= LIMITS.reportMs) this._report(now);
+  }
+
+  /** Is anyone here, or are we waiting for a dropped player to come back? */
+  get alive() {
+    return this.conns.size > 0 || this._holding(this.now()) > 0;
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Joining and leaving.
+
+  _hello(conn, data, now) {
+    let msg = null;
+    if (typeof data === 'string' && data.length <= 4096) {
+      try {
+        msg = JSON.parse(data);
+      } catch (e) {
+        msg = null;
+      }
+    }
+    if (!msg || typeof msg !== 'object' || msg.t !== 'hello') return this._close(conn, CLOSE.BAD_HELLO, LINES.badHello);
+    if (msg.v !== PROTOCOL) return this._close(conn, CLOSE.VERSION, LINES.version);
+    const look = validLook(msg.look);
+    if (!look || typeof msg.name !== 'string' || msg.name.length > 200) return this._close(conn, CLOSE.BAD_HELLO, LINES.badHello);
+    const build = typeof msg.build === 'string' ? msg.build.slice(0, 24).replace(/[^\w.\- ]/g, '') : '';
+
+    // A rejoin: a dropped player within 60 s, or a socket that replaces one we haven't noticed is dead.
+    let back = null;
+    let takeover = null;
+    if (typeof msg.rejoin === 'string' && /^[0-9a-f]{16,64}$/.test(msg.rejoin)) {
+      for (const g of this.gone.values()) if (g.token === msg.rejoin) back = g;
+      if (!back) for (const p of this.players.values()) if (p.token === msg.rejoin) takeover = p;
+    }
+    if (!takeover && this.players.size >= LIMITS.maxPlayers) {
+      this._close(conn, CLOSE.FULL, LINES.full);
+      this._report(now); // so the matchmaker stops sending players here
+      return;
+    }
+
+    let id;
+    let name;
+    let joinOrder;
+    if (takeover) {
+      id = takeover.id;
+      name = takeover.name;
+      joinOrder = takeover.joinOrder;
+      // The old socket is dead or dying: retire it quietly (no "left" line), keep everything it owned.
+      takeover.state = 'closed';
+      this.conns.delete(takeover);
+      this.players.delete(id);
+      try {
+        takeover.sock.close(CLOSE.TIMEOUT, 'Replaced by a new connection.');
+      } catch (e) {
+        /* already gone */
+      }
+    } else if (back) {
+      id = back.id;
+      name = back.name;
+      joinOrder = back.joinOrder;
+      this.gone.delete(id);
+    } else {
+      id = 0;
+      for (let i = 1; i <= 255; i++) {
+        if (!this.players.has(i) && !this.gone.has(i)) {
+          id = i;
+          break;
+        }
+      }
+      if (!id) return this._close(conn, CLOSE.FULL, LINES.full);
+      const taken = this._takenNames(0);
+      name = dedupeName(cleanName(msg.name, id, LIMITS.nameMin, LIMITS.nameMax), taken, LIMITS.nameMax);
+      joinOrder = ++this.joins;
+    }
+    const prior = takeover || null;
+    this._enter(conn, id, name, look, build, this.token(), joinOrder, prior);
+    if (back || takeover) {
+      // Its vehicles are its own again.
+      for (const v of this.vehicles.values()) if (v.owner === id) v.leftAt = 0;
+    }
+    this._welcome(conn, now);
+    this._toAll(['J', id, name, look, build, back || takeover ? 1 : 0], conn);
+    this._report(now);
+  }
+
+  _enter(conn, id, name, look, build, token, joinOrder, prior) {
+    Object.assign(conn, {
+      state: 'in',
+      id,
+      name,
+      look,
+      build,
+      token,
+      joinOrder,
+      P: prior ? prior.P : null,
+      pAt: prior ? prior.pAt : 0,
+      pSeq: prior ? prior.pSeq : 0,
+      x: prior ? prior.x : null,
+      z: prior ? prior.z : null,
+      good: prior ? prior.good : null,
+      pending: null,
+      weapon: prior ? prior.weapon : null,
+      weaponSince: prior ? prior.weaponSince : 0,
+      weaponChanges: [],
+      sentP: new Map(), //   player id → pSeq last sent to this client
+      fullAt: new Map(), //  player id → when their P was last sent
+      sentV: new Map(), //   nid → seq
+      vFullAt: new Map(), // nid → when
+      sentD: new Map(), //   nid → dseq
+      farAt: 0,
+      lastSent: 0,
+      evOut: [],
+      da: [],
+      k: null,
+      buckets: {},
+      lastChat: '',
+      lastChatAt: 0,
+      renamedAt: 0,
+    });
+    this.players.set(id, conn);
+    if (conn.sock.attach) conn.sock.attach({ id, name, look, build, token, joinOrder });
+  }
+
+  _welcome(conn, now) {
+    const players = [];
+    for (const o of this.players.values()) {
+      if (o === conn) continue;
+      const vnid = o.P && o.P[P.vnid];
+      const veh = vnid && (o.P[P.mode] === MODE.driving || o.P[P.mode] === MODE.passenger) ? this.vehicles.get(vnid) : null;
+      players.push([o.id, o.name, o.look, o.P || 0, veh && veh.V ? veh.V : 0, veh && veh.D ? veh.D : 0, o.build]);
+      if (veh && veh.D) conn.sentD.set(vnid, veh.dseq);
+    }
+    const spots = [];
+    for (const [spotId, spot] of this.spots) {
+      let latest = false;
+      for (const [gen, e] of spot.list) {
+        const exists = e.nid && this.vehicles.has(e.nid);
+        if (gen === spot.gen - 1) latest = true;
+        if (exists) spots.push([spotId, gen, e.nid]);
+        else if (gen === spot.gen - 1) spots.push([spotId, gen, 0]);
+      }
+      if (!latest && spot.gen > 0) spots.push([spotId, spot.gen - 1, 0]);
+    }
+    const w = this.weather;
+    this._sendRaw(conn, {
+      t: 'welcome',
+      v: PROTOCOL,
+      id: conn.id,
+      name: conn.name,
+      world: this.id,
+      label: this.label,
+      rejoin: conn.token,
+      now,
+      clock: { h0: this.clock.h0, t0: this.clock.t0, rate: this.clock.rate },
+      weather: { s: w.s, from: w.from, at: w.at },
+      players,
+      spots,
+      snap: this.snapshot(conn, now),
+    });
+  }
+
+  /** Stage 2 adds cells and entities (snap.ents), stage 3 hold-ups and the kill feed. */
+  snapshot(conn, now) {
+    return {};
+  }
+
+  _leave(conn, why) {
+    if (conn.state === 'closed') return;
+    const now = this.now();
+    conn.state = 'closed';
+    this.conns.delete(conn);
+    if (this.players.get(conn.id) !== conn) return;
+    this.players.delete(conn.id);
+    const dropped = why !== 'quit';
+    this.gone.set(conn.id, {
+      id: conn.id, name: conn.name, look: conn.look, build: conn.build, token: conn.token,
+      joinOrder: conn.joinOrder, leftAt: now, dropped,
+    });
+    // Its vehicles stay its own for a while (the one it was driving for the whole rejoin window).
+    const driving = conn.P && conn.P[P.mode] === MODE.driving ? conn.P[P.vnid] : 0;
+    for (const [nid, v] of this.vehicles) {
+      if (v.owner !== conn.id) continue;
+      v.leftAt = now;
+      v.keepMs = nid === driving && dropped ? LIMITS.rejoinMs : LIMITS.claimKeepMs;
+    }
+    this._toAll(['L', conn.id, why], null);
+    this.leftOwnership(conn.id, now);
+    if (this.debug) this.debug(`world ${this.id}: player ${conn.id} left (${why})`);
+    this._report(now);
+    this._maybeEnd(now);
+  }
+
+  /** How many dropped players we are still keeping a place for. */
+  _holding(now) {
+    let n = 0;
+    for (const g of this.gone.values()) if (g.dropped && now - g.leftAt < LIMITS.rejoinMs) n++;
+    return n;
+  }
+
+  _expire(now) {
+    let changed = false;
+    for (const [id, g] of this.gone) {
+      if (now - g.leftAt >= LIMITS.rejoinMs) {
+        this.gone.delete(id);
+        this.positions.delete(id);
+        if (g.dropped) changed = true;
+      }
+    }
+    for (const [nid, v] of this.vehicles) {
+      if (v.leftAt && now - v.leftAt >= (v.keepMs || LIMITS.claimKeepMs)) this._vehicleGone(nid);
+    }
+    if (changed) {
+      this._report(now);
+      this._maybeEnd(now);
+    }
+  }
+
+  _maybeEnd(now) {
+    if (this.ended || this.conns.size > 0 || this._holding(now) > 0) return;
+    this.ended = true;
+    this.onEnd();
+  }
+
+  _report(now) {
+    this.lastReport = now;
+    this.onReport({ count: this.players.size, hold: this._holding(now), label: this.label });
+  }
+
+  _takenNames(exceptId) {
+    const taken = new Set();
+    for (const p of this.players.values()) if (p.id !== exceptId) taken.add(p.name.toLowerCase());
+    for (const g of this.gone.values()) if (g.id !== exceptId) taken.add(g.name.toLowerCase());
+    return taken;
+  }
+
+  _rename(conn, msg, now) {
+    if (typeof msg.name !== 'string' || msg.name.length > 200) return this._strike(conn, 'a broken rename');
+    if (now - conn.renamedAt < LIMITS.renameMs) return this._say(conn, LINES.renameRate, 'rename too soon');
+    conn.renamedAt = now;
+    const name = dedupeName(cleanName(msg.name, conn.id, LIMITS.nameMin, LIMITS.nameMax), this._takenNames(conn.id), LIMITS.nameMax);
+    if (name === conn.name) return;
+    conn.name = name;
+    if (conn.sock.attach) conn.sock.attach({ id: conn.id, name, look: conn.look, build: conn.build, token: conn.token, joinOrder: conn.joinOrder });
+    this._toAll(['R', conn.id, name], null);
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // The tick a client sends: { t:'u', n, at, p, v, d, e, ev, k }.
+
+  _update(conn, msg, now) {
+    const at = typeof msg.at === 'number' && Number.isFinite(msg.at)
+      ? Math.min(now + 100, Math.max(now - 1000, Math.round(msg.at)))
+      : now;
+    if (msg.p !== undefined && msg.p !== 0) this._takeP(conn, msg.p, at, now);
+    if (msg.d !== undefined) {
+      if (msg.d && typeof msg.d === 'object' && !Array.isArray(msg.d)) this._takeD(conn, msg.d);
+      else if (msg.d !== 0) this._strike(conn, 'a broken d');
+    }
+    if (msg.v !== undefined && msg.v !== 0) this._takeV(conn, msg.v, at);
+    if (msg.e !== undefined) this.takeEntities(conn, msg.e, at, now);
+    if (msg.ev !== undefined) {
+      if (!Array.isArray(msg.ev)) this._strike(conn, 'a broken ev');
+      else {
+        const n = Math.min(msg.ev.length, LIMITS.eventsPerMessage);
+        for (let i = 0; i < n; i++) {
+          if (conn.state !== 'in') break;
+          this._event(conn, msg.ev[i], now);
+        }
+      }
+    }
+    if (typeof msg.k === 'number' && Number.isFinite(msg.k)) conn.k = [msg.k, now];
+  }
+
+  /** A record failed its checks: drop it, and count a strike now and then. */
+  _recordFail(conn, why, now) {
+    if (this.debug) this.debug(`world ${this.id}: dropped a record from player ${conn.id}: ${why}`);
+    if (now - conn.recordStrikeAt >= LIMITS.recordStrikeMs) {
+      conn.recordStrikeAt = now;
+      this._strike(conn, why, true);
+    }
+  }
+
+  _takeP(conn, p, at, now) {
+    if (!Array.isArray(p) || p.length < P_MIN || p.length > P_LEN + 4) return this._recordFail(conn, 'P has the wrong shape', now);
+    const n = Math.min(p.length, P_LEN);
+    const rec = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = p[i];
+      let y;
+      switch (i) {
+        case P.x:
+        case P.z:
+          y = isInt(x, -RANGE.xz, RANGE.xz) ? Math.round(x) : null;
+          break;
+        case P.y:
+          y = isInt(x, RANGE.yMin, RANGE.yMax) ? Math.round(x) : null;
+          break;
+        case P.heading:
+        case P.pitch:
+        case P.aimYaw:
+          y = wrapAngle(x);
+          break;
+        case P.vx:
+        case P.vz:
+        case P.vy:
+          y = isInt(x, -RANGE.vel, RANGE.vel) ? Math.round(x) : null;
+          break;
+        case P.mode:
+          y = isInt(x, 0, 10) && Number.isInteger(x) ? x : null;
+          break;
+        case P.flags:
+          y = isInt(x, 0, 65535) && Number.isInteger(x) ? x : null;
+          break;
+        case P.weapon:
+          y = x === 0 || x === '' ? '' : typeof x === 'string' && WEAPON_RE.test(x) ? x : null;
+          break;
+        case P.health:
+        case P.armour:
+          y = isInt(x, 0, 100) ? Math.round(x) : null;
+          break;
+        case P.vnid:
+          y = isInt(x, 0, RANGE.nid) && Number.isInteger(x) ? x : null;
+          break;
+        case P.tp:
+          y = isInt(x, 0, 255) && Number.isInteger(x) ? x : null;
+          break;
+        case P.extra:
+          y = isInt(x, -1e6, 1e6) ? Math.round(x) : null;
+          break;
+        case P.heat:
+          y = isInt(x, 0, 5) && Number.isInteger(x) ? x : null;
+          break;
+        default:
+          y = null;
+      }
+      if (y === null) return this._recordFail(conn, `P[${i}] out of range (${JSON.stringify(x)})`, now);
+      rec[i] = y;
+    }
+    const mode = rec[P.mode];
+    const tp = n > P.tp ? rec[P.tp] : conn.good ? conn.good.tp : 0;
+
+    // Speed sanity: no jumps faster than the mode allows unless the teleport counter went up (at
+    // most once every 3 s). A game that really is somewhere else gets through after a second of
+    // records that agree with each other, so a missed teleport can't strand a player.
+    const good = conn.good;
+    if (good) {
+      const dt = Math.max(0.1, (at - good.at) / 1000);
+      const dist = Math.hypot(rec[P.x] - good.x, rec[P.z] - good.z) / 100;
+      const max = Math.max(speedLimit(mode), speedLimit(good.mode));
+      let fail = null;
+      if (tp !== good.tp) {
+        if (now - good.tpAt < LIMITS.teleportMs && dist > max * dt * 1.5 + 5) fail = 'teleports more than once in 3 s';
+      } else if (dist > max * dt * 1.5 + 5) fail = `moved ${Math.round(dist)} m in ${dt.toFixed(1)} s (mode ${mode})`;
+      if (fail) {
+        const pend = conn.pending;
+        const near = pend && Math.hypot(rec[P.x] - pend.x, rec[P.z] - pend.z) / 100 <= MAX_SPEED.free * Math.max(0.1, (at - pend.at) / 1000) * 1.5 + 5;
+        if (near && now - pend.since >= 1000) {
+          conn.pending = null; // a second of agreeing records: take the new place
+        } else {
+          conn.pending = { x: rec[P.x], z: rec[P.z], at, since: near ? pend.since : now };
+          return this._recordFail(conn, fail, now);
+        }
+      }
+    }
+    // The weapon in hand (stage 3 checks hits against it): at most 5 changes a second.
+    const weapon = n > P.weapon ? rec[P.weapon] : conn.weapon || '';
+    if (weapon !== conn.weapon) {
+      const w = conn.weaponChanges;
+      while (w.length && now - w[0] >= 1000) w.shift();
+      if (w.length >= LIMITS.weaponChanges) return this._recordFail(conn, 'weapon changed more than 5 times in a second', now);
+      w.push(now);
+      conn.weapon = weapon;
+      conn.weaponSince = now;
+    }
+    conn.P = rec;
+    conn.pAt = at;
+    conn.pSeq++;
+    conn.pending = null;
+    conn.x = rec[P.x] / 100;
+    conn.z = rec[P.z] / 100;
+    conn.good = {
+      x: rec[P.x], z: rec[P.z], at, mode, tp,
+      tpAt: good && tp === good.tp ? good.tpAt : good ? now : 0,
+    };
+    this.positions.set(conn.id, { x: conn.x, y: rec[P.y] / 100, z: conn.z, at });
+  }
+
+  /** May player `id` speak for vehicle `nid`? Its claim says so, or it is unclaimed and in its own range. */
+  _mayOwn(id, nid) {
+    const owner = this.claims.get(nid);
+    if (owner !== undefined) return owner === id;
+    return Math.floor(nid / 65536) === id;
+  }
+
+  _takeD(conn, d) {
+    const keys = Object.keys(d);
+    if (keys.length > 16) return this._strike(conn, 'too many descriptors');
+    for (const key of keys) {
+      const D = d[key];
+      if (!Array.isArray(D) || D.length < D_MIN || D.length > D_LEN + 2) {
+        this._strike(conn, 'a broken descriptor');
+        continue;
+      }
+      const nid = D[0];
+      if (!isInt(nid, 1, RANGE.nid) || !Number.isInteger(nid) || String(nid) !== key) {
+        this._strike(conn, 'a descriptor with a bad nid');
+        continue;
+      }
+      const type = D[1];
+      const color = D[2];
+      const seed = D[3];
+      const kind = D.length > 4 ? D[4] : 0;
+      const spot = D.length > 5 ? spotKey(D[5]) : 0;
+      const gen = D.length > 6 ? D[6] : 0;
+      if (typeof type !== 'string' || !TYPE_RE.test(type) || !isInt(color, 0, 0xffffff) || !isInt(seed, -(2 ** 31), 2 ** 32)
+        || !isInt(kind, 0, 65535) || spot === null || !isInt(gen, 0, 1e6)) {
+        this._strike(conn, 'a descriptor out of range');
+        continue;
+      }
+      if (!this._mayOwn(conn.id, nid)) {
+        if (this.debug) this.debug(`world ${this.id}: player ${conn.id} described nid ${nid}, which is not theirs`);
+        continue;
+      }
+      const rec = [nid, type, Math.round(color), Math.round(seed), Math.round(kind), spot, Math.round(gen)];
+      let v = this.vehicles.get(nid);
+      if (!v) {
+        v = { owner: conn.id, V: null, at: 0, seq: 0, D: null, dseq: 0, x: conn.x, z: conn.z, leftAt: 0, keepMs: 0 };
+        this.vehicles.set(nid, v);
+      }
+      if (!v.D || v.D.join() !== rec.join()) {
+        v.D = rec;
+        v.dseq++;
+      }
+      v.owner = conn.id;
+      this.claims.set(nid, conn.id);
+      if (!conn.da.includes(nid)) conn.da.push(nid);
+    }
+  }
+
+  _takeV(conn, V, at) {
+    const now = this.now();
+    if (!Array.isArray(V) || V.length < V_MIN || V.length > V_LEN + 4) return this._recordFail(conn, 'V has the wrong shape', now);
+    const nid = V[0];
+    if (!isInt(nid, 1, RANGE.nid) || !Number.isInteger(nid)) return this._recordFail(conn, 'V has a bad nid', now);
+    if (!this._mayOwn(conn.id, nid)) return this._recordFail(conn, `V for nid ${nid}, which is not theirs`, now);
+    const n = Math.min(V.length, V_LEN);
+    const rec = new Array(n);
+    rec[0] = nid;
+    for (let i = 1; i < n; i++) {
+      const x = V[i];
+      let y;
+      if (i === 1 || i === 3) y = isInt(x, -RANGE.xz, RANGE.xz) ? Math.round(x) : null;
+      else if (i === 2) y = isInt(x, RANGE.yMin, RANGE.yMax) ? Math.round(x) : null;
+      else if (i >= 4 && i <= 6) y = wrapAngle(x);
+      else if (i >= 7 && i <= 9) y = isInt(x, -RANGE.vel, RANGE.vel) ? Math.round(x) : null;
+      else if (i === 10) y = wrapAngle(x);
+      else if (i === 11) y = isInt(x, -100, 100) ? Math.round(x) : null;
+      else if (i === 12) y = isInt(x, 0, 65535) && Number.isInteger(x) ? x : null;
+      else if (i === 13) y = isInt(x, 0, 100) ? Math.round(x) : null;
+      else y = isInt(x, -1e5, 1e5) ? Math.round(x) : null; // kind extras: mrad and 0..100
+      if (y === null) return this._recordFail(conn, `V[${i}] out of range (${JSON.stringify(x)})`, now);
+      rec[i] = y;
+    }
+    let v = this.vehicles.get(nid);
+    if (!v) {
+      v = { owner: conn.id, V: null, at: 0, seq: 0, D: null, dseq: 0, x: 0, z: 0, leftAt: 0, keepMs: 0 };
+      this.vehicles.set(nid, v);
+    }
+    v.owner = conn.id;
+    v.V = rec;
+    v.at = at;
+    v.seq++;
+    v.x = rec[1] / 100;
+    v.z = rec[3] / 100;
+    this.claims.set(nid, conn.id);
+  }
+
+  /** A networked vehicle has gone for good (sold, despawned, or its owner long gone). */
+  _vehicleGone(nid) {
+    this.vehicles.delete(nid);
+    this.claims.delete(nid);
+    for (const spot of this.spots.values()) {
+      for (const [gen, e] of spot.list) {
+        if (e.nid === nid) {
+          if (gen === spot.gen - 1) e.nid = 0;
+          else spot.list.delete(gen);
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Events.
+
+  _event(conn, ev, now) {
+    if (!Array.isArray(ev) || typeof ev[0] !== 'string') return this._strike(conn, 'a broken event');
+    const code = ev[0];
+    const spec = EVENTS[code];
+    if (!spec) return this._strike(conn, 'an unknown event ' + code.slice(0, 8));
+    const args = eventArgs(SHAPES[code], ev);
+    if (!args) return this._strike(conn, `event ${code} has the wrong shape`);
+
+    if (code === 'c') return this._chat(conn, args[0], now);
+    if (!this._bucket(conn, code, spec, now)) return this._say(conn, null, `event ${code} over its rate`);
+    switch (spec.route) {
+      case 'near':
+        if (code === 'vg' && (args[1] === 'chop' || args[1] === 'gone') && this.claims.get(args[0]) === conn.id) this._vehicleGone(args[0]);
+        return this._near(conn, [code, conn.id, ...args], spec.pos >= 0 ? args[spec.pos] / 100 : conn.x, spec.pos >= 0 ? args[spec.pos + 2] / 100 : conn.z);
+      case 'server':
+        if (code === 'tk') return this._claim(conn, args, now);
+        return this.serverEvent(conn, code, args, now);
+      case 'owner':
+        return this.ownerEvent(conn, code, args, now);
+      case 'victim':
+        return this.victimEvent(conn, code, args, now);
+      default:
+        return undefined;
+    }
+  }
+
+  /** A token bucket per event code: `rate` a second, bursts of `burst`. */
+  _bucket(conn, code, spec, now) {
+    let b = conn.buckets[code];
+    if (!b) b = conn.buckets[code] = { n: spec.burst, at: now };
+    b.n = Math.min(spec.burst, b.n + ((now - b.at) / 1000) * spec.rate);
+    b.at = now;
+    if (b.n < 1) return false;
+    b.n -= 1;
+    return true;
+  }
+
+  _chat(conn, raw, now) {
+    const text = filterChat(raw.length > 1000 ? raw.slice(0, 1000) : raw, LIMITS.chatMax);
+    if (!text) return;
+    const same = text.toLowerCase();
+    if (same === conn.lastChat && now - conn.lastChatAt < LIMITS.chatRepeatMs) return this._say(conn, LINES.chatRepeat, 'a repeated line');
+    if (!this._bucket(conn, 'c', EVENTS.c, now)) return this._say(conn, LINES.chatRate, 'chat over its rate');
+    conn.lastChat = same;
+    conn.lastChatAt = now;
+    this._toAll(['c', conn.id, text], null);
+  }
+
+  /** Relay to every other player within LIMITS.nearM of (x, z) metres. */
+  _near(conn, ev, x, z) {
+    const r2 = LIMITS.nearM * LIMITS.nearM;
+    for (const o of this.players.values()) {
+      if (o === conn) continue;
+      if (x === null || o.x === null || (o.x - x) ** 2 + (o.z - z) ** 2 <= r2) o.evOut.push(ev);
+    }
+  }
+
+  /**
+   * tk [spotId, gen, nid, toId?]: claim the vehicle at a parked or fixed spot (the first claim of a
+   * generation wins; a refilled spot is the next generation), or — spotId 0 — hand one of yours to
+   * another player (stage 3 car-jacks), or take an unowned networked one (stage 2).
+   */
+  _claim(conn, args, now) {
+    const [spotId, gen, nid, toId] = args;
+    const id = conn.id;
+    if (spotId !== 0) {
+      if (!Number.isInteger(gen) || gen < 0) return undefined;
+      if (Math.floor(nid / 65536) !== id || (this.claims.has(nid) && this.claims.get(nid) !== id)) {
+        if (this.debug) this.debug(`world ${this.id}: player ${id} claimed with nid ${nid}, not one of theirs`);
+        return undefined;
+      }
+      let spot = this.spots.get(spotId);
+      if (!spot) {
+        spot = { gen: 0, list: new Map() };
+        this.spots.set(spotId, spot);
+      }
+      if (gen === spot.gen) {
+        spot.list.set(gen, { owner: id, nid });
+        spot.gen = gen + 1;
+        this.claims.set(nid, id);
+        if (!this.vehicles.has(nid)) this.vehicles.set(nid, { owner: id, V: null, at: 0, seq: 0, D: null, dseq: 0, x: conn.x, z: conn.z, leftAt: 0, keepMs: 0 });
+        this._toAll(['C', spotId, gen, id, nid], null);
+      } else if (gen < spot.gen) {
+        const won = spot.list.get(gen);
+        conn.evOut.push(['C', spotId, gen, won ? won.owner : 0, won ? won.nid : 0]);
+      } else if (this.debug) {
+        this.debug(`world ${this.id}: player ${id} claimed spot ${spotId} generation ${gen}, but it is at ${spot.gen}`);
+      }
+      return undefined;
+    }
+    const owner = this.claims.get(nid);
+    if (toId !== undefined) {
+      // Give one of your own to another player (a car-jack, stage 3).
+      if (owner === id && this.players.has(toId)) {
+        this.claims.set(nid, toId);
+        const v = this.vehicles.get(nid);
+        if (v) v.owner = toId;
+        this._toAll(['C', 0, 0, toId, nid], null);
+      }
+      return undefined;
+    }
+    // Take a networked vehicle nobody here owns (stage 2: an abandoned car).
+    if (owner === undefined || !this.players.has(owner)) {
+      this.claims.set(nid, id);
+      const v = this.vehicles.get(nid);
+      if (v) {
+        v.owner = id;
+        v.leftAt = 0;
+      }
+      this._toAll(['C', 0, 0, id, nid], null);
+    } else if (owner !== id) {
+      conn.evOut.push(['C', 0, 0, owner, nid]);
+    }
+    return undefined;
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Seams for stages 2 and 3 (§4.7). Stage 1 accepts these by shape and does nothing more.
+
+  /** Stage 2: decide the owner of every covered cell from the players' last positions (§7.1). */
+  ownershipPass(now) {}
+
+  /** Stage 2: hand on the cells and player-owned things of a player who left (§7.7). */
+  leftOwnership(id, now) {}
+
+  /** Stage 2: entity records `e: { <cell>: [[…E], …] }` from a cell's owner (§3.8). */
+  takeEntities(conn, e, at, now) {}
+
+  /** Stage 2: an event for the owner of the nid in args[0] (hi, kn, jk, rd). */
+  ownerEvent(conn, code, args, now) {}
+
+  /** Stage 3: an event for the player in args[0] (pv, cr), after the server's checks (§8.2). */
+  victimEvent(conn, code, args, now) {}
+
+  /** Stage 3: ko → the kill feed `K`; hu and bc → hold-up locks and bags (§8.4, §8.6). */
+  serverEvent(conn, code, args, now) {}
+
+  /** The stage-2 cell of a player (or -1 before their first record). */
+  cellOfPlayer(conn) {
+    return conn.x === null ? -1 : cellOf(conn.x, conn.z);
+  }
+
+  /** Is the player's game running (not a hidden tab)? Hidden tabs own no cells (§7.7). */
+  isAwake(conn) {
+    return !!conn.P && !(conn.P[P.flags] & FLAG.hidden);
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Sending.
+
+  _toAll(ev, except) {
+    for (const o of this.players.values()) if (o !== except) o.evOut.push(ev);
+  }
+
+  /** A line for one client (S), or just a note in the debug log. */
+  _say(conn, line, why) {
+    if (line && conn.evOut) conn.evOut.push(['S', line]);
+    if (this.debug && why) this.debug(`world ${this.id}: player ${conn.id || '?'}: ${why}`);
+  }
+
+  _sendRaw(conn, obj) {
+    try {
+      conn.sock.send(JSON.stringify(obj));
+    } catch (e) {
+      /* the socket is closing */
+    }
+  }
+
+  /** One `s` for one client: what changed since its last, within its interest; or a heartbeat. */
+  _send(conn, now) {
+    const s = { t: 's', n: this.tickNo, at: now };
+    let any = false;
+    const R = LIMITS.interestM;
+    const Rout = LIMITS.interestOutM;
+    const here = conn.x !== null;
+    const p = [];
+    let far = null;
+    const farDue = now - conn.farAt >= LIMITS.farMs;
+    for (const o of this.players.values()) {
+      if (o === conn || !o.P) continue;
+      const d = here && o.x !== null ? Math.hypot(o.x - conn.x, o.z - conn.z) : 0;
+      if (d <= R) {
+        if (conn.sentP.get(o.id) !== o.pSeq || now - (conn.fullAt.get(o.id) || 0) >= LIMITS.fullRecordMs) {
+          p.push([o.id, o.pAt, ...o.P]);
+          conn.sentP.set(o.id, o.pSeq);
+          conn.fullAt.set(o.id, now);
+        }
+      } else {
+        if (d > Rout) {
+          conn.sentP.delete(o.id);
+          conn.fullAt.delete(o.id);
+        }
+        if (farDue) (far || (far = [])).push([o.id, o.P[P.x], o.P[P.z], o.P[P.heading], o.P[P.mode]]);
+      }
+    }
+    if (p.length) {
+      s.p = p;
+      any = true;
+    }
+    if (farDue) {
+      conn.farAt = now;
+      if (far) {
+        s.far = far;
+        any = true;
+      }
+    }
+    let v = null;
+    let dmap = null;
+    for (const [nid, veh] of this.vehicles) {
+      if (veh.owner === conn.id || !veh.V || !veh.D) continue;
+      const d = here ? Math.hypot(veh.x - conn.x, veh.z - conn.z) : 0;
+      if (d <= R) {
+        if (conn.sentD.get(nid) !== veh.dseq) {
+          (dmap || (dmap = {}))[nid] = veh.D;
+          conn.sentD.set(nid, veh.dseq);
+        }
+        const owner = this.players.get(veh.owner);
+        const driven = owner && owner.P && owner.P[P.vnid] === nid;
+        if (conn.sentV.get(nid) !== veh.seq || (driven && now - (conn.vFullAt.get(nid) || 0) >= LIMITS.fullRecordMs)) {
+          (v || (v = [])).push([veh.owner, veh.at, ...veh.V]);
+          conn.sentV.set(nid, veh.seq);
+          conn.vFullAt.set(nid, now);
+        }
+      } else if (d > Rout) {
+        conn.sentV.delete(nid);
+        conn.sentD.delete(nid);
+        conn.vFullAt.delete(nid);
+      }
+    }
+    if (v) {
+      s.v = v;
+      any = true;
+    }
+    if (dmap) {
+      s.d = dmap;
+      any = true;
+    }
+    if (conn.evOut.length) {
+      s.ev = conn.evOut;
+      conn.evOut = [];
+      any = true;
+    }
+    if (conn.da.length) {
+      s.da = conn.da;
+      conn.da = [];
+      any = true;
+    }
+    if (conn.k) {
+      s.k = [conn.k[0], conn.k[1], now];
+      conn.k = null;
+      any = true;
+    }
+    if (!any && now - conn.lastSent < LIMITS.heartbeatMs) return;
+    conn.lastSent = now;
+    this._sendRaw(conn, s);
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // The world clock and weather.
+
+  /** weather.js:152 `_next`: a step or two along the scale, never straight from clear to a storm. */
+  _nextWeather(state) {
+    const order = WEATHER.order;
+    const i = order.indexOf(state);
+    const pool = order.filter((n, j) => n !== state && Math.abs(j - i) <= 2);
+    let total = 0;
+    for (const n of pool) total += WEATHER.weight[n];
+    let r = this.random() * total;
+    for (const n of pool) {
+      r -= WEATHER.weight[n];
+      if (r <= 0) return n;
+    }
+    return pool[0];
+  }
+
+  _setWeather(s, now, blend) {
+    const hold = WEATHER.hold[0] + this.random() * (WEATHER.hold[1] - WEATHER.hold[0]);
+    this.weather = { s, from: this.weather.s, at: now, next: now + hold * 1000 };
+    this._toAll(['W', s, blend], null);
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Limits.
+
+  _strike(conn, why, quiet) {
+    const now = this.now();
+    if (conn.strikes === 0) conn.strikeAt = now;
+    else {
+      const forgiven = Math.floor((now - conn.strikeAt) / LIMITS.strikeForgiveMs);
+      if (forgiven > 0) {
+        conn.strikes = Math.max(0, conn.strikes - forgiven);
+        conn.strikeAt += forgiven * LIMITS.strikeForgiveMs;
+      }
+    }
+    conn.strikes++;
+    if (this.debug && !quiet) this.debug(`world ${this.id}: player ${conn.id || '?'}: strike ${conn.strikes} (${why})`);
+    if (conn.strikes >= LIMITS.strikes) this._kick(conn, CLOSE.FLOOD, LINES.flood, 'kicked');
+  }
+
+  /** Close with a reason the client can show ({ t:'kick', code, why } first). */
+  _close(conn, code, why) {
+    if (conn.state === 'hello') {
+      conn.state = 'closed';
+      this.conns.delete(conn);
+    }
+    this._sendRaw(conn, { t: 'kick', code, why });
+    try {
+      conn.sock.close(code, why);
+    } catch (e) {
+      /* already closed */
+    }
+  }
+
+  _kick(conn, code, why, leaveWhy) {
+    if (conn.state === 'in') this._leave(conn, leaveWhy);
+    this._close(conn, code, why);
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Test-only admin messages (TEST=1): { t:'admin', op, … }.
+
+  _admin(conn, msg, now) {
+    if (this.onAdmin && this.onAdmin(msg.op, conn, msg)) return;
+    switch (msg.op) {
+      case 'weather':
+        if (WEATHER.order.includes(msg.s)) this._setWeather(msg.s, now, isInt(msg.blend, 0, 600) ? msg.blend : WEATHER.blend);
+        break;
+      case 'drop': {
+        // Cut a socket without a close frame, as a dropped Wi-Fi would.
+        const target = isInt(msg.id, 1, 255) ? this.players.get(msg.id) : conn;
+        if (!target) break;
+        this._leave(target, 'timeout');
+        try {
+          if (target.sock.terminate) target.sock.terminate();
+          else target.sock.close(CLOSE.TIMEOUT, LINES.timeout);
+        } catch (e) {
+          /* gone */
+        }
+        break;
+      }
+      case 'restart':
+        this.restart();
+        break;
+      case 'age':
+        // Make the world older by ms (the clock test).
+        if (isInt(msg.ms, 0, 1e9)) this.clock.t0 -= msg.ms;
+        break;
+      case 'info':
+        this._sendRaw(conn, {
+          t: 'info',
+          world: this.id,
+          players: [...this.players.values()].map((p) => [p.id, p.name, p.strikes]),
+          gone: [...this.gone.keys()],
+          claims: [...this.claims.entries()],
+          spots: [...this.spots.entries()].map(([k, s]) => [k, s.gen, [...s.list.entries()].map(([g, e]) => [g, e.owner, e.nid])]),
+          clock: this.clock,
+          weather: this.weather,
+        });
+        break;
+      default:
+        this._strike(conn, 'unknown admin op');
+    }
+  }
+
+  /** Close every socket with 4005 and start the world afresh (a server restart). */
+  restart() {
+    const conns = [...this.conns];
+    for (const c of conns) {
+      c.state = 'closed';
+      this._sendRaw(c, { t: 'kick', code: CLOSE.GOING_AWAY, why: LINES.restart });
+      try {
+        c.sock.close(CLOSE.GOING_AWAY, LINES.restart);
+      } catch (e) {
+        /* gone */
+      }
+    }
+    this._reset(null);
+    this._report(this.now());
+    this._maybeEnd(this.now());
+  }
+}

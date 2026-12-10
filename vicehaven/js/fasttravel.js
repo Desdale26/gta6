@@ -939,7 +939,7 @@
       p.teleport(L.x, L.z, L.yaw, KERB);
       if (g.cameraRig && g.cameraRig.snapBehind) g.cameraRig.snapBehind(p);
       const env = g.environment;
-      if (env && env.setTime) env.setTime(env.hours + T.minutes / 60);
+      if (env && env.setTime && !(g.mp && g.mp.active)) env.setTime(env.hours + T.minutes / 60); // (online the clock is the world's)
       this._fillStreets(L.x, L.z);
     }
 

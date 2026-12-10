@@ -78,6 +78,7 @@
       // 'car' for everything on wheels; aircraft and tanks (aircraft.js,
       // tank.js) subclass Vehicle and build their own models.
       this.kind = s.kind || 'car';
+      this.seed = opts.seed || 0; // (Multiplayer builds another player's copy from it: mp-session.js)
       this.model = this._buildModel(typeId, opts);
       system.scene.add(this.model.root);
       this.name = s.name;
@@ -560,6 +561,7 @@
 
     // ------------------------------------------------------------- damage
     damage(amount, source, kind) {
+      if (this.puppet) return this.puppet.onDamage(this, amount, source, kind); // another player's: theirs to damage
       if (this.wrecked || amount <= 0) return;
       // Story cars that must survive are tougher, and nearly bulletproof while
       // parked: losing Lulu to a stray round while Jay is on foot isn't fair.

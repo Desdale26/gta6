@@ -14,10 +14,26 @@ No server/ yet (MP-SERVER builds it in parallel). Test against a scratch stub un
 8. [ ] Checks: node --check, smoke, save-test, validate-story, dry-run --dlc
 
 ## Done
-- Run 2 (fresh start after the usage limit): re-read COMMON, MP, MP_DESIGN (§0-6, 7.5, 9-12). Reading hook sites now.
+- Run 2 (fresh start after the usage limit): re-read COMMON, MP, MP_DESIGN (§0-6, 7.5, 9-12) and the hook sites.
+- Step 2 written: js/mp-config.js, mp-profile.js, mp-net.js, mp-puppets.js, mp-session.js, mp-ui.js, css/mp.css.
+- Step 3 hooks done (all guarded `g.mp && g.mp.active`): index.html tags+css; input.js held; main.js (resolver, actions.multiplayer,
+  new MPSession, keepLock, onDied, settings clock, _autoSave, _startPlaying, pause/resume/quit, _storyStats, advance, map/phone/dialog/
+  photo/paused branches, daytime→chat, toggleDaytime, DJ, slowmo, blips, closePhoto, night tip, resetCars, respawnTick, _drawGameplay);
+  ui.js (Multiplayer button, sp-only, quitBtn); player.js toughness; rep.js perk/perkList; oddjobs.js vitals+_step; ambient.js gate;
+  activities.js fares; club.js VIP_JOB; challenges.js _saveRecords; crowd.js Crowd.Renderer; vehicles.js (onRemove, puppet fixed,
+  mpHold brake, pairs, kinematic _resolvePair, findEnterable, _streamFixed spotWatched); vehicle.js (seed, damage→puppet); bikes/fleet
+  poseRider aimYaw; tank.js/aircraft.js vehicleShot; weather.js netState/_followSetting; fasttravel clock; terminal Closed+no fallback;
+  missions.js (available, _dlcUnlockCheck, refreshMarkers, blips, start, update, save, autoSave, reset read); achievements unlock/_bump;
+  interaction filter; phone hiddenApps; debug.js limited; police _copWitness; minimap 'online' glyph+tint; mapview TYPES.online + 'now'.
 
 ## File:line map
 
 ## Decisions
+- Protocol detail the design leaves open (MP-SERVER, please match or tell me): the client reads per-record capture times in `s` as
+  `p:[[id, at, ...P]]` and `v:[[id, at, ...V]]` (at = the sender's u.at, clamped). The client also accepts `[id, ...P]` / `[id, ...V]`
+  (no at): it tells them apart because at is a ms timestamp (> 1e11) and P[0]/V[0] never are; without it the envelope `s.at` is used.
+- Minimap: the existing GLYPHS.player is Jay's own arrow, so remote players use blip type 'online' (glyph + mapview TYPES.online, named "Player").
+- Airport terminal online: boards read "Closed" and no fallback arrivals (terminal.js), since Airside & co. are off.
+- vehicle.js gets one line `this.seed = opts.seed || 0` so D can carry the seed (bikes' rider look and every kind's colour come from it).
 
 ## Next

@@ -224,9 +224,12 @@
       });
       const news = this._button("What's new", () => this.show('whatsnew', true));
       news.classList.add('btn-new');
+      // Multiplayer (js/mp-session.js): one shared free-roam world.
+      const mp = VH.MPSession ? this._button('Multiplayer', () => this.actions.multiplayer && this.actions.multiplayer()) : null;
       menu.append(
         this.continueBtn,
         this.newGameBtn,
+        ...(mp ? [mp] : []),
         news,
         this._button('Settings', () => this.show('settings', true)),
         this._button('Credits', () => this.show('credits', true)),
@@ -258,19 +261,24 @@
       this.pauseMeta = el('div', 'pause-meta');
       head.append(this.pauseMeta);
       const menu = el('nav', 'menu pause-menu');
+      // (sp-only: the story's buttons, hidden in Multiplayer by css/mp.css; quitBtn reads Leave Multiplayer there.)
+      const sp = (b) => {
+        b.classList.add('sp-only');
+        return b;
+      };
       menu.append(
         this._button('Resume', () => this.actions.resume(), { primary: true }),
         this._button('City map', () => this.actions.openMap()),
-        this._button('Story so far', () => this.show('story', true)),
+        sp(this._button('Story so far', () => this.show('story', true))),
         this._button('Photo mode', () => this.actions.photoMode && this.actions.photoMode()),
-        (this.dayBtn = this._button('Daytime: Off', () => this.actions.toggleDaytime && this.actions.toggleDaytime())),
-        this._button('Job log', () => this.openDialog('jobLog')),
+        (this.dayBtn = sp(this._button('Daytime: Off', () => this.actions.toggleDaytime && this.actions.toggleDaytime()))),
+        sp(this._button('Job log', () => this.openDialog('jobLog'))),
         this._button('Settings', () => this.show('settings', true)),
-        this._button('Progress', () => this.show('progress', true)),
+        sp(this._button('Progress', () => this.show('progress', true))),
         this._button('Statistics', () => this.show('stats', true)),
         this._button('Stuck? Back to the street', () => this.actions.unstick && this.actions.unstick()),
         this._button('Save game', () => this.actions.save()),
-        this._button('Quit to Menu', () => this.actions.quitToTitle())
+        (this.quitBtn = this._button('Quit to Menu', () => this.actions.quitToTitle()))
       );
       this.abandonBtn = this._button('Abandon', () => this.actions.abandonChallenge());
       this.abandonBtn.classList.add('btn-warn');

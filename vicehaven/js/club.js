@@ -665,5 +665,6 @@
   }
 
   Club.BPM = BPM;
+  Club.VIP_JOB = VIP_JOB; // (Multiplayer opens this free-roam gate: mp-session.js)
   VH.Club = Club;
 })();

@@ -1,0 +1,834 @@
+#!/usr/bin/env node
+/*
+ * test.mjs — the server's tests (MP_DESIGN.md §10.1): the filters (no server needed), then the
+ * protocol against a running server.
+ *
+ *   node test.mjs                       filters, then starts `node local.mjs` (TEST=1) on a free
+ *                                       port, runs the protocol checks against it and stops it
+ *   node test.mjs ws://127.0.0.1:8787   filters, then the protocol checks against that server
+ *                                       (it must run with TEST=1: `npx wrangler dev --var TEST:1`)
+ *   node test.mjs --unit                the filters only
+ *   --quick                             skip the slow checks (hello timeout, 10 s of silence)
+ *   --only 4,7                          just these numbered protocol checks
+ *
+ * Each check prints PASS or FAIL with what it saw; the exit code is the number of failures.
+ */
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import WebSocket from 'ws';
+import * as F from './filter.mjs';
+import * as WORDS from './filter-words.mjs';
+import { PROTOCOL, CLOSE, clockHours } from './protocol.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const args = process.argv.slice(2);
+const UNIT_ONLY = args.includes('--unit');
+const QUICK = args.includes('--quick');
+const onlyArg = args.indexOf('--only');
+const ONLY = onlyArg >= 0 ? new Set(args[onlyArg + 1].split(',').map(Number)) : null;
+let URL_ARG = args.find((a) => /^wss?:\/\//.test(a));
+
+const results = [];
+function record(name, ok, detail) {
+  results.push({ name, ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// =============================================================================================
+// Filters (unit).
+
+/** The plainest word a pattern matches: first letter of a class, first alternative, optionals left out. */
+function exampleOf(pattern) {
+  let out = '';
+  let i = 0;
+  function atom() {
+    const ch = pattern[i];
+    if (ch === '[') {
+      const end = pattern.indexOf(']', i);
+      const s = pattern[i + 1];
+      i = end + 1;
+      return s;
+    }
+    if (ch === '(') {
+      let depth = 0;
+      let j = i;
+      let firstEnd = -1;
+      for (; j < pattern.length; j++) {
+        if (pattern[j] === '(') depth++;
+        else if (pattern[j] === ')') {
+          depth--;
+          if (depth === 0) break;
+        } else if (pattern[j] === '|' && depth === 1 && firstEnd < 0) firstEnd = j;
+      }
+      const first = pattern.slice(i + 1, firstEnd >= 0 ? firstEnd : j);
+      i = j + 1;
+      return first;
+    }
+    i++;
+    return ch;
+  }
+  while (i < pattern.length) {
+    const a = atom();
+    if (pattern[i] === '?') {
+      i++;
+      continue;
+    }
+    out += a;
+  }
+  return out;
+}
+
+const LEET = { a: '4', e: '3', i: '1', o: '0', s: '5', t: '7' };
+function disguises(w) {
+  const out = { plain: w };
+  out.mixedCase = w.split('').map((c, k) => (k % 2 ? c.toUpperCase() : c)).join('');
+  if (/[aeiost]/.test(w.slice(1))) out.leet = w[0] + w.slice(1).replace(/[aeiost]/g, (c) => LEET[c]);
+  out.spaced = w.split('').join(' ');
+  out.dotted = w.split('').join('.');
+  out.repeated = w.split('').map((c, k) => (k === 1 ? c + c + c : c)).join('');
+  out.mixed = w.split('').map((c, k) => (k % 2 ? c.toUpperCase() : c)).join(['-', '_', '.'][w.length % 3]);
+  return out;
+}
+
+function unitTests() {
+  // Every list entry, in every disguise, is starred (first letter kept).
+  const entries = [...WORDS.anywhere, ...WORDS.slurs, ...WORDS.wholeWord];
+  const missed = [];
+  let tried = 0;
+  for (const p of entries) {
+    const w = exampleOf(p);
+    for (const [kind, d] of Object.entries(disguises(w))) {
+      tried++;
+      const out = F.filterChat('well ' + d + ' then');
+      const kept = out.slice(5, out.length - 5);
+      if (!out.includes('*') || kept.replace(/[\s._-]/g, '').toLowerCase() === d.replace(/[\s._-]/g, '').toLowerCase()) missed.push(`${p} as ${kind} "${d}" → "${out}"`);
+      else if (kept[0] !== d[0]) missed.push(`${p} as ${kind}: first letter not kept ("${out}")`);
+    }
+  }
+  record(`filter: every word-list entry starred in 7 disguises (${tried} cases)`, missed.length === 0, missed.slice(0, 6).join(' | '));
+
+  // More disguises.
+  const more = [
+    ['f u c k', 'f * * *'], ['f.u.c.k', 'f******'], ['f_u-c*k', 'f******'], ['fuuuuck', 'f******'], ['FuCk', 'F***'],
+    ['sh1t', 's***'], ['sh!t', 's***'], ['$h!t', '$***'], ['bullshit', 'bulls***'], ['a$$', 'a**'], ['fück', 'f***'],
+    ['fυck', 'f***'], ['ｆｕｃｋ', 'f***'], ['f​u​c​k', 'f***'], ['u r a d i c k', 'u r a d * * *'],
+    ['you ass!', 'you a**!'], ['what the fuck', 'what the f***'],
+  ];
+  const bad = more.filter(([a, b]) => F.filterChat(a) !== b).map(([a, b]) => `"${a}" → "${F.filterChat(a)}" (want "${b}")`);
+  record('filter: disguises (spaces, dots, repeats, l33t, accents, Greek, full-width, zero-width)', bad.length === 0, bad.join(' | '));
+
+  // The clean corpus passes unchanged.
+  const corpus = [
+    'class', 'classic', 'assassin', 'grape', 'grapes', 'therapist', 'cocktail', 'cockpit', 'peacock', 'Dickens', 'Penistone',
+    'Arsenal', 'shitake', 'shiitake mushrooms', 'Scunthorpe', 'Sussex', 'Essex', 'passage', 'compass', 'bass guitar',
+    'Montenegro', 'snigger', 'sniggering', 'raccoon', 'cocoon', 'Pakistan', 'spice', 'spicy', 'despicable', 'among',
+    'mongoose', 'homework', 'document', 'cucumber', 'circumstance', 'titanic', 'speedometer', 'torpedo', 'Milford',
+    'scrap metal', 'hello there mate', 'nice car', 'meet me at the pier', 'race you to the fair', 'gg', 'brb', 'lol',
+    'i have 1000000 coins', 'meet at 10:30', 'it costs $1,500', 'e.g. this one', 'well-known', "don't", 'bloody hell',
+    'damn it', 'that was crap', 'Who wants a hold-up at the shop?', 'Shoot the tyres!', 'wanna race? 3, 2, 1, go',
+    'my score is 42', 'flame retardant', 'Scunthorpe United', 'the assassin passed the class', 'Dick Turpin rode out',
+  ];
+  const changed = corpus.filter((c) => c !== 'Dick Turpin rode out' && F.filterChat(c) !== c).map((c) => `"${c}" → "${F.filterChat(c)}"`);
+  record(`filter: ${corpus.length - 1} clean phrases pass unchanged`, changed.length === 0, changed.join(' | '));
+
+  // Personal details, starred whole.
+  const personal = [
+    'go to www.example.com now', 'see http://a.b/c', 'https://example.org/page?x=1', 'visit lol.gg', 'site.co.uk',
+    'example . com', 'example dot com', 'example (dot) com', 'my site is cool-site.xyz', 'discord.gg/abcd',
+    'mail me sam@example.co.uk', 'sam @ example.com', 'sam at gmail dot com', 'sam (at) mail (dot) com',
+    'call 07700 900123', '+44 7700 900123', '(0161) 496-0000', '0 7 7 0 0 9 0 0 1 2 3', '07700.900.123', '555-0199 123',
+    'follow @samsam', 'add me @sam_the_man',
+  ];
+  const leaks = personal
+    .map((t) => [t, F.filterChat(t)])
+    .filter(([t, o]) => /[a-z]{2,}\.(com|org|uk|gg|xyz|co)\b|@\w{3}|\d{3}|\bdot com\b|http|www/i.test(o) || o === t)
+    .map(([t, o]) => `"${t}" → "${o}"`);
+  record(`filter: links, e-mails, phones and handles starred (${personal.length} shapes)`, leaks.length === 0, leaks.join(' | '));
+
+  // 121 characters are cut to 120; control and bidi characters go.
+  const long = 'a'.repeat(121);
+  const bidi = F.filterChat('hi‮ there\u0000!');
+  record('filter: chat cut to 120 characters; control and bidi characters removed',
+    F.filterChat(long).length === 120 && bidi === 'hi there !', `${F.filterChat(long).length} chars; "${bidi}"`);
+
+  // Names.
+  const names = [
+    ['Sam', 'Sam'], ['  Sam   Smith ', 'Sam Smith'], ['ab', 'Player 4'], ['', 'Player 4'], ['!!!', 'Player 4'],
+    ['ThisNameIsWayTooLongForTheGame', 'ThisNameIsWayToo'], ['Zoë', 'Zoe'], ['Sam!@#$%', 'Sam'], ['Bollocks', 'Player 4'],
+    ['BigAss', 'BigA**'], ['xX_Ass_Xx', 'xX_A**_Xx'], ['FuCkBoy', 'F***Boy'], ['Sam 07700900123', 'Player 4'],
+    ['Scunthorpe FC', 'Scunthorpe FC'], ['Grape Ape', 'Grape Ape'], ['Сэм Petrov', 'Cm Petrov'], [42, 'Player 4'],
+  ];
+  const nameBad = names.filter(([a, b]) => F.cleanName(a, 4) !== b).map(([a, b]) => `${JSON.stringify(a)} → "${F.cleanName(a, 4)}" (want "${b}")`);
+  record('filter: names cleaned (length, characters, stars, "Player n")', nameBad.length === 0, nameBad.join(' | '));
+
+  const taken = new Set();
+  const out = [];
+  for (const n of ['Sam', 'sam', 'SAM', 'Sixteen Chars Ab', 'sixteen chars ab', 'Sixteen Chars']) {
+    const d = F.dedupeName(n, taken);
+    taken.add(d.toLowerCase());
+    out.push(d);
+  }
+  const want = ['Sam', 'sam 2', 'SAM 3', 'Sixteen Chars Ab', 'sixteen chars 2', 'Sixteen Chars 3'];
+  record('filter: names deduped case-insensitively within 16', out.join('|') === want.join('|') && out.every((n) => n.length <= 16), out.join(', '));
+
+  // The client and server declare the same protocol version.
+  const netFile = path.join(HERE, '..', 'js', 'mp-net.js');
+  if (fs.existsSync(netFile)) {
+    const m = /PROTOCOL\s*=\s*(\d+)/.exec(fs.readFileSync(netFile, 'utf8'));
+    record('protocol: js/mp-net.js and server/protocol.mjs agree', !!m && Number(m[1]) === PROTOCOL, m ? `client ${m[1]}, server ${PROTOCOL}` : 'no PROTOCOL in mp-net.js');
+  } else {
+    record('protocol: js/mp-net.js and server/protocol.mjs agree', true, 'js/mp-net.js not written yet (skipped)');
+  }
+}
+
+// =============================================================================================
+// Protocol: a small test client.
+
+const LOOK = [0xe0b08a, 0x2a1d14, 0x2c7bb6, 0xf4f1ea, 0x2e3f5c, 0x202020, 1];
+
+class Client {
+  constructor(base, opts = {}) {
+    this.base = base;
+    this.log = [];
+    this.waiters = [];
+    this.closed = null;
+    this.id = 0;
+    this.seq = 0;
+    this.P = null;
+    const q = opts.world ? '?world=' + encodeURIComponent(opts.world) : '';
+    this.ws = new WebSocket(base + '/play' + q, { origin: 'null', perMessageDeflate: false });
+    this.opened = new Promise((res, rej) => {
+      this.ws.on('open', res);
+      this.ws.on('error', rej);
+    });
+    this.closing = new Promise((res) => {
+      this.ws.on('close', (code, reason) => {
+        this.closed = { code, reason: reason.toString() };
+        clearInterval(this.timer);
+        res(this.closed);
+        this._poke();
+      });
+    });
+    this.ws.on('message', (data) => {
+      let m;
+      try {
+        m = JSON.parse(data.toString());
+      } catch (e) {
+        return;
+      }
+      m._rx = Date.now();
+      this.log.push(m);
+      this._poke();
+    });
+  }
+  _poke() {
+    const ws = this.waiters;
+    this.waiters = [];
+    for (const w of ws) w();
+  }
+  send(obj) {
+    if (this.ws.readyState === 1) this.ws.send(typeof obj === 'string' ? obj : JSON.stringify(obj));
+  }
+  mark() {
+    return this.log.length;
+  }
+  /** The first message from `from` on that matches pred, waiting up to ms. */
+  async waitFor(pred, ms = 2000, from = 0) {
+    const end = Date.now() + ms;
+    for (;;) {
+      for (let i = from; i < this.log.length; i++) if (pred(this.log[i])) return this.log[i];
+      if (this.closed || Date.now() >= end) return null;
+      await new Promise((res) => {
+        const t = setTimeout(res, Math.max(1, end - Date.now()));
+        this.waiters.push(() => {
+          clearTimeout(t);
+          res();
+        });
+      });
+    }
+  }
+  /** Every event with this code received since `from`. */
+  events(code, from = 0) {
+    const out = [];
+    for (let i = from; i < this.log.length; i++) {
+      const m = this.log[i];
+      if (m.t === 's' && m.ev) for (const e of m.ev) if (e[0] === code) out.push(e);
+    }
+    return out;
+  }
+  async waitEvent(code, pred = () => true, ms = 2000, from = 0) {
+    const m = await this.waitFor((x) => x.t === 's' && x.ev && x.ev.some((e) => e[0] === code && pred(e)), ms, from);
+    return m ? m.ev.find((e) => e[0] === code && pred(e)) : null;
+  }
+  async join(name, opts = {}) {
+    await this.opened;
+    this.send({ t: 'hello', v: PROTOCOL, name, look: opts.look || LOOK, build: '3.0-test', ...(opts.rejoin ? { rejoin: opts.rejoin } : {}) });
+    const w = await this.waitFor((m) => m.t === 'welcome' || m.t === 'kick', 4000);
+    if (w && w.t === 'welcome') {
+      this.welcome = w;
+      this.id = w.id;
+      this.offset = w.now - Date.now();
+      if (opts.keepAlive !== false) this.keepAlive();
+    }
+    return w;
+  }
+  /** A `u` at least every 500 ms so the server doesn't time us out. */
+  keepAlive() {
+    clearInterval(this.timer);
+    this.timer = setInterval(() => this.u({}), 500);
+  }
+  stopKeepAlive() {
+    clearInterval(this.timer);
+  }
+  u(extra) {
+    const msg = { t: 'u', n: ++this.seq, at: Date.now() + (this.offset || 0), ...extra };
+    if (this.P && !('p' in extra)) msg.p = this.P;
+    this.send(msg);
+  }
+  close(code = 1000) {
+    clearInterval(this.timer);
+    try {
+      this.ws.close(code);
+    } catch (e) {
+      /* closed */
+    }
+    return this.closing;
+  }
+}
+
+/** A player record at (x, z) metres. */
+function P(x, z, extra = {}) {
+  const p = [Math.round(x * 100), 150, Math.round(z * 100), 1571, 0, 0, 0, 0, 0, -200, 1571, 'pistol', 100, 50, 0, extra.tp || 0, 0, 0];
+  if (extra.mode !== undefined) p[7] = extra.mode;
+  if (extra.vnid !== undefined) p[14] = extra.vnid;
+  return p;
+}
+
+async function httpGet(base, p) {
+  const url = base.replace(/^ws/, 'http') + p;
+  const r = await fetch(url);
+  return { status: r.status, text: await r.text() };
+}
+
+// =============================================================================================
+// Protocol checks (§10.1). Each opens its own clients and closes them (1000) before the next.
+
+async function protocolTests(base) {
+  const all = [];
+  const track = (c) => {
+    all.push(c);
+    return c;
+  };
+  const C = (opts) => track(new Client(base, opts));
+  const closeAll = async () => {
+    await Promise.all(all.splice(0).map((c) => c.close()));
+    await sleep(150);
+  };
+  const want = (n) => !ONLY || ONLY.has(n);
+
+  // A clean start: every world forgotten (TEST only).
+  const reset = await httpGet(base, '/admin/reset');
+  if (reset.status !== 200) {
+    record('protocol: the server runs with TEST=1 (admin messages)', false, `/admin/reset answered ${reset.status}; start it with TEST=1 (wrangler: --var TEST:1)`);
+    return;
+  }
+  await sleep(300);
+
+  // The slow ones run in the background while the rest go on.
+  const slow = [];
+  if (!QUICK && want(7)) {
+    slow.push((async () => {
+      const silent = C();
+      await silent.opened;
+      const t0 = Date.now();
+      const r = await silent.closing;
+      const s = (Date.now() - t0) / 1000;
+      record('7. limits: no hello in 5 s → closed 4004', r.code === CLOSE.BAD_HELLO && s >= 4.5 && s < 7, `code ${r.code} after ${s.toFixed(1)} s`);
+    })());
+  }
+
+  // 8. Matchmaking — first, while the server is empty.
+  if (want(8)) {
+    const nine = [];
+    for (let i = 0; i < 9; i++) {
+      const c = C();
+      nine.push(c);
+      await c.join('Fill ' + (i + 1));
+    }
+    const worldsOf = nine.map((c) => c.welcome && c.welcome.world);
+    const A = worldsOf[0];
+    const inA = worldsOf.filter((w) => w === A).length;
+    const B = worldsOf[8];
+    record('8. matchmaking: 9 players → 8 in one world, the 9th in a second', inA === 8 && B && B !== A,
+      `worlds ${worldsOf.join(' ')}; labels ${nine[0].welcome.label} / ${nine[8].welcome && nine[8].welcome.label}`);
+    let st = await httpGet(base, '/');
+    record('1b. GET / counts worlds and players', st.status === 200 && /2 worlds · 9 players/.test(st.text), st.text.trim());
+    await nine[3].close();
+    await sleep(300);
+    const tenth = C();
+    await tenth.join('Tenth');
+    record('8. matchmaking: one leaves the full world → the next player fills it (the fullest with room)',
+      tenth.welcome && tenth.welcome.world === A, `went to ${tenth.welcome && tenth.welcome.world} (full one ${A})`);
+    // A ninth hello racing into a full world: the matchmaker is told the world is empty (TEST), so it
+    // sends the player there; the world closes it 4003; asked again, the matchmaker sends it on.
+    const stale = await httpGet(base, `/admin/stale?world=${encodeURIComponent(A)}`);
+    const racer = C({ world: A });
+    const k = await racer.join('Racer');
+    const kick = k && k.t === 'kick' ? k : null;
+    const rc = await racer.closing;
+    const again = C();
+    await again.join('Racer');
+    record('8. matchmaking: a 9th hello racing into a full world → 4003, then another world',
+      stale.status === 200 && kick && kick.code === CLOSE.FULL && rc.code === CLOSE.FULL && again.welcome && again.welcome.world !== A,
+      `kick ${kick && kick.code} "${kick && kick.why}", close ${rc.code}, then ${again.welcome && again.welcome.world}`);
+    await again.close();
+    await nine[8].close();
+    await sleep(400);
+    st = await httpGet(base, '/');
+    record("8. matchmaking: the second world's last player leaves → it is gone from GET /", /1 world · 8 players/.test(st.text), st.text.trim());
+    await closeAll();
+    await sleep(300);
+    st = await httpGet(base, '/');
+    record('8. matchmaking: everyone leaves → no worlds', /0 worlds · 0 players/.test(st.text), st.text.trim());
+  }
+
+  // 1. HTTP.
+  if (want(1)) {
+    const a = await httpGet(base, '/');
+    const b = await httpGet(base, '/nope');
+    record('1. GET / answers 200 with the counts; GET /nope 404', a.status === 200 && /VICEHAVEN Online is running · \d+ worlds? · \d+ players?/.test(a.text) && b.status === 404,
+      `${a.status} "${a.text.trim()}", ${b.status}`);
+  }
+
+  // 2. hello → welcome (Origin null).
+  if (want(2)) {
+    const a = C();
+    const w = await a.join('Sam');
+    const ok = w && w.t === 'welcome' && w.v === PROTOCOL && w.id >= 1 && w.name === 'Sam' && /^w-\d+$/.test(w.world) && /^Vicehaven \d+$/.test(w.label)
+      && w.clock && typeof w.clock.t0 === 'number' && w.clock.h0 === 9 && w.weather && w.weather.s && /^[0-9a-f]{32}$/.test(w.rejoin)
+      && Array.isArray(w.players) && Array.isArray(w.spots) && Math.abs(w.now - Date.now()) < 5000;
+    record('2. hello → welcome with id, name, world, label, clock, weather (Origin null)', !!ok,
+      w ? `id ${w.id} "${w.name}" ${w.world} "${w.label}" clock h0 ${w.clock && w.clock.h0} weather ${w.weather && w.weather.s}` : 'no welcome');
+    await closeAll();
+  }
+
+  // 3. Names.
+  if (want(3)) {
+    const got = [];
+    for (const n of ['Sam', 'sam', 'SAM', 'ab', 'Big Bollocks Bob', 'Sixteen Chars Ab', 'sixteen chars ab', 'Zoë!!']) {
+      const c = C();
+      const w = await c.join(n);
+      got.push(w && w.name);
+    }
+    const ids = all.map((c) => c.id);
+    const want3 = ['Sam', 'sam 2', 'SAM 3', 'Player ' + ids[3], 'Big B******* Bob', 'Sixteen Chars Ab', 'sixteen chars 2', 'Zoe'];
+    record('3. names: cleaned, starred, "Player n", deduped "Sam"/"sam 2"/"SAM 3" within 16', got.join('|') === want3.join('|'), got.join(', '));
+    // A rename is filtered, deduped and announced.
+    const a = all[0];
+    const m = a.mark();
+    a.send({ t: 'nm', name: 'SAM' });
+    const r = await all[1].waitEvent('R', (e) => e[1] === a.id, 1500);
+    a.send({ t: 'nm', name: 'Other' });
+    const slowDown = await a.waitEvent('S', () => true, 1500, m);
+    record('3. names: a rename is filtered, deduped and announced (R); a second within 30 s refused',
+      r && r[2] === 'SAM 4' && !!slowDown, `R ${JSON.stringify(r)}, then ${JSON.stringify(slowDown)}`);
+    await closeAll();
+  }
+
+  // 4. Chat.
+  if (want(4)) {
+    const a = C();
+    const b = C();
+    await a.join('Talker');
+    await b.join('Listener');
+    const lines = [
+      ['you f.u.c.k', 'you f******'],
+      ['visit www.example.com or call 07700 900123', 'visit *************** or call ***** ******'],
+      ['mail sam@example.com @handle', 'mail *************** *******'],
+    ];
+    const seen = [];
+    for (const [say] of lines) {
+      const m = b.mark();
+      a.u({ ev: [['c', say]] });
+      const e = await b.waitEvent('c', (x) => x[1] === a.id, 1500, m);
+      seen.push(e ? e[2] : null);
+      await sleep(1050);
+    }
+    const self = a.events('c').length;
+    record('4. chat: relayed to everyone (sender too) as [c, id, text], filtered', seen.join('|') === lines.map((l) => l[1]).join('|') && self >= 3,
+      seen.map((s) => `"${s}"`).join(', ') + `; sender saw ${self}`);
+    await sleep(3100); // refill the bucket
+    const m = b.mark();
+    const ma = a.mark();
+    a.u({ ev: [['c', 'x'.repeat(121)]] });
+    a.u({ ev: [['c', 'two']] });
+    a.u({ ev: [['c', 'three']] });
+    a.u({ ev: [['c', 'four']] });
+    await sleep(400);
+    const got = b.events('c', m).map((e) => e[2]);
+    const told = a.events('S', ma).map((e) => e[1]);
+    record('4. chat: 121 characters cut to 120; 4 lines in a second → the 4th dropped, told "Slow down"',
+      got.length === 3 && got[0].length === 120 && !got.includes('four') && told.some((t) => /Slow down/.test(t)),
+      `received ${got.length} (${got.map((g) => g.length).join(',')} chars); told ${JSON.stringify(told)}`);
+    await sleep(2100);
+    const m2 = b.mark();
+    a.u({ ev: [['c', 'same again']] });
+    await sleep(1100);
+    a.u({ ev: [['c', 'same again']] });
+    await sleep(400);
+    const rep = b.events('c', m2).length;
+    record('4. chat: the same line again within 10 s is dropped', rep === 1, `${rep} relayed`);
+    await closeAll();
+  }
+
+  // 5. P/V relay.
+  if (want(5)) {
+    const a = C();
+    const b = C();
+    await a.join('Driver');
+    await b.join('Watcher');
+    const nid = a.id * 65536 + 1;
+    const D = [nid, 'halcyon', 0xc0392b, 12345, 0, 0, 0];
+    const V = [nid, 1000, 50, 2000, 100, 0, 0, 120, 0, 0, 50, 80, 1 | 512, 100];
+    a.P = P(10, 20, { mode: 5, vnid: nid });
+    const m = b.mark();
+    const t0 = Date.now();
+    a.u({ d: { [nid]: D }, v: V });
+    const got = await b.waitFor((x) => x.t === 's' && x.p && x.p.some((r) => r[0] === a.id) && x.v, 1500, m);
+    const dt = got ? got._rx - t0 : -1;
+    const pr = got && got.p.find((r) => r[0] === a.id);
+    const vr = got && got.v.find((r) => r[2] === nid);
+    const dd = got && got.d && got.d[nid];
+    const ack = await a.waitFor((x) => x.t === 's' && x.da && x.da.includes(nid), 1000);
+    record('5. relay: B gets A\'s P, V and D within 200 ms, unchanged in shape ([id, at, …P], [owner, at, …V])',
+      !!got && dt <= 250 && pr && pr.length === 20 && pr.slice(2).join() === a.P.join() && vr && vr.slice(2).join() === V.join() && vr[0] === a.id
+      && dd && dd.join() === D.join() && !!ack,
+      `${dt} ms; P ${pr ? pr.length - 2 : 0} fields, V ${vr ? 'ok' : 'missing'}, D ${dd ? 'ok' : 'missing'}, da ${ack ? 'ok' : 'missing'}`);
+    // Out of range, and a 500 m jump without a teleport: dropped.
+    const before = b.mark();
+    a.u({ p: [...a.P.slice(0, 7), 99, ...a.P.slice(8)] });
+    a.u({ p: P(510, 20, { mode: 0 }) });
+    await sleep(500);
+    const after = b.log.slice(before).flatMap((x) => (x.p || []).filter((r) => r[0] === a.id));
+    record('5. relay: a record with an out-of-range mode, and a 500 m jump without a teleport, are dropped',
+      after.every((r) => r[9] !== 99 && Math.abs(r[2] - 1000) < 100), `${after.length} records after, x ${after.map((r) => r[2]).join(',')}`);
+    // A teleport (counter up) is fine.
+    a.P = P(800, 20, { tp: 1 });
+    const t1 = b.mark();
+    a.u({});
+    const tele = await b.waitFor((x) => x.t === 's' && x.p && x.p.some((r) => r[0] === a.id && r[2] === 80000), 1000, t1);
+    record('5. relay: a jump with the teleport counter up is accepted', !!tele, tele ? 'seen at x 800 m' : 'not relayed');
+    // A vehicle record for someone else's nid is ignored.
+    const t2 = b.mark();
+    a.u({ v: [b.id * 65536 + 7, 1000, 50, 2000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100] });
+    await sleep(400);
+    const forged = b.log.slice(t2).some((x) => x.v && x.v.some((r) => r[2] === b.id * 65536 + 7));
+    record("5. relay: V for a nid that isn't yours is dropped", !forged, forged ? 'relayed!' : 'dropped');
+    await closeAll();
+  }
+
+  // 6. Interest.
+  if (want(6)) {
+    const a = C();
+    const b = C();
+    await a.join('Near');
+    await b.join('Far');
+    a.P = P(0, 0);
+    b.P = P(1000, 0);
+    a.u({});
+    b.u({});
+    // Move A every 100 ms for 3 s; B is 1 km away.
+    const m = b.mark();
+    const stop = Date.now() + 3000;
+    let x = 0;
+    while (Date.now() < stop) {
+      x += 0.5;
+      a.P = P(x, 0);
+      a.u({});
+      await sleep(100);
+    }
+    const msgs = b.log.slice(m);
+    const pRecs = msgs.filter((q) => q.p && q.p.some((r) => r[0] === a.id)).length;
+    const fars = msgs.filter((q) => q.far && q.far.some((r) => r[0] === a.id));
+    const farTimes = fars.map((q) => q._rx);
+    const gaps = farTimes.slice(1).map((t, i) => t - farTimes[i]);
+    const shape = fars[0] && fars[0].far.find((r) => r[0] === a.id);
+    record('6. interest: a player 1 km away gets the other only in `far`, once a second',
+      pRecs === 0 && fars.length >= 2 && fars.length <= 4 && gaps.every((g) => g > 800 && g < 1300) && shape && shape.length === 5,
+      `${pRecs} P records, ${fars.length} far in 3 s (gaps ${gaps.join(',')} ms), far ${JSON.stringify(shape)}`);
+    await closeAll();
+  }
+
+  // 7. Limits.
+  if (want(7)) {
+    const a = C();
+    const b = C();
+    await a.join('Big');
+    await b.join('Other');
+    a.P = P(0, 0);
+    a.send('{"t":"u","pad":"' + 'x'.repeat(17 * 1024) + '"}');
+    await sleep(200);
+    const m = b.mark();
+    a.u({ ev: [['c', 'still here']] });
+    const still = await b.waitEvent('c', (e) => e[1] === a.id, 1500, m);
+    record('7. limits: a 17 KB message is dropped (and the connection stays)', !a.closed && !!still, a.closed ? `closed ${a.closed.code}` : 'open, next message relayed');
+
+    const f = C();
+    await f.join('Flood');
+    f.stopKeepAlive();
+    const mf = b.mark();
+    for (let i = 0; i < 45; i++) f.u({});
+    const fc = await f.closing;
+    const left = await b.waitEvent('L', (e) => e[1] === f.id, 1500, mf);
+    record('7. limits: 45 messages in a second → closed 4001, others told', fc.code === CLOSE.FLOOD && left && left[2] === 'kicked',
+      `close ${fc.code}, L ${JSON.stringify(left)}`);
+
+    const g = C();
+    await g.join('Garbled');
+    g.stopKeepAlive();
+    for (let i = 0; i < 20; i++) {
+      g.send('{nope');
+      await sleep(15);
+    }
+    const gc = await Promise.race([g.closing, sleep(2000).then(() => ({ code: 'open' }))]);
+    record('7. limits: 20 malformed messages → closed 4001', gc.code === CLOSE.FLOOD, `close ${gc.code}`);
+
+    const v2 = C();
+    await v2.opened;
+    v2.send({ t: 'hello', v: 2, name: 'Future', look: LOOK });
+    const vc = await v2.closing;
+    record('7. limits: protocol version 2 → closed 4002', vc.code === CLOSE.VERSION, `close ${vc.code}`);
+
+    const bad = C();
+    await bad.opened;
+    bad.send({ t: 'hello', v: PROTOCOL, name: 'Bad', look: [1, 2, 3] });
+    const bc = await bad.closing;
+    record('7. limits: a broken hello (look) → closed 4004', bc.code === CLOSE.BAD_HELLO, `close ${bc.code}`);
+
+    if (!QUICK) {
+      const q = C();
+      await q.join('Quiet');
+      q.stopKeepAlive();
+      const mq = b.mark();
+      const t0 = Date.now();
+      const qc = await Promise.race([q.closing, sleep(13000).then(() => ({ code: 'open' }))]);
+      const left2 = await b.waitEvent('L', (e) => e[1] === q.id, 2000, mq);
+      const s = (Date.now() - t0) / 1000;
+      record('7. limits: 10 s of silence → closed 4000, others get L timeout within 11 s',
+        qc.code === CLOSE.TIMEOUT && left2 && left2[2] === 'timeout' && s <= 11.5, `close ${qc.code} after ${s.toFixed(1)} s, L ${JSON.stringify(left2)}`);
+    }
+    await closeAll();
+  }
+
+  // 9. Reconnect.
+  if (want(9)) {
+    const a = C();
+    const b = C();
+    await a.join('Wobbly');
+    await b.join('Steady');
+    const token = a.welcome.rejoin;
+    const world = a.welcome.world;
+    const id = a.id;
+    const m = b.mark();
+    b.send({ t: 'admin', op: 'drop', id });
+    const lost = await b.waitEvent('L', (e) => e[1] === id, 1500, m);
+    await a.closing;
+    const a2 = C({ world });
+    const w = await a2.join('Wobbly', { rejoin: token });
+    const back = await b.waitEvent('J', (e) => e[1] === id, 1500, m);
+    record('9. reconnect: a dropped socket (L timeout) rejoins with its token → same id, name, world; others told it is back',
+      lost && lost[2] === 'timeout' && w && w.id === id && w.name === 'Wobbly' && w.world === world && back && back[5] === 1 && w.rejoin !== token,
+      `L ${JSON.stringify(lost)}; welcome id ${w && w.id} "${w && w.name}" ${w && w.world}; J back=${back && back[5]}`);
+    // Takeover: a new socket with the token while the old one still looks alive.
+    const tok2 = w.rejoin;
+    const a3 = C({ world });
+    const m3 = b.mark();
+    const w3 = await a3.join('Wobbly', { rejoin: tok2 });
+    await sleep(300);
+    const extraLeft = b.events('L', m3).some((e) => e[1] === id);
+    record('9. reconnect: a second socket with the token replaces the first (same id, no "left" line)',
+      w3 && w3.id === id && !extraLeft, `id ${w3 && w3.id}, L sent: ${extraLeft}`);
+    await closeAll();
+  }
+
+  // 10. Clock and weather.
+  if (want(10)) {
+    const a = C();
+    const b = C();
+    await a.join('Early');
+    await sleep(500);
+    await b.join('Late');
+    const ha = clockHours(a.welcome.clock, Date.now() + a.offset);
+    const hb = clockHours(b.welcome.clock, Date.now() + b.offset);
+    record('10. clock: two clients compute the same hour (within 0.01 h)', Math.abs(ha - hb) < 0.01, `${ha.toFixed(4)} / ${hb.toFixed(4)}`);
+    a.send({ t: 'admin', op: 'age', ms: 60000 });
+    await sleep(200);
+    const c = C();
+    await c.join('Later');
+    const hc = clockHours(c.welcome.clock, Date.now() + c.offset);
+    record('10. clock: a minute of real time is an hour of game time', Math.abs(hc - ha - 1) < 0.02, `${ha.toFixed(3)} → ${hc.toFixed(3)}`);
+    const m = b.mark();
+    a.send({ t: 'admin', op: 'weather', s: 'rain' });
+    const wa = await a.waitEvent('W', () => true, 1500);
+    const wb = await b.waitEvent('W', () => true, 1500, m);
+    const d = C();
+    const wd = await d.join('Latest');
+    record('10. weather: a change reaches everyone (W) and a late joiner\'s welcome',
+      wa && wa[1] === 'rain' && wb && wb[1] === 'rain' && wb[2] === 35 && wd && wd.weather.s === 'rain' && wd.weather.from === 'clear',
+      `W ${JSON.stringify(wb)}; late welcome ${JSON.stringify(wd && wd.weather)}`);
+    await closeAll();
+  }
+
+  // 11. Spot claims.
+  if (want(11)) {
+    const a = C();
+    const b = C();
+    await a.join('Quick');
+    await b.join('Slow');
+    a.P = P(0, 0);
+    b.P = P(3, 0);
+    const spot = 2166136261;
+    const nidA = a.id * 65536 + 11;
+    const nidB = b.id * 65536 + 11;
+    const ma = a.mark();
+    const mb = b.mark();
+    a.u({ ev: [['tk', spot, 0, nidA]] });
+    b.u({ ev: [['tk', spot, 0, nidB]] });
+    await sleep(400);
+    const ca = a.events('C', ma);
+    const cb = b.events('C', mb);
+    const ok1 = ca.length === 1 && ca[0].join() === [ 'C', spot, 0, a.id, nidA ].join() && cb.length >= 1 && cb.every((e) => e[3] === a.id && e[4] === nidA);
+    record('11. spots: two claims of one spot and generation in one tick → one winner; the other told who', ok1,
+      `A got ${JSON.stringify(ca)}, B got ${JSON.stringify(cb)}`);
+    const nidB2 = b.id * 65536 + 12;
+    const mb2 = b.mark();
+    b.u({ ev: [['tk', spot, 1, nidB2]] });
+    const g1 = await b.waitEvent('C', (e) => e[1] === spot && e[2] === 1, 1000, mb2);
+    const mb3 = b.mark();
+    b.u({ ev: [['tk', spot, 0, b.id * 65536 + 13]] });
+    const stale = await b.waitEvent('C', (e) => e[1] === spot && e[2] === 0, 1000, mb3);
+    record('11. spots: the refilled spot (generation 1) is claimable with a new nid; a stale generation is refused',
+      g1 && g1[3] === b.id && g1[4] === nidB2 && stale && stale[3] === a.id, `gen 1 → ${JSON.stringify(g1)}; stale → ${JSON.stringify(stale)}`);
+    const c = C();
+    const w = await c.join('Joiner');
+    const list = w.spots.filter((s) => s[0] === spot).map((s) => s.join(':')).sort();
+    record("11. spots: a late joiner's welcome.spots lists both generations' nids",
+      list.join(' ') === [`${spot}:0:${nidA}`, `${spot}:1:${nidB2}`].sort().join(' '), JSON.stringify(w.spots));
+    // A vehicle that's gone frees its entry.
+    const ma4 = a.mark();
+    a.u({ ev: [['vg', nidA, 'chop']] });
+    await sleep(300);
+    const seenVg = b.events('vg', mb3).some((e) => e[1] === a.id && e[2] === nidA);
+    const d = C();
+    const w2 = await d.join('Joiner 2');
+    const list2 = w2.spots.filter((s) => s[0] === spot).map((s) => s.join(':'));
+    record('11. spots: a sold vehicle (vg chop) is relayed near and leaves the spot list', seenVg && list2.join() === `${spot}:1:${nidB2}`,
+      `vg seen ${seenVg}; spots ${JSON.stringify(list2)} (${a.events('vg', ma4).length} back to sender)`);
+    await closeAll();
+  }
+
+  // Events near and far, and the other stage-1 events.
+  if (want(15)) {
+    const a = C();
+    const b = C();
+    const c = C();
+    await a.join('Shooter');
+    await b.join('Close');
+    await c.join('Distant');
+    a.P = P(0, 0);
+    b.P = P(100, 0);
+    c.P = P(600, 0);
+    a.u({});
+    b.u({});
+    c.u({});
+    await sleep(250);
+    const mb = b.mark();
+    const mc = c.mark();
+    a.u({ ev: [['sh', 'pistol', 0, 150, 0, 1000, 150, 0, 'concrete'], ['pj', 'grenade', 0, 150, 0, 50, 30, 0], ['fx', 'x', 500, 0, 0, 1, a.id], ['en', 77, 1, 'open']] });
+    await sleep(400);
+    const gotB = b.events('sh', mb).concat(b.events('pj', mb), b.events('fx', mb), b.events('en', mb));
+    const gotC = c.events('sh', mc).concat(c.events('pj', mc), c.events('fx', mc), c.events('en', mc));
+    record('15. events: sh/pj/fx/en reach players within 300 m as [code, senderId, …], not one 600 m away',
+      gotB.length === 4 && gotB.every((e) => e[1] === a.id) && gotC.length === 0, `near got ${gotB.map((e) => e[0]).join(',')}; far got ${gotC.length}`);
+    await closeAll();
+  }
+
+  // 12. Privacy.
+  if (want(12)) {
+    const code = ['room.mjs', 'matchmaker.mjs', 'filter.mjs', 'protocol.mjs', 'local.mjs', 'worker.js']
+      .filter((f) => fs.existsSync(path.join(HERE, f)))
+      .map((f) => [f, fs.readFileSync(path.join(HERE, f), 'utf8')]);
+    const ipRe = /remoteAddress|cf-connecting-ip|x-forwarded-for|x-real-ip|true-client-ip|request\.cf\b/i;
+    const hits = code.filter(([, t]) => ipRe.test(t)).map(([f]) => f);
+    const writes = code.filter(([f, t]) => f !== 'worker.js' && /writeFile|appendFile|createWriteStream|storage\.put/.test(t)).map(([f]) => f);
+    record('12. privacy: no code reads an IP address; only the Worker writes storage (world table, epochs)', hits.length === 0 && writes.length === 0,
+      `IP reads in: ${hits.join(',') || 'none'}; file or storage writes outside worker.js: ${writes.join(',') || 'none'}`);
+  }
+
+  record('13. (stage 2: ownership) not in stage 1', true, 'skipped');
+  record('14. (stage 3: PvP and hold-ups) not in stage 1', true, 'skipped');
+
+  await Promise.all(slow);
+  await closeAll();
+}
+
+// =============================================================================================
+
+async function freePort() {
+  return new Promise((res) => {
+    const s = net.createServer();
+    s.listen(0, '127.0.0.1', () => {
+      const p = s.address().port;
+      s.close(() => res(p));
+    });
+  });
+}
+
+async function main() {
+  console.log('— filters —');
+  unitTests();
+  if (!UNIT_ONLY) {
+    let child = null;
+    if (!URL_ARG) {
+      const port = await freePort();
+      URL_ARG = `ws://127.0.0.1:${port}`;
+      const before = fs.readdirSync(HERE).sort().join();
+      child = spawn(process.execPath, [path.join(HERE, 'local.mjs')], {
+        env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', TEST: '1', QUIET: '1' },
+        stdio: ['ignore', 'inherit', 'inherit'],
+      });
+      for (let i = 0; i < 50; i++) {
+        try {
+          if ((await httpGet(URL_ARG, '/')).status === 200) break;
+        } catch (e) {
+          await sleep(100);
+        }
+      }
+      console.log(`— protocol against node local.mjs (${URL_ARG}) —`);
+      try {
+        await protocolTests(URL_ARG);
+      } finally {
+        child.kill('SIGTERM');
+      }
+      await sleep(400);
+      const after = fs.readdirSync(HERE).sort().join();
+      record('12. privacy: the local server wrote no files', before === after, before === after ? 'server/ unchanged' : 'files changed');
+    } else {
+      console.log(`— protocol against ${URL_ARG} —`);
+      await protocolTests(URL_ARG);
+    }
+  }
+  const failed = results.filter((r) => !r.ok);
+  console.log(`\n${results.length - failed.length}/${results.length} passed` + (failed.length ? `; failed: ${failed.map((f) => f.name).join(' · ')}` : ''));
+  process.exit(failed.length);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(99);
+});

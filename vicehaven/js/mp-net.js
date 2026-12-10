@@ -33,7 +33,7 @@
 
   class MPNet {
     /**
-     * h = { onWelcome(w, again), onClose(code, why, phase), onLost(tries), onGiveUp(), drain() }
+     * h = { onWelcome(w, again), onClose(code, why, phase), onLost(tries), onGiveUp(), drain(), beforeSend(out) }
      */
     constructor(h) {
       this.h = h;
@@ -91,8 +91,10 @@
       this._closeSocket();
       this.phase = this.phase === 'lost' ? 'lost' : 'connecting';
       let ws;
+      // A reconnect asks for its old world (the matchmaker routes before the hello).
+      const back = this.world && this._fullTries === 0 && (this.phase === 'lost' || this.id > 0);
       try {
-        ws = new WebSocket(this.url);
+        ws = new WebSocket(back ? this.url + '?world=' + encodeURIComponent(this.world) : this.url);
       } catch (e) {
         this._closed(0, 'bad address');
         return;
@@ -302,6 +304,7 @@
       const beat = now - this._lastSend >= HEARTBEAT_MS - 5;
       if (!this.ready && !beat) return;
       const o = this.out;
+      if (this.h.beforeSend) this.h.beforeSend(o);
       o.n = ++this.seq;
       o.at = Math.round(this.serverNow);
       if (o.p && this.hidden) o.p[8] |= 4096;
@@ -313,10 +316,12 @@
       const ev = o.ev;
       if (!ev.length) delete o.ev;
       if (!o.d) delete o.d;
+      if (!o.p) delete o.p;
       this._send(o);
       o.ev = ev;
       ev.length = 0;
       if (o.d === undefined) o.d = null;
+      if (o.p === undefined) o.p = null;
       this.ready = false;
     }
 

@@ -1,0 +1,216 @@
+/*
+ * protocol.mjs — the wire protocol of VICEHAVEN Online, shared by the room logic and the tests.
+ *
+ * docs/dev/MP_DESIGN.md §3 is the full description. In short: one WebSocket per player, text
+ * frames, each one JSON object with a type `t`. The client sends `hello` once, then at most one
+ * `u` (its tick) per 100 ms; the server answers `welcome`, then at most one `s` per 100 ms.
+ * Records are arrays with fixed positions; positions in centimetres, angles in milliradians,
+ * speeds in decimetres a second, all integers.
+ *
+ * What the server adds on the way through (the design leaves these open; the client builds on them):
+ *   - a relayed player record is `[id, at, …P]` and a relayed vehicle record `[ownerId, at, …V]`,
+ *     `at` being the sender's capture time in server ms (clamped), so puppets can interpolate;
+ *   - a relayed client event is `[code, senderId, …args]` (chat: `['c', id, text]`);
+ *   - `J` is `[id, name, look, build, back]` (back = 1 when a dropped player rejoined);
+ *   - `far` is `[id, x, z, heading, mode]` in centimetres and milliradians;
+ *   - a reconnect asks for its old world with `/play?world=<id>` (routing happens before `hello`).
+ *
+ * Plain data and small pure helpers only: js/mp-net.js declares the same PROTOCOL, and
+ * server/test.mjs checks that the two agree.
+ */
+
+export const PROTOCOL = 1;
+
+/** The network tick: at most one message each way per TICK_MS. */
+export const TICK_HZ = 10;
+export const TICK_MS = 1000 / TICK_HZ;
+
+export const CLOSE = {
+  NORMAL: 1000,
+  TIMEOUT: 4000, //   10 s without a message
+  FLOOD: 4001, //     too many messages, or too many bad ones
+  VERSION: 4002, //   PROTOCOL differs
+  FULL: 4003, //      the world has 8 players
+  BAD_HELLO: 4004, // no hello in 5 s, or a broken one
+  GOING_AWAY: 4005, // the server is restarting
+};
+
+export const LIMITS = {
+  maxPlayers: 8,
+  maxMessage: 16384, //    bytes; larger ones are dropped (1 strike)
+  rateAvg: 12, //          messages a second, averaged over rateWindow
+  rateWindow: 3000,
+  rateHard: 40, //         more than this in any second closes 4001
+  strikes: 20, //          bad messages before 4001
+  strikeForgiveMs: 10000, // one strike forgiven per this long
+  recordStrikeMs: 2000, // a dropped P/V record counts at most one strike per this long
+  helloMs: 5000,
+  silenceMs: 10000,
+  heartbeatMs: 1000, //    an empty `s` at least this often
+  fullRecordMs: 1000, //   a player's P is resent at least this often
+  farMs: 1000, //          `far` (map blips beyond the interest radius) this often
+  interestM: 400, //       P and V at full rate within this distance
+  interestOutM: 450, //    forget what a receiver was sent once it is this far (resent on return)
+  nearM: 300, //           "near" events reach players this close to them
+  rejoinMs: 60000, //      a dropped player's id, name and token wait this long
+  claimKeepMs: 30000, //   a departed player's vehicles stay theirs this long (the driven one: rejoinMs)
+  renameMs: 30000,
+  chatMax: 120,
+  chatRepeatMs: 10000, //  the same line again within this is dropped
+  nameMin: 3,
+  nameMax: 16,
+  eventsPerMessage: 64, // more events than this in one `u`: the rest are dropped
+  teleportMs: 3000, //     at most one teleport (P[15] change) this often
+  weaponChanges: 5, //     more P[11] changes than this in a second drops the record
+  ownershipMs: 500, //     the stage-2 ownership pass
+  reportMs: 60000, //      a world reports its count to the matchmaker at least this often
+};
+
+/** Speeds a record may show (m/s), by P[7] mode, before it is treated as a jump. */
+export const MAX_SPEED = {
+  foot: 15, //    modes 0 ground, 2 climb, 7 entering or leaving
+  free: 140, //   1 air, 3 knocked, 4 dead, 8 held by a script, 9 on a fair ride, 10 parachute
+  vehicle: 260, // 5 driving, 6 passenger (the fort's jet does 205 m/s on its afterburner, aircraft.js:77)
+};
+
+/** The ranges the server accepts (records outside them are dropped). Centimetres unless noted. */
+export const RANGE = {
+  xz: 1000000, //  ±10 km: aircraft may fly beyond the map (x −1600..1560 m, z ±1800 m)
+  yMin: -20000,
+  yMax: 600000,
+  vel: 3000, //    ±300 m/s in dm/s
+  angle: 3142, //  mrad; angles outside are wrapped, not dropped
+  nid: 0xffffff, // player * 65536 + n, players 1..255
+};
+
+/** Player record P (§3.5): field indexes. */
+export const P = {
+  x: 0, y: 1, z: 2, heading: 3, vx: 4, vz: 5, vy: 6, mode: 7, flags: 8, pitch: 9, aimYaw: 10,
+  weapon: 11, health: 12, armour: 13, vnid: 14, tp: 15, extra: 16, heat: 17,
+};
+export const P_MIN = 8; //  x … mode are required; the rest may be left off the end
+export const P_LEN = 18;
+
+/** P[7] modes. */
+export const MODE = {
+  ground: 0, air: 1, climb: 2, knocked: 3, dead: 4, driving: 5, passenger: 6, entering: 7,
+  held: 8, ride: 9, parachute: 10,
+};
+
+/** P[8] flag bits. */
+export const FLAG = {
+  crouch: 1, sprint: 2, aiming: 4, fired: 8, melee: 16, reloading: 32, away: 64, typing: 128,
+  protected: 256, thrown: 512, dancing: 1024, handsUp: 2048, hidden: 4096,
+};
+
+/** Vehicle record V (§3.6): x y z at 1–3; extras from 14 on. */
+export const V_MIN = 14;
+export const V_LEN = 20;
+
+/** Descriptor D: [nid, type, color, seed, kindBits, spot, gen]. */
+export const D_MIN = 4;
+export const D_LEN = 7;
+
+/** look: six sRGB colours and the style bits (1 cap, 2 long hair, 4 bag). */
+export const LOOK_LEN = 7;
+
+/** Weather (the same states and weights as js/weather.js:23-33). */
+export const WEATHER = {
+  order: ['clear', 'cloudy', 'overcast', 'rain', 'storm'],
+  weight: { clear: 40, cloudy: 24, overcast: 12, rain: 15, storm: 9 },
+  hold: [150, 330], // seconds each lasts
+  first: 240, //      a new world stays clear this long
+  blend: 35, //       seconds to ease into the next
+};
+
+/** The world clock: one game hour per real minute (environment.js:421), mornings first. */
+export const CLOCK = { h0: 9.0, rate: 1 };
+
+/** Hours on the world clock at server time `now`. */
+export function clockHours(clock, now) {
+  const h = clock.h0 + ((now - clock.t0) / 60000) * (clock.rate || 1);
+  return ((h % 24) + 24) % 24;
+}
+
+/*
+ * Events (§3.7). `args` is the shape of what the client sends after the code:
+ *   i  a number, rounded to an integer (|n| ≤ 1e7)      f  any finite number (|n| ≤ 1e7)
+ *   s  a short id string: 1–24 of A–Z a–z 0–9 _ -       v  a number or a short id string
+ *   n  a nid (0 … 0xFFFFFF)                             k  a spot id (a whole number ≥ 0, or a short string)
+ *   p  a player id (1 … 255)                            t  chat text (a string; filtered by the server)
+ * A trailing `?` marks optional arguments (only at the end).
+ * `route`: 'all', 'near' (players within LIMITS.nearM of the event), 'owner' (the owner of the nid
+ * in the first argument), 'victim' (the player in the first argument) or 'server' (handled, not
+ * relayed). `pos` is the index (in args) of the event's x, followed by y and z; -1: the sender's
+ * position. `rate` events a second with bursts of `burst`. `stage` says when each starts working;
+ * events from a later stage are accepted by shape but not relayed until that stage fills its seam.
+ */
+export const EVENTS = {
+  c: { stage: 1, route: 'all', args: 't', rate: 1, burst: 3, pos: -1 },
+  en: { stage: 1, route: 'near', args: 'nvv?', rate: 2, burst: 3, pos: -1 },
+  ex: { stage: 1, route: 'near', args: 'nv', rate: 2, burst: 3, pos: -1 },
+  sh: { stage: 1, route: 'near', args: 'siiiiiiv?', rate: 25, burst: 25, pos: 1 },
+  pj: { stage: 1, route: 'near', args: 'siiiiii', rate: 5, burst: 5, pos: 1 },
+  fx: { stage: 1, route: 'near', args: 'siiifv s?', rate: 10, burst: 10, pos: 1 },
+  vg: { stage: 1, route: 'near', args: 'ns', rate: 2, burst: 3, pos: -1 },
+  tk: { stage: 1, route: 'server', args: 'kin p?', rate: 2, burst: 3, pos: -1 },
+  pv: { stage: 3, route: 'victim', args: 'pssiii n?', rate: 25, burst: 25, pos: -1 },
+  ko: { stage: 3, route: 'server', args: 'iss', rate: 1, burst: 2, pos: -1 },
+  hi: { stage: 2, route: 'owner', args: 'nsiiiiiiiis', rate: 25, burst: 25, pos: 3 },
+  kn: { stage: 2, route: 'owner', args: 'niiii', rate: 5, burst: 5, pos: -1 },
+  jk: { stage: 2, route: 'owner', args: 'nv', rate: 1, burst: 2, pos: -1 },
+  rd: { stage: 2, route: 'owner', args: 'n', rate: 1, burst: 2, pos: -1 },
+  cr: { stage: 2, route: 'victim', args: 'psii', rate: 5, burst: 5, pos: -1 },
+  hu: { stage: 3, route: 'server', args: 'ks f?f?f?f?f?', rate: 5, burst: 5, pos: -1 },
+  bc: { stage: 3, route: 'server', args: 'kv', rate: 2, burst: 3, pos: -1 },
+};
+
+/** Parse an args string ('siiiiiiv?' or 'kin p?') into [{ type, optional }]. Spaces are ignored. */
+export function argShape(spec) {
+  const out = [];
+  const s = spec.replace(/\s+/g, '');
+  for (let i = 0; i < s.length; i++) {
+    const type = s[i];
+    const optional = s[i + 1] === '?';
+    if (optional) i++;
+    out.push({ type, optional });
+  }
+  return out;
+}
+
+/** Server-made events (the first element of each array in `s.ev`). */
+export const SERVER_EVENTS = {
+  J: 'joined [id, name, look, build, back]',
+  L: "left [id, why] ('quit', 'timeout', 'kicked')",
+  R: 'renamed [id, name]',
+  W: 'weather [state, blendSeconds]',
+  K: 'kill feed [killerId|0, victimId, weapon, how] (stage 3)',
+  S: 'a line for this client only [text]',
+  C: 'claimed [spotId, gen, ownerId, nid]; [0, 0, ownerId, nid] a networked vehicle changed hands',
+  O: 'ownership (stage 2)',
+  H: 'hold-up (stage 3)',
+  $: 'cash grant [amount, reason] (stage 3)',
+};
+
+/** Lines the server says to a client (`S` events and `kick.why`). */
+export const LINES = {
+  chatRate: 'Slow down a bit: one line a second.',
+  chatRepeat: 'You just said that.',
+  renameRate: 'You can change your name once every 30 seconds.',
+  full: 'This world just filled up.',
+  flood: 'Disconnected: too many messages.',
+  version: 'Your game is older (or newer) than the server. Get the latest copy.',
+  badHello: "The server didn't accept your name or outfit.",
+  timeout: 'Lost the connection.',
+  restart: 'The server is restarting.',
+};
+
+/** Stage-2 cells (§7.1): 128 m squares over the map, cell = cx * 32 + cz. */
+export const CELL = { size: 128, x0: -1600, z0: -1800, nx: 25, nz: 29, cover: 2 };
+export function cellOf(xM, zM) {
+  let cx = Math.floor((xM - CELL.x0) / CELL.size);
+  let cz = Math.floor((zM - CELL.z0) / CELL.size);
+  cx = cx < 0 ? 0 : cx >= CELL.nx ? CELL.nx - 1 : cx;
+  cz = cz < 0 ? 0 : cz >= CELL.nz ? CELL.nz - 1 : cz;
+  return cx * 32 + cz;
+}

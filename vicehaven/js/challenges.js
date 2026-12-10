@@ -244,6 +244,7 @@
     }
 
     _saveRecords() {
+      if (this.game.mp && this.game.mp.active) return this.game.mp.saveRecords(this.records); // online: the profile's own records
       try {
         localStorage.setItem(RECORDS_KEY, JSON.stringify(this.records));
       } catch (err) {

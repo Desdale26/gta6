@@ -1,0 +1,462 @@
+/*
+ * mp.css — Multiplayer: the screen, the chat and its feed, the player list,
+ * name tags, banners and the Players pane (js/mp-ui.js, js/mp-puppets.js).
+ */
+
+/* -------------------------------------------------------- the screen */
+.screen-mp,
+.screen-mpplayers {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 5, 12, 0.55);
+  backdrop-filter: blur(6px) saturate(1.1);
+}
+
+.mp-panel {
+  width: min(600px, 94vw);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.mp-sub {
+  color: var(--vh-muted);
+  font-size: 0.85rem;
+}
+
+.mp-warn {
+  margin: 0 0 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  background: rgba(255, 179, 71, 0.12);
+  border: 1px solid rgba(255, 179, 71, 0.4);
+  color: var(--vh-warn);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.mp-card {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--vh-line);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.mp-card-label {
+  color: var(--vh-muted);
+  font-size: 0.85rem;
+}
+
+.mp-card-name {
+  flex: 1;
+  font-size: 1.05rem;
+}
+
+.mp-chip {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  flex: none;
+}
+
+.mp-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-bottom: 0.8rem;
+}
+
+.mp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.mp-field-label {
+  font-family: var(--vh-font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vh-muted);
+}
+
+.mp-field-note {
+  font-size: 0.8rem;
+  color: var(--vh-muted);
+  min-height: 1em;
+}
+
+.mp-field-note.bad,
+.mp-status.bad {
+  color: var(--vh-danger);
+}
+
+.mp-input {
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--vh-line-strong);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--vh-text);
+  outline: none;
+}
+
+.mp-input:focus {
+  border-color: var(--vh-accent-3);
+}
+
+.mp-presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+}
+
+.mp-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid var(--vh-line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--vh-text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.mp-preset.on,
+.mp-preset:focus-visible {
+  border-color: var(--vh-accent);
+  background: rgba(255, 79, 139, 0.12);
+}
+
+.mp-preset-sw {
+  display: flex;
+  gap: 2px;
+}
+
+.mp-preset-sw i {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  display: block;
+}
+
+.mp-swatches {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.mp-sw-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mp-sw-label {
+  width: 4.6rem;
+  flex: none;
+  font-size: 0.8rem;
+  color: var(--vh-muted);
+}
+
+.mp-sw-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.mp-sw {
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 4px;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.mp-sw.on {
+  border-color: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.mp-toggles,
+.mp-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.btn.mp-small {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+  min-height: 0;
+}
+
+.btn.mp-toggle.on {
+  border-color: var(--vh-accent-3);
+  background: rgba(53, 224, 208, 0.16);
+}
+
+.mp-advanced {
+  margin-top: 0.8rem;
+  font-size: 0.9rem;
+}
+
+.mp-advanced summary {
+  cursor: pointer;
+  color: var(--vh-muted);
+  margin-bottom: 0.5rem;
+}
+
+.mp-status {
+  margin: 0.8rem 0 0;
+  min-height: 1.2em;
+  color: var(--vh-accent-3);
+  font-size: 0.9rem;
+}
+
+/* The pause menu's Multiplayer-only and story-only buttons. */
+.mp-only {
+  display: none !important;
+}
+
+body.mp-online .mp-only {
+  display: flex !important;
+}
+
+body.mp-online .sp-only {
+  display: none !important;
+}
+
+/* --------------------------------------------------------- in play */
+.mp-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mp-feed {
+  position: absolute;
+  left: 1.6rem;
+  bottom: 23.6rem;
+  width: min(30rem, 44vw);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: calc(0.92rem * var(--vh-text-scale));
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.6);
+}
+
+.mp-line {
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  background: rgba(5, 8, 18, 0.45);
+  color: var(--vh-text);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  transition: opacity 0.4s ease;
+}
+
+.mp-line.sys {
+  color: #b9c1d6;
+  font-style: italic;
+}
+
+.mp-who {
+  font-weight: 700;
+}
+
+.mp-chatbox {
+  position: absolute;
+  left: 1.6rem;
+  bottom: 22.6rem;
+  width: min(30rem, 44vw);
+  display: none;
+  pointer-events: auto;
+}
+
+.mp-chatbox.open {
+  display: block;
+}
+
+.mp-chat-input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: calc(0.95rem * var(--vh-text-scale));
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid var(--vh-accent-3);
+  background: rgba(5, 8, 18, 0.85);
+  color: var(--vh-text);
+  outline: none;
+}
+
+.mp-list {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  transform: translateX(-50%);
+  width: min(26rem, 90vw);
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
+  background: var(--vh-panel-strong);
+  border: 1px solid var(--vh-line);
+  display: none;
+}
+
+.mp-list.show {
+  display: block;
+}
+
+.mp-list-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.5rem;
+  font-family: var(--vh-font-display);
+  letter-spacing: 0.04em;
+}
+
+.mp-list-head span {
+  color: var(--vh-muted);
+  font-size: 0.85rem;
+}
+
+.mp-list-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0.2rem;
+  border-top: 1px solid var(--vh-line);
+}
+
+.mp-list-row.me .mp-list-name {
+  color: var(--vh-accent-2);
+}
+
+.mp-list-name {
+  flex: 1;
+}
+
+.mp-list-note {
+  color: var(--vh-muted);
+  font-size: 0.82rem;
+}
+
+.mp-banner {
+  position: absolute;
+  left: 50%;
+  top: 4.5rem;
+  transform: translateX(-50%);
+  padding: 0.45rem 1rem;
+  border-radius: 999px;
+  background: rgba(120, 20, 30, 0.85);
+  color: #fff;
+  font-weight: 600;
+  display: none;
+}
+
+.mp-banner.show {
+  display: block;
+}
+
+.mp-pane {
+  width: min(460px, 92vw);
+}
+
+.mp-pane-list {
+  overflow-y: auto;
+  max-height: 50vh;
+}
+
+.mp-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 5, 12, 0.6);
+}
+
+.mp-modal-panel {
+  width: min(440px, 92vw);
+}
+
+.mp-modal-panel h2 {
+  margin: 0 0 0.6rem;
+  font-family: var(--vh-font-display);
+}
+
+/* ----------------------------------------------------------- name tags */
+.mp-tags {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  overflow: hidden;
+}
+
+.mp-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  white-space: nowrap;
+  font-family: var(--vh-font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-shadow: 0 1px 2px #000, 0 0 5px rgba(0, 0, 0, 0.8);
+  will-change: transform;
+}
+
+.mp-tag-name {
+  display: inline-block;
+  transform: translate(-50%, -100%);
+  position: absolute;
+  padding: 0.05rem 0.45rem;
+  border-radius: 6px;
+  border-bottom: 2px solid var(--mp-col, #fff);
+  background: rgba(5, 8, 18, 0.35);
+}
+
+.mp-tag-note {
+  display: inline-block;
+  position: absolute;
+  transform: translate(-50%, 15%);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #dfe5f5;
+}
+
+/* Small or short windows: the feed beside the radar instead of above it. */
+@media (max-height: 620px) {
+  .mp-feed {
+    left: 17rem;
+    bottom: 8.6rem;
+    width: min(24rem, 40vw);
+    font-size: calc(0.8rem * var(--vh-text-scale));
+  }
+  .mp-chatbox {
+    left: 17rem;
+    bottom: 6.4rem;
+    width: min(24rem, 40vw);
+  }
+  .mp-list {
+    top: 4%;
+  }
+}

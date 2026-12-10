@@ -1,0 +1,19 @@
+{
+  "name": "vicehaven-online",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VICEHAVEN Online: the multiplayer server (a Cloudflare Worker with Durable Objects, or plain Node for tests and home networks)",
+  "type": "module",
+  "scripts": {
+    "start": "node local.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

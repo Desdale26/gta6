@@ -104,6 +104,7 @@
       }
       v.removed = true;
       v.dispose();
+      if (this.onRemove) this.onRemove(v); // (Multiplayer: mp-session.js; null in single player)
     }
 
     /** Is the player driving? */
@@ -142,7 +143,10 @@
       for (const v of this.list) {
         if (v.controller && v.driver === 'ai' && !v.wrecked) v.controller.update(v, dt);
       }
-      for (const v of this.list) v.fixedUpdate(dt);
+      for (const v of this.list) {
+        if (v.puppet) v.puppet.fixed(v, dt); // another player's vehicle: posed from the stream (mp-puppets.js)
+        else v.fixedUpdate(dt);
+      }
       this._collidePairs();
       if (pv) this._playerExtras(pv, dt);
       else this._nitroRegen(dt, 0.06); // tops up on foot too
@@ -169,6 +173,19 @@
       if (this.game.frozenControls) {
         accel = 0;
         steer = 0;
+      } else if (this.game.mpHold) {
+        // Online, behind a menu, the map or the chat: our car brakes to a stop instead of coasting on.
+        const fwd = v.vel.x * Math.sin(v.yaw) + v.vel.z * Math.cos(v.yaw);
+        accel = fwd > 0.5 ? -1 : 0;
+        steer = 0;
+        if (v.speed < 2) {
+          v.input.accel = 0;
+          v.input.steer = 0;
+          v.input.handbrake = 1;
+          v.input.boost = 0;
+          v.horn = false;
+          return;
+        }
       }
       v.input.accel = accel;
       v.input.steer = steer;
@@ -379,6 +396,7 @@
         const a = L[i];
         for (let k = i + 1; k < L.length; k++) {
           const b = L[k];
+          if (a.puppet && b.puppet) continue; // two other players' cars: their own games settle that
           const reach = a.hz + b.hz + 0.3;
           const dx = a.pos.x - b.pos.x;
           const dz = a.pos.z - b.pos.z;
@@ -409,10 +427,14 @@
       const ia = a.inertia * fa;
       const ib = b.inertia * fb;
       const total = ma + mb;
-      a.pos.x += r.nx * r.depth * (mb / total);
-      a.pos.z += r.nz * r.depth * (mb / total);
-      b.pos.x -= r.nx * r.depth * (ma / total);
-      b.pos.z -= r.nz * r.depth * (ma / total);
+      // Another player's car (a puppet) is kinematic here: it can't be moved, only shoved against.
+      // The impulse still uses both real masses, so a bus puppet shoves a scooter and not the other way round.
+      const ka = b.puppet ? 1 : a.puppet ? 0 : mb / total;
+      const kb = a.puppet ? 1 : b.puppet ? 0 : ma / total;
+      a.pos.x += r.nx * r.depth * ka;
+      a.pos.z += r.nz * r.depth * ka;
+      b.pos.x -= r.nx * r.depth * kb;
+      b.pos.z -= r.nz * r.depth * kb;
       const rax = r.px - a.pos.x;
       const raz = r.pz - a.pos.z;
       const rbx = r.px - b.pos.x;
@@ -425,19 +447,21 @@
       const rvz = vaz - vbz;
       const vn = rvx * r.nx + rvz * r.nz;
       if (vn >= 0) return;
-      a.wake();
-      b.wake();
+      const pa = a.puppet ? 0 : 1;
+      const pb = b.puppet ? 0 : 1;
+      if (pa) a.wake();
+      if (pb) b.wake();
       const rna = raz * r.nx - rax * r.nz;
       const rnb = rbz * r.nx - rbx * r.nz;
       const k = 1 / ma + 1 / mb + (rna * rna) / ia + (rnb * rnb) / ib;
       const e = 0.22;
       const j = (-(1 + e) * vn) / k;
-      a.vel.x += (r.nx * j) / ma;
-      a.vel.z += (r.nz * j) / ma;
-      b.vel.x -= (r.nx * j) / mb;
-      b.vel.z -= (r.nz * j) / mb;
-      a.omega += (rna * j) / ia;
-      b.omega -= (rnb * j) / ib;
+      a.vel.x += ((r.nx * j) / ma) * pa;
+      a.vel.z += ((r.nz * j) / ma) * pa;
+      b.vel.x -= ((r.nx * j) / mb) * pb;
+      b.vel.z -= ((r.nz * j) / mb) * pb;
+      a.omega += ((rna * j) / ia) * pa;
+      b.omega -= ((rnb * j) / ib) * pb;
       // Friction.
       const tx = -r.nz;
       const tz = r.nx;
@@ -447,17 +471,17 @@
       const kt = 1 / ma + 1 / mb + (rta * rta) / ia + (rtb * rtb) / ib;
       let jt = -vt / kt;
       jt = clamp(jt, -0.4 * j, 0.4 * j);
-      a.vel.x += (tx * jt) / ma;
-      a.vel.z += (tz * jt) / ma;
-      b.vel.x -= (tx * jt) / mb;
-      b.vel.z -= (tz * jt) / mb;
-      a.omega += (rta * jt) / ia;
-      b.omega -= (rtb * jt) / ib;
+      a.vel.x += ((tx * jt) / ma) * pa;
+      a.vel.z += ((tz * jt) / ma) * pa;
+      b.vel.x -= ((tx * jt) / mb) * pb;
+      b.vel.z -= ((tz * jt) / mb) * pb;
+      a.omega += ((rta * jt) / ia) * pa;
+      b.omega -= ((rtb * jt) / ib) * pb;
       // The plough also pushes the other car out of its line (to whichever side it's already on).
       // Once per contact (not every step), and only up to a set sideways speed.
       const pl = fa > 1 ? a : fb > 1 ? b : null;
       const pushed = pl && (pl === a ? b : a);
-      if (pl && this.time - (pushed._shoveT || -9) > 0.4) {
+      if (pl && !pushed.puppet && this.time - (pushed._shoveT || -9) > 0.4) {
         pushed._shoveT = this.time;
         const rx = Math.cos(pl.yaw);
         const rz = -Math.sin(pl.yaw);
@@ -477,7 +501,7 @@
       if (a.controller && a.controller.onBump) a.controller.onBump(a, b, speed);
       if (b.controller && b.controller.onBump) b.controller.onBump(b, a, speed);
       this._impact(a, b, speed, r.px, a.pos.y + 0.6, r.pz, r.nx, r.nz, Math.abs(vt));
-      if (speed > 5.5) {
+      if (speed > 5.5 && !b.puppet) {
         const shoved = this._ploughs(a) && b.driver !== 'player' && !this._ploughs(b) ? 0.3 : 1;
         const mul = (b.driver === 'player' ? 0.6 : b.isPolice ? 0.75 : 1) * (this._ploughs(b) && a.driver !== 'player' ? 0.15 : 1) * shoved;
         b.damage(Math.min(650, Math.pow(speed - 5.5, 1.6) * 14 * mul), a.driver === 'player' ? 'player' : a, 'crash');
@@ -567,7 +591,7 @@
       let best = null;
       let bestD = maxDist || 3.2;
       for (const v of this.list) {
-        if (v.wrecked || v.driver === 'player' || v.noEnter) continue;
+        if (v.wrecked || v.driver === 'player' || v.noEnter || v.puppet) continue; // (another player's car: stage 2/3)
         if (v.speed > 5) continue;
         for (const side of v.doorSide ? [v.doorSide] : [1, -1]) {
           const d0 = this._doorPoint(v, side, 0.5, this._tmp);
@@ -849,6 +873,7 @@
         if (v && !v.removed && !v.wrecked && Math.hypot(v.pos.x - s.x, v.pos.z - s.z) < r * 3) continue;
         const d = Math.hypot(s.x - fx, s.z - fz);
         if (d < 25 || (d < 160 && this.game.isVisible(s.x, (s.y || 0) + 2, s.z, r))) continue;
+        if (this.game.mp && this.game.mp.active && this.game.mp.spotWatched(s)) continue; // nor any other player
         if (v && !v.removed) {
           // A wreck on the spot is cleared away; one driven off is left where it is,
           // and from now on comes and goes like any other abandoned vehicle.

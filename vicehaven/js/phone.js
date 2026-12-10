@@ -938,10 +938,11 @@
 
       // The apps.
       const grid = el('div', 'ph-grid');
-      for (const id of GRID) grid.append(this._appIcon(id));
+      const hide = this.game.mp && this.game.mp.active ? this.game.mp.hiddenApps : null; // Multiplayer: no Messages, no Story
+      for (const id of GRID) if (!(hide && hide[id])) grid.append(this._appIcon(id));
       box.append(grid);
       const dock = el('div', 'ph-dock');
-      for (const id of DOCK) dock.append(this._appIcon(id));
+      for (const id of DOCK) if (!(hide && hide[id])) dock.append(this._appIcon(id));
       box.append(dock);
     }
 

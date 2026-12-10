@@ -560,6 +560,7 @@
         } else if (hit.type === 'world') g.fx.impact(x, y, z, hit.hit.nx, hit.hit.ny, hit.hit.nz, 'concrete');
         if (g.audio.gunshot) g.audio.gunshot('autocannon', 0, 0.75, 0, { noMech: true, pitch: 1.15 });
         VH.events.emit('gunshot', { x: this.pos.x, z: this.pos.z, byPlayer: true, loud: true });
+        if (g.mp && g.mp.active) g.mp.vehicleShot(this, 'tankmg', b.m, x, y, z, hit); // (the tracer on other players' screens)
       }
     }
 
