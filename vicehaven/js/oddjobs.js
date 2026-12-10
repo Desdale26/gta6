@@ -520,7 +520,7 @@
       const S = this.shift;
       if (S) {
         if (run) this.endShift('story', 'A story job came up.');
-        else if (g.state === 'playing' || (g.mp && g.mp.active)) this._step(dt); // (online the world doesn't stop behind a menu)
+        else if (g.state === 'playing') this._step(dt);
       }
       this._hud();
     }
@@ -1192,9 +1192,8 @@
     _applyVitals(topUp) {
       const p = this.game.player;
       if (!p) return;
-      const online = this.game.mp && this.game.mp.active; // Multiplayer: equal bodies
-      const hp = this.data.paramedic.mastered && !online ? PERK_HEALTH : 0;
-      const ar = this.data.vigilante.mastered && !online ? PERK_ARMOR : 0;
+      const hp = this.data.paramedic.mastered ? PERK_HEALTH : 0;
+      const ar = this.data.vigilante.mastered ? PERK_ARMOR : 0;
       const dh = hp - this._hpOn;
       if (dh) {
         p.maxHealth = Math.max(1, p.maxHealth + dh);

@@ -785,7 +785,6 @@
     }
 
     available() {
-      if (this.game.mp && this.game.mp.active) return []; // Multiplayer: no story or side jobs
       const out = [];
       for (const m of this.all.values()) if (this.isAvailable(m)) out.push(m);
       return out;
@@ -838,7 +837,6 @@
      * D.unlockText) and a note; the first job's marker is up by then.
      */
     _dlcUnlockCheck(delay) {
-      if (this.game.mp && this.game.mp.active) return;
       const D = this.dlc;
       if (!D || !this.dlcMain.length || this.flags._dlcUnlocked || !this.dlcUnlocked) return;
       this.flags._dlcUnlocked = true;
@@ -922,7 +920,7 @@
       }
       this.game.interaction.items = this.game.interaction.items.filter((it) => it.kind !== 'mission');
       this.markers = [];
-      if (this.run || (this.game.mp && this.game.mp.active)) return; // (Multiplayer: no markers)
+      if (this.run) return;
       const taken = [];
       // Story jobs first, so they keep the spot and the side job moves over.
       const rank = (m) => (m._main ? 2 : m._dlcMain ? 1 : 0);
@@ -936,7 +934,6 @@
 
     /** Minimap blips for jobs and the current objective. */
     blips(out) {
-      if (this.game.mp && this.game.mp.active) return;
       if (!this.run) {
         for (const mk of this.markers) {
           const m = mk.m;
@@ -961,7 +958,7 @@
     // ------------------------------------------------------------- start
     start(m, fromCheckpoint, snap) {
       const game = this.game;
-      if (this.run || (game.mp && game.mp.active)) return;
+      if (this.run) return;
       const isRetry = this._retriedFrom === m.id;
       this._retriedFrom = null;
       if (game.police.level > 0) {
@@ -3272,7 +3269,6 @@
     // ------------------------------------------------------------ frame
     update(dt) {
       const game = this.game;
-      if (game.mp && game.mp.active) return; // Multiplayer: the mission engine is off
       this._dt = dt;
       this._markerTime += dt;
       for (const mk of this.markers) {
@@ -3432,8 +3428,6 @@
     }
 
     save(opts) {
-      // Multiplayer: never the story save, whoever calls (the Gateway Pound, a lap record): the online profile.
-      if (this.game.mp && this.game.mp.active) return this.game.mp.saveProfile({ silent: !!(opts && opts.silent) });
       const o = opts || {};
       const data = o.data || this._saveData();
       data.savedAt = Date.now();
@@ -3455,7 +3449,6 @@
      */
     autoSave() {
       const g = this.game;
-      if (g.mp && g.mp.active) return g.mp.saveProfile(); // Multiplayer: the online profile, never the story save
       this.lastSaveRefusal = null;
       const refuse = (why) => {
         this.lastSaveRefusal = why;
@@ -3550,9 +3543,9 @@
       this._retry = null;
       this._preRun = null;
       this._chainPending = null;
-      // A new story may replace whatever save exists (the title screen asked). (Multiplayer never reads it.)
-      const cur = this.game.mp && this.game.mp.active ? null : MissionEngine.loadSave();
-      if (cur || !(this.game.mp && this.game.mp.active)) this._knownSavedAt = cur ? cur.savedAt || 0 : 0;
+      // A new story may replace whatever save exists (the title screen asked).
+      const cur = MissionEngine.loadSave();
+      this._knownSavedAt = cur ? cur.savedAt || 0 : 0;
       this._warnedOtherTab = false;
     }
   }

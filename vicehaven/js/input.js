@@ -57,7 +57,6 @@
       this.canvas = canvas;
       this.settings = settings;
       this.enabled = false; // game input only flows while playing
-      this.held = false; // Multiplayer: our hands held while the game runs behind a menu (mp-session.js); never set in single player
       this.codesDown = new Set();
       this.pressQueue = new Map(); // action → pending press count
       this.codeToActions = new Map();
@@ -311,7 +310,7 @@
     }
 
     down(action) {
-      if (!this.enabled || this.held) return false;
+      if (!this.enabled) return false;
       if (this.pad.down.has(action)) return true;
       const codes = this.bindings[action];
       if (!codes) return false;
@@ -320,7 +319,6 @@
 
     /** True once for every press of the action since it was last consumed. */
     consume(action) {
-      if (this.held) return false;
       const n = this.pressQueue.get(action) || 0;
       if (n <= 0) return false;
       if (n === 1) this.pressQueue.delete(action);
@@ -334,7 +332,7 @@
     }
 
     moveVector() {
-      if (!this.enabled || this.held) return { x: 0, y: 0 };
+      if (!this.enabled) return { x: 0, y: 0 };
       let x = 0;
       let y = 0;
       if (this.down('moveForward')) y += 1;
@@ -359,7 +357,7 @@
     }
 
     lookVector() {
-      if (!this.enabled || this.held || !this.pad.connected) return { x: 0, y: 0 };
+      if (!this.enabled || !this.pad.connected) return { x: 0, y: 0 };
       return { x: this.pad.look.x, y: this.pad.look.y };
     }
 
@@ -367,7 +365,7 @@
       const d = { x: this.mouseDX, y: this.mouseDY };
       this.mouseDX = 0;
       this.mouseDY = 0;
-      if (!this.enabled || this.held) d.x = d.y = 0;
+      if (!this.enabled) d.x = d.y = 0;
       return d;
     }
 

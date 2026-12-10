@@ -338,24 +338,6 @@
       g.fillStyle = 'rgba(255, 150, 185, 0.38)';
       g.fill();
     },
-    // Another player in your world (Multiplayer): a dark disc in a white ring with a notch for
-    // the way they face; _drawBlip tints the ring with their outfit and writes their initial on it.
-    online(g) {
-      g.beginPath();
-      g.moveTo(0, -13.4);
-      g.lineTo(4.4, -8.2);
-      g.lineTo(-4.4, -8.2);
-      g.closePath();
-      g.fillStyle = '#ffffff';
-      g.fill();
-      g.beginPath();
-      g.arc(0, 0, 8.6, 0, TAU);
-      g.fillStyle = 'rgba(8, 12, 24, 0.9)';
-      g.fill();
-      g.lineWidth = 2.4;
-      g.strokeStyle = '#ffffff';
-      g.stroke();
-    },
     objective(g) {
       glow(g, 16, '255,96,120', 0.55);
       diamond(g, 7.8);
@@ -2034,7 +2016,7 @@
           g.drawImage(cone.canvas, -W / 2, -L, W, L);
           g.setTransform(d, 0, 0, d, 0, 0);
         }
-      } else if ((type === 'car' || type === 'plane' || type === 'heli' || type === 'tank' || type === 'online') && typeof bl.heading === 'number') {
+      } else if ((type === 'car' || type === 'plane' || type === 'heli' || type === 'tank') && typeof bl.heading === 'number') {
         rotate = true;
       }
       if (!sprite) sprite = spr.mission;
@@ -2057,14 +2039,6 @@
       else {
         const s = sprite.size * scale;
         g.drawImage(sprite.canvas, X - s / 2, Y - s / 2, s, s);
-      }
-      // Another player: the ring in their outfit's colour.
-      if (type === 'online' && bl.color) {
-        g.beginPath();
-        g.arc(X, Y, 6.2 * scale, 0, TAU);
-        g.lineWidth = 2 * scale;
-        g.strokeStyle = bl.color;
-        g.stroke();
       }
       // A story DLC job: its giver's initial.
       if (bl.letter) {

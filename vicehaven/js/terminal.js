@@ -2352,8 +2352,6 @@
     /** The day's flights: airside.js's schedule, or a plausible list of our own. */
     flights() {
       const a = this.game.airside;
-      // Multiplayer: the airport is closed to passengers (airside.js and friends are off online).
-      if (a && a.mpOff) return this._ownFlights().map((f) => Object.assign(f, { status: 'Closed' }));
       if (a && typeof a.flights === 'function') {
         try {
           const list = a.flights();
@@ -3144,7 +3142,7 @@
       const dist = Math.hypot(Math.max(0, Math.abs(p.x - cx) - (X1 - X0) / 2), Math.max(0, Math.abs(p.z - cz) - (Z1 - Z0) / 2));
       const near = dist < 450;
       // Without airside.js, a flight comes in now and then so the belts still run.
-      if (!(g.airside && g.airside.flights) && !(g.airside && g.airside.mpOff)) {
+      if (!(g.airside && g.airside.flights)) {
         this._fallbackT -= dt;
         if (this._fallbackT <= 0) {
           this._fallbackT = 150 + Math.random() * 150;

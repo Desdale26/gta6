@@ -912,8 +912,7 @@
         // (level from the leaning spine, swung out to the side), and so does his head.
         const aim = p.aiming ? 1 : 0;
         const rig = game && game.cameraRig;
-        const camYaw = p.aimYaw !== undefined ? p.aimYaw : rig && rig.yaw; // (another player's rider aims where their camera looks: mp-puppets.js)
-        const rel = aim && camYaw !== undefined ? Math.atan2(Math.sin(camYaw - this.yaw), Math.cos(camYaw - this.yaw)) : 0;
+        const rel = aim && rig ? Math.atan2(Math.sin(rig.yaw - this.yaw), Math.cos(rig.yaw - this.yaw)) : 0;
         P.shoulderR = lerp(R.shoulderR, HALF + P.lean + (lookPitch || 0) * 0.8, aim);
         P.elbowR = lerp(R.elbowR, 0.05, aim);
         P.splayR = lerp(R.splayR, clamp(-rel, -0.5, 1.5), aim);

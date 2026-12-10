@@ -1137,7 +1137,6 @@
 
   Crowd.randomLook = randomLook;
   Crowd.SLOTS = SLOTS;
-  Crowd.Renderer = CrowdRenderer; // (Multiplayer draws other players with one more: mp-puppets.js)
   VH.Crowd = Crowd;
   VH.CrowdAgent = Agent;
 })();

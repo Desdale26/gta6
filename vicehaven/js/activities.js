@@ -554,7 +554,7 @@
       const who = 'passenger';
       // Fares unlock with the story; the ones you haven't heard yet come first.
       // A fare written for this destination ('to') comes first when there is one.
-      const done = g.mp && g.mp.active ? {} : g.missions.completed; // online only the fares that give nothing of the story away
+      const done = g.missions.completed;
       const goes = (f) => f.to === to.kind || f.to === to.id;
       const open = vig.filter((f) => (!f.after || done[f.after]) && (!f.to || goes(f)));
       this.heardFares = this.heardFares || {};

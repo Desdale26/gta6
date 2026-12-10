@@ -23,7 +23,6 @@
       this.handlers = {};
       this.cooldowns = new Map();
       this.enabled = true; // challenges switch interaction off while a run is on
-      this.filter = null; // Multiplayer: (item) → false to skip it (story items: mp-session.js)
       this.registerDefaultHandlers();
     }
 
@@ -54,7 +53,7 @@
         const fx = Math.sin(p.heading);
         const fz = Math.cos(p.heading);
         for (const it of this.items) {
-          if (!it.enabled || (this.filter && !this.filter(it))) continue;
+          if (!it.enabled) continue;
           const dx = it.x - p.pos.x;
           const dz = it.z - p.pos.z;
           const dy = it.y - (p.pos.y + 1);

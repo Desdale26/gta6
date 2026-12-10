@@ -130,24 +130,10 @@
 
     /** Settings → Weather: follow the cycle, or hold one kind of weather. */
     _followSetting(quick) {
-      if (this.netControlled) return; // Multiplayer: the server's weather (netState)
       const want = this.game.settings.get('gameplay.weather') || 'dynamic';
       const fixed = { clear: 'clear', rain: 'rain', storm: 'storm' }[want];
       if (fixed) this.setState(fixed, quick ? 4 : BLEND);
       this.fixed = !!fixed;
-    }
-
-    /**
-     * Multiplayer: the world's weather from the server (mp-session.js), eased in over `secs`
-     * from `from` (when the change is still blending) and held there until the next one.
-     */
-    netState(name, secs, from) {
-      if (!STATES[name]) return;
-      this.netControlled = true;
-      this.fixed = true;
-      if (from && STATES[from]) this.cur = Object.assign({}, STATES[from]);
-      if (this.state === name && !from) return;
-      this.setState(name, secs);
     }
 
     /** Ease to a weather state over `secs`. */

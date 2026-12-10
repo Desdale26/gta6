@@ -1309,7 +1309,6 @@
       if (g.audio.gunshot) g.audio.gunshot('autocannon', 0, 0.9, 0, { noMech: true, pitch: W.gunSound === 'smg' ? 1.12 : 1 });
       g.cameraRig.addShake(0.05);
       VH.events.emit('gunshot', { x: this.pos.x, z: this.pos.z, byPlayer: true, loud: true });
-      if (g.mp && g.mp.active) g.mp.vehicleShot(this, 'airgun', m, aim.x, aim.y, aim.z, hit); // (the tracer on other players' screens)
     }
 
     _fireRocket(combat, W) {

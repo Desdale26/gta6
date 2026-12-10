@@ -181,7 +181,6 @@
     perk(id) {
       let sum = 0;
       for (const p of PERK_LIST) if (p.id === id && p.level <= this.level) sum += p.value;
-      if (FLAT[id] && this.game.mp && this.game.mp.active) return 0; // Multiplayer: equal bodies (100 health, 100 armour)
       if (FLAT[id]) return sum;
       if (id === 'guns') return Math.max(0.5, 1 - sum);
       if (!PERK_TEXT[id]) return 1;
@@ -189,8 +188,7 @@
     }
 
     perkList() {
-      const online = this.game.mp && this.game.mp.active;
-      return PERK_LIST.map((p) => ({ level: p.level, label: p.label + (online && FLAT[p.id] ? ' (story game only)' : ''), unlocked: p.level <= this.level, id: p.id, value: p.value }));
+      return PERK_LIST.map((p) => ({ level: p.level, label: p.label, unlocked: p.level <= this.level, id: p.id, value: p.value }));
     }
 
     nextPerk() {

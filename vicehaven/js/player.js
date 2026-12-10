@@ -28,8 +28,7 @@
     normal: { taken: 0.6, delay: 3.5, regen: 8 },
     hard: { taken: 0.9, delay: 5, regen: 4 },
   };
-  // (Multiplayer: Normal for everyone, so every player's body takes hits the same way.)
-  const toughness = () => (VH.game && VH.game.mp && VH.game.mp.active ? TOUGHNESS.normal : TOUGHNESS[VH.settings && VH.settings.get('gameplay.difficulty')] || TOUGHNESS.normal);
+  const toughness = () => TOUGHNESS[VH.settings && VH.settings.get('gameplay.difficulty')] || TOUGHNESS.normal;
 
   const P = {
     radius: 0.3,

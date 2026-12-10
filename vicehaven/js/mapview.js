@@ -107,7 +107,6 @@
     street: { name: 'Street', cat: 'always' },
     spot: { name: 'Spot on the map', cat: 'always' },
     you: { name: 'You are here', cat: 'always' },
-    online: { name: 'Player', cat: 'always', edge: true, labelAt: 0, tip: 'Another player in your world.' }, // (Multiplayer only)
   };
 
   // List sections, in order.
@@ -1143,7 +1142,7 @@
         if (bl.type === 'store') open.add(Math.round(bl.x) + ',' + Math.round(bl.z));
         if (!bl.label || bl.type === 'waypoint' || bl.type === 'pin' || bl.type === 'store' || bl.type === 'police' || bl.type === 'enemy' || bl.type === 'car') continue;
         const T = TYPES[bl.type] || TYPES.mission;
-        const sec = bl.type === 'objective' || bl.type === 'encounter' || bl.type === 'hustle' || bl.type === 'online' ? 'now' : T.cat === 'story' || T.cat === 'jobs' || T.cat === 'hustles' ? 'jobs' : T.cat === 'vehicles' ? 'vehicles' : T.cat === 'shops' ? 'shops' : 'places';
+        const sec = bl.type === 'objective' || bl.type === 'encounter' || bl.type === 'hustle' ? 'now' : T.cat === 'story' || T.cat === 'jobs' || T.cat === 'hustles' ? 'jobs' : T.cat === 'vehicles' ? 'vehicles' : T.cat === 'shops' ? 'shops' : 'places';
         add({ type: bl.type, name: bl.label, x: bl.x, z: bl.z }, sec, T.name + ' · ' + this._districtName(bl.x, bl.z));
       }
       this.pins.forEach((p) => add({ type: 'pin', name: p.n, x: p.x, z: p.z, pin: p }, 'pins', 'Your pin · ' + this._districtName(p.x, p.z)));

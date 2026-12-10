@@ -150,7 +150,6 @@
     }
 
     unlock(id) {
-      if (this.game.mp && this.game.mp.active) return false; // Multiplayer: trophies are the story game's
       const a = BY_ID.get(id);
       if (!a || this.has(id)) return false;
       const g = this.game;
@@ -165,7 +164,6 @@
     }
 
     _bump(key, by) {
-      if (this.game.mp && this.game.mp.active) return 0; // (nor its counters)
       this.profile.n[key] = (this.profile.n[key] || 0) + by;
       this._dirty = true;
       return this.profile.n[key];

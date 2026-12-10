@@ -210,7 +210,6 @@
       this.crowd = new VH.Crowd(this);
       this.player.dynamicResolver = (pos, r, y0, y1, out) => {
         this.crowd.resolvePlayer(pos, r, y0);
-        if (this.mp && this.mp.active) this.mp.resolvePlayer(pos, r, y0); // other players (Multiplayer)
         return this.vehicles.resolvePlayer(pos, r, y0, y1, out);
       };
       this.player.extraGround = (x, z, maxY) => this.vehicles.roofHeight(x, z, maxY);
@@ -227,7 +226,6 @@
         input: this.input,
         actions: {
           newGame: () => this.newGame(),
-          multiplayer: () => this.mp && this.mp.openScreen(),
           resume: () => this.resume(),
           quitToTitle: () => this.quitToTitle(),
           getStats: () => this.statsList(),
@@ -317,7 +315,6 @@
         }
       }
       if (VH.PhotoMode) this.photo = new VH.PhotoMode(this);
-      if (VH.MPSession) this.mp = new VH.MPSession(this); // Multiplayer: inert until its button is pressed
       if (VH.Minimap) {
         this.minimap = new VH.Minimap(this.layout, this.hud.root, {
           closeKey: this.input.labelFor('map'),
@@ -405,7 +402,7 @@
           return;
         }
         if (!e.locked && this.state === 'playing' && this.carnival && this.carnival.escape()) return; // Esc on a ride: off at the next stop, no pause menu
-        if (!e.locked && this.state === 'playing' && !this.debug.inputEl.matches(':focus') && !(this.dialogue && this.dialogue._choice) && !(this.minimap && this.minimap.isFullOpen) && !(this.phone && this.phone.isOpen) && !(this.fastTravel && (this.fastTravel.isOpen || this.fastTravel.trip)) && !(this.mp && this.mp.keepLock())) this.pause(); // a choice, the map, the phone and the shuttle panel free the mouse on purpose
+        if (!e.locked && this.state === 'playing' && !this.debug.inputEl.matches(':focus') && !(this.dialogue && this.dialogue._choice) && !(this.minimap && this.minimap.isFullOpen) && !(this.phone && this.phone.isOpen) && !(this.fastTravel && (this.fastTravel.isOpen || this.fastTravel.trip))) this.pause(); // a choice, the map, the phone and the shuttle panel free the mouse on purpose
       });
       VH.events.on('input:lockerror', () => {
         if (this.state === 'playing') this.hud.showToast('Click the game to capture the mouse');
@@ -414,7 +411,6 @@
         if (this.state === 'playing' && !this.input.locked) this.input.requestLock();
       });
       VH.events.on('player:died', (e) => {
-        if (this.mp && this.mp.active && this.mp.onDied(e)) return;
         // What did it (player.js damage and knock sources; a car on a bike crash is the bike's).
         const s = e && e.source;
         const why = {
@@ -473,7 +469,7 @@
       VH.events.on('settings:changed', () => {
         this._needsRender = true;
         // The clock follows the Time of day setting straight away, not on the next load.
-        if (this.environment && this.state !== 'title' && this.state !== 'loading' && !(this.mp && this.mp.active)) this.environment.clockRunning = this.settings.get('gameplay.timeOfDay') === 'cycle';
+        if (this.environment && this.state !== 'title' && this.state !== 'loading') this.environment.clockRunning = this.settings.get('gameplay.timeOfDay') === 'cycle';
         // Lit windows and street lights follow the sky straight away (Always daytime).
         if (this.environment && this.world && this.world.setNightFactor) this.world.setNightFactor(this.environment.shared.uWindowGlow.value);
       });
@@ -573,7 +569,6 @@
 
     /** Quiet save (see MissionEngine.autoSave). */
     _autoSave() {
-      if (this.mp && this.mp.active) return this.mp.saveProfile(); // Multiplayer: the online profile, never the story save
       if (!this.missions || this.noAutoSave) return false; // noAutoSave: automated tests
       const ok = this.missions.autoSave();
       if (ok) {
@@ -660,7 +655,7 @@
       this.input.takeMouseDelta();
       this._acc = 0;
       if (!this.input.locked) this.input.requestLock();
-      this.environment.clockRunning = this.settings.get('gameplay.timeOfDay') === 'cycle' && !(this.mp && this.mp.active);
+      this.environment.clockRunning = this.settings.get('gameplay.timeOfDay') === 'cycle';
       this.missions.refreshMarkers();
       // Build every weapon model while nothing is happening, so the first draw of each doesn't stutter.
       if (!this._modelsWarm && VH.WeaponModels && VH.WeaponModels.preload) {
@@ -675,7 +670,6 @@
         if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 4000 });
         else setTimeout(warm, 1500);
       }
-      if (this.mp && this.mp.active) return this.mp.onStartPlaying();
       if (this._continuing) {
         const job = this._interrupted;
         this._interrupted = null;
@@ -758,7 +752,6 @@
       this.ui.show('pause');
       document.body.classList.add('in-menu');
       this._needsRender = true;
-      if (this.mp && this.mp.active) this.mp.onPause();
     },
 
     resume() {
@@ -772,11 +765,9 @@
       this.input.clearPresses();
       this.input.takeMouseDelta();
       this._acc = 0;
-      if (this.mp && this.mp.active) this.mp.onResume();
     },
 
     quitToTitle() {
-      if (this.mp && this.mp.active) return this.mp.quit(); // Leave Multiplayer
       this._autoSave();
       this.challenges.abandon(true);
       if (this.missions.run) this.missions.fail('You quit the job.');
@@ -805,7 +796,6 @@
 
     /** Story jobs passed: the main story and the story DLC counted apart. */
     _storyStats() {
-      if (this.mp && this.mp.active) return [];
       const m = this.missions;
       if (!m || !m.all) return [];
       const n = (f) => Array.from(m.all.values()).filter((x) => f(x) && m.completed[x.id]).length;
@@ -889,13 +879,12 @@
         this.environment.update(FIXED_DT, this.player.renderPos);
         this.traffic.update(FIXED_DT, this.player.pos);
         this.crowd.update(FIXED_DT, this.player.pos);
-        if (this.mp && this.mp.active) this.mp.frame(FIXED_DT);
-        if (this.state === 'playing' || (this.mp && this.mp.active)) {
+        if (this.state === 'playing') {
           this.police.update(FIXED_DT);
           this.missions.update(FIXED_DT);
           if (this.activities) this.activities.update(FIXED_DT);
           if (this.club) this.club.update(FIXED_DT);
-          for (const s of this.systems) if (!s.mpOff) s.update(FIXED_DT);
+          for (const s of this.systems) s.update(FIXED_DT);
         }
         this.dialogue.update();
         this.vehicleFeedback.update(FIXED_DT);
@@ -998,13 +987,11 @@
         case 'playing':
         case 'dialog': {
           if (this.minimap && this.minimap.isFullOpen) {
-            if (this.mp && this.mp.active) this.mp.background(dt, 'map'); // online the world doesn't stop
             this._mapFrame(dt);
             break;
           }
           // The phone (phone.js) holds the game still like the map; the picture only redraws if the window changes.
           if (this.phone && this.phone.isOpen) {
-            if (this.mp && this.mp.active) this.mp.background(dt, 'phone');
             this.phone.frame(dt);
             if (this._needsRender) {
               this.renderer.render(this.scene, dt);
@@ -1020,25 +1007,15 @@
             if (this.combat) this.combat.update(dt);
             this._laterFeatureHints();
             this.challenges.update(dt);
-          } else {
-            input.takeMouseDelta();
-            if (this.mp && this.mp.active) this.mp.heldCombat(dt); // online our grenades don't hang in the air behind a dialog
-          }
+          } else input.takeMouseDelta();
           this._simulate(dt, true);
           this._drawGameplay(dt, false);
           break;
         }
         case 'photo':
-          if (this.mp && this.mp.active) this.mp.background(dt, 'photo');
           this.photo.frame(dt);
           break;
         case 'paused': {
-          if (this.mp && this.mp.active) {
-            // Online the pause menu holds only our hands: the world carries on behind it.
-            input.takeMouseDelta();
-            this.mp.background(dt, 'paused');
-            break;
-          }
           // Nothing moves; redraw only when something (settings, window size) changed.
           if (this._needsRender) {
             this.renderer.render(this.scene, dt);
@@ -1078,15 +1055,11 @@
       }
       if (inp.consume('map') && this.minimap) this.toggleMap();
       if (this.phone) this.phone.handleKey(); // P: the phone (not in a cab or a work vehicle: their own P comes later)
-      if (!(this.combat && this.combat.wheelOpen) && inp.consume('daytime')) {
-        if (this.mp && this.mp.active) this.mp.openChat(); // online the Daytime keys (T) talk: the clock is shared
-        else this.toggleDaytime();
-      }
+      if (!(this.combat && this.combat.wheelOpen) && inp.consume('daytime')) this.toggleDaytime();
     },
 
     /** T, D-pad right or the pause menu: the sun stays up (Always daytime), or the day and night cycle comes back. */
     toggleDaytime() {
-      if (this.mp && this.mp.active) return;
       const env = this.environment;
       const on = !this.settings.get('gameplay.alwaysDay');
       if (on) this._hourBeforeDay = env.hours;
@@ -1208,8 +1181,7 @@
       const st = stations[index];
       if (!st || !this.dialogue || this.dialogue.active || Math.random() > 0.55) return;
       const m = this.missions;
-      const online = this.mp && this.mp.active; // online no story beats (spoilers)
-      const unlocked = (l) => (online ? !l.after && !l.flag : (!l.after || (m && m.completed[l.after])) && (!l.flag || (m && m.flags[l.flag])));
+      const unlocked = (l) => (!l.after || (m && m.completed[l.after])) && (!l.flag || (m && m.flags[l.flag]));
       const open = st.lines.filter(unlocked);
       // Topical lines (ones that follow a story beat) get first go.
       this._djHeard = this._djHeard || {};
@@ -1242,7 +1214,6 @@
 
     /** A slow-motion beat: `seconds` of real time at `scale` speed. */
     slowmo(seconds, scale) {
-      if (this.mp && this.mp.active) return; // a shared world has one speed
       if (!this.settings.get('gameplay.slowMotion')) return;
       this._slowT = Math.max(this._slowT, seconds);
       this.timeScale = Math.min(this.timeScale, scale);
@@ -1271,8 +1242,7 @@
       if (this.missions && this.missions.blips) this.missions.blips(out);
       if (this.activities && this.activities.blips && !(this.missions && this.missions.run)) this.activities.blips(out);
       if (this.club && !(this.missions && this.missions.run)) this.club.blips(out);
-      for (const s of this.systems || []) if (s.blips && !s.mpOff) s.blips(out, !!(this.missions && this.missions.run));
-      if (this.mp && this.mp.active) this.mp.blips(out);
+      for (const s of this.systems || []) if (s.blips) s.blips(out, !!(this.missions && this.missions.run));
       if (this.waypoint) out.push({ x: this.waypoint.x, z: this.waypoint.z, type: 'waypoint', label: this.waypoint.name });
       if (this.minimap) this.minimap.pinBlips(out);
       return out;
@@ -1338,7 +1308,6 @@
     closePhoto() {
       if (this.state !== 'photo') return;
       this.photo.close();
-      if (this.mp && this.mp.active) this.mp.onPhotoClosed(); // the server's weather back
       this.state = 'paused';
       this.input.clearPresses();
       this.input.releaseAll();
@@ -1370,7 +1339,7 @@
       this._updateWaypoint(dt);
       this._waterRescue(dt);
       // The first time it gets properly dark, say how to bring the sun back.
-      if (!this._nightTipShown && this.environment.nightFactor > 0.6 && !this.settings.get('gameplay.alwaysDay') && this.state === 'playing' && !document.body.classList.contains('cutscene') && !(this.mp && this.mp.active)) {
+      if (!this._nightTipShown && this.environment.nightFactor > 0.6 && !this.settings.get('gameplay.alwaysDay') && this.state === 'playing' && !document.body.classList.contains('cutscene')) {
         let seen = false;
         try {
           seen = localStorage.getItem(NIGHT_TIP_KEY) === '1';
@@ -1535,7 +1504,6 @@
      * that is running, and the King of the Road prize (back at its spot).
      */
     resetCars() {
-      if (this.mp && this.mp.active) return this.mp.resetCars(); // never other players' cars
       const keep = this.player.vehicle || null;
       const run = this.missions && this.missions.run;
       const jobCars = run ? Array.from(run.cars.values()) : [];
@@ -1679,9 +1647,8 @@
       this.scheduler.update(dt);
 
       if (live) {
-        // Knocked out: respawn after a pause (online: the nearest hospital, mp-session.js).
-        if (this.mp && this.mp.active) this.mp.respawnTick();
-        else if (this.player.isDead && !this.challenges.active && this.player.deadTime > 4.5) {
+        // Knocked out: respawn after a pause.
+        if (this.player.isDead && !this.challenges.active && this.player.deadTime > 4.5) {
           this.hud.setFade(1, 400);
           if (this.player.deadTime > 5.1) {
             const p = this.player;
@@ -1738,13 +1705,12 @@
       if (this.environment.clockRunning) this.world.setNightFactor(glow);
       this.traffic.update(sdt, player.pos);
       this.crowd.update(sdt, player.pos);
-      if (this.mp && this.mp.active) this.mp.frame(dt);
-      if (this.state === 'playing' || this.state === 'dialog' || (this.mp && this.mp.active)) {
+      if (this.state === 'playing' || this.state === 'dialog') {
         this.police.update(sdt);
         this.missions.update(sdt);
         if (this.activities) this.activities.update(sdt);
         if (this.club) this.club.update(sdt);
-        for (const s of this.systems) if (!s.mpOff) s.update(sdt);
+        for (const s of this.systems) s.update(sdt);
       }
       this.dialogue.update();
       const cw = this.combat.weapon;

@@ -158,11 +158,6 @@
       const [cmd, ...args] = line.split(/\s+/);
       const g = this.game;
       const p = g.player;
-      // Multiplayer: no cheats in a shared world, only the looking-around commands.
-      if (g.mp && g.mp.active && !['help', 'pos', 'fov', 'quality', 'colliders', 'clear'].includes((cmd || '').toLowerCase())) {
-        this.print('Not in Multiplayer.', 'err');
-        return;
-      }
       const num = (i, d) => (args[i] !== undefined && !isNaN(parseFloat(args[i])) ? parseFloat(args[i]) : d);
       const places = {
         plaza: [g.layout.spawn.x, g.layout.spawn.z],

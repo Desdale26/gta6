@@ -400,7 +400,7 @@
       }
       // Parked or passing patrol cars count too.
       for (const v of this.game.vehicles.list) {
-        if (!v.isPolice || v.wrecked || v.driver === 'player' || v.puppet) continue; // (another player in a patrol car is no witness)
+        if (!v.isPolice || v.wrecked || v.driver === 'player') continue;
         if (Math.hypot(v.pos.x - x, v.pos.z - z) < 45 && this.canSee(v.pos.x, v.pos.y + 1.4, v.pos.z)) return true;
       }
       if (this.heli && Math.hypot(this.heli.pos.x - x, this.heli.pos.z - z) < 150) return true;
