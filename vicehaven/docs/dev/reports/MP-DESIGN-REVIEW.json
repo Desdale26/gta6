@@ -1,0 +1,155 @@
+{
+ "summary": "I reviewed docs/dev/MP_DESIGN.md against the code. It has 2 high, 15 medium and 8 low problems; each has a fix that keeps the user's decisions.\n\nBefore the game client is built, two must be fixed:\n- **The son's story save would be overwritten.** Two free-roam features in gateway.js save directly and skip the design's only guard. Online, that marks the whole story as finished.\n- **Other players' cars vanish from your screen** once they are about 150 m away. The local streaming code removes them before they leave view range.\n\nThe medium ones are mostly online states the design misses: the map still moves your character, menus freeze your own grenades, and photo mode loses the weather. The rest are wrong ownership and authority rules, missing PvP paths, budget figures that don't add up, and test-plan gaps.\n\nWhat holds up: the hook lines exist (give or take a line), there really is no swimming or drivable boat, L is free for the player list, the stage-1 Cloudflare request arithmetic is right, and every hook stays inert in single player.\n\nNo browser was run; this was a read-only code review. Files written:\n- Report: /home/user/gta6/vicehaven/docs/dev/reports/MP-DESIGN-REVIEW.md\n- Notes: /home/user/gta6/vicehaven/docs/dev/notes/MP-DESIGN-REVIEW.md",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "The story save is written while online",
+   "file": "js/districts/gateway.js",
+   "detail": "The Gateway Pound auction (gateway.js:1908) and Redline MX laps (gateway.js:1989) call g.missions.save() directly. That skips the design's only redirect, in game._autoSave (main.js:571). MissionEngine.save (missions.js:3430) would then write the online state, with missions.completed holding every job id, into vicehaven.save.v1, so the story save shows the story as finished. Fix: guard save() and autoSave() in missions.js itself. mp-test check 13 never exercises these paths."
+  },
+  {
+   "severity": "high",
+   "title": "Remote cars vanish from other players' screens (stage 1)",
+   "file": "js/vehicles/vehicles.js",
+   "detail": "§5.8 turns the observer's own parked or fixed-spot copy into the puppet ('same object'), but the copy keeps role 'parked', persistent false and v.spot/v.fixedSpot. _streamParked removes non-persistent parked cars more than 150 m from the local player (vehicles.js:805-811), so A's car disappears on B's screen inside the 400 m interest range. _streamFixed resets v.persistent = !!v.missionOwned on a fixed-spot vehicle that has moved off its spot (vehicles.js:858), which also undoes MPSession's persistent flag on the owner's side. The conversion must set role 'remote', persistent true and detach the spot."
+  },
+  {
+   "severity": "medium",
+   "title": "A new online profile starts with high Street Rep and perks",
+   "file": "js/rep.js",
+   "detail": "§5.2 opens the story gates (step 3) before loading the profile (step 4). rep.load(undefined) calls _backdate() (rep.js:559-589), which counts XP for every id in missions.completed. A brand-new player gets levels, cash and perks: +25/+50 maximum health and armour through _applyVitals (rep.js:200, perks :58-80). The PvP balance in §8.2/§8.8 assumes 100 health and ignores Rep perks."
+  },
+  {
+   "severity": "medium",
+   "title": "The full map steers your character online",
+   "file": "js/main.js",
+   "detail": "openMap (main.js:1271-1286) leaves input.enabled true, because the map pans with WASD (mapview.js:936, with no stopPropagation). §5.5 claims 'input.enabled is false as today', which is only true for the phone (phone.js:338). Online, mp.background runs _simulate, so player.fixedUpdate reads moveVector (player.js:232) and aircraft read playerControls (vehicles.js:155). Jay walks, or the plane banks, while the player pans the map."
+  },
+  {
+   "severity": "medium",
+   "title": "Menus still freeze parts of your own simulation online",
+   "file": "js/main.js",
+   "detail": "combat.update (thrown grenades and rockets, fires, pickups, reload; combat.js:1053-1100) and challenges.update run only in the 'playing' branch (main.js:1007-1009). _tickExtras runs only in playing/dialog (main.js:1003). Ambient (ambient.js:240) and odd jobs (oddjobs.js:523) also gate on 'playing'. The design's paused branch (§6 main.js:1018) and mp.background (§5.5) leave these out: a grenade hangs in mid-air while you are in a menu, its blast fx reaches everyone late, and your ambient chase freezes for everyone watching."
+  },
+  {
+   "severity": "medium",
+   "title": "Photo mode loses the server's weather",
+   "file": "js/photomode.js",
+   "detail": "photomode.close() puts back the weather it saved when the panel opened (photomode.js:332-343). A server W event that arrives while the panel is open is applied, then undone on close, so the player keeps the wrong weather until the next change, 150-330 s later. Fix: defer W while photo mode is open and apply it on close."
+  },
+  {
+   "severity": "medium",
+   "title": "A refilled fixed spot gives a second vehicle the same nid and claim",
+   "file": "js/vehicles/vehicles.js",
+   "detail": "A spot vehicle's nid is its spot content id (§3.2, §7.2), and a spot claim is released only once that vehicle has gone (§4.3). But _streamFixed refills fixed spots (vehicles.js:845-866). While A keeps the fort tank, nobody can take the fresh tank at the spot ('Someone beat you to it'); if anyone does, two vehicles share one nid. Fix: add a spot generation to the claim and the nid."
+  },
+  {
+   "severity": "medium",
+   "title": "PvP can catch players who are frozen by a shop card or script",
+   "file": "js/gunshops.js",
+   "detail": "The gun-shop card sets player.frozen (gunshops.js:561). It closes only on a state change, police heat or a key (:659-697), never on death, and player.spawn doesn't clear frozen (player.js:130). A player shot dead at the counter respawns at the hospital still frozen, with the card open. Spray-shop and chop-shop frozenControls and stall games (mode 8) are similar. §8.2's victim checks ignore held states."
+  },
+  {
+   "severity": "medium",
+   "title": "Opening every story gate removes a funfair game and spoils the story",
+   "file": "js/carnival-games.js",
+   "detail": "With missions.completed set to every id, grabberGone() is true, so the Golden Grabber case is hidden and its prompt disabled (carnival-games.js:574-577, :642-657). That breaks decision 2 ('the funfair stays') and the user's 'every carnival game to work'. It also blows open the d27 powder store (oldpaloma.js:1690-1694) and removes the m23 garage (activities.js:156), which spoils the story for the son. Fix: open only the gates free roam needs, for example with a separate unlock set."
+  },
+  {
+   "severity": "medium",
+   "title": "Server can't tell a hidden tab from an open menu (stage 2)",
+   "file": "docs/dev/MP_DESIGN.md",
+   "detail": "§7.7 makes an owner whose tab is hidden give up its cells when it sends the 'away' flag. But P flag 64 also means pause menu, map, phone and photo mode (§3.5). Either every menu or map hands cells over and back (pops and churn), or hidden tabs keep their cells frozen. A separate 'hidden' bit is needed."
+  },
+  {
+   "severity": "medium",
+   "title": "Reconnecting duplicates street life (stage 2)",
+   "file": "docs/dev/MP_DESIGN.md",
+   "detail": "§5.13 keeps the client playing locally while disconnected. Nothing says that on the new welcome the client must drop or convert the entities it owned before the drop, which were handed to others in the meantime, or anything it spawned while offline. The result is duplicate entities by nid after a reconnect."
+  },
+  {
+   "severity": "medium",
+   "title": "Local systems remove entities in front of other players (stage 2)",
+   "file": "js/fasttravel.js",
+   "detail": "Only traffic.js and crowd.js get the 'out of everyone's view' test (distFn/seenFn). These still remove things by local view or distance: fasttravel _fillStreets (fasttravel.js:946-974, traffic beyond 220 m and walkers beyond 140 m), police _cleanup (police.js:701-706), ambient _endChase (:327), encounters (:1103), odd jobs _releaseCar (:1261) and the club (club.js:466). The things they remove are player-owned or cell-owned entities that others see, so they pop out in front of other players."
+  },
+  {
+   "severity": "medium",
+   "title": "Hostile NPCs can only fight their own owner",
+   "file": "js/combat.js",
+   "detail": "CombatBrain._target() is always game.player (combat.js:508-510), and npcFire damages only g.player. §8.7 makes the fort soldiers cell-owned so 'a firefight looks the same', but then they fight only the cell owner; an intruder who doesn't own the cell is ignored and can't be hurt. The design has no NPC-to-remote-player damage rule (a target choice across players, and hits sent to the victim like pv)."
+  },
+  {
+   "severity": "medium",
+   "title": "Vehicle weapons bypass the stage-1 and stage-3 hooks",
+   "file": "js/vehicles/tank.js",
+   "detail": "The tank cannon (tank.js:535) and aircraft rockets (aircraft.js:1319) push VH.Rocket straight into combat.thrown, not through _fireProjectile, so no pj is sent and observers don't see the shell. The tank MG (tank.js:547) and aircraft guns (aircraft.js:1277) trace by themselves and handle only agent, car and world hits; combat:ray, which the sh capture needs, is emitted only in _fireHitscan (combat.js:1597). Stage 1 sends no tracers or projectiles for these weapons, and in stage 3 a hit of type 'remote' is dropped, so they can't hurt players (the brief asks for PvP with every weapon and vehicle)."
+  },
+  {
+   "severity": "medium",
+   "title": "PvP and hold-up checks are easier to cheat than the design claims",
+   "file": "docs/dev/MP_DESIGN.md",
+   "detail": "§8.2 says 'a page-console trick can't reach the victim at all', but:\n- the server's weapon check compares against P[11], which the attacker itself sends;\n- cash and weapons live in the editable localStorage profile, so any F12 user can fire a minigun at a legal rate;\n- player.godMode (player.js:629) makes a victim ignore every hit;\n- bc bag claims have no server range check, although room.positions exists.\nState the accepted risk plainly, add cheap checks (bag-claim range, weapon-switch rate), and test a forged weapon."
+  },
+  {
+   "severity": "medium",
+   "title": "The test plan can't prove decision 3 or the CPU cost",
+   "file": "tools/headless.mjs",
+   "detail": "Check 13 runs under headless noAutoSave (headless.mjs:42) and never buys at the Pound or rides a Redline lap, so it can't catch the story-save bug. game.cpuMs is only updated in _frame (main.js:930), which the headless harness freezes, so check 14's CPU delta can't be read. There are no checks for the fixed-spot refill, frozen-player PvP, reconnect duplicates, NPC-vs-remote damage or vehicle-weapon PvP problems."
+  },
+  {
+   "severity": "medium",
+   "title": "The stage-2 bandwidth figures don't add up",
+   "file": "docs/dev/MP_DESIGN.md",
+   "detail": "30 agents × 5 Hz × 45 B is 6.75 KB/s, and 15 cars × 10 Hz × 75 B is 11.25 KB/s: 18 KB/s up, against the stated limit of 12 KB/s or less (§3.10, §7.11). It is more again for an owner covering 2-3 players' neighbourhoods. The stage-2 mp-test asserts 12 KB/s up and 20 KB/s down, so it fails as designed."
+  },
+  {
+   "severity": "low",
+   "title": "Fleet riders aim drive-bys with the local camera",
+   "file": "js/vehicles/fleet.js",
+   "detail": "fleet.js:1333-1335 poseRider reads game.cameraRig.yaw for drive-by aim. The hooks table only patches bikes.js:915, so a puppet rider on a fleet vehicle aims where the local player's camera looks."
+  },
+  {
+   "severity": "low",
+   "title": "The full map lists remote players as Story jobs",
+   "file": "js/mapview.js",
+   "detail": "mapview.js has its own TYPES table (:73). An unknown 'player' blip falls back to TYPES.mission (:1144, :1315), so remote players are listed and filtered as 'Story job'. §6 has no mapview.js hook."
+  },
+  {
+   "severity": "low",
+   "title": "Ride-along passengers corrupt the driver's car",
+   "file": "js/vehicles/vehicles.js",
+   "detail": "vehicles.exitVehicle sets v.driver = null (vehicles.js:713, :746) on the puppet the passenger rode in. _playerExtras(pv) (vehicles.js:147) still runs for a passenger, so the passenger works the horn, lights and nitro on someone else's car. The stage-2 hook guards only _playerControls."
+  },
+  {
+   "severity": "low",
+   "title": "The weapon is attached to Jay's model before the swap",
+   "file": "js/combat.js",
+   "detail": "§5.2 step 4 runs combat.load, which attaches the weapon to p.model.joints.elbowR (combat.js:869-871), before step 5 swaps player.model. The gun stays on Jay's hidden model; _attachModel() must be called again after the swap."
+  },
+  {
+   "severity": "low",
+   "title": "Smashed street props are not shared",
+   "file": "js/vehicles/vehicles.js",
+   "detail": "Puppets skip vehicle physics, so they never hit or smash street props (vehicles.js:247-265, _smash :364). §3.7 has an fx 's' kind, but nothing sends it (vehicle:smash, :372) and no rule applies it to the prop. A lamp post A flattened is still standing and solid on B's screen."
+  },
+  {
+   "severity": "low",
+   "title": "Online play still counts towards story trophies and records",
+   "file": "js/achievements.js",
+   "detail": "Achievement event handlers keep calling _bump online (achievements.js:229-343), and the dirty counters are saved later (:356). Online headshots, near misses and the like count towards story trophies; challenge records (challenges.js:248) are shared the same way."
+  },
+  {
+   "severity": "low",
+   "title": "The night tip tells online players to press T for daytime",
+   "file": "js/main.js",
+   "detail": "main.js:1351 says 'Press T to switch to daytime'. Online, T opens the chat and the daytime switch is off."
+  },
+  {
+   "severity": "low",
+   "title": "Hand-over window can leave an orphan frozen puppet",
+   "file": "docs/dev/MP_DESIGN.md",
+   "detail": "An old owner may spawn into a cell before it processes the '-' message. The server drops the new entity because the sender no longer owns the cell. The old owner then turns it into a puppet that never receives an E record or an 'x', so it stays frozen for good."
+  }
+ ]
+}

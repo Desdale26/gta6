@@ -1,0 +1,8 @@
+{
+ "stage": 1,
+ "done": ["MP-DESIGN", "MP-DESIGN-REVIEW", "MP-DESIGN2"],
+ "notes": {
+  "MP-SERVER": "WHERE YOU ARE: a fresh start. In the earlier run the 5-hour usage limit stopped you about 10 minutes in, while you were still reading; you wrote no files and no notes (there is no vicehaven/server/ yet). The design is finished and revised: docs/dev/MP_DESIGN.md (1,859 lines; §12 'Review changes' lists what MP-DESIGN2 changed after the review), with the reports docs/dev/reports/MP-DESIGN.md, MP-DESIGN-REVIEW.md (+ .json, 25 findings) and MP-DESIGN2.md. Build to the revised design. MP-CLIENT-1 runs beside you and will test against your server as soon as your notes say 'local server ready', so get server/local.mjs working early and write that line, then carry on with the Worker/Durable Objects version, wrangler dev, tools/mp-bots.mjs and server/README.md. Note in your notes file after each step.",
+  "MP-CLIENT-1": "WHERE YOU ARE: a fresh start. In the earlier run the 5-hour usage limit stopped you a few minutes in, while you were still reading the hook sites; the only thing you wrote is your plan in docs/dev/notes/MP-CLIENT-1.md (no code yet, no js/mp-* files). Continue from that plan. The design is finished and revised: docs/dev/MP_DESIGN.md (1,859 lines; §12 'Review changes' lists what MP-DESIGN2 changed after the review, including the story-save guard inside missions.js save()/autoSave(), the remote-car role/persistent/spot fix and the separate free-roam unlock set). MP-SERVER builds the server beside you; use a scratch stub until docs/dev/notes/MP-SERVER.md says 'local server ready'. Note in your notes file after each step."
+ }
+}
