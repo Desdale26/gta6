@@ -82,6 +82,7 @@
    * drawing the whole chunk whenever a corner of it shows. The pieces share the vertex buffers (only the
    * index is split; nothing is duplicated) and carry their own bounds. One piece: the geometry as it was.
    */
+  const SPLIT_MIN_TRIS = 600;
   function splitGeometry(geo, cell) {
     const idx = geo.index.array, pos = geo.attributes.position.array;
     const cells = new Map();
@@ -95,9 +96,17 @@
       list.push(t);
     }
     if (cells.size < 2) return [geo];
+    // Cells too light to be worth a draw call of their own go together into one piece.
+    const lists = [], rest = [];
+    for (const list of cells.values()) {
+      if (list.length >= SPLIT_MIN_TRIS) lists.push(list);
+      else for (const t of list) rest.push(t);
+    }
+    if (rest.length) lists.push(rest);
+    if (lists.length < 2) return [geo];
     const out = [];
     const Arr = idx.constructor;
-    for (const list of cells.values()) {
+    for (const list of lists) {
       const g = new THREE.BufferGeometry();
       for (const name of Object.keys(geo.attributes)) g.setAttribute(name, geo.attributes[name]);
       const sub = new Arr(list.length * 3);

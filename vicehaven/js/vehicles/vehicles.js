@@ -901,8 +901,8 @@
         // (fewer pixels: nearer, at the same size on screen) the low-detail build of the car, a quarter of the triangles.
         const far = d >= CAR_LOD * lodScale ? 2 : d >= 70 ? 1 : 0;
         if (far !== v._far && v.model.setFar) {
-          v._far = far;
           v.model.setFar(far);
+          v._far = v.model._isFar || 0; // (the level it took: 1 until the low-detail build is ready)
         }
         // Out of sight in the haze: past 200 times its length (four pixels long) or where the world's chunks
         // stop (98% fog), a vehicle is not drawn. Only undone here if hidden here (other code hides models too).

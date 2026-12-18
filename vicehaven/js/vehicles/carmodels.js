@@ -3001,6 +3001,8 @@
       let level = on === true ? 1 : +on || 0;
       if (this._doors && this._doors.cut) level = 0;
       if (this.lod) level = Math.min(level, 1); // (already the low-detail build)
+      // Never build one in play (a stall): the title screen and the pause menu build them (prebuildNext).
+      if (level === 2 && !VH.CarModels.isBuilt(this.id, this.color, 1)) level = 1;
       if (level === (this._isFar || 0)) return;
       this._isFar = level;
       const B = level === 2 ? buildBody(this.id, 1, this.color) : this._B;
@@ -3053,21 +3055,34 @@
         }
       }
     },
+    /** Build every low-detail body (every livery colour): CarModel.setFar draws them far off. */
+    prebuildLow() {
+      for (const id of Object.keys(TYPES)) {
+        const d = DEFS[id];
+        if (!d) continue;
+        for (const hex of d.livery ? TYPES[id].palette : [0]) if (!this.isBuilt(id, hex, 1)) buildBody(id, 1, hex);
+      }
+    },
     /** Is this body built already (so build() will not stall the frame)? A livery is a body per colour. */
     isBuilt(id, color, lod) {
       const d = DEFS[id];
       return !!d && cache.bodies.has(id + '|' + (lod ? 1 : 0) + (d.livery ? '|' + color : ''));
     },
-    /** Build one body not yet built (every type's, every livery colour; lod 0), or return false when all are. */
+    /**
+     * Build one body not yet built (every type's, every livery colour; lod 0, then the low-detail builds that
+     * CarModel.setFar draws far off), or return false when all are.
+     */
     prebuildNext() {
       if (cache.allBuilt) return false;
-      for (const id of Object.keys(TYPES)) {
-        const d = DEFS[id];
-        if (!d) continue;
-        for (const hex of d.livery ? TYPES[id].palette : [0]) {
-          if (this.isBuilt(id, hex, 0)) continue;
-          buildBody(id, 0, hex);
-          return true;
+      for (const lod of [0, 1]) {
+        for (const id of Object.keys(TYPES)) {
+          const d = DEFS[id];
+          if (!d) continue;
+          for (const hex of d.livery ? TYPES[id].palette : [0]) {
+            if (this.isBuilt(id, hex, lod)) continue;
+            buildBody(id, lod, hex);
+            return true;
+          }
         }
       }
       cache.allBuilt = true;

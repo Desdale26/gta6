@@ -345,6 +345,8 @@
       this.cameraRig.titleShot(0, this._titleCenter());
       Loading.set(0.96, 'Compiling shaders');
       await this.renderer.precompile(scene);
+      // The cars' low-detail builds (drawn far off, CarModel.setFar): a quarter of a second, never a stall in play.
+      if (VH.CarModels && VH.CarModels.prebuildLow) VH.CarModels.prebuildLow();
       Loading.set(1, 'Welcome to Vicehaven');
 
       this._bindEvents();

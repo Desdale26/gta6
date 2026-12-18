@@ -495,10 +495,29 @@
       const low = VH.math.clamp((0.55 - L.y) / 0.45, 0, 1);
       this.sun.shadow.bias = -0.0002 - 0.0009 * low;
       this.sun.shadow.normalBias = texel * (0.9 + 2.2 * low);
+      this._shadowPlaced = true;
       this.sun.target.position.copy(center);
       this.sun.position.copy(center).addScaledVector(L, 450);
       this.sun.target.updateMatrixWorld();
       this.sun.updateMatrixWorld();
+    }
+
+    /**
+     * A test for "is (x, y, z) inside the sun's shadow map?" (its square across the light, as _placeShadow last
+     * placed it, margin metres added each side), or null when there are no shadows. Batches that span a wide
+     * area (the parked cars, the trees) cast only while something of theirs is inside: three.js culls a mesh
+     * by its whole bounding sphere, so otherwise all of it went through the shadow pass for nothing.
+     */
+    shadowTest(margin) {
+      if (!this.shadowsOn || !this._shadowPlaced) return null;
+      const L = this.lightDir, c = this._focus, lim = (this.shadowExtent || 0) + (margin || 0);
+      const r = (this._tmpR || (this._tmpR = new THREE.Vector3())).set(0, 1, 0).cross(L).normalize();
+      const u = (this._tmpU || (this._tmpU = new THREE.Vector3())).crossVectors(L, r);
+      const rx = r.x, ry = r.y, rz = r.z, ux = u.x, uy = u.y, uz = u.z, cx = c.x, cy = c.y, cz = c.z;
+      return (x, y, z) => {
+        const dx = x - cx, dy = y - cy, dz = z - cz;
+        return Math.abs(dx * rx + dy * ry + dz * rz) < lim && Math.abs(dx * ux + dy * uy + dz * uz) < lim;
+      };
     }
 
     /** "16:36" */

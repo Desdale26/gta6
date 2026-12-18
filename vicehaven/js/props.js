@@ -457,7 +457,19 @@
               far.visible = false;
               group.add(far);
             }
-            this.meshes.push({ mesh, far, def, cx, cz, radius: radius + 15 });
+            const entry = { mesh, far, def, cx, cz, radius: radius + 15, casts: mesh.castShadow, near: true };
+            if (far && far.castShadow) {
+              // The far version also casts the near batch's shadow (a shadow-map texel is 8 cm or more and soft:
+              // the two outlines read the same there): the full model is drawn only in the picture. Drawn while
+              // the batch is near, the far one shows no instance in the picture (count 0 draws nothing) and all of
+              // them to the sun. three.js reads the count as it draws, after these hooks.
+              mesh.castShadow = false;
+              const n = list.length;
+              far.onBeforeRender = () => { far.count = entry.near ? 0 : n; };
+              far.onBeforeShadow = () => { far.count = n; };
+              entry.proxy = true;
+            }
+            this.meshes.push(entry);
           }
           if (def.lamps) this._buildSignalLamps(group, def, list, cx, cz, radius + 15);
         }
@@ -568,13 +580,28 @@
       const density = this.settings.get('graphics.propDensity') || 1;
       const R = VH.game && VH.game.renderer;
       const lod = PropSystem.LOD_FAR * (R && R.detailScale ? R.detailScale() : 1);
+      // A batch spans its chunk: it casts shadows only while one of its instances is inside the sun's shadow map
+      // (Environment.shadowTest; 25 m margin for the quarter second until the next check, plus the instance's size).
+      const env = VH.game && VH.game.environment;
+      const inShadow = env && env.shadowTest ? env.shadowTest(25 + PropSystem.SHADOW_PAD) : null;
       for (const entry of this.meshes) {
         const d = Math.hypot(camPos.x - entry.cx, camPos.z - entry.cz) - entry.radius;
         const vis = d < entry.def.maxDistance * density;
         if (!entry.far) entry.mesh.visible = vis;
         else {
-          entry.mesh.visible = vis && d < lod;
-          entry.far.visible = vis && d >= lod;
+          entry.near = d < lod;
+          entry.mesh.visible = vis && entry.near;
+          // (Near, the far version stays in the scene for the shadow pass only: see build.)
+          entry.far.visible = vis && (!entry.near || entry.proxy);
+        }
+        if (entry.casts) {
+          let cast = false;
+          if (vis && inShadow) {
+            const a = entry.mesh.instanceMatrix.array, n = entry.mesh.count;
+            for (let i = 0; i < n && !cast; i++) cast = inShadow(a[i * 16 + 12], a[i * 16 + 13] + 3, a[i * 16 + 14]);
+          }
+          const caster = entry.proxy ? entry.far : entry.mesh;
+          if (caster.castShadow !== cast) caster.castShadow = cast;
         }
       }
     }
@@ -589,6 +616,8 @@
   // Trees and palms whose whole batch is further than this draw their far version (a quarter of the faces):
   // at 200 m a leaf blob is ten pixels across, and the two read the same.
   PropSystem.LOD_FAR = 200;
+  // How far a prop reaches from its base (m): the tallest palms and their fronds (PropSystem.update, shadows).
+  PropSystem.SHADOW_PAD = 14;
 
   PropSystem.init = function initLampColours() {
     const c = (r, g, b) => new THREE.Color(r, g, b);
