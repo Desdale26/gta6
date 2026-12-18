@@ -17,13 +17,14 @@
   const F = () => VH.COLLIDE;
 
   // ------------------------------------------------------------- modelling
-  function palmGeometry(height, lean, seed) {
+  /** lo: the far version (fewer trunk sides and frond steps, no coconuts), same shape: PropSystem LOD_FAR. */
+  function palmGeometry(height, lean, seed, lo) {
     const rng = new VH.RNG(seed);
     const b = new VH.GeometryBuilder();
     const up = new THREE.Vector3(0, 1, 0);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
-    const segs = 7;
+    const segs = lo ? 4 : 7;
     const pts = [];
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
@@ -39,7 +40,7 @@
       dir.normalize();
       const r0 = 0.26 - 0.1 * (i / segs);
       const r1 = 0.26 - 0.1 * ((i + 1) / segs);
-      const g = new THREE.CylinderGeometry(r1, r0 * 1.08, len, 6, 1, true);
+      const g = new THREE.CylinderGeometry(r1, r0 * 1.08, len, lo ? 5 : 6, 1, true);
       q.setFromUnitVectors(up, dir);
       m.compose(new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
       b.merge(g, m, i % 2 ? barkA : barkB);
@@ -48,7 +49,7 @@
     const top = pts[segs];
     // Coconuts.
     const nut = new THREE.IcosahedronGeometry(0.17, 0);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < (lo ? 0 : 4); i++) {
       const a = (i / 4) * Math.PI * 2 + 0.4;
       m.makeTranslation(top.x + Math.cos(a) * 0.28, top.y - 0.3, top.z + Math.sin(a) * 0.28);
       b.merge(nut, m, VH.col(0x5a4326));
@@ -64,7 +65,7 @@
       const dz = Math.sin(az);
       const sideX = -dz;
       const sideZ = dx;
-      const steps = 5;
+      const steps = lo ? 3 : 5;
       const base = VH.col(0x3f6b2a);
       const tip = VH.col(0x7fa846);
       let prev = null;
@@ -100,14 +101,15 @@
 
   const ZERO_MATRIX = new THREE.Matrix4().makeScale(0, 0, 0);
 
-  function treeGeometry(seed) {
+  /** lo: the far version (each blob an icosahedron of 20 faces, not 80), same shape: PropSystem LOD_FAR. */
+  function treeGeometry(seed, lo) {
     const rng = new VH.RNG(seed);
     const b = new VH.GeometryBuilder();
     const m = new THREE.Matrix4();
     const bark = VH.col(0x5b4432);
     b.cylinder(0, 0, 0, 0.24, 0.15, 3.4, 7, bark, false);
     const leafCols = [0x2f5d2a, 0x3b6e2f, 0x46783a, 0x355f2c];
-    const blob = new THREE.IcosahedronGeometry(1, 1);
+    const blob = new THREE.IcosahedronGeometry(1, lo ? 0 : 1);
     const blobs = rng.int(4, 6);
     for (let i = 0; i < blobs; i++) {
       const a = (i / blobs) * Math.PI * 2 + rng.range(-0.3, 0.3);
@@ -278,19 +280,19 @@
         lamps: signalLampOffsets(11.5), collider: { r: 0.25, h: 6 }, maxDistance: 380,
       },
       palm: {
-        parts: [{ geo: palmGeometry(8.2, 0.9, 11), mat: M.foliage, depth: M.foliageDepth, shadow: true }],
+        parts: [{ geo: palmGeometry(8.2, 0.9, 11), far: palmGeometry(8.2, 0.9, 11, true), mat: M.foliage, depth: M.foliageDepth, shadow: true }],
         collider: { r: 0.28, h: 6 }, maxDistance: 700,
       },
       palmTall: {
-        parts: [{ geo: palmGeometry(12.5, 1.6, 23), mat: M.foliage, depth: M.foliageDepth, shadow: true }],
+        parts: [{ geo: palmGeometry(12.5, 1.6, 23), far: palmGeometry(12.5, 1.6, 23, true), mat: M.foliage, depth: M.foliageDepth, shadow: true }],
         collider: { r: 0.3, h: 8 }, maxDistance: 800,
       },
       tree: {
-        parts: [{ geo: treeGeometry(5), mat: M.foliage, depth: M.foliageDepth, shadow: true }],
+        parts: [{ geo: treeGeometry(5), far: treeGeometry(5, true), mat: M.foliage, depth: M.foliageDepth, shadow: true }],
         collider: { r: 0.3, h: 3 }, maxDistance: 650, canopy: true,
       },
       treeB: {
-        parts: [{ geo: treeGeometry(77), mat: M.foliage, depth: M.foliageDepth, shadow: true }],
+        parts: [{ geo: treeGeometry(77), far: treeGeometry(77, true), mat: M.foliage, depth: M.foliageDepth, shadow: true }],
         collider: { r: 0.3, h: 3 }, maxDistance: 650, canopy: true,
       },
       bench: {
@@ -440,7 +442,22 @@
             const key = chunk + '|' + type;
             if (!this.batches.has(key)) this.batches.set(key, []);
             this.batches.get(key).push(mesh);
-            this.meshes.push({ mesh, def, cx, cz, radius: radius + 15 });
+            // The far version (trees and palms): the same instances (one shared matrix buffer, so a knocked-down
+            // or leaf-hidden tree is hidden in both), drawn instead once the whole batch is beyond LOD_FAR.
+            let far = null;
+            if (part.far) {
+              far = new THREE.InstancedMesh(part.far, part.mat, list.length);
+              far.instanceMatrix = mesh.instanceMatrix;
+              far.castShadow = mesh.castShadow;
+              far.receiveShadow = true;
+              if (part.depth) far.customDepthMaterial = part.depth;
+              far.computeBoundingSphere();
+              far.name = 'props:' + type + ' far';
+              far.matrixAutoUpdate = false;
+              far.visible = false;
+              group.add(far);
+            }
+            this.meshes.push({ mesh, far, def, cx, cz, radius: radius + 15 });
           }
           if (def.lamps) this._buildSignalLamps(group, def, list, cx, cz, radius + 15);
         }
@@ -498,25 +515,49 @@
      * an ellipsoid 3.8 m wide and 2.9 m tall around 4.7 m up, times the scale.
      */
     _cullCanopies(c) {
-      let changed = null;
-      for (const t of this.canopies) {
-        const dx = c.x - t.x;
-        const dz = c.z - t.z;
-        const R = 3.5 * t.s;
-        let inside = false;
-        // (A camera below the lowest leaves, walking under the tree, leaves it alone.)
-        if (Math.abs(dx) < R && Math.abs(dz) < R && c.y > t.y + 2.1 * t.s) {
-          const dy = c.y - (t.y + 4.5 * t.s);
-          const k = (dx * dx + dz * dz) / (R * R) + (dy * dy) / (2.5 * t.s * 2.5 * t.s);
-          inside = k < (t.hidden ? 1.15 : 1);
+      // Only the trees in the camera's 16 m grid cell and its neighbours can hold it (a canopy is at most
+      // ~7 m across), and the ones hidden now (to show them again): not every tree on the map each frame.
+      if (!this._canopyGrid) {
+        this._canopyGrid = new Map();
+        for (const t of this.canopies) {
+          const k = Math.floor(t.x / 16) + ',' + Math.floor(t.z / 16);
+          if (!this._canopyGrid.has(k)) this._canopyGrid.set(k, []);
+          this._canopyGrid.get(k).push(t);
         }
-        if (inside === t.hidden) continue;
-        t.hidden = inside;
-        t.mesh.setMatrixAt(t.i, inside ? ZERO_MATRIX : t.mat);
-        t.mesh.instanceMatrix.needsUpdate = true;
-        changed = true;
+        this._canopyHidden = [];
       }
+      let changed = null;
+      const gx = Math.floor(c.x / 16), gz = Math.floor(c.z / 16);
+      for (let ix = gx - 1; ix <= gx + 1; ix++) {
+        for (let iz = gz - 1; iz <= gz + 1; iz++) {
+          const list = this._canopyGrid.get(ix + ',' + iz);
+          if (list) for (const t of list) if (this._cullCanopy(t, c)) changed = true;
+        }
+      }
+      const H = this._canopyHidden;
+      for (let i = H.length - 1; i >= 0; i--) if (this._cullCanopy(H[i], c)) changed = true;
       return changed;
+    }
+
+    _cullCanopy(t, c) {
+      const dx = c.x - t.x;
+      const dz = c.z - t.z;
+      const R = 3.5 * t.s;
+      let inside = false;
+      // (A camera below the lowest leaves, walking under the tree, leaves it alone.)
+      if (Math.abs(dx) < R && Math.abs(dz) < R && c.y > t.y + 2.1 * t.s) {
+        const dy = c.y - (t.y + 4.5 * t.s);
+        const k = (dx * dx + dz * dz) / (R * R) + (dy * dy) / (2.5 * t.s * 2.5 * t.s);
+        inside = k < (t.hidden ? 1.15 : 1);
+      }
+      if (inside === t.hidden) return false;
+      t.hidden = inside;
+      const H = this._canopyHidden;
+      if (inside) H.push(t);
+      else H.splice(H.indexOf(t), 1);
+      t.mesh.setMatrixAt(t.i, inside ? ZERO_MATRIX : t.mat);
+      t.mesh.instanceMatrix.needsUpdate = true;
+      return true;
     }
 
     update(dt, camPos) {
@@ -527,16 +568,25 @@
       const density = this.settings.get('graphics.propDensity') || 1;
       for (const entry of this.meshes) {
         const d = Math.hypot(camPos.x - entry.cx, camPos.z - entry.cz) - entry.radius;
-        entry.mesh.visible = d < entry.def.maxDistance * density;
+        const vis = d < entry.def.maxDistance * density;
+        if (!entry.far) entry.mesh.visible = vis;
+        else {
+          entry.mesh.visible = vis && d < PropSystem.LOD_FAR;
+          entry.far.visible = vis && d >= PropSystem.LOD_FAR;
+        }
       }
     }
 
     get visibleBatches() {
       let n = 0;
-      for (const e of this.meshes) if (e.mesh.visible) n++;
+      for (const e of this.meshes) if (e.mesh.visible || (e.far && e.far.visible)) n++;
       return n;
     }
   }
+
+  // Trees and palms whose whole batch is further than this draw their far version (a quarter of the faces):
+  // at 200 m a leaf blob is ten pixels across, and the two read the same.
+  PropSystem.LOD_FAR = 200;
 
   PropSystem.init = function initLampColours() {
     const c = (r, g, b) => new THREE.Color(r, g, b);

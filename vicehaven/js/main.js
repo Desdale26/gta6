@@ -975,6 +975,8 @@
           this.player.updateVisual(dt, 1, 0);
           this.audio.update(dt, { playing: false, height: 0, speed: 0, sea: 0 });
           this.renderer.render(this.scene, dt);
+          // Meanwhile, one car body a frame (every type and livery colour), so traffic never stalls on one in play.
+          if (this._titleTime > 1 && VH.CarModels && VH.CarModels.prebuildNext) VH.CarModels.prebuildNext();
           break;
         }
         case 'intro': {
@@ -1020,7 +1022,7 @@
           if (this._needsRender) {
             this.renderer.render(this.scene, dt);
             this._needsRender = false;
-          }
+          } else if (VH.CarModels && VH.CarModels.prebuildNext) VH.CarModels.prebuildNext(); // (the car bodies not built yet, as on the title)
           break;
         }
         default:

@@ -28,6 +28,8 @@
         { path: 'graphics.quality', label: 'Quality preset', type: 'select', preset: true,
           options: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['custom', 'Custom']],
           help: 'Low suits older laptops; Ultra wants a dedicated graphics card.' },
+        { path: 'graphics.auto', label: 'Auto quality', type: 'toggle',
+          help: 'Keeps the game smooth by itself: if your PC struggles, it lowers the resolution a little, then the shadows and glow, and puts them back when there is room. It never goes above the settings below.' },
         { path: 'graphics.renderScale', label: 'Resolution scale', type: 'range', min: 0.5, max: 1, step: 0.05, format: pct,
           help: 'Renders fewer pixels and scales up. The biggest single performance lever.' },
         { path: 'graphics.maxPixelRatio', label: 'High-DPI limit', type: 'select',

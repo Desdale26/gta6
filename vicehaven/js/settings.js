@@ -122,7 +122,8 @@
   function defaults() {
     return {
       version: 1,
-      graphics: Object.assign({ quality: 'high', fov: 65, showFps: true, nightBrightness: 1, filmGrain: 'light' }, PRESETS.high),
+      // auto: Auto quality (renderer.js AutoQuality) keeps the frame rate up by itself; on unless turned off.
+      graphics: Object.assign({ quality: 'high', fov: 65, showFps: true, nightBrightness: 1, filmGrain: 'light', auto: true }, PRESETS.high),
       gameplay: {
         difficulty: 'normal',
         mouseSensitivity: 1.0,
@@ -167,11 +168,27 @@
     return dst;
   }
 
+  const EFFECT_LEVELS = ['low', 'medium', 'high'];
+  const SHADOW_LEVELS = ['off', 'low', 'high', 'ultra'];
+
   class Settings {
     constructor() {
       this.data = defaults();
       this.persistent = VH.features.localStorage;
+      // Auto quality's limits for this session only (never saved): the most post-processing and shadows it lets
+      // through while the frame rate is short. null = the player's own choice. See effective().
+      this.autoCaps = { effects: null, shadows: null };
+      this.firstRun = false; // no saved settings yet: the renderer measures this PC while loading (Renderer.benchmark)
       this.load();
+    }
+
+    /** The graphics value in use now: the player's setting, lowered by Auto quality's caps if any. */
+    effective(key) {
+      const v = this.data.graphics[key];
+      const cap = this.autoCaps[key];
+      if (!cap) return v;
+      const L = key === 'effects' ? EFFECT_LEVELS : SHADOW_LEVELS;
+      return L.indexOf(cap) < L.indexOf(v) ? cap : v;
     }
 
     load() {
@@ -179,6 +196,7 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
+          this.firstRun = true;
           this._autodetectQuality();
           return;
         }
@@ -293,7 +311,7 @@
     }
 
     shadowTier() {
-      return SHADOW_TIERS[this.data.graphics.shadows] || SHADOW_TIERS.off;
+      return SHADOW_TIERS[this.effective('shadows')] || SHADOW_TIERS.off;
     }
   }
 

@@ -40,6 +40,12 @@
       this.checklist = {};
       this._build();
       this._bindEvents();
+      // The HUD's height for the crosshair, read again only after the window changes size (reading
+      // it every frame forces the browser to lay the page out every frame).
+      this._xhH = 0;
+      window.addEventListener('resize', () => {
+        this._xhH = 0;
+      });
     }
 
     _build() {
@@ -461,7 +467,7 @@
     setCrosshairState(c, p, cam) {
       const aimed = (p.aimAmount > 0.6 || !!(p.vehicle && p.vehicle.crosshair)) && !p.isDead;
       const hip = !aimed && c.armed && !p.inVehicle && !p.isDead;
-      const h = this.root.clientHeight || window.innerHeight;
+      const h = this._xhH || (this._xhH = this.root.clientHeight) || window.innerHeight;
       const px = c.spread > 0 ? Math.tan(c.spread) * (h / 2) / Math.tan(((cam.fov || 60) * Math.PI) / 360) : 0;
       const gap = Math.round(Math.min(60, 3 + px));
       const key = (aimed ? 'a' : '') + (hip ? 'h' : '') + (c.hostile ? 'x' : '') + (c.pellets ? 'p' : '') + (c.scoped ? 's' : '') + gap + ':' + Math.round(c.reload * 30);

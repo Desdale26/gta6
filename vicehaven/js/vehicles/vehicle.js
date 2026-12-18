@@ -33,6 +33,7 @@
   const { clamp, lerp, smoothstep, wrapAngle, lerpAngle } = VH.math;
   const G = 9.81;
   const SUBSTEPS = 2;
+  const _restTmp = new Float64Array(11);
 
   /** Handling character per vehicle class. */
   const CLASS = {
@@ -170,7 +171,20 @@
 
     /** The 3D model (a CarModels car; other kinds override this). */
     _buildModel(typeId, opts) {
-      return VH.CarModels.build(typeId, { color: opts.color, seed: opts.seed || this.id * 7919, lod: opts.lod || 0 });
+      const seed = opts.seed || this.id * 7919;
+      let color = opts.color;
+      const C = VH.CarModels;
+      const d = C.DEFS[typeId];
+      if ((color === undefined || color === null) && d && d.livery && C.isBuilt) {
+        // A livery is a body per colour (30-60 ms to build): a car the world picks the colour of
+        // takes one already built rather than stall the frame (they are all built on the title screen).
+        const pal = C.TYPES[typeId].palette;
+        const rng = new VH.RNG(seed >>> 0);
+        rng.next();
+        color = pal[Math.floor(rng.next() * pal.length) % pal.length]; // (as CarModel picks it)
+        if (!C.isBuilt(typeId, color, 0)) color = pal.find((h) => C.isBuilt(typeId, h, 0)) || color;
+      }
+      return C.build(typeId, { color, seed, lod: opts.lod || 0 });
     }
 
     // ------------------------------------------------------------ setup
@@ -607,14 +621,45 @@
     // ------------------------------------------------------------- visuals
     /** Called every frame with the fixed-step interpolation factor. */
     updateVisual(dt, alpha, night) {
-      this.renderPos.lerpVectors(this.prevPos, this.pos, alpha);
-      this.renderYaw = lerpAngle(this.prevYaw, this.yaw, alpha);
-      this._syncModel(alpha);
+      // A car at rest (parked, waiting at its spot) is drawn where it was last frame: nothing to move.
+      if (!this._atRest()) {
+        this.renderPos.lerpVectors(this.prevPos, this.pos, alpha);
+        this.renderYaw = lerpAngle(this.prevYaw, this.yaw, alpha);
+        this._syncModel(alpha);
+        const exact = this.pos.equals(this.prevPos) && this.yaw === this.prevYaw; // (drawn just where it stands)
+        this._rest = this.sleeping && exact ? this._restKey(this._rest || new Float64Array(11)) : null;
+      }
       const m = this.model;
       m.setHeadlights(!this.wrecked && (this.lightsOn || (night > 0.35 && this.driver !== null) || (night > 0.35 && this.role !== 'parked')));
-      m.setBrake(!this.wrecked && (this.braking || (this.driver && this.speed < 0.5 && this.role !== 'parked')));
+      m.setBrake(!this.wrecked && (this.braking || (this.driver && this.role !== 'parked' && this.speed < 0.5)));
       m.setReverse(!this.wrecked && this.reversing && this.vF < -0.5);
       if (this.isPolice) m.setSiren(this.siren && !this.wrecked ? this.sirenTime : null);
+    }
+
+    /** Asleep and not moved, turned or re-posed since the model was last placed (_rest, from _restKey)? */
+    _atRest() {
+      const r = this._rest;
+      if (!r || !this.sleeping || this.pos.x !== this.prevPos.x || this.pos.z !== this.prevPos.z || this.yaw !== this.prevYaw) return false;
+      const k = this._restKey(_restTmp);
+      for (let i = 0; i < 11; i++) if (k[i] !== r[i]) return false;
+      return true;
+    }
+
+    /** Everything _syncModel places the model from. */
+    _restKey(out) {
+      const p = this.pos;
+      out[0] = p.x;
+      out[1] = p.y;
+      out[2] = p.z;
+      out[3] = this.yaw;
+      out[4] = this.pitch;
+      out[5] = this.roll;
+      out[6] = this._visPitch;
+      out[7] = this._visRoll;
+      out[8] = this._bounce;
+      out[9] = this.steer;
+      out[10] = this.wheelSpin;
+      return out;
     }
 
     _syncModel() {

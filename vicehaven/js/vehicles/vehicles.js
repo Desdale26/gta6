@@ -379,12 +379,12 @@
         const a = L[i];
         for (let k = i + 1; k < L.length; k++) {
           const b = L[k];
+          if (a.sleeping && b.sleeping) continue; // (first: most pairs are two parked cars)
           const reach = a.hz + b.hz + 0.3;
           const dx = a.pos.x - b.pos.x;
           const dz = a.pos.z - b.pos.z;
           if (dx * dx + dz * dz > reach * reach) continue;
           if (Math.abs(a.pos.y - b.pos.y) > Math.min(a.height, b.height) * 0.85) continue;
-          if (a.sleeping && b.sleeping) continue;
           const r = this._satBox(a.pos.x, a.pos.z, Math.cos(a.yaw), Math.sin(a.yaw), a.hx, a.hz,
             b.pos.x, b.pos.z, Math.cos(b.yaw), Math.sin(b.yaw), b.hx, b.hz);
           if (!r) continue;
@@ -566,8 +566,12 @@
     findEnterable(px, pz, maxDist) {
       let best = null;
       let bestD = maxDist || 3.2;
+      const reach = maxDist || 3.2;
       for (const v of this.list) {
         if (v.wrecked || v.driver === 'player' || v.noEnter) continue;
+        // (Too far for its doors or its flank to be in reach: no need to look closer.)
+        const R = reach + v.hx + v.hz + Math.abs(v.doorX || 0) + Math.abs(v.doorZ || 0) + 2;
+        if (Math.abs(v.pos.x - px) > R || Math.abs(v.pos.z - pz) > R) continue;
         if (v.speed > 5) continue;
         for (const side of v.doorSide ? [v.doorSide] : [1, -1]) {
           const d0 = this._doorPoint(v, side, 0.5, this._tmp);

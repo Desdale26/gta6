@@ -3041,6 +3041,26 @@
         }
       }
     },
+    /** Is this body built already (so build() will not stall the frame)? A livery is a body per colour. */
+    isBuilt(id, color, lod) {
+      const d = DEFS[id];
+      return !!d && cache.bodies.has(id + '|' + (lod ? 1 : 0) + (d.livery ? '|' + color : ''));
+    },
+    /** Build one body not yet built (every type's, every livery colour; lod 0), or return false when all are. */
+    prebuildNext() {
+      if (cache.allBuilt) return false;
+      for (const id of Object.keys(TYPES)) {
+        const d = DEFS[id];
+        if (!d) continue;
+        for (const hex of d.livery ? TYPES[id].palette : [0]) {
+          if (this.isBuilt(id, hex, 0)) continue;
+          buildBody(id, 0, hex);
+          return true;
+        }
+      }
+      cache.allBuilt = true;
+      return false;
+    },
     /** Free every cached geometry and shared material (for a full reload). */
     clearCache() {
       for (const b of cache.bodies.values()) {
@@ -3053,6 +3073,7 @@
       if (cache.trim) cache.trim.dispose();
       if (cache.atlas) cache.atlas.dispose();
       cache.bodies.clear();
+      cache.allBuilt = false;
       cache.wheels.clear();
       cache.paint.clear();
       cache.trim = null;

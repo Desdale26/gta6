@@ -260,7 +260,7 @@
     constructor(look, opts) {
       this.id = nextId++;
       this.look = look;
-      this.rig = new VH.Humanoid({}, { rigOnly: true });
+      this.rig = new VH.Humanoid({}, { rigOnly: true, rigFrom: Agent.rigTemplate() });
       this.pos = new THREE.Vector3();
       this.vel = new THREE.Vector3();
       this.heading = 0;
@@ -296,6 +296,11 @@
 
     get alive() {
       return !this.dead;
+    }
+
+    /** The rig every person's is copied from (built once). */
+    static rigTemplate() {
+      return Agent._rig || (Agent._rig = new VH.Humanoid({}, { rigOnly: true }));
     }
 
     /** Knock over with a velocity (stun: seconds on the ground before getting up). */
@@ -789,7 +794,7 @@
       // The cars fast enough to knock someone down (_carCheck), found once a frame, not once a person.
       const movers = this._movers || (this._movers = []);
       movers.length = 0;
-      for (const v of game.vehicles.list) if (v.speed >= 2.5) movers.push(v);
+      for (const v of game.vehicles.list) if (v.vel.x * v.vel.x + v.vel.z * v.vel.z >= 6.25) movers.push(v); // (speed >= 2.5)
       for (const a of this.agents) {
         const dist = Math.hypot(a.pos.x - cam.x, a.pos.z - cam.z);
         a.camDist = dist;
@@ -878,11 +883,11 @@
       // (Only the cars moving at the start of the frame: a knock only ever slows a car down.)
       for (const v of this._movers) {
         if (v.removed) continue;
-        const sp = v.speed;
-        if (sp < 2.5) continue;
         const dx = a.pos.x - v.pos.x;
         const dz = a.pos.z - v.pos.z;
         if (dx * dx + dz * dz > (v.hz + 1) * (v.hz + 1)) continue;
+        const sp = v.speed;
+        if (sp < 2.5) continue;
         if (Math.abs(a.pos.y - v.pos.y) > 1.6) continue;
         const l = v.worldToLocal(a.pos.x, a.pos.z, this._tmp);
         if (Math.abs(l.x) > v.hx + 0.28 || Math.abs(l.z) > v.hz + 0.28) continue;
@@ -902,7 +907,7 @@
     /** People jump out of the way of a car on the pavement. */
     _scareNearCars() {
       for (const v of this.game.vehicles.list) {
-        if (v.speed < 4 || v.driver !== 'player' || v.flying) continue;
+        if (v.driver !== 'player' || v.speed < 4 || v.flying) continue;
         if (this.game.roadnet.onRoad(v.pos.x, v.pos.z)) continue;
         this.threat(v.pos.x + v.vel.x * 0.6, v.pos.z + v.vel.z * 0.6, 9, 'pavement');
       }
@@ -911,12 +916,18 @@
     _separate(dt) {
       // Cheap pairwise push between people close to each other (and to Jay).
       const grid = this._grid;
+      // (The cells' lists are kept for the next frame: no new arrays every frame.)
+      const pool = this._cellPool || (this._cellPool = []);
+      for (const l of grid.values()) {
+        l.length = 0;
+        pool.push(l);
+      }
       grid.clear();
       for (const a of this.agents) {
         if (a.state === 'down' || a.hidden) continue;
         const k = Math.floor(a.pos.x / 2) * 4096 + Math.floor(a.pos.z / 2);
         let l = grid.get(k);
-        if (!l) grid.set(k, (l = []));
+        if (!l) grid.set(k, (l = pool.pop() || []));
         l.push(a);
       }
       for (const a of this.agents) {

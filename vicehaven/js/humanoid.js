@@ -79,7 +79,25 @@
       this._headLook = 0;
       this._headTarget = 0;
       this._headTimer = 2;
-      this._build();
+      if (opts && opts.rigFrom) this._cloneRig(opts.rigFrom);
+      else this._build();
+    }
+
+    /**
+     * opts.rigFrom: a rig-only humanoid to copy the joints of (the crowd: one
+     * built once, the rest copied; building each one made ~40 geometries nobody draws).
+     */
+    _cloneRig(t) {
+      this.root = t.root.clone(true);
+      const map = new Map();
+      const walk = (a, b) => {
+        map.set(a, b);
+        for (let i = 0; i < a.children.length; i++) walk(a.children[i], b.children[i]);
+      };
+      walk(t.root, this.root);
+      for (const k of Object.keys(t.joints)) this.joints[k] = map.get(t.joints[k]);
+      this.headGroup = map.get(t.headGroup);
+      if (this.parts) for (const p of t.parts) this.parts.push({ geo: p.geo, slot: p.slot, stand: map.get(p.stand), parent: map.get(p.parent) });
     }
 
     _mesh(geo, mat, parent, x, y, z) {

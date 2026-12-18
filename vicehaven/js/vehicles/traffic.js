@@ -585,11 +585,30 @@
       // (Going round a parked car: any others parked in that lane are judged from the line we're
       // on now, to one side of it, not from the lane itself.)
       const off = this._bypass ? this._byOff || 0 : 0;
+      // Only the vehicles that could be on the path at all (near the box round the points it
+      // samples, plus the bypass offset): not the whole map's at every step.
+      let x0 = Infinity;
+      let z0 = Infinity;
+      let x1 = -Infinity;
+      let z1 = -Infinity;
+      for (let s = 2; s <= reach; s += 2.6) {
+        this._ahead(s, pt);
+        if (pt.x < x0) x0 = pt.x;
+        if (pt.x > x1) x1 = pt.x;
+        if (pt.z < z0) z0 = pt.z;
+        if (pt.z > z1) z1 = pt.z;
+      }
+      const near = _near;
+      near.length = 0;
+      for (const o of list) {
+        const lim = Math.abs(off) + o.hz + o.hx + 1.2;
+        if (o.pos.x >= x0 - lim && o.pos.x <= x1 + lim && o.pos.z >= z0 - lim && o.pos.z <= z1 + lim) near.push(o);
+      }
       for (let s = 2; s <= reach; s += 2.6) {
         this._ahead(s, pt);
         const ox = off ? pt.x + Math.cos(pt.heading) * off : pt.x;
         const oz = off ? pt.z - Math.sin(pt.heading) * off : pt.z;
-        for (const o of list) {
+        for (const o of near) {
           if (o === v || (this._bypass && o === this._bypass.car)) continue;
           if (Math.abs(o.pos.y - v.pos.y) > 4) continue; // an aircraft overhead isn't in the lane
           let px = pt.x;
@@ -646,6 +665,8 @@
       this._hardAhead = !!(blocker && blocker.pos && blocker.driver === 'player');
     }
   }
+
+  const _near = []; // (_senseAhead's)
 
   function weightedPick(list) {
     const ok = list.filter(([id]) => VH.Vehicle.typeSpec(id));

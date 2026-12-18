@@ -620,6 +620,8 @@
       if (B.a === target) continue;
       B.a = target > B.a ? Math.min(1, B.a + dt * 1.6) : Math.max(0, B.a - dt * 0.9);
       B.mesh.rotation.z = B.a * 1.45;
+      B.mesh.updateMatrix(); // (the world's built meshes do not update their matrices themselves: World.freezeStatic)
+      B.mesh.updateMatrixWorld();
       const up = B.a > 0.35;
       B.col.disabled = up;
       B.col.flags = up ? 0 : B.flags;

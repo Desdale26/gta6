@@ -1198,9 +1198,15 @@
 
     // ------------------------------------------------------------ visual
     updateVisual(dt, alpha) {
-      this.renderPos.lerpVectors(this.prevPos, this.pos, alpha);
-      this.renderQ.slerpQuaternions(this.prevQ, this.q, alpha);
-      this._syncModel();
+      // Asleep at its stand and not moved since it was last placed: the model is already there.
+      const still = this.sleeping && this.pos.equals(this.prevPos) && this.q.equals(this.prevQ);
+      if (!(still && this._placedAt && this._placedAt.equals(this.pos) && this.renderQ.equals(this.q))) {
+        this.renderPos.lerpVectors(this.prevPos, this.pos, alpha);
+        this.renderQ.slerpQuaternions(this.prevQ, this.q, alpha);
+        this._syncModel();
+        if (still) (this._placedAt || (this._placedAt = new THREE.Vector3())).copy(this.pos);
+        else if (this._placedAt) this._placedAt.set(NaN, NaN, NaN);
+      }
       const m = this.model;
       const running = !!this.driver && !this.wrecked;
       this._navT += dt;

@@ -805,6 +805,10 @@
         }
       }
 
+      _atRest() {
+        return !this._topple && super._atRest(); // (a riderless bike can still be going over)
+      }
+
       _syncModel(alpha) {
         super._syncModel(alpha);
         const m = this.model;

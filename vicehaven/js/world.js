@@ -355,15 +355,99 @@
       this.stats.props = this.props.count;
       this.stats.colliders = physics.count;
       this.props.setSignalState(this.signalState);
-      // The world root and the chunk groups never move: their matrices are set once here, so three.js no
-      // longer recomputes the world matrix of every chunk mesh beneath them each frame (8k objects).
-      this.root.matrixAutoUpdate = false;
-      this.root.updateMatrix();
-      for (const chunk of this.chunks.values()) {
-        chunk.group.matrixAutoUpdate = false;
-        chunk.group.updateMatrix();
-      }
+      this.freezeStatic();
       progress(1, 'City ready');
+    }
+
+    /**
+     * The city never moves: set the local matrix of everything built so far under the world root once and
+     * stop three.js recomposing it (and re-multiplying the world matrix of its whole subtree) every frame.
+     * A built object that moves at run time must call updateMatrix() and updateMatrixWorld() itself.
+     */
+    freezeStatic() {
+      this.root.traverse((o) => {
+        if (!o.matrixAutoUpdate) return;
+        o.updateMatrix();
+        o.matrixAutoUpdate = false;
+      });
+      this.root.updateMatrixWorld(true);
+      // With nothing in it moving, three.js need not even walk the city's 6k objects each frame: the root skips
+      // its subtree. Something added to it later (a System's mesh) gets two frames of walks to place it; if it
+      // (or anything in it) still updates its own matrix, the root walks as usual from then on. A built object
+      // that moves calls updateMatrix() and updateMatrixWorld() itself (TownKit.updateBarriers).
+      let live = false, pending = 0;
+      const watch = (o) => o.addEventListener('childadded', wake);
+      const wake = (e) => {
+        const c = e.child;
+        pending = 2;
+        if (!c) return;
+        c.traverse((o) => {
+          if (o.matrixAutoUpdate && !live) {
+            live = true;
+            this.liveSince = o.name || o.type; // (what woke it: for debugging)
+          }
+          watch(o);
+        });
+      };
+      this.root.traverse(watch);
+      const walk = THREE.Object3D.prototype.updateMatrixWorld;
+      this.root.updateMatrixWorld = function (force) {
+        if (live || force || pending > 0 || this.matrixWorldNeedsUpdate) {
+          if (pending > 0) pending--;
+          walk.call(this, force);
+        }
+      };
+      // The scene itself: left on matrixAutoUpdate, its updateMatrix() each frame flags its world matrix and
+      // so forces a recompute of every object in the game (8.7k) whether it moved or not.
+      this.scene.matrixAutoUpdate = false;
+      this.scene.updateMatrix();
+      this.scene.onBeforeRender = (renderer, scene, camera) => this._cullView(camera);
+    }
+
+    /**
+     * Hide whole chunks that cannot be seen in this picture, before three.js walks them: fogged out
+     * (update), outside the camera's view, unless the shadow they cast (their box stretched away from
+     * the sun down to the ground) reaches into it, or behind a big closed building (_hidden: tested
+     * for every picture, so nothing pops in late, but only for chunks that passed the rest).
+     * Runs for every render of the scene (scene.onBeforeRender), so photo mode's free camera is right.
+     */
+    _cullView(camera) {
+      const F = this._frustum || (this._frustum = new THREE.Frustum());
+      const M = this._viewM || (this._viewM = new THREE.Matrix4());
+      const ext = this._extBox || (this._extBox = new THREE.Box3());
+      F.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const env = VH.game && VH.game.environment;
+      const shadows = !!(env && env.sun && env.sun.castShadow && env.lightDir);
+      let sx = 0, sz = 0;
+      if (shadows) {
+        const L = env.lightDir, up = Math.max(0.1, L.y);
+        sx = -L.x / up;
+        sz = -L.z / up;
+      }
+      const occ = this.occluders.length > 0, cam = camera.position;
+      for (const c of this.chunks.values()) {
+        let vis = !c.fogged;
+        if (vis) {
+          // The chunk's real box (its buildings and props may reach past the chunk lines), redone if something was added.
+          if (c.boxN !== c.group.children.length) {
+            c.box = (c.box || new THREE.Box3()).setFromObject(c.group);
+            c.boxN = c.group.children.length;
+          }
+          const b = c.box;
+          if (b.isEmpty()) vis = false;
+          else if (!this.noViewCull && !F.intersectsBox(b)) { // (noViewCull: for before/after pictures in tests)
+            vis = false;
+            if (shadows) {
+              const h = Math.max(0, b.max.y);
+              ext.min.set(Math.min(b.min.x, b.min.x + sx * h), Math.min(b.min.y, -2), Math.min(b.min.z, b.min.z + sz * h));
+              ext.max.set(Math.max(b.max.x, b.max.x + sx * h), b.max.y, Math.max(b.max.z, b.max.z + sz * h));
+              vis = F.intersectsBox(ext);
+            }
+          }
+          if (vis && occ) vis = !this._hidden(c, cam);
+        }
+        c.group.visible = vis;
+      }
     }
 
     // ------------------------------------------------------------ ground
@@ -994,16 +1078,16 @@
           const dx = Math.max(0, Math.abs(camPos.x - c.center.x) - h);
           const dz = Math.max(0, Math.abs(camPos.z - c.center.z) - h);
           c.fogged = dx * dx + dz * dz >= far * far;
-          c.group.visible = !c.fogged;
+          if (c.fogged) c.group.visible = false;
           if (c.detail) {
-            const near = c.group.visible && dx * dx + dz * dz < DETAIL_FAR * DETAIL_FAR;
+            const near = !c.fogged && dx * dx + dz * dz < DETAIL_FAR * DETAIL_FAR;
             if (c.detail[0].visible !== near) for (const m of c.detail) m.visible = near;
           }
           if (c.minor) {
-            const near = c.group.visible && dx * dx + dz * dz < MINOR_FAR * MINOR_FAR;
+            const near = !c.fogged && dx * dx + dz * dz < MINOR_FAR * MINOR_FAR;
             if (c.minor[0].visible !== near) for (const m of c.minor) m.visible = near;
           }
-          if (c.signs && c.group.visible) {
+          if (c.signs && !c.fogged) {
             for (const m of c.signs) {
               const sx = m.position.x - camPos.x, sz = m.position.z - camPos.z;
               m.visible = sx * sx + sz * sz < m.userData.far2;
@@ -1018,8 +1102,7 @@
           f.obj.traverse((m) => m.layers.set(near ? 0 : 31));
         }
       }
-      // Chunks out of sight behind a big closed building: checked every frame, so nothing pops in late.
-      if (this.occluders.length && camPos) for (const c of this.chunks.values()) if (!c.fogged) c.group.visible = !this._hidden(c, camPos);
+      // (_cullView applies the fog, the view and the big closed buildings as each picture is drawn.)
 
       // Traffic signals cycle (Phase 5 traffic obeys this state).
       const PHASES = [
@@ -1048,6 +1131,10 @@
 
     /** Street lamps brighten as night falls. */
     setNightFactor(glow) {
+      // (Called every frame while the clock runs: the ~700 sign materials only change when the glow does.)
+      if (this._glow !== undefined && Math.abs(glow - this._glow) < 0.002 && this._signN === (this.signMaterials || []).length) return;
+      this._glow = glow;
+      this._signN = (this.signMaterials || []).length;
       const g = 0.35 + glow * 5;
       this.materials.lampGlow.color.setRGB(1.0 * g, 0.86 * g, 0.62 * g);
       for (const m of this.signMaterials || []) {

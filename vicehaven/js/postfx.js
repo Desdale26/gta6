@@ -230,7 +230,7 @@
       this.mips = [];
       this.configure();
       VH.events.on('settings:changed', (e) => {
-        if (e.path === 'graphics' || e.path === 'graphics.effects' || e.path === 'graphics.antialias' || e.path === '*') this.configure();
+        if (e.path === 'graphics' || e.path === 'graphics.effects' || e.path === 'graphics.antialias' || e.path === 'graphics.autoTier' || e.path === 'graphics.auto' || e.path === '*') this.configure();
         else if (e.path === 'graphics.filmGrain') this._applyGrain();
       });
     }
@@ -238,7 +238,7 @@
     /** (Re)build targets for the current effects level. */
     configure() {
       const g = this.settings.data.graphics;
-      const level = g.effects || 'high';
+      const level = (this.settings.effective ? this.settings.effective('effects') : g.effects) || 'high';
       this.enabled = level !== 'low';
       this.level = level;
       this.msaa = g.antialias && level === 'high' ? 4 : 0;

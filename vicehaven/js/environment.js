@@ -304,7 +304,14 @@
       this.sunDir.set(Math.cos(t), Math.sin(t) * Math.sin(maxAlt), Math.sin(t) * Math.cos(maxAlt) * 0.8 + 0.12).normalize();
       this.shared.uSunDir.value.copy(this.sunDir);
       this._applyKeys(this.sunDir.y);
-      this._envDirty = true;
+      // The reflections follow the sky once it has visibly moved on: a quarter of an hour round
+      // dawn and dusk (when the colours change fast), half an hour otherwise, rather than every
+      // couple of seconds as the clock runs (each one is a PMREM render). Photo mode: at once.
+      const h0 = this._envHours;
+      const dh = h0 === undefined ? 24 : Math.min(Math.abs(this.hours - h0), 24 - Math.abs(this.hours - h0));
+      const h = this.hours;
+      const fast = (h > 4.5 && h < 8.5) || (h > 16.5 && h < 20.5);
+      if (this.freeTime || dh > (fast ? 0.25 : 0.5)) this._envDirty = true;
     }
 
     setCloudCover(c) {
@@ -413,6 +420,7 @@
       this._envTarget = rt;
       this.scene.environment = rt.texture;
       this._envDirty = false;
+      this._envHours = this.hours;
     }
 
     /** Per-frame: advance time (if running), follow the focus with the shadow map. */
