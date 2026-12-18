@@ -29,6 +29,9 @@ buying the city block by block with money Jay once helped steal.
 - **28 road vehicles and five motorbikes, 23 weapons, police with five heat
   levels and a helicopter, traffic that obeys the lights, crowds that run,
   three radio stations.**
+- **v3.0.1:** a speed update. 3.0 runs about as fast as v2.3 again, and
+  the new Auto quality setting (on by default) steps the resolution, effects
+  and shadows down when the frame rate drops.
 - **New in v3.0 (Across the Bay update):** twelve new districts and the
   island of Isla Paloma with two bridges; six more round the edges (Haverly
   Farms, Gateway Park, Lantern Heights, Southgate, Redwater, Paloma Cove);

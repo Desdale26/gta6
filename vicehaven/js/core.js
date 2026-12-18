@@ -21,7 +21,7 @@
   'use strict';
 
   const VH = (window.VH = window.VH || {});
-  VH.VERSION = '3.0.0';
+  VH.VERSION = '3.0.1';
   VH.BUILD_NAME = 'Ten and Two';
   VH.UPDATE_NAME = 'Across the Bay update';
 
