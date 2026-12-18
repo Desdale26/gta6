@@ -224,7 +224,9 @@
           ctx.prop.box(...R(p0, p1, c - 0.01, c + 0.01, KERB + 0.3, KERB + H - 0.1), fill);
         } else if (kind === 'picket') {
           ctx.prop.box(...R(p0, p1, c - 0.03, c + 0.03, KERB + 0.65, KERB + 0.75), post);
-          for (let a = p0 + 0.1; a < p1; a += 0.22) ctx.prop.box(...R(a, a + 0.1, c - 0.02, c + 0.02, KERB + 0.1, KERB + H), fill);
+          // The pickets are detail; beyond its reach (a picket under a third of a pixel) one thin board reads the same.
+          for (let a = p0 + 0.1; a < p1; a += 0.22) ctx.detail.box(...R(a, a + 0.1, c - 0.02, c + 0.02, KERB + 0.1, KERB + H), fill);
+          ctx.propFar.box(...R(p0 + 0.1, p1, c - 0.02, c + 0.02, KERB + 0.1, KERB + H), fill);
         } else {
           ctx.wood.box(...R(p0, p1, c - 0.05, c + 0.05, KERB + 0.1, KERB + H), fill);
         }

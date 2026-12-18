@@ -83,8 +83,8 @@
     const s = side === 's' ? 1 : -1;
     const zz = z + s * 0.05;
     ctx.prop.box(x0 + 0.5, KERB, Math.min(z, zz), x1 - 0.5, KERB + (h || 2.6), Math.max(z, zz), VH.col(hex));
-    // Ribs.
-    for (let y = KERB + 0.4; y < KERB + (h || 2.6); y += 0.45) ctx.prop.box(x0 + 0.5, y, Math.min(z, zz + s * 0.03), x1 - 0.5, y + 0.05, Math.max(z, zz + s * 0.03), VH.colMul(VH.col(hex), 0.8));
+    // Ribs (detail: a few centimetres, gone into the door's colour beyond its reach).
+    for (let y = KERB + 0.4; y < KERB + (h || 2.6); y += 0.45) ctx.detail.box(x0 + 0.5, y, Math.min(z, zz + s * 0.03), x1 - 0.5, y + 0.05, Math.max(z, zz + s * 0.03), VH.colMul(VH.col(hex), 0.8));
   }
 
   // ------------------------------------------------------------ drive-in

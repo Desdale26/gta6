@@ -48,7 +48,7 @@
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.0;
       renderer.shadowMap.type = THREE.PCFShadowMap;
-      renderer.shadowMap.enabled = this.settings.shadowTier().enabled;
+      renderer.shadowMap.enabled = this.settings.shadowTier(true).enabled; // (Auto quality's 'off' keeps the shaders: environment.js)
       // Reset by hand once per frame, so the counters cover the scene, its
       // shadows and every post-processing pass rather than just the last one.
       renderer.info.autoReset = false;
@@ -80,7 +80,7 @@
 
     applySettings() {
       const g = this.settings.data.graphics;
-      this.renderer.shadowMap.enabled = this.settings.shadowTier().enabled;
+      this.renderer.shadowMap.enabled = this.settings.shadowTier(true).enabled; // (Auto quality's 'off' keeps the shaders: environment.js)
       this.renderer.shadowMap.needsUpdate = true;
       this.camera.far = g.drawDistance + 200;
       this.camera.updateProjectionMatrix();
@@ -91,6 +91,17 @@
       const g = this.settings.data.graphics;
       const dpr = Math.min(window.devicePixelRatio || 1, g.maxPixelRatio || 1);
       return Math.max(0.35, dpr * (g.renderScale || 1) * (this.auto ? this.auto.scale : 1));
+    }
+
+    /**
+     * How fine the picture is against the High preset's on this screen: 1 there (and above), less with fewer
+     * pixels (Low 0.75, Medium 0.9, Auto quality's lower resolutions). The distances where far detail gives
+     * way (tree and car models, detail surfaces) are scaled by it, so a detail always goes at the same size
+     * in pixels, never sooner on screen than it does at High.
+     */
+    detailScale() {
+      const high = Math.min(window.devicePixelRatio || 1, 1.25);
+      return Math.min(1, Math.max(0.5, this.pixelRatio() / high));
     }
 
     resize() {
@@ -196,11 +207,15 @@
    * and each step up that turns out too slow makes the next one wait twice as long (no flicker, no hunting).
    * Never above the player's own settings; nothing it does is saved.
    */
+  // No step changes a shader: switching post-processing or the shadow map off would make every material in
+  // the scene recompile (a freeze of seconds, just when the PC is struggling). So the last effects step keeps
+  // the post-processing pass but drops the glow ('bare'), and 'off' shadows keep the map but stop drawing it
+  // (environment.js applySettings).
   const TIERS = [
     { effects: 'medium' }, // no MSAA, quarter-resolution glow
     { effects: 'medium', shadows: 'low' },
-    { effects: 'low', shadows: 'low' }, // post-processing off
-    { effects: 'low', shadows: 'off' },
+    { effects: 'bare', shadows: 'low' }, // no glow
+    { effects: 'bare', shadows: 'off' },
   ];
 
   class AutoQuality {
@@ -254,13 +269,17 @@
         this._winStart = now;
         return;
       }
-      if (dt > 250) { // a pause, a hidden tab, a loading hitch: start the second again
+      if (dt > 2000) { // a pause or a hidden tab (no pictures at all): start the second again
         this._n = 0;
         this._winStart = now;
         return;
       }
+      // A single loading hitch stays in the window: the median leaves it out.
       if (this._n < this._times.length) this._times[this._n++] = dt;
-      if (now - this._winStart < 1000 || this._n < 10) return;
+      const span = now - this._winStart;
+      // A second with at least 10 pictures; on a very slow PC (under 10 fps) 3 pictures over 2.5 s will do,
+      // so the slowest PCs get the safety net too.
+      if (span < 1000 || (this._n < 10 && (span < 2500 || this._n < 3))) return;
       const ms = this._median();
       this._n = 0;
       this._winStart = now;

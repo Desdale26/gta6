@@ -1476,6 +1476,7 @@
       trackF: xF * 2,
       trackR: xR * 2,
       ms: performance.now() - t0,
+      lod,
     };
     surf.dispose();
     cache.bodies.set(key, out);
@@ -2645,15 +2646,17 @@
    * one trim material, cached with the body it belongs to (so once per type, or per livery colour).
    */
   const farTrims = new WeakMap();
-  function farTrim(model) {
-    const B = model._B;
+  function farTrim(model, B) {
+    B = B || model._B;
     let out = farTrims.get(B.trim);
     if (out) return out;
     const parts = [[B.trim, null]];
+    const d = DEFS[model.id];
     for (const w of model.wheels) {
       const m = new THREE.Matrix4().makeTranslation(w.x, w.radius, w.z);
       if (w.x < 0) m.multiply(new THREE.Matrix4().makeRotationY(Math.PI));
-      parts.push([w.mesh.geometry, m]);
+      // The low-detail body (CarModel.setFar level 2) goes with the low-detail wheels.
+      parts.push([B.lod ? wheelGeometry(w.radius, w.width, d.wheel || 'alloy', 1, d.whitewall) : w.mesh.geometry, m]);
     }
     let nv = 0, ni = 0;
     for (const [g] of parts) {
@@ -2991,24 +2994,33 @@
     /**
      * Far off (vehicles.js: past 70 m, where it casts no shadow either) the trim and the wheels are drawn
      * as one mesh at rest (the wheels' turn and spin are under a pixel there): 3 draw calls, not 7.
+     * Level 2 (further still, vehicles.js) draws the low-detail build of the same car (LODQ[1]: a quarter of
+     * the triangles; its bevels and curve steps are under a pixel or two there). true means level 1.
      */
     setFar(on) {
-      on = !!on && !(this._doors && this._doors.cut);
-      if (on === !!this._isFar) return;
-      this._isFar = on;
-      if (on) {
+      let level = on === true ? 1 : +on || 0;
+      if (this._doors && this._doors.cut) level = 0;
+      if (this.lod) level = Math.min(level, 1); // (already the low-detail build)
+      if (level === (this._isFar || 0)) return;
+      this._isFar = level;
+      const B = level === 2 ? buildBody(this.id, 1, this.color) : this._B;
+      if (level) {
         if (!this._farMesh) {
-          this._farMesh = new THREE.Mesh(farTrim(this), trimMaterial());
+          this._farMesh = new THREE.Mesh(farTrim(this, B), trimMaterial());
           this._farMesh.name = 'trim-far';
           this._farMesh.castShadow = false;
           this._farMesh.receiveShadow = true;
           this.body.add(this._farMesh);
         }
-        this._farMesh.geometry = farTrim(this); // (a livery respray builds a new body)
+        this._farMesh.geometry = farTrim(this, B); // (a livery respray builds a new body)
       }
-      if (this._farMesh) this._farMesh.visible = on;
-      this.trimMesh.visible = !on;
-      for (const w of this.wheels) w.mesh.visible = !on;
+      if (!this._doors || !this._doorOpen.some(Boolean)) {
+        this.paintMesh.geometry = B.paint;
+        this.lightsMesh.geometry = B.lights;
+      }
+      if (this._farMesh) this._farMesh.visible = !!level;
+      this.trimMesh.visible = !level;
+      for (const w of this.wheels) w.mesh.visible = !level;
     }
 
     dispose() {

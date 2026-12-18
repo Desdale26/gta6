@@ -168,7 +168,8 @@
     return dst;
   }
 
-  const EFFECT_LEVELS = ['low', 'medium', 'high'];
+  // Auto quality's caps, in order ('bare': post-processing without the glow; never a setting of its own).
+  const EFFECT_CAPS = ['low', 'bare', 'medium', 'high'];
   const SHADOW_LEVELS = ['off', 'low', 'high', 'ultra'];
 
   class Settings {
@@ -187,7 +188,7 @@
       const v = this.data.graphics[key];
       const cap = this.autoCaps[key];
       if (!cap) return v;
-      const L = key === 'effects' ? EFFECT_LEVELS : SHADOW_LEVELS;
+      const L = key === 'effects' ? EFFECT_CAPS : SHADOW_LEVELS;
       return L.indexOf(cap) < L.indexOf(v) ? cap : v;
     }
 
@@ -310,8 +311,9 @@
       VH.events.emit('settings:changed', { path: '*', value: null });
     }
 
-    shadowTier() {
-      return SHADOW_TIERS[this.effective('shadows')] || SHADOW_TIERS.off;
+    /** The shadow tier in use (own = true: the player's own choice, before Auto quality's cap). */
+    shadowTier(own) {
+      return SHADOW_TIERS[own ? this.data.graphics.shadows : this.effective('shadows')] || SHADOW_TIERS.off;
     }
   }
 

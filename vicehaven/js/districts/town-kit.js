@@ -278,6 +278,10 @@
    * Twice a second (the districts' Systems): near shells get the full model, far ones the plain one (SHELL_LOD).
    */
   function updateShells(world, cam) {
+    // Fewer pixels (Low, Medium, Auto quality): the plain model takes over nearer, at the same size on screen.
+    const R = VH.game && VH.game.renderer;
+    const lod = VH.TownKit.SHELL_LOD * (R && R.detailScale ? R.detailScale() : 1);
+    const inShadow = shadowTest();
     for (const set of world.townShells || []) {
       if (!set.lods) continue;
       // A whole car park out of sight beyond 600 m is not drawn.
@@ -286,7 +290,7 @@
       set.shown = show;
       for (const it of set.list) {
         if (show && cam) {
-          const near = Math.hypot(cam.x - it.x, cam.z - it.z) < VH.TownKit.SHELL_LOD;
+          const near = Math.hypot(cam.x - it.x, cam.z - it.z) < lod;
           if (near !== it.near) {
             it.near = near;
             dirty = true;
@@ -309,7 +313,33 @@
         if (v && v.pos.y > it.y + 0.3 && Math.abs(v.pos.x - it.x) < 1 && Math.abs(v.pos.z - it.z) < 1) v.place(v.pos.x, v.pos.z, v.yaw, it.y);
       }
       if (dirty) relod(set, show);
+      // Each pair casts shadows (the far one too: a low sun stretches the shadow map far along the ground) only
+      // while one of its shells stands inside the sun's shadow map: three.js culls a mesh by its whole sphere,
+      // which spans the car park, so otherwise every shell went through the shadow pass for nothing.
+      if (show && cam) for (const L of set.lods) {
+        for (const [pair, near] of [[L.near, true], [L.far, false]]) {
+          let cast = false;
+          if (pair[0].count > 0 && inShadow) for (const it of L.items) if (!it.hidden && it.near === near && inShadow(it.x, it.y + 1, it.z)) { cast = true; break; }
+          if (pair[0].castShadow !== cast) for (const mesh of pair) mesh.castShadow = cast;
+        }
+      }
     }
+  }
+
+  /**
+   * (x, y, z) inside the sun's shadow map (with a margin for the half second until the next check), or null
+   * when there are no shadows. Light space from the shadow camera as last drawn.
+   */
+  let _ls = null;
+  function shadowTest() {
+    const env = VH.game && VH.game.environment;
+    if (!env || !env.shadowsOn || !env.sun) return null;
+    const camS = env.sun.shadow.camera, M = camS.matrixWorldInverse, lim = (env.shadowExtent || 0) + 30;
+    if (!_ls) _ls = new THREE.Vector3();
+    return (x, y, z) => {
+      _ls.set(x, y, z).applyMatrix4(M);
+      return Math.abs(_ls.x) < lim && Math.abs(_ls.y) < lim;
+    };
   }
 
   /**

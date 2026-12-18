@@ -27,6 +27,9 @@
 
   const VH = window.VH;
   const { clamp, lerp, smoothstep } = VH.math;
+  // Past this (m, at the High preset's pixels) a car is drawn from its low-detail build (CarModel.setFar level 2):
+  // a 4.5 m car is then about 17 pixels long at 720p (26 at 1080p), its bevels and curve steps (0.6 m) two pixels or less.
+  const CAR_LOD = 150;
 
   /** Street furniture a car ploughs through: minimum speed, speed kept, car damage. */
   const SMASH = {
@@ -884,6 +887,7 @@
       const cam = this.game.renderer.camera.position;
       const fog = this.game.scene.fog;
       const fogFar = fog && fog.density ? 2.0 / fog.density : Infinity;
+      const lodScale = this.game.renderer.detailScale ? this.game.renderer.detailScale() : 1;
       for (const v of this.list) {
         v.updateVisual(dt, alpha, night);
         const d = Math.hypot(v.renderPos.x - cam.x, v.renderPos.z - cam.z);
@@ -893,8 +897,9 @@
           v._castShadow = cast;
           v.model.setShadows(cast);
         }
-        // Past 70 m a car's trim and wheels are one mesh (CarModel.setFar): 3 draw calls, not 7.
-        const far = d >= 70;
+        // Past 70 m a car's trim and wheels are one mesh (CarModel.setFar): 3 draw calls, not 7. Past CAR_LOD
+        // (fewer pixels: nearer, at the same size on screen) the low-detail build of the car, a quarter of the triangles.
+        const far = d >= CAR_LOD * lodScale ? 2 : d >= 70 ? 1 : 0;
         if (far !== v._far && v.model.setFar) {
           v._far = far;
           v.model.setFar(far);

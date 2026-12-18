@@ -63,14 +63,62 @@
     hedge: { opts: {}, mat: 'foliage', cast: true, receive: true },
     screen: { opts: {}, mat: 'emissiveScreen', cast: false, receive: false },
     // Inside a roofed room (the corner shops): lit like the street, never in the roof's shadow.
-    interior: { opts: {}, mat: 'prop', cast: false, receive: false, minor: true },
+    interior: { opts: {}, mat: 'prop', cast: false, receive: false, minor: true, split: 32 },
     // 4.0: small things (fences, gates, animals, bales, sheds) on the usual
     // materials, hidden beyond DETAIL_FAR so the countryside seen from the
     // air costs a few draw calls a chunk.
-    detail: { opts: {}, mat: 'prop', cast: true, receive: true, far: true },
-    detailMatte: { opts: {}, mat: 'propMatte', cast: true, receive: true, far: true },
-    detailWood: { opts: { uv: true, uvScale: 2 }, mat: 'wood', cast: true, receive: true, far: true },
+    // (split: in 64 m pieces, each culled on its own by the view and the sun's shadow camera.)
+    detail: { opts: {}, mat: 'prop', cast: true, receive: true, far: true, split: 64 },
+    detailMatte: { opts: {}, mat: 'propMatte', cast: true, receive: true, far: true, split: 64 },
+    detailWood: { opts: { uv: true, uvScale: 2 }, mat: 'wood', cast: true, receive: true, far: true, split: 64 },
+    // The other half of a detail: what a fine thing (a row of pickets) reads as from beyond DETAIL_FAR,
+    // drawn only there (one plain board where the pickets were).
+    propFar: { opts: {}, mat: 'prop', cast: true, receive: true, distant: true },
   };
+
+  /**
+   * Cut a chunk surface's geometry into cells of `cell` metres (by each triangle's centre) so three.js
+   * frustum-culls (and the shadow camera culls) the parts of the chunk out of view one by one, instead of
+   * drawing the whole chunk whenever a corner of it shows. The pieces share the vertex buffers (only the
+   * index is split; nothing is duplicated) and carry their own bounds. One piece: the geometry as it was.
+   */
+  function splitGeometry(geo, cell) {
+    const idx = geo.index.array, pos = geo.attributes.position.array;
+    const cells = new Map();
+    for (let t = 0; t < idx.length; t += 3) {
+      const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+      const cx = Math.floor((pos[a] + pos[b] + pos[c]) / (3 * cell));
+      const cz = Math.floor((pos[a + 2] + pos[b + 2] + pos[c + 2]) / (3 * cell));
+      const k = cx * 4096 + cz;
+      let list = cells.get(k);
+      if (!list) cells.set(k, (list = []));
+      list.push(t);
+    }
+    if (cells.size < 2) return [geo];
+    const out = [];
+    const Arr = idx.constructor;
+    for (const list of cells.values()) {
+      const g = new THREE.BufferGeometry();
+      for (const name of Object.keys(geo.attributes)) g.setAttribute(name, geo.attributes[name]);
+      const sub = new Arr(list.length * 3);
+      const box = new THREE.Box3();
+      const v = new THREE.Vector3();
+      let n = 0;
+      for (const t of list) {
+        for (let j = 0; j < 3; j++) {
+          const i = idx[t + j];
+          sub[n++] = i;
+          box.expandByPoint(v.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]));
+        }
+      }
+      g.setIndex(new THREE.BufferAttribute(sub, 1));
+      // (computeBounding* would measure every vertex of the shared buffer: these are this piece's own.)
+      g.boundingBox = box;
+      g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      out.push(g);
+    }
+    return out;
+  }
 
   function chunkIndex(v) {
     return Math.floor((v - ORIGIN) / CHUNK);
@@ -186,6 +234,7 @@
         detail: lazy('detail'),
         detailMatte: lazy('detailMatte'),
         detailWood: lazy('detailWood'),
+        propFar: lazy('propFar'),
       });
       chunk.ctx = ctx;
       return ctx;
@@ -329,18 +378,24 @@
           if (b.isEmpty) continue;
           const spec = SURFACES[surface];
           const geo = b.build();
-          const mesh = new THREE.Mesh(geo, this.materials[spec.mat]);
-          mesh.castShadow = spec.cast;
-          mesh.receiveShadow = spec.receive;
-          if (surface === 'hedge') mesh.customDepthMaterial = this.materials.foliageDepth;
-          mesh.name = surface + ' ' + chunk.key;
-          mesh.matrixAutoUpdate = false;
-          mesh.updateMatrix();
-          chunk.group.add(mesh);
-          if (spec.far) (chunk.detail || (chunk.detail = [])).push(mesh);
-          if (spec.minor) (chunk.minor || (chunk.minor = [])).push(mesh);
-          meshes++;
           tris += geo.index.count / 3;
+          for (const part of spec.split ? splitGeometry(geo, spec.split) : [geo]) {
+            const mesh = new THREE.Mesh(part, this.materials[spec.mat]);
+            mesh.castShadow = spec.cast;
+            mesh.receiveShadow = spec.receive;
+            if (surface === 'hedge') mesh.customDepthMaterial = this.materials.foliageDepth;
+            mesh.name = surface + ' ' + chunk.key;
+            mesh.matrixAutoUpdate = false;
+            mesh.updateMatrix();
+            chunk.group.add(mesh);
+            if (spec.far) (chunk.detail || (chunk.detail = [])).push(mesh);
+            if (spec.minor) (chunk.minor || (chunk.minor = [])).push(mesh);
+            if (spec.distant) {
+              (chunk.distant || (chunk.distant = [])).push(mesh);
+              mesh.visible = false;
+            }
+            meshes++;
+          }
           chunk.builders[surface] = null;
         }
         chunk.builders = {};
@@ -417,7 +472,7 @@
       const ext = this._extBox || (this._extBox = new THREE.Box3());
       F.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       const env = VH.game && VH.game.environment;
-      const shadows = !!(env && env.sun && env.sun.castShadow && env.lightDir);
+      const shadows = !!(env && env.sun && env.shadowsOn && env.lightDir);
       let sx = 0, sz = 0;
       if (shadows) {
         const L = env.lightDir, up = Math.max(0.1, L.y);
@@ -1074,18 +1129,32 @@
         const fog = this.scene.fog;
         const far = fog && fog.density ? 2.0 / fog.density : Infinity;
         const h = CHUNK / 2;
+        // Fewer pixels (Low, Medium, Auto quality): the detail goes nearer, at the same size on screen.
+        const R = VH.game && VH.game.renderer;
+        const ds = R && R.detailScale ? R.detailScale() : 1;
+        const detailFar = DETAIL_FAR * ds, minorFar = MINOR_FAR * ds;
         for (const c of this.chunks.values()) {
           const dx = Math.max(0, Math.abs(camPos.x - c.center.x) - h);
           const dz = Math.max(0, Math.abs(camPos.z - c.center.z) - h);
           c.fogged = dx * dx + dz * dz >= far * far;
           if (c.fogged) c.group.visible = false;
-          if (c.detail) {
-            const near = !c.fogged && dx * dx + dz * dz < DETAIL_FAR * DETAIL_FAR;
-            if (c.detail[0].visible !== near) for (const m of c.detail) m.visible = near;
+          if (c.detail || c.distant) {
+            const near = !c.fogged && dx * dx + dz * dz < detailFar * detailFar;
+            if (c.detail && c.detail[0].visible !== near) for (const m of c.detail) m.visible = near;
+            const far = !c.fogged && !near;
+            if (c.distant && c.distant[0].visible !== far) for (const m of c.distant) m.visible = far;
           }
           if (c.minor) {
-            const near = !c.fogged && dx * dx + dz * dz < MINOR_FAR * MINOR_FAR;
-            if (c.minor[0].visible !== near) for (const m of c.minor) m.visible = near;
+            // Each piece by its own nearest edge (a split surface: the rooms of a big chunk go piece by piece).
+            for (const m of c.minor) {
+              let near = !c.fogged;
+              if (near) {
+                const bb = m.geometry.boundingBox;
+                const ex = Math.max(0, bb.min.x - camPos.x, camPos.x - bb.max.x), ez = Math.max(0, bb.min.z - camPos.z, camPos.z - bb.max.z);
+                near = ex * ex + ez * ez < minorFar * minorFar;
+              }
+              if (m.visible !== near) m.visible = near;
+            }
           }
           if (c.signs && !c.fogged) {
             for (const m of c.signs) {

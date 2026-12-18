@@ -263,7 +263,15 @@
       const base = this.settings.shadowTier();
       const tier = this._extentOverride && base.enabled ? Object.assign({}, base, { extent: this._extentOverride }) : base;
       const sun = this.sun;
-      sun.castShadow = tier.enabled;
+      // Auto quality's "shadows off" (the player's own setting has them on): the shadows go, but the sun
+      // keeps its shadow map and every material its shader. Turning castShadow off would make every
+      // shader in the scene recompile, a freeze of seconds on a PC that is already struggling.
+      const held = !tier.enabled && this.settings.shadowTier(true).enabled;
+      this.shadowsOn = tier.enabled;
+      sun.castShadow = tier.enabled || held;
+      sun.shadow.intensity = tier.enabled ? 1 : 0;
+      sun.shadow.autoUpdate = tier.enabled;
+      sun.shadow.needsUpdate = held && !sun.shadow.map; // (one empty picture if there was none yet)
       if (tier.enabled) {
         if (sun.shadow.mapSize.x !== tier.mapSize) {
           sun.shadow.mapSize.set(tier.mapSize, tier.mapSize);
@@ -304,14 +312,27 @@
       this.sunDir.set(Math.cos(t), Math.sin(t) * Math.sin(maxAlt), Math.sin(t) * Math.cos(maxAlt) * 0.8 + 0.12).normalize();
       this.shared.uSunDir.value.copy(this.sunDir);
       this._applyKeys(this.sunDir.y);
-      // The reflections follow the sky once it has visibly moved on: a quarter of an hour round
-      // dawn and dusk (when the colours change fast), half an hour otherwise, rather than every
-      // couple of seconds as the clock runs (each one is a PMREM render). Photo mode: at once.
-      const h0 = this._envHours;
-      const dh = h0 === undefined ? 24 : Math.min(Math.abs(this.hours - h0), 24 - Math.abs(this.hours - h0));
-      const h = this.hours;
-      const fast = (h > 4.5 && h < 8.5) || (h > 16.5 && h < 20.5);
-      if (this.freeTime || dh > (fast ? 0.25 : 0.5)) this._envDirty = true;
+      // The reflections follow the sky once its colours have moved on by a step too small to
+      // see (about 1.5%): every couple of seconds round dawn and dusk, when the colours change
+      // fast, and seldom at midday or at night, when they hardly change (each one is a PMREM
+      // render). Photo mode: at once.
+      if (this.freeTime || this._skyMoved()) this._envDirty = true;
+    }
+
+    /** Has the sky (what the reflection map is made of) changed visibly since the last one? */
+    _skyMoved() {
+      const r = this._envSky;
+      if (!r) return true;
+      const u = this.shared;
+      const rel = (c, i) =>
+        Math.abs(c.r - r[i]) > 0.015 * (Math.max(c.r, r[i]) + 0.01) ||
+        Math.abs(c.g - r[i + 1]) > 0.015 * (Math.max(c.g, r[i + 1]) + 0.01) ||
+        Math.abs(c.b - r[i + 2]) > 0.015 * (Math.max(c.b, r[i + 2]) + 0.01);
+      if (rel(u.uSkyZenith.value, 0) || rel(u.uSkyHorizon.value, 3) || rel(u.uSunColor.value, 6)) return true;
+      if (Math.abs(this.skyUniforms.uNight.value - r[9]) > 0.015) return true;
+      // The sun's glow in the sky: about 3 degrees of travel (12 game minutes).
+      const d = this.sunDir;
+      return d.x * r[10] + d.y * r[11] + d.z * r[12] < 0.9986;
     }
 
     setCloudCover(c) {
@@ -420,7 +441,18 @@
       this._envTarget = rt;
       this.scene.environment = rt.texture;
       this._envDirty = false;
-      this._envHours = this.hours;
+      this._snapSky();
+    }
+
+    /** Remember what the sky looked like for the reflection map just made (_skyMoved compares against it). */
+    _snapSky() {
+      const r = this._envSky || (this._envSky = new Float32Array(13));
+      const u = this.shared;
+      u.uSkyZenith.value.toArray(r, 0);
+      u.uSkyHorizon.value.toArray(r, 3);
+      u.uSunColor.value.toArray(r, 6);
+      r[9] = this.skyUniforms.uNight.value;
+      this.sunDir.toArray(r, 10);
     }
 
     /** Per-frame: advance time (if running), follow the focus with the shadow map. */
@@ -437,7 +469,7 @@
       }
 
       this.sky.position.copy(focus);
-      if (this.sun.castShadow) this._placeShadow(focus);
+      if (this.shadowsOn) this._placeShadow(focus);
       else {
         this.sun.position.copy(focus).addScaledVector(this.lightDir, 400);
         this.sun.target.position.copy(focus);

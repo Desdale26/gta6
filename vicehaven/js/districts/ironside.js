@@ -102,11 +102,11 @@
         const k = Math.floor(hash(Math.round(p * 7), Math.round(c)) * sheets.length) % sheets.length;
         const hh = h - (hash(Math.round(p), 3) < 0.2 ? 0.35 : 0);
         ctx.prop.box(...R(p, p1, c - 0.05, c + 0.05, KERB, KERB + hh), col(sheets[k]));
-        // Corrugations both faces, a post at each joint.
+        // Corrugations both faces (detail: under half a pixel beyond its reach), a post at each joint.
         const rib = VH.colMul(col(sheets[k]), 0.82);
         for (let q = p + 0.25; q < p1 - 0.1; q += 0.5) {
-          ctx.prop.box(...R(q, q + 0.12, c - 0.09, c - 0.05, KERB, KERB + hh), rib);
-          ctx.prop.box(...R(q, q + 0.12, c + 0.05, c + 0.09, KERB, KERB + hh), rib);
+          ctx.detail.box(...R(q, q + 0.12, c - 0.09, c - 0.05, KERB, KERB + hh), rib);
+          ctx.detail.box(...R(q, q + 0.12, c + 0.05, c + 0.09, KERB, KERB + hh), rib);
         }
         ctx.prop.box(...R(p - 0.07, p + 0.07, c - 0.12, c + 0.12, KERB, KERB + h + 0.15), col(0x4a4f56));
       }
@@ -850,7 +850,7 @@
     const x1 = x + len;
     // Underframe and bogies (drawn full width, dark, so the collider below the body is honest).
     c.propMatte.box(x + 0.2, KERB, z - hw, x1 - 0.2, deck, z + hw, col(0x1f1f21));
-    for (const bx of [x + 1.8, x1 - 1.8]) for (const s of [-1, 1]) c.propMatte.cylinder(bx + s * 0.9, KERB + 0.45, z + hw + 0.01, 0.42, 0.42, 0.06, 10, col(0x3a3a3c), true);
+    for (const bx of [x + 1.8, x1 - 1.8]) for (const s of [-1, 1]) c.detailMatte.cylinder(bx + s * 0.9, KERB + 0.45, z + hw + 0.01, 0.42, 0.42, 0.06, 10, col(0x3a3a3c), true); // (detail: dark on the dark frame)
     for (const ex of [x, x1]) c.prop.box(ex - 0.2, KERB + 0.75, z - 0.15, ex + 0.2, KERB + 1.0, z + 0.15, col(0x3a3a3c)); // couplers
     let top = deck;
     const tint = (list) => list[Math.floor(hash(seed, 9) * list.length) % list.length];
@@ -862,7 +862,7 @@
       for (const s of [-1, 1]) {
         const f = z + s * (hw + 0.01);
         c.prop.box(x + len / 2 - 1.6, deck + 0.2, Math.min(f, f + s * 0.06), x + len / 2 + 1.6, top - 0.3, Math.max(f, f + s * 0.06), VH.colMul(col(hex), 0.85));
-        for (let rx = x + 1.2; rx < x1 - 1; rx += 1.4) c.prop.box(rx, deck, Math.min(f, f + s * 0.04), rx + 0.1, top, Math.max(f, f + s * 0.04), VH.colMul(col(hex), 0.75));
+        for (let rx = x + 1.2; rx < x1 - 1; rx += 1.4) c.detail.box(rx, deck, Math.min(f, f + s * 0.04), rx + 0.1, top, Math.max(f, f + s * 0.04), VH.colMul(col(hex), 0.75)); // ribs
       }
       top += 0.15;
     } else if (kind === 'tank') {
@@ -876,7 +876,7 @@
       top = KERB + 3.8;
       c.prop.box(x + 0.2, deck, z - hw, x1 - 0.2, top, z + hw, col(hex), { skip: { top: true } });
       c.propMatte.topRect(x + 0.4, z - hw + 0.2, x1 - 0.4, z + hw - 0.2, top - 0.35, col(0x1c1a18), 2); // the load
-      for (let rx = x + 1.5; rx < x1 - 1; rx += 2.2) for (const s of [-1, 1]) c.prop.box(rx, deck, z + s * hw - 0.05, rx + 0.15, top, z + s * hw + 0.05, VH.colMul(col(hex), 0.8));
+      for (let rx = x + 1.5; rx < x1 - 1; rx += 2.2) for (const s of [-1, 1]) c.detail.box(rx, deck, z + s * hw - 0.05, rx + 0.15, top, z + s * hw + 0.05, VH.colMul(col(hex), 0.8)); // ribs
     } else if (kind === 'flat') {
       c.prop.box(x + 0.1, deck, z - hw, x1 - 0.1, deck + 0.3, z + hw, col(0x5a4a3a));
       top = deck + 0.3;
@@ -920,7 +920,8 @@
     const hw = 1.22, h = 2.6;
     c.prop.box(x0, y, z - hw, x1, y + h, z + hw, col(hex), y > KERB + 0.3 ? { bottom: true } : undefined);
     const rib = VH.colMul(col(hex), 0.8);
-    for (let rx = x0 + 0.3; rx < x1 - 0.2; rx += 0.6) for (const s of [-1, 1]) c.prop.box(rx, y + 0.1, Math.min(z + s * hw, z + s * (hw + 0.04)), rx + 0.12, y + h - 0.1, Math.max(z + s * hw, z + s * (hw + 0.04)), rib);
+    // The ribs are detail (under half a pixel apiece beyond its reach, where the box reads the same).
+    for (let rx = x0 + 0.3; rx < x1 - 0.2; rx += 0.6) for (const s of [-1, 1]) c.detail.box(rx, y + 0.1, Math.min(z + s * hw, z + s * (hw + 0.04)), rx + 0.12, y + h - 0.1, Math.max(z + s * hw, z + s * (hw + 0.04)), rib);
     c.prop.box(x1, y + 0.1, z - hw + 0.1, x1 + 0.04, y + h - 0.1, z + hw - 0.1, rib);
     c.prop.box(x1 + 0.04, y + 0.3, z - 0.03, x1 + 0.06, y + h - 0.3, z + 0.03, col(0x2a2c30));
   }

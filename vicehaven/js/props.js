@@ -566,13 +566,15 @@
       if (this._cullTimer > 0) return;
       this._cullTimer = 0.25;
       const density = this.settings.get('graphics.propDensity') || 1;
+      const R = VH.game && VH.game.renderer;
+      const lod = PropSystem.LOD_FAR * (R && R.detailScale ? R.detailScale() : 1);
       for (const entry of this.meshes) {
         const d = Math.hypot(camPos.x - entry.cx, camPos.z - entry.cz) - entry.radius;
         const vis = d < entry.def.maxDistance * density;
         if (!entry.far) entry.mesh.visible = vis;
         else {
-          entry.mesh.visible = vis && d < PropSystem.LOD_FAR;
-          entry.far.visible = vis && d >= PropSystem.LOD_FAR;
+          entry.mesh.visible = vis && d < lod;
+          entry.far.visible = vis && d >= lod;
         }
       }
     }

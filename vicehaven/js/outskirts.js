@@ -52,14 +52,14 @@
     const c = VH.col(color);
     const dark = VH.colMul(c, 0.62);
     ctx.propMatte.box(x - hx, y, z - hz, x + hx, y + H, z + hz, c);
-    // Ribs along the long sides (a few thin strips read as corrugation).
+    // Ribs along the long sides (a few thin strips read as corrugation; detail: under half a pixel beyond its reach).
     const n = 9;
     for (let i = 1; i < n; i++) {
       const t = -1 + (2 * i) / n;
       if (alongX) {
-        ctx.propMatte.box(x + t * L - 0.06, y + 0.1, z - hz - 0.03, x + t * L + 0.06, y + H - 0.1, z + hz + 0.03, dark);
+        ctx.detailMatte.box(x + t * L - 0.06, y + 0.1, z - hz - 0.03, x + t * L + 0.06, y + H - 0.1, z + hz + 0.03, dark);
       } else {
-        ctx.propMatte.box(x - hx - 0.03, y + 0.1, z + t * L - 0.06, x + hx + 0.03, y + H - 0.1, z + t * L + 0.06, dark);
+        ctx.detailMatte.box(x - hx - 0.03, y + 0.1, z + t * L - 0.06, x + hx + 0.03, y + H - 0.1, z + t * L + 0.06, dark);
       }
     }
     // End frames.

@@ -244,7 +244,7 @@
       this.msaa = g.antialias && level === 'high' ? 4 : 0;
       this._dispose();
       if (this.enabled) {
-        this.mipCount = level === 'high' ? 5 : 4;
+        this.mipCount = level === 'high' ? 5 : level === 'bare' ? 0 : 4; // ('bare': Auto quality, no glow)
         this._applyGrain();
         this._allocate(this.width, this.height);
       }
@@ -337,8 +337,9 @@
 
       const c = this.compMat.uniforms;
       c.tScene.value = this.sceneRT.texture;
-      c.tBloom.value = this.mips[0].texture;
-      c.uBloom.value = this.bloomStrength / this.mips.length;
+      const glow = this.mips.length > 0;
+      c.tBloom.value = glow ? this.mips[0].texture : this.sceneRT.texture;
+      c.uBloom.value = glow ? this.bloomStrength / this.mips.length : 0;
       c.uExposure.value = r.toneMappingExposure;
       c.uNightLift.value = this.nightLift;
       c.uTime.value = this.time;
