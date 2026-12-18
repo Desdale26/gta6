@@ -882,6 +882,8 @@
       }
       const night = this.game.environment.shared.uWindowGlow.value;
       const cam = this.game.renderer.camera.position;
+      const fog = this.game.scene.fog;
+      const fogFar = fog && fog.density ? 2.0 / fog.density : Infinity;
       for (const v of this.list) {
         v.updateVisual(dt, alpha, night);
         const d = Math.hypot(v.renderPos.x - cam.x, v.renderPos.z - cam.z);
@@ -896,6 +898,19 @@
         if (far !== v._far && v.model.setFar) {
           v._far = far;
           v.model.setFar(far);
+        }
+        // Out of sight in the haze: past 200 times its length (four pixels long) or where the world's chunks
+        // stop (98% fog), a vehicle is not drawn. Only undone here if hidden here (other code hides models too).
+        const gone = d > Math.min(fogFar, 400 * (v.hz || 2.5)) && v !== this.player.vehicle;
+        const root = v.model.root;
+        if (gone !== !!v._hazeHidden && root) {
+          if (gone && root.visible) {
+            root.visible = false;
+            v._hazeHidden = true;
+          } else if (!gone) {
+            if (!root.visible) root.visible = true;
+            v._hazeHidden = false;
+          }
         }
       }
     }

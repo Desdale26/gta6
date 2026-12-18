@@ -97,9 +97,16 @@
     estate: { len: 4.7, w: 0.94, h: 1.6, cab: [-2.15, 1.0, -2.05, 0.45], nose: 2.35, tail: -2.35, bootY: 1.05, bonnetY: 1.0, wz: 1.48, tall: true },
   };
   let SHELL_GEO = null;
-  function shellGeometry() {
-    if (SHELL_GEO) return SHELL_GEO;
-    SHELL_GEO = {};
+  let SHELL_FAR = null;
+  /**
+   * far: the far version (SHELL_LOD), the same outline in about 110 faces, not 266: the body, bonnet, boot,
+   * roof, glass and bumpers, the wheels as plain blocks; no pillars, lights, plates or mirrors.
+   */
+  function shellGeometry(far) {
+    if (far ? SHELL_FAR : SHELL_GEO) return far ? SHELL_FAR : SHELL_GEO;
+    const out = {};
+    if (far) SHELL_FAR = out;
+    else SHELL_GEO = out;
     for (const name of Object.keys(SHAPES)) {
       const s = SHAPES[name];
       const paint = shellBuilder();
@@ -116,6 +123,16 @@
       const gw = w - 0.06, rw = w - 0.16;
       trim.hex([[-gw, cb0], [gw, cb0], [gw, cb1], [-gw, cb1]], belt, [[-rw, ct0], [rw, ct0], [rw, ct1], [-rw, ct1]], roofY - 0.06, 0x1d2832, true);
       paint.box(-rw - 0.02, roofY - 0.06, ct0 + 0.02, rw + 0.02, roofY, ct1 - 0.02, 0xffffff, true);
+      if (far) {
+        trim.box(-w - 0.02, lo - 0.04, s.nose - 0.12, w + 0.02, lo + 0.2, s.nose + 0.04, 0x2a2d31, true);
+        trim.box(-w - 0.02, lo - 0.04, s.tail - 0.04, w + 0.02, lo + 0.2, s.tail + 0.12, 0x2a2d31, true);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+          const wx = sx * (w - 0.1), wz = sz * s.wz;
+          trim.box(wx - 0.11, 0, wz - 0.3, wx + 0.11, 0.64, wz + 0.3, 0x17181a, true);
+        }
+        out[name] = { paint: paint.geometry(), trim: trim.geometry() };
+        continue;
+      }
       // The pillars between the windows (painted).
       for (const sx of [-1, 1]) paint.hex([[sx * gw - 0.02, -0.05], [sx * gw + 0.02, -0.05], [sx * gw + 0.02, 0.07], [sx * gw - 0.02, 0.07]], belt,
         [[sx * rw - 0.02, -0.12], [sx * rw + 0.02, -0.12], [sx * rw + 0.02, 0.0], [sx * rw - 0.02, 0.0]], roofY - 0.06, 0xffffff, true);
@@ -132,9 +149,9 @@
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
         trim.wheel(sx * (w - 0.1), 0.32, sz * s.wz, 0.32, 0.22, 0x17181a);
       }
-      SHELL_GEO[name] = { paint: paint.geometry(), trim: trim.geometry() };
+      out[name] = { paint: paint.geometry(), trim: trim.geometry() };
     }
-    return SHELL_GEO;
+    return out;
   }
 
   const SHELL_COLOURS = [0xe8e8e4, 0x1c1e22, 0x9aa0a6, 0x5b6168, 0x2a4a7a, 0x8a1c1c, 0xc8c2b0, 0x30503a, 0x1f2f4a, 0xd8d4cc, 0x6a2a3a, 0x3c6e8a, 0xb88a2a, 0x7a7e84];
@@ -172,38 +189,52 @@
         this.radius = 0;
         for (const it of list) this.radius = Math.max(this.radius, Math.hypot(it.x - cx, it.z - cz));
         const group = world.chunkAt(cx, cz).group;
+        const farGeo = shellGeometry(true);
+        // Per shape four meshes: the near pair (paint, trim) holds the shells within SHELL_LOD of the camera,
+        // the far pair the rest; updateShells packs each list (relod), so each shell is drawn once. The far pair
+        // casts shadows too (a low sun stretches the shadow map far along the ground), with its plain model.
+        this.lods = [];
         for (const shape of Object.keys(SHAPES)) {
           const items = list.filter((it) => it.shape === shape);
           if (!items.length) continue;
-          const paint = new THREE.InstancedMesh(geo[shape].paint, mat, items.length);
-          const trim = new THREE.InstancedMesh(geo[shape].trim, mat, items.length);
+          const mk = (g) => new THREE.InstancedMesh(g, mat, items.length);
+          const L = { items, near: [mk(geo[shape].paint), mk(geo[shape].trim)], far: [mk(farGeo[shape].paint), mk(farGeo[shape].trim)] };
           items.forEach((it, i) => {
             e.set(it.tilt, it.yaw, 0, 'YXZ');
             q.setFromEuler(e);
             p.set(it.x, it.y, it.z);
             m.compose(p, q, sc);
-            paint.setMatrixAt(i, m);
-            trim.setMatrixAt(i, m);
             k.setHex(it.hex);
-            paint.setColorAt(i, k);
+            for (const pair of [L.near, L.far]) {
+              pair[0].setMatrixAt(i, m);
+              pair[1].setMatrixAt(i, m);
+              pair[0].setColorAt(i, k);
+            }
             it.mat = m.clone();
-            it.meshes = [paint, trim];
-            it.index = i;
+            it.colour = k.clone();
             it.hidden = false;
+            it.near = true;
             const S0 = SHAPES[shape];
             it.cols = [world.physics.addOrientedBox(it.x, it.z, S0.w + 0.06, S0.len / 2, it.yaw, it.y - 0.2, it.y + S0.h, 'metal', F().SOLID | F().SHOTS)];
           });
-          for (const mesh of [paint, trim]) {
+          for (const mesh of L.near.concat(L.far)) {
             mesh.instanceMatrix.needsUpdate = true;
             if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
             mesh.castShadow = true;
             mesh.receiveShadow = true;
+            // The box covers every bay (the chunk's view-cull box is made from it); the sphere follows the packed list.
+            mesh.computeBoundingBox();
             mesh.computeBoundingSphere();
             mesh.name = 'parked cars: ' + name;
             mesh.matrixAutoUpdate = false;
             group.add(mesh);
             this.meshes.push(mesh);
           }
+          for (const mesh of L.far) {
+            mesh.count = 0;
+            mesh.visible = false;
+          }
+          this.lods.push(L);
         }
         world.townShells = world.townShells || [];
         world.townShells.push(this);
@@ -212,23 +243,60 @@
     };
   }
 
-  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
-  /** Hide each shell whose spot has a real car (or was emptied by taking it); show it again when the spot is free. */
+  // Shells further than this from the camera (checked twice a second) are drawn with the far model (also in
+  // the shadow pass): at 150 m a car is twenty pixels long and the two models read the same.
+  // VH.TownKit.SHELL_LOD (tests can set it).
+  const SHELL_LOD = 150;
+
+  /** Pack each shape's shells into its near and far meshes: hidden ones in neither, so nothing is drawn for them. */
+  function relod(set, show) {
+    for (const L of set.lods) {
+      let n = 0, f = 0;
+      for (const it of L.items) {
+        if (it.hidden) continue;
+        const pair = it.near ? L.near : L.far;
+        const i = it.near ? n++ : f++;
+        pair[0].setMatrixAt(i, it.mat);
+        pair[1].setMatrixAt(i, it.mat);
+        pair[0].setColorAt(i, it.colour);
+      }
+      for (const [pair, c] of [[L.near, n], [L.far, f]]) {
+        for (const mesh of pair) {
+          mesh.count = c;
+          mesh.visible = show && c > 0;
+          if (!c) continue;
+          mesh.instanceMatrix.needsUpdate = true;
+          if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+          mesh.computeBoundingSphere();
+        }
+      }
+    }
+  }
+
+  /**
+   * Hide each shell whose spot has a real car (or was emptied by taking it); show it again when the spot is free.
+   * Twice a second (the districts' Systems): near shells get the full model, far ones the plain one (SHELL_LOD).
+   */
   function updateShells(world, cam) {
     for (const set of world.townShells || []) {
+      if (!set.lods) continue;
       // A whole car park out of sight beyond 600 m is not drawn.
-      if (cam && set.meshes.length) {
-        const far = Math.hypot(cam.x - set.cx, cam.z - set.cz) > 600 + (set.radius || 0);
-        if (set.meshes[0].visible === far) for (const mesh of set.meshes) mesh.visible = !far;
-      }
-      let dirty = false;
+      const show = !cam || Math.hypot(cam.x - set.cx, cam.z - set.cz) <= 600 + (set.radius || 0);
+      let dirty = show !== set.shown;
+      set.shown = show;
       for (const it of set.list) {
-        if (!it.spot || !it.meshes) continue;
+        if (show && cam) {
+          const near = Math.hypot(cam.x - it.x, cam.z - it.z) < VH.TownKit.SHELL_LOD;
+          if (near !== it.near) {
+            it.near = near;
+            dirty = true;
+          }
+        }
+        if (!it.spot) continue;
         const hide = !!(it.spot.vehicle || it.spot.used);
         if (hide === it.hidden) continue;
         it.hidden = hide;
         dirty = true;
-        for (const mesh of it.meshes) mesh.setMatrixAt(it.index, hide ? ZERO : it.mat);
         for (const c of it.cols) {
           c.disabled = hide;
           if (hide) {
@@ -240,7 +308,7 @@
         const v = hide && it.spot.vehicle;
         if (v && v.pos.y > it.y + 0.3 && Math.abs(v.pos.x - it.x) < 1 && Math.abs(v.pos.z - it.z) < 1) v.place(v.pos.x, v.pos.z, v.yaw, it.y);
       }
-      if (dirty) for (const mesh of set.meshes) mesh.instanceMatrix.needsUpdate = true;
+      if (dirty) relod(set, show);
     }
   }
 
@@ -696,5 +764,5 @@
     surf.polygon(P, Array.isArray(col) ? col : VH.col(col));
   }
 
-  VH.TownKit = { KERB, shells, updateShells, clamp, damage, SHAPES, liftBarrier, updateBarriers, bus, lorry, forklift, container, van, awning, floodMast, barrierArm, cabin, desk, paint, flat, SHELL_COLOURS };
+  VH.TownKit = { KERB, SHELL_LOD, shells, updateShells, clamp, damage, SHAPES, liftBarrier, updateBarriers, bus, lorry, forklift, container, van, awning, floodMast, barrierArm, cabin, desk, paint, flat, SHELL_COLOURS };
 })();
