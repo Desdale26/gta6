@@ -973,6 +973,14 @@
         }
       }
       if (Array.isArray(m.ev)) for (const e of m.ev) if (Array.isArray(e)) this._event(e);
+      // The server took these (before what it says about them in the same message: an 'e-' for one of
+      // them hands over something it has, not something made in the hand-over window).
+      if (Array.isArray(m.da)) {
+        for (const nid of m.da) {
+          this.pendingD.delete(nid);
+          if (this.world) this.world.onAck(nid);
+        }
+      }
       if (this.world) this.world.apply(m, env);
       if (Array.isArray(m.p)) {
         for (const row of m.p) {
@@ -1000,12 +1008,6 @@
           r.far = [row[1] / 100, row[2] / 100, (row[3] || 0) / 1000, row[4] | 0];
           r.ring.clear();
           r.lastAt = 0;
-        }
-      }
-      if (Array.isArray(m.da)) {
-        for (const nid of m.da) {
-          this.pendingD.delete(nid);
-          if (this.world) this.world.onAck(nid);
         }
       }
     }

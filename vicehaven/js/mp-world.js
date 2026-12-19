@@ -972,6 +972,7 @@
       const o = ent.obj;
       const D = ent.D || this._describe(ent);
       ent.D = D;
+      this._systemsLetGo(o);
       if (ent.kind === 'c') {
         const P = this.session.puppets;
         P.adopt(o, 0, 0, [0, D[2], D[3], D[4], D[5], D[7] || 0, 0]);
@@ -1130,6 +1131,17 @@
       }
     }
 
+    /**
+     * Something of ours becomes someone else's puppet (after a drop the server may have given our
+     * systems' people and cars to the street): a street encounter using it stops here first, as if it
+     * had gone, rather than drive a puppet (its brain goes).
+     */
+    _systemsLetGo(o) {
+      const N = this.game.encounters;
+      const e = N && N.cur;
+      if (e && ((e.agents && e.agents.includes(o)) || (e.cars && e.cars.includes(o)))) N._finish(e, 'expired', {});
+    }
+
     /** It's no longer ours: the same object becomes its new owner's puppet. */
     _release(nid) {
       const ent = this.ents.get(nid);
@@ -1142,9 +1154,13 @@
         return;
       }
       const at = this.session.net ? this.session.net.serverNow : Date.now();
+      if (ent.kind === 'c' && o === this.game.player.vehicle) return; // (never the car we are in: the server knows it as our vehicle)
+      // Its D as the server has it: the server counts it as sent us (it was ours), so if the puppet goes
+      // here meanwhile (the orphan watch, while its new owner is slow), its next record can build it again.
+      const D = ent.D || this._describe(ent);
+      this.descs.set(nid, D);
+      this._systemsLetGo(o);
       if (ent.kind === 'c') {
-        if (o === this.game.player.vehicle) return; // (never the car we are in: the server knows it as our vehicle)
-        const D = ent.D || this._describe(ent);
         const Dv = [nid, D[2], D[3], D[4], D[5], D[7] || 0, 0];
         const P = this.session.puppets;
         P.adopt(o, nid, 0, Dv);

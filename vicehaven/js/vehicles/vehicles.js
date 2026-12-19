@@ -879,6 +879,7 @@
       for (const [d, s] of cand) {
         if (active >= 18) break;
         if (d < 30 && this.game.isVisible && this.game.isVisible(s.x, 1, s.z, 3)) continue; // don't pop in under Jay's nose
+        if (this.list.some((o) => Math.hypot(o.pos.x - s.x, o.pos.z - s.z) < 4)) continue; // a car left on the spot: not another inside it
         const v = this.spawn(s.type, s.x, s.z, s.heading, { seed: s.seed, color: s.color, sleeping: true, role: 'parked' });
         v.role = 'parked';
         v.spot = s;

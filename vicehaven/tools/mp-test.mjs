@@ -876,6 +876,9 @@ try {
     await place(A, 0);
     await place(B, 30);
     await step(8); // the street fills round them; the server hands out the cells
+    // Check 24 counts the orphans of stage 2 only: the stage-1 checks run one page for seconds while the
+    // other stands still (7's pause, 10), so a page whose cells moved meanwhile rightly lets its puppets go then.
+    for (const p of pages) await p.evaluate(() => { const W = VH.game.mp.world; VH.game.mp.net.stats.orphans = 0; W.orphanLog.length = 0; });
     const mid = { x: spot.x + spot.s * 15, z: spot.z + spot.c * 15 };
     const compare = async () => {
       const ea = await A.evaluate((m) => S2.ents(m.x, m.z, 110), mid);
@@ -1346,30 +1349,54 @@ try {
     // (the shuttle's arrival, its police losing interest, an odd job letting a car go: fasttravel.js,
     // police.js, oddjobs.js all call vehicles.remove / crowd.remove). What the other player can see stays.
     if (want(26)) {
+      // (25's run-over is a crime now, so the driver may be wanted, even mid-arrest, and its car can knock
+      // the owner's player over too: let a running arrest or hospital trip finish, then clear the stars, or
+      // the trip to the precinct or the hospital moves them away in the middle of this check.)
+      for (const p of pages) await p.evaluate(() => VH.game.police.reset());
+      for (let k = 0; k < 90; k++) {
+        const busy = await Promise.all(pages.map((p) => p.evaluate(() => { const g = VH.game; const s = g.player.state; return s === 'dead' || s === 'knocked' || !!g._arresting; })));
+        if (!busy.includes(true)) break;
+        await step(0.1);
+      }
+      for (const p of pages) await p.evaluate(() => { const g = VH.game; g.police.reset(); if (g.player.inVehicle) g.vehicles.exitVehicle(); });
       await place(A, 0);
       await place(B, 30);
       await step(5);
-      const posB = await B.evaluate(() => T.pos());
-      const owner = (await A.evaluate((p) => S2.ents(p[0], p[2], 80).filter((e) => e[2]).length, posB)) >= (await B.evaluate((p) => S2.ents(p[0], p[2], 80).filter((e) => e[2]).length, posB)) ? A : B;
-      const other = owner === A ? B : A;
-      const posO = await other.evaluate(() => T.pos());
-      const before = await other.evaluate((p) => S2.ents(p[0], p[2], 80).map((e) => e[0]), posO);
-      // The owner goes off on the shuttle (far away), and its systems clear everything they made round the other.
-      const cleared = await owner.evaluate((q) => {
-        const g = VH.game;
-        const p = q.p;
-        const x = q.x + 900;
-        g.player.teleport(x, q.z, 0, g.world.physics.groundHeight(x, q.z, 80));
-        let n = 0;
-        for (const e of Array.from(g.mp.world.ents.values())) {
-          if (!e.mine || Math.hypot(e.obj.pos.x - p[0], e.obj.pos.z - p[2]) > 80) continue;
-          if (e.kind === 'c') g.vehicles.remove(e.obj);
-          else g.crowd.remove(e.obj);
-          n++;
-        }
-        const kept = [...g.mp.world.ents.values()].filter((e) => e.mine && !e.obj.removed && Math.hypot(e.obj.pos.x - p[0], e.obj.pos.z - p[2]) < 80);
-        return { n, kept: kept.length, traffic: kept.filter((e) => e.kind === 'c' && e.obj.role === 'traffic' && e.obj.controller).length, cars: kept.filter((e) => e.kind === 'c').length };
-      }, Object.assign({ p: posO }, spot));
+      // (On a busy machine a page can stall past the server's 3 s quiet rule and its cells move on, so the
+      // owner is checked again in the same breath as the clear-out, and the pick retried if it changed.)
+      let owner = null;
+      let other = null;
+      let before = [];
+      let cleared = null;
+      for (let k = 0; k < 5 && !cleared; k++) {
+        if (k) await step(1);
+        const posB = await B.evaluate(() => T.pos());
+        owner = (await A.evaluate((p) => S2.ents(p[0], p[2], 80).filter((e) => e[2]).length, posB)) >= (await B.evaluate((p) => S2.ents(p[0], p[2], 80).filter((e) => e[2]).length, posB)) ? A : B;
+        other = owner === A ? B : A;
+        const posO = await other.evaluate(() => T.pos());
+        before = await other.evaluate((p) => S2.ents(p[0], p[2], 80).map((e) => e[0]), posO);
+        // The owner goes off on the shuttle (far away), and its systems clear everything they made round the other.
+        cleared = await owner.evaluate((q) => {
+          const g = VH.game;
+          const p = q.p;
+          if (!g.mp.world.owns(p[0], p[2])) return null;
+          const x = q.x + 900;
+          g.player.teleport(x, q.z, 0, g.world.physics.groundHeight(x, q.z, 80));
+          let n = 0;
+          for (const e of Array.from(g.mp.world.ents.values())) {
+            if (!e.mine || Math.hypot(e.obj.pos.x - p[0], e.obj.pos.z - p[2]) > 80) continue;
+            if (e.kind === 'c') g.vehicles.remove(e.obj);
+            else g.crowd.remove(e.obj);
+            n++;
+          }
+          const kept = [...g.mp.world.ents.values()].filter((e) => e.mine && !e.obj.removed && Math.hypot(e.obj.pos.x - p[0], e.obj.pos.z - p[2]) < 80);
+          return { n, kept: kept.length, traffic: kept.filter((e) => e.kind === 'c' && e.obj.role === 'traffic' && e.obj.controller).length, cars: kept.filter((e) => e.kind === 'c').length };
+        }, Object.assign({ p: posO }, spot));
+      }
+      if (!cleared) {
+        const where = async (p) => p.evaluate(() => { const g = VH.game; return { pos: T.pos(), dead: !!g.player.isDead, inV: !!g.player.vehicle, state: g.state, p: g.player.state, cells: g.mp.world.cells.size, mine: [...g.mp.world.ents.values()].filter((e) => e.mine).length }; });
+        cleared = { n: 0, kept: 0, traffic: 0, cars: 0, why: 'the owner never held the cell round the other', A: await where(A), B: await where(B) };
+      }
       let lostInView = [];
       for (let k = 0; k < 20; k++) {
         await step(0.1);
