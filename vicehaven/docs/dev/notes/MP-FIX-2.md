@@ -49,3 +49,5 @@ Reviewer scripts: scratchpad/MP-CHECK-2/ (s1..s10, t1, blib/h/lib/rlib)
 - full7: 74/75 (24 dup gone). 26: B at -34,-375 again: server log shows B moved 32 m (place) then 482 m: B was knocked down by 25's car and the hospital respawn landed mid-check (my respawn() pre-step was wrong: spawnPoint). mp-test 26 now waits (<=9 s) until neither player is knocked/dead. Full run 8 -> mpt-full8.log
 - full8: 74/75, 26 again: not the hospital: main.js arrest (setTimeout teleport to police_station = -34,-375): 25's driver now gets stars (fix #4) and gets arrested mid-26. mp-test 26: police.reset both, wait for _arresting/knocked/dead to finish, reset again. Full run 9 -> mpt-full9.log
 - FULL mp-test run 9: 75/75 (528 s). Smoke + save-test again (vehicles.js touched).
+- smoke 73/73 (783 calls), save-test passed after vehicles.js fix. NEXT: screenshots, report.
+- Screenshots looked at (mp-16 A/B, mp-14). Noted chopshops.js:694 'Jay, it's Gus' online (not mine). Report written: docs/dev/reports/MP-FIX-2.md. DONE.
