@@ -12246,6 +12246,483 @@ body.ft-open .hud-prompt {
   visibility: hidden;
 }
 </style>
+  <style data-src="css/mp.css">
+/*
+ * mp.css — Multiplayer: the screen, the chat and its feed, the player list,
+ * name tags, banners and the Players pane (js/mp-ui.js, js/mp-puppets.js).
+ */
+
+/* -------------------------------------------------------- the screen */
+.screen-mp,
+.screen-mpplayers {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 5, 12, 0.55);
+  backdrop-filter: blur(6px) saturate(1.1);
+}
+
+.mp-panel {
+  width: min(600px, 94vw);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.mp-sub {
+  color: var(--vh-muted);
+  font-size: 0.85rem;
+}
+
+.mp-warn {
+  margin: 0 0 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  background: rgba(255, 179, 71, 0.12);
+  border: 1px solid rgba(255, 179, 71, 0.4);
+  color: var(--vh-warn);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.mp-card {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--vh-line);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.mp-card-label {
+  color: var(--vh-muted);
+  font-size: 0.85rem;
+}
+
+.mp-card-name {
+  flex: 1;
+  font-size: 1.05rem;
+}
+
+.mp-chip {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  flex: none;
+}
+
+.mp-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-bottom: 0.8rem;
+}
+
+.mp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.mp-field-label {
+  font-family: var(--vh-font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vh-muted);
+}
+
+.mp-field-note {
+  font-size: 0.8rem;
+  color: var(--vh-muted);
+  min-height: 1em;
+}
+
+.mp-field-note.bad,
+.mp-status.bad {
+  color: var(--vh-danger);
+}
+
+.mp-input {
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--vh-line-strong);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--vh-text);
+  outline: none;
+}
+
+.mp-input:focus {
+  border-color: var(--vh-accent-3);
+}
+
+.mp-presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+}
+
+.mp-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid var(--vh-line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--vh-text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.mp-preset.on,
+.mp-preset:focus-visible {
+  border-color: var(--vh-accent);
+  background: rgba(255, 79, 139, 0.12);
+}
+
+.mp-preset-sw {
+  display: flex;
+  gap: 2px;
+}
+
+.mp-preset-sw i {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  display: block;
+}
+
+.mp-swatches {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.mp-sw-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mp-sw-label {
+  width: 4.6rem;
+  flex: none;
+  font-size: 0.8rem;
+  color: var(--vh-muted);
+}
+
+.mp-sw-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.mp-sw {
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 4px;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.mp-sw.on {
+  border-color: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.mp-toggles,
+.mp-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.btn.mp-small {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+  min-height: 0;
+}
+
+.btn.mp-toggle.on {
+  border-color: var(--vh-accent-3);
+  background: rgba(53, 224, 208, 0.16);
+}
+
+.mp-advanced {
+  margin-top: 0.8rem;
+  font-size: 0.9rem;
+}
+
+.mp-advanced summary {
+  cursor: pointer;
+  color: var(--vh-muted);
+  margin-bottom: 0.5rem;
+}
+
+.mp-status {
+  margin: 0.8rem 0 0;
+  min-height: 1.2em;
+  color: var(--vh-accent-3);
+  font-size: 0.9rem;
+}
+
+/* The story's "Getting started" checklist (hud.js) is not for Multiplayer (MP-CHECK-1 #8). */
+body.mp-online .hud-hints {
+  display: none;
+}
+
+/* The pause menu's Multiplayer-only and story-only buttons. */
+.mp-only {
+  display: none !important;
+}
+
+body.mp-online .mp-only {
+  display: flex !important;
+}
+
+body.mp-online .sp-only {
+  display: none !important;
+}
+
+/* --------------------------------------------------------- in play */
+.mp-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mp-feed {
+  position: absolute;
+  left: 1.6rem;
+  bottom: 23.6rem;
+  width: min(30rem, 44vw);
+  /* Below a notification card (hud.css .hud-notify-stack, top 2.6rem; the welcome tip is ~7.5rem):
+     in a short window the oldest lines are cut off at the top rather than drawn under the card. */
+  max-height: calc(100vh - 23.6rem - 10.8rem);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.15rem;
+  font-size: calc(0.92rem * var(--vh-text-scale));
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.6);
+}
+
+.mp-line {
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  background: rgba(5, 8, 18, 0.45);
+  color: var(--vh-text);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  transition: opacity 0.4s ease;
+}
+
+.mp-line.sys {
+  color: #b9c1d6;
+  font-style: italic;
+}
+
+.mp-who {
+  font-weight: 700;
+}
+
+.mp-chatbox {
+  position: absolute;
+  left: 1.6rem;
+  bottom: 22.6rem;
+  width: min(30rem, 44vw);
+  display: none;
+  pointer-events: auto;
+}
+
+.mp-chatbox.open {
+  display: block;
+}
+
+.mp-chat-input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: calc(0.95rem * var(--vh-text-scale));
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid var(--vh-accent-3);
+  background: rgba(5, 8, 18, 0.85);
+  color: var(--vh-text);
+  outline: none;
+}
+
+.mp-list {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  transform: translateX(-50%);
+  width: min(26rem, 90vw);
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
+  background: var(--vh-panel-strong);
+  border: 1px solid var(--vh-line);
+  display: none;
+}
+
+.mp-list.show {
+  display: block;
+}
+
+.mp-list-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.5rem;
+  font-family: var(--vh-font-display);
+  letter-spacing: 0.04em;
+}
+
+.mp-list-head span {
+  color: var(--vh-muted);
+  font-size: 0.85rem;
+}
+
+.mp-list-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0.2rem;
+  border-top: 1px solid var(--vh-line);
+}
+
+.mp-list-row.me .mp-list-name {
+  color: var(--vh-accent-2);
+}
+
+.mp-list-name {
+  flex: 1;
+}
+
+.mp-list-note {
+  color: var(--vh-muted);
+  font-size: 0.82rem;
+}
+
+.mp-banner {
+  position: absolute;
+  left: 50%;
+  top: 4.5rem;
+  transform: translateX(-50%);
+  padding: 0.45rem 1rem;
+  border-radius: 999px;
+  background: rgba(120, 20, 30, 0.85);
+  color: #fff;
+  font-weight: 600;
+  display: none;
+}
+
+.mp-banner.show {
+  display: block;
+}
+
+.mp-pane {
+  width: min(460px, 92vw);
+}
+
+.mp-pane-list {
+  overflow-y: auto;
+  max-height: 50vh;
+}
+
+.mp-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 5, 12, 0.6);
+}
+
+.mp-modal-panel {
+  width: min(440px, 92vw);
+}
+
+.mp-modal-panel h2 {
+  margin: 0 0 0.6rem;
+  font-family: var(--vh-font-display);
+}
+
+/* ----------------------------------------------------------- name tags */
+.mp-tags {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  overflow: hidden;
+}
+
+.mp-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  white-space: nowrap;
+  font-family: var(--vh-font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-shadow: 0 1px 2px #000, 0 0 5px rgba(0, 0, 0, 0.8);
+  will-change: transform;
+}
+
+.mp-tag-name {
+  display: inline-block;
+  transform: translate(-50%, -100%);
+  position: absolute;
+  padding: 0.05rem 0.45rem;
+  border-radius: 6px;
+  border-bottom: 2px solid var(--mp-col, #fff);
+  background: rgba(5, 8, 18, 0.35);
+}
+
+.mp-tag-note {
+  display: inline-block;
+  position: absolute;
+  transform: translate(-50%, 15%);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #dfe5f5;
+}
+
+/* Small or short windows: the feed beside the radar instead of above it. */
+@media (max-height: 620px) {
+  /* Above the action prompt (hud.css .hud-prompt: bottom 22%), beside the radar. */
+  /* 18rem: clear of the radar's rim glow (map.css .vh-radar: 1.6rem + 14rem, the canvas overhangs). */
+  .mp-feed {
+    left: 18rem;
+    bottom: calc(22% + 6rem);
+    max-height: calc(100vh - 22% - 6rem - 10.8rem);
+    width: min(24rem, 40vw);
+    font-size: calc(0.8rem * var(--vh-text-scale));
+  }
+  .mp-chatbox {
+    left: 18rem;
+    bottom: calc(22% + 3.4rem);
+    width: min(24rem, 40vw);
+  }
+  .mp-list {
+    top: 4%;
+  }
+}
+</style>
 
   <!--
     Boot guard. This runs before any game file so that a missing file, an
@@ -17410,6 +17887,7 @@ void main() {
       this.canvas = canvas;
       this.settings = settings;
       this.enabled = false; // game input only flows while playing
+      this.held = false; // Multiplayer: our hands held while the game runs behind a menu (mp-session.js); never set in single player
       this.codesDown = new Set();
       this.pressQueue = new Map(); // action → pending press count
       this.codeToActions = new Map();
@@ -17663,7 +18141,7 @@ void main() {
     }
 
     down(action) {
-      if (!this.enabled) return false;
+      if (!this.enabled || this.held) return false;
       if (this.pad.down.has(action)) return true;
       const codes = this.bindings[action];
       if (!codes) return false;
@@ -17672,6 +18150,7 @@ void main() {
 
     /** True once for every press of the action since it was last consumed. */
     consume(action) {
+      if (this.held) return false;
       const n = this.pressQueue.get(action) || 0;
       if (n <= 0) return false;
       if (n === 1) this.pressQueue.delete(action);
@@ -17685,7 +18164,7 @@ void main() {
     }
 
     moveVector() {
-      if (!this.enabled) return { x: 0, y: 0 };
+      if (!this.enabled || this.held) return { x: 0, y: 0 };
       let x = 0;
       let y = 0;
       if (this.down('moveForward')) y += 1;
@@ -17710,7 +18189,7 @@ void main() {
     }
 
     lookVector() {
-      if (!this.enabled || !this.pad.connected) return { x: 0, y: 0 };
+      if (!this.enabled || this.held || !this.pad.connected) return { x: 0, y: 0 };
       return { x: this.pad.look.x, y: this.pad.look.y };
     }
 
@@ -17718,7 +18197,7 @@ void main() {
       const d = { x: this.mouseDX, y: this.mouseDY };
       this.mouseDX = 0;
       this.mouseDY = 0;
-      if (!this.enabled) d.x = d.y = 0;
+      if (!this.enabled || this.held) d.x = d.y = 0;
       return d;
     }
 
@@ -32593,6 +33072,8 @@ void main() {
     /** The day's flights: airside.js's schedule, or a plausible list of our own. */
     flights() {
       const a = this.game.airside;
+      // Multiplayer: the airport is closed to passengers (airside.js and friends are off online).
+      if (a && a.mpOff) return this._ownFlights().map((f) => Object.assign(f, { status: 'Closed' }));
       if (a && typeof a.flights === 'function') {
         try {
           const list = a.flights();
@@ -33383,7 +33864,7 @@ void main() {
       const dist = Math.hypot(Math.max(0, Math.abs(p.x - cx) - (X1 - X0) / 2), Math.max(0, Math.abs(p.z - cz) - (Z1 - Z0) / 2));
       const near = dist < 450;
       // Without airside.js, a flight comes in now and then so the belts still run.
-      if (!(g.airside && g.airside.flights)) {
+      if (!(g.airside && g.airside.flights) && !(g.airside && g.airside.mpOff)) {
         this._fallbackT -= dt;
         if (this._fallbackT <= 0) {
           this._fallbackT = 150 + Math.random() * 150;
@@ -58891,6 +59372,7 @@ void main() {
     perk(id) {
       let sum = 0;
       for (const p of PERK_LIST) if (p.id === id && p.level <= this.level) sum += p.value;
+      if (FLAT[id] && this.game.mp && this.game.mp.active) return 0; // Multiplayer: equal bodies (100 health, 100 armour)
       if (FLAT[id]) return sum;
       if (id === 'guns') return Math.max(0.5, 1 - sum);
       if (!PERK_TEXT[id]) return 1;
@@ -58898,7 +59380,8 @@ void main() {
     }
 
     perkList() {
-      return PERK_LIST.map((p) => ({ level: p.level, label: p.label, unlocked: p.level <= this.level, id: p.id, value: p.value }));
+      const online = this.game.mp && this.game.mp.active;
+      return PERK_LIST.map((p) => ({ level: p.level, label: p.label + (online && FLAT[p.id] ? ' (story game only)' : ''), unlocked: p.level <= this.level, id: p.id, value: p.value }));
     }
 
     nextPerk() {
@@ -60478,7 +60961,7 @@ void main() {
       const S = this.shift;
       if (S) {
         if (run) this.endShift('story', 'A story job came up.');
-        else if (g.state === 'playing') this._step(dt);
+        else if (g.state === 'playing' || (g.mp && g.mp.active)) this._step(dt); // (online the world doesn't stop behind a menu)
       }
       this._hud();
     }
@@ -61150,8 +61633,9 @@ void main() {
     _applyVitals(topUp) {
       const p = this.game.player;
       if (!p) return;
-      const hp = this.data.paramedic.mastered ? PERK_HEALTH : 0;
-      const ar = this.data.vigilante.mastered ? PERK_ARMOR : 0;
+      const online = this.game.mp && this.game.mp.active; // Multiplayer: equal bodies
+      const hp = this.data.paramedic.mastered && !online ? PERK_HEALTH : 0;
+      const ar = this.data.vigilante.mastered && !online ? PERK_ARMOR : 0;
       const dh = hp - this._hpOn;
       if (dh) {
         p.maxHealth = Math.max(1, p.maxHealth + dh);
@@ -65920,10 +66404,11 @@ void main() {
 
       // The apps.
       const grid = el('div', 'ph-grid');
-      for (const id of GRID) grid.append(this._appIcon(id));
+      const hide = this.game.mp && this.game.mp.active ? this.game.mp.hiddenApps : null; // Multiplayer: no Messages, no Story
+      for (const id of GRID) if (!(hide && hide[id])) grid.append(this._appIcon(id));
       box.append(grid);
       const dock = el('div', 'ph-dock');
-      for (const id of DOCK) dock.append(this._appIcon(id));
+      for (const id of DOCK) if (!(hide && hide[id])) dock.append(this._appIcon(id));
       box.append(dock);
     }
 
@@ -97435,6 +97920,7 @@ void main() {
 
   Crowd.randomLook = randomLook;
   Crowd.SLOTS = SLOTS;
+  Crowd.Renderer = CrowdRenderer; // (Multiplayer draws other players with one more: mp-puppets.js)
   VH.Crowd = Crowd;
   VH.CrowdAgent = Agent;
 })();
@@ -97471,7 +97957,8 @@ void main() {
     normal: { taken: 0.6, delay: 3.5, regen: 8 },
     hard: { taken: 0.9, delay: 5, regen: 4 },
   };
-  const toughness = () => TOUGHNESS[VH.settings && VH.settings.get('gameplay.difficulty')] || TOUGHNESS.normal;
+  // (Multiplayer: Normal for everyone, so every player's body takes hits the same way.)
+  const toughness = () => (VH.game && VH.game.mp && VH.game.mp.active ? TOUGHNESS.normal : TOUGHNESS[VH.settings && VH.settings.get('gameplay.difficulty')] || TOUGHNESS.normal);
 
   const P = {
     radius: 0.3,
@@ -98981,6 +99468,7 @@ void main() {
       this.handlers = {};
       this.cooldowns = new Map();
       this.enabled = true; // challenges switch interaction off while a run is on
+      this.filter = null; // Multiplayer: (item) → false to skip it (story items: mp-session.js)
       this.registerDefaultHandlers();
     }
 
@@ -99011,7 +99499,7 @@ void main() {
         const fx = Math.sin(p.heading);
         const fz = Math.cos(p.heading);
         for (const it of this.items) {
-          if (!it.enabled) continue;
+          if (!it.enabled || (this.filter && !this.filter(it))) continue;
           const dx = it.x - p.pos.x;
           const dz = it.z - p.pos.z;
           const dy = it.y - (p.pos.y + 1);
@@ -107903,6 +108391,7 @@ void main() {
       // 'car' for everything on wheels; aircraft and tanks (aircraft.js,
       // tank.js) subclass Vehicle and build their own models.
       this.kind = s.kind || 'car';
+      this.seed = opts.seed || 0; // (Multiplayer builds another player's copy from it: mp-session.js)
       this.model = this._buildModel(typeId, opts);
       system.scene.add(this.model.root);
       this.name = s.name;
@@ -108398,6 +108887,7 @@ void main() {
 
     // ------------------------------------------------------------- damage
     damage(amount, source, kind) {
+      if (this.puppet) return this.puppet.onDamage(this, amount, source, kind); // another player's: theirs to damage
       if (this.wrecked || amount <= 0) return;
       // Story cars that must survive are tougher, and nearly bulletproof while
       // parked: losing Lulu to a stray round while Jay is on foot isn't fair.
@@ -108627,6 +109117,7 @@ void main() {
       }
       v.removed = true;
       v.dispose();
+      if (this.onRemove) this.onRemove(v); // (Multiplayer: mp-session.js; null in single player)
     }
 
     /** Is the player driving? */
@@ -108665,7 +109156,10 @@ void main() {
       for (const v of this.list) {
         if (v.controller && v.driver === 'ai' && !v.wrecked) v.controller.update(v, dt);
       }
-      for (const v of this.list) v.fixedUpdate(dt);
+      for (const v of this.list) {
+        if (v.puppet) v.puppet.fixed(v, dt); // another player's vehicle: posed from the stream (mp-puppets.js)
+        else v.fixedUpdate(dt);
+      }
       this._collidePairs();
       if (pv) this._playerExtras(pv, dt);
       else this._nitroRegen(dt, 0.06); // tops up on foot too
@@ -108692,6 +109186,19 @@ void main() {
       if (this.game.frozenControls) {
         accel = 0;
         steer = 0;
+      } else if (this.game.mpHold) {
+        // Online, behind a menu, the map or the chat: our car brakes to a stop instead of coasting on.
+        const fwd = v.vel.x * Math.sin(v.yaw) + v.vel.z * Math.cos(v.yaw);
+        accel = fwd > 0.5 ? -1 : 0;
+        steer = 0;
+        if (v.speed < 2) {
+          v.input.accel = 0;
+          v.input.steer = 0;
+          v.input.handbrake = 1;
+          v.input.boost = 0;
+          v.horn = false;
+          return;
+        }
       }
       v.input.accel = accel;
       v.input.steer = steer;
@@ -108903,6 +109410,7 @@ void main() {
         for (let k = i + 1; k < L.length; k++) {
           const b = L[k];
           if (a.sleeping && b.sleeping) continue; // (first: most pairs are two parked cars)
+          if (a.puppet && b.puppet) continue; // two other players' cars: their own games settle that
           const reach = a.hz + b.hz + 0.3;
           const dx = a.pos.x - b.pos.x;
           const dz = a.pos.z - b.pos.z;
@@ -108932,10 +109440,14 @@ void main() {
       const ia = a.inertia * fa;
       const ib = b.inertia * fb;
       const total = ma + mb;
-      a.pos.x += r.nx * r.depth * (mb / total);
-      a.pos.z += r.nz * r.depth * (mb / total);
-      b.pos.x -= r.nx * r.depth * (ma / total);
-      b.pos.z -= r.nz * r.depth * (ma / total);
+      // Another player's car (a puppet) is kinematic here: it can't be moved, only shoved against.
+      // The impulse still uses both real masses, so a bus puppet shoves a scooter and not the other way round.
+      const ka = b.puppet ? 1 : a.puppet ? 0 : mb / total;
+      const kb = a.puppet ? 1 : b.puppet ? 0 : ma / total;
+      a.pos.x += r.nx * r.depth * ka;
+      a.pos.z += r.nz * r.depth * ka;
+      b.pos.x -= r.nx * r.depth * kb;
+      b.pos.z -= r.nz * r.depth * kb;
       const rax = r.px - a.pos.x;
       const raz = r.pz - a.pos.z;
       const rbx = r.px - b.pos.x;
@@ -108948,19 +109460,21 @@ void main() {
       const rvz = vaz - vbz;
       const vn = rvx * r.nx + rvz * r.nz;
       if (vn >= 0) return;
-      a.wake();
-      b.wake();
+      const pa = a.puppet ? 0 : 1;
+      const pb = b.puppet ? 0 : 1;
+      if (pa) a.wake();
+      if (pb) b.wake();
       const rna = raz * r.nx - rax * r.nz;
       const rnb = rbz * r.nx - rbx * r.nz;
       const k = 1 / ma + 1 / mb + (rna * rna) / ia + (rnb * rnb) / ib;
       const e = 0.22;
       const j = (-(1 + e) * vn) / k;
-      a.vel.x += (r.nx * j) / ma;
-      a.vel.z += (r.nz * j) / ma;
-      b.vel.x -= (r.nx * j) / mb;
-      b.vel.z -= (r.nz * j) / mb;
-      a.omega += (rna * j) / ia;
-      b.omega -= (rnb * j) / ib;
+      a.vel.x += ((r.nx * j) / ma) * pa;
+      a.vel.z += ((r.nz * j) / ma) * pa;
+      b.vel.x -= ((r.nx * j) / mb) * pb;
+      b.vel.z -= ((r.nz * j) / mb) * pb;
+      a.omega += ((rna * j) / ia) * pa;
+      b.omega -= ((rnb * j) / ib) * pb;
       // Friction.
       const tx = -r.nz;
       const tz = r.nx;
@@ -108970,17 +109484,17 @@ void main() {
       const kt = 1 / ma + 1 / mb + (rta * rta) / ia + (rtb * rtb) / ib;
       let jt = -vt / kt;
       jt = clamp(jt, -0.4 * j, 0.4 * j);
-      a.vel.x += (tx * jt) / ma;
-      a.vel.z += (tz * jt) / ma;
-      b.vel.x -= (tx * jt) / mb;
-      b.vel.z -= (tz * jt) / mb;
-      a.omega += (rta * jt) / ia;
-      b.omega -= (rtb * jt) / ib;
+      a.vel.x += ((tx * jt) / ma) * pa;
+      a.vel.z += ((tz * jt) / ma) * pa;
+      b.vel.x -= ((tx * jt) / mb) * pb;
+      b.vel.z -= ((tz * jt) / mb) * pb;
+      a.omega += ((rta * jt) / ia) * pa;
+      b.omega -= ((rtb * jt) / ib) * pb;
       // The plough also pushes the other car out of its line (to whichever side it's already on).
       // Once per contact (not every step), and only up to a set sideways speed.
       const pl = fa > 1 ? a : fb > 1 ? b : null;
       const pushed = pl && (pl === a ? b : a);
-      if (pl && this.time - (pushed._shoveT || -9) > 0.4) {
+      if (pl && !pushed.puppet && this.time - (pushed._shoveT || -9) > 0.4) {
         pushed._shoveT = this.time;
         const rx = Math.cos(pl.yaw);
         const rz = -Math.sin(pl.yaw);
@@ -109000,7 +109514,7 @@ void main() {
       if (a.controller && a.controller.onBump) a.controller.onBump(a, b, speed);
       if (b.controller && b.controller.onBump) b.controller.onBump(b, a, speed);
       this._impact(a, b, speed, r.px, a.pos.y + 0.6, r.pz, r.nx, r.nz, Math.abs(vt));
-      if (speed > 5.5) {
+      if (speed > 5.5 && !b.puppet) {
         const shoved = this._ploughs(a) && b.driver !== 'player' && !this._ploughs(b) ? 0.3 : 1;
         const mul = (b.driver === 'player' ? 0.6 : b.isPolice ? 0.75 : 1) * (this._ploughs(b) && a.driver !== 'player' ? 0.15 : 1) * shoved;
         b.damage(Math.min(650, Math.pow(speed - 5.5, 1.6) * 14 * mul), a.driver === 'player' ? 'player' : a, 'crash');
@@ -109091,7 +109605,7 @@ void main() {
       let bestD = maxDist || 3.2;
       const reach = maxDist || 3.2;
       for (const v of this.list) {
-        if (v.wrecked || v.driver === 'player' || v.noEnter) continue;
+        if (v.wrecked || v.driver === 'player' || v.noEnter || v.puppet) continue; // (another player's car: stage 2/3)
         // (Too far for its doors or its flank to be in reach: no need to look closer.)
         const R = reach + v.hx + v.hz + Math.abs(v.doorX || 0) + Math.abs(v.doorZ || 0) + 2;
         if (Math.abs(v.pos.x - px) > R || Math.abs(v.pos.z - pz) > R) continue;
@@ -109395,6 +109909,7 @@ void main() {
         if (v && !v.removed && !v.wrecked && Math.hypot(v.pos.x - s.x, v.pos.z - s.z) < r * 3) continue;
         const d = Math.hypot(s.x - fx, s.z - fz);
         if (d < 25 || (d < 160 && this.game.isVisible(s.x, (s.y || 0) + 2, s.z, r))) continue;
+        if (this.game.mp && this.game.mp.active && this.game.mp.spotWatched(s)) continue; // nor any other player
         if (v && !v.removed) {
           // A wreck on the spot is cleared away; one driven off is left where it is,
           // and from now on comes and goes like any other abandoned vehicle.
@@ -111762,6 +112277,7 @@ void main() {
       if (g.audio.gunshot) g.audio.gunshot('autocannon', 0, 0.9, 0, { noMech: true, pitch: W.gunSound === 'smg' ? 1.12 : 1 });
       g.cameraRig.addShake(0.05);
       VH.events.emit('gunshot', { x: this.pos.x, z: this.pos.z, byPlayer: true, loud: true });
+      if (g.mp && g.mp.active) g.mp.vehicleShot(this, 'airgun', m, aim.x, aim.y, aim.z, hit); // (the tracer on other players' screens)
     }
 
     _fireRocket(combat, W) {
@@ -114575,6 +115091,7 @@ void main() {
         } else if (hit.type === 'world') g.fx.impact(x, y, z, hit.hit.nx, hit.hit.ny, hit.hit.nz, 'concrete');
         if (g.audio.gunshot) g.audio.gunshot('autocannon', 0, 0.75, 0, { noMech: true, pitch: 1.15 });
         VH.events.emit('gunshot', { x: this.pos.x, z: this.pos.z, byPlayer: true, loud: true });
+        if (g.mp && g.mp.active) g.mp.vehicleShot(this, 'tankmg', b.m, x, y, z, hit); // (the tracer on other players' screens)
       }
     }
 
@@ -117071,7 +117588,8 @@ void main() {
         // (level from the leaning spine, swung out to the side), and so does his head.
         const aim = p.aiming ? 1 : 0;
         const rig = game && game.cameraRig;
-        const rel = aim && rig ? Math.atan2(Math.sin(rig.yaw - this.yaw), Math.cos(rig.yaw - this.yaw)) : 0;
+        const camYaw = p.aimYaw !== undefined ? p.aimYaw : rig && rig.yaw; // (another player's rider aims where their camera looks: mp-puppets.js)
+        const rel = aim && camYaw !== undefined ? Math.atan2(Math.sin(camYaw - this.yaw), Math.cos(camYaw - this.yaw)) : 0;
         P.shoulderR = lerp(R.shoulderR, HALF + P.lean + (lookPitch || 0) * 0.8, aim);
         P.elbowR = lerp(R.elbowR, 0.05, aim);
         P.splayR = lerp(R.splayR, clamp(-rel, -0.5, 1.5), aim);
@@ -118639,7 +119157,8 @@ void main() {
         // A drive-by: the gun arm comes off the wheel and points where the camera looks (as on a bike).
         const aim = p.aiming ? 1 : 0;
         const rig = game && game.cameraRig;
-        const rel = aim && rig ? Math.atan2(Math.sin(rig.yaw - this.yaw), Math.cos(rig.yaw - this.yaw)) : 0;
+        const camYaw = p.aimYaw !== undefined ? p.aimYaw : rig && rig.yaw; // (another player's rider aims where their camera looks: mp-puppets.js)
+        const rel = aim && camYaw !== undefined ? Math.atan2(Math.sin(camYaw - this.yaw), Math.cos(camYaw - this.yaw)) : 0;
         P.shoulderR = lerp(R.shoulderR, HALF + R.lean + (lookPitch || 0) * 0.8, aim);
         P.elbowR = lerp(R.elbowR, 0.05, aim);
         P.splayR = lerp(R.splayR, clamp(-rel, -0.5, 1.5), aim);
@@ -127403,7 +127922,7 @@ void main() {
       }
       // Parked or passing patrol cars count too.
       for (const v of this.game.vehicles.list) {
-        if (!v.isPolice || v.wrecked || v.driver === 'player') continue;
+        if (!v.isPolice || v.wrecked || v.driver === 'player' || v.puppet) continue; // (another player in a patrol car is no witness)
         if (Math.hypot(v.pos.x - x, v.pos.z - z) < 45 && this.canSee(v.pos.x, v.pos.y + 1.4, v.pos.z)) return true;
       }
       if (this.heli && Math.hypot(this.heli.pos.x - x, this.heli.pos.z - z) < 150) return true;
@@ -158410,6 +158929,7 @@ void main() {
     }
 
     available() {
+      if (this.game.mp && this.game.mp.active) return []; // Multiplayer: no story or side jobs
       const out = [];
       for (const m of this.all.values()) if (this.isAvailable(m)) out.push(m);
       return out;
@@ -158462,6 +158982,7 @@ void main() {
      * D.unlockText) and a note; the first job's marker is up by then.
      */
     _dlcUnlockCheck(delay) {
+      if (this.game.mp && this.game.mp.active) return;
       const D = this.dlc;
       if (!D || !this.dlcMain.length || this.flags._dlcUnlocked || !this.dlcUnlocked) return;
       this.flags._dlcUnlocked = true;
@@ -158545,7 +159066,7 @@ void main() {
       }
       this.game.interaction.items = this.game.interaction.items.filter((it) => it.kind !== 'mission');
       this.markers = [];
-      if (this.run) return;
+      if (this.run || (this.game.mp && this.game.mp.active)) return; // (Multiplayer: no markers)
       const taken = [];
       // Story jobs first, so they keep the spot and the side job moves over.
       const rank = (m) => (m._main ? 2 : m._dlcMain ? 1 : 0);
@@ -158559,6 +159080,7 @@ void main() {
 
     /** Minimap blips for jobs and the current objective. */
     blips(out) {
+      if (this.game.mp && this.game.mp.active) return;
       if (!this.run) {
         for (const mk of this.markers) {
           const m = mk.m;
@@ -158583,7 +159105,7 @@ void main() {
     // ------------------------------------------------------------- start
     start(m, fromCheckpoint, snap) {
       const game = this.game;
-      if (this.run) return;
+      if (this.run || (game.mp && game.mp.active)) return;
       const isRetry = this._retriedFrom === m.id;
       this._retriedFrom = null;
       if (game.police.level > 0) {
@@ -160894,6 +161416,7 @@ void main() {
     // ------------------------------------------------------------ frame
     update(dt) {
       const game = this.game;
+      if (game.mp && game.mp.active) return; // Multiplayer: the mission engine is off
       this._dt = dt;
       this._markerTime += dt;
       for (const mk of this.markers) {
@@ -161053,6 +161576,8 @@ void main() {
     }
 
     save(opts) {
+      // Multiplayer: never the story save, whoever calls (the Gateway Pound, a lap record): the online profile.
+      if (this.game.mp && this.game.mp.active) return this.game.mp.saveProfile({ silent: !!(opts && opts.silent) });
       const o = opts || {};
       const data = o.data || this._saveData();
       data.savedAt = Date.now();
@@ -161074,6 +161599,7 @@ void main() {
      */
     autoSave() {
       const g = this.game;
+      if (g.mp && g.mp.active) return g.mp.saveProfile(); // Multiplayer: the online profile, never the story save
       this.lastSaveRefusal = null;
       const refuse = (why) => {
         this.lastSaveRefusal = why;
@@ -161168,9 +161694,9 @@ void main() {
       this._retry = null;
       this._preRun = null;
       this._chainPending = null;
-      // A new story may replace whatever save exists (the title screen asked).
-      const cur = MissionEngine.loadSave();
-      this._knownSavedAt = cur ? cur.savedAt || 0 : 0;
+      // A new story may replace whatever save exists (the title screen asked). (Multiplayer never reads it.)
+      const cur = this.game.mp && this.game.mp.active ? null : MissionEngine.loadSave();
+      if (cur || !(this.game.mp && this.game.mp.active)) this._knownSavedAt = cur ? cur.savedAt || 0 : 0;
       this._warnedOtherTab = false;
     }
   }
@@ -161739,7 +162265,7 @@ void main() {
       const who = 'passenger';
       // Fares unlock with the story; the ones you haven't heard yet come first.
       // A fare written for this destination ('to') comes first when there is one.
-      const done = g.missions.completed;
+      const done = g.mp && g.mp.active ? {} : g.missions.completed; // online only the fares that give nothing of the story away
       const goes = (f) => f.to === to.kind || f.to === to.id;
       const open = vig.filter((f) => (!f.after || done[f.after]) && (!f.to || goes(f)));
       this.heardFares = this.heardFares || {};
@@ -162530,6 +163056,7 @@ void main() {
   }
 
   Club.BPM = BPM;
+  Club.VIP_JOB = VIP_JOB; // (Multiplayer opens this free-roam gate: mp-session.js)
   VH.Club = Club;
 })();
 //# sourceURL=js/club.js
@@ -176760,7 +177287,7 @@ void main() {
 
     update(dt) {
       const g = this.game;
-      if (g.state !== 'playing' && g.state !== 'dialog') return;
+      if (g.state !== 'playing' && g.state !== 'dialog' && !(g.mp && g.mp.active)) return; // (online the world doesn't stop behind a menu)
       this._chases(dt);
       this._walkers();
       this._tourFly(dt);
@@ -177168,10 +177695,24 @@ void main() {
 
     /** Settings → Weather: follow the cycle, or hold one kind of weather. */
     _followSetting(quick) {
+      if (this.netControlled) return; // Multiplayer: the server's weather (netState)
       const want = this.game.settings.get('gameplay.weather') || 'dynamic';
       const fixed = { clear: 'clear', rain: 'rain', storm: 'storm' }[want];
       if (fixed) this.setState(fixed, quick ? 4 : BLEND);
       this.fixed = !!fixed;
+    }
+
+    /**
+     * Multiplayer: the world's weather from the server (mp-session.js), eased in over `secs`
+     * from `from` (when the change is still blending) and held there until the next one.
+     */
+    netState(name, secs, from) {
+      if (!STATES[name]) return;
+      this.netControlled = true;
+      this.fixed = true;
+      if (from && STATES[from]) this.cur = Object.assign({}, STATES[from]);
+      if (this.state === name && !from) return;
+      this.setState(name, secs);
     }
 
     /** Ease to a weather state over `secs`. */
@@ -177472,6 +178013,7 @@ void main() {
     }
 
     unlock(id) {
+      if (this.game.mp && this.game.mp.active) return false; // Multiplayer: trophies are the story game's
       const a = BY_ID.get(id);
       if (!a || this.has(id)) return false;
       const g = this.game;
@@ -177486,6 +178028,7 @@ void main() {
     }
 
     _bump(key, by) {
+      if (this.game.mp && this.game.mp.active) return 0; // (nor its counters)
       this.profile.n[key] = (this.profile.n[key] || 0) + by;
       this._dirty = true;
       return this.profile.n[key];
@@ -178165,6 +178708,24 @@ void main() {
       g.closePath();
       g.fillStyle = 'rgba(255, 150, 185, 0.38)';
       g.fill();
+    },
+    // Another player in your world (Multiplayer): a dark disc in a white ring with a notch for
+    // the way they face; _drawBlip tints the ring with their outfit and writes their initial on it.
+    online(g) {
+      g.beginPath();
+      g.moveTo(0, -13.4);
+      g.lineTo(4.4, -8.2);
+      g.lineTo(-4.4, -8.2);
+      g.closePath();
+      g.fillStyle = '#ffffff';
+      g.fill();
+      g.beginPath();
+      g.arc(0, 0, 8.6, 0, TAU);
+      g.fillStyle = 'rgba(8, 12, 24, 0.9)';
+      g.fill();
+      g.lineWidth = 2.4;
+      g.strokeStyle = '#ffffff';
+      g.stroke();
     },
     objective(g) {
       glow(g, 16, '255,96,120', 0.55);
@@ -179844,7 +180405,7 @@ void main() {
           g.drawImage(cone.canvas, -W / 2, -L, W, L);
           g.setTransform(d, 0, 0, d, 0, 0);
         }
-      } else if ((type === 'car' || type === 'plane' || type === 'heli' || type === 'tank') && typeof bl.heading === 'number') {
+      } else if ((type === 'car' || type === 'plane' || type === 'heli' || type === 'tank' || type === 'online') && typeof bl.heading === 'number') {
         rotate = true;
       }
       if (!sprite) sprite = spr.mission;
@@ -179867,6 +180428,14 @@ void main() {
       else {
         const s = sprite.size * scale;
         g.drawImage(sprite.canvas, X - s / 2, Y - s / 2, s, s);
+      }
+      // Another player: the ring in their outfit's colour.
+      if (type === 'online' && bl.color) {
+        g.beginPath();
+        g.arc(X, Y, 6.2 * scale, 0, TAU);
+        g.lineWidth = 2 * scale;
+        g.strokeStyle = bl.color;
+        g.stroke();
       }
       // A story DLC job: its giver's initial.
       if (bl.letter) {
@@ -180089,6 +180658,7 @@ void main() {
     street: { name: 'Street', cat: 'always' },
     spot: { name: 'Spot on the map', cat: 'always' },
     you: { name: 'You are here', cat: 'always' },
+    online: { name: 'Player', cat: 'always', edge: true, labelAt: 0, tip: 'Another player in your world.' }, // (Multiplayer only)
   };
 
   // List sections, in order.
@@ -181124,7 +181694,7 @@ void main() {
         if (bl.type === 'store') open.add(Math.round(bl.x) + ',' + Math.round(bl.z));
         if (!bl.label || bl.type === 'waypoint' || bl.type === 'pin' || bl.type === 'store' || bl.type === 'police' || bl.type === 'enemy' || bl.type === 'car') continue;
         const T = TYPES[bl.type] || TYPES.mission;
-        const sec = bl.type === 'objective' || bl.type === 'encounter' || bl.type === 'hustle' ? 'now' : T.cat === 'story' || T.cat === 'jobs' || T.cat === 'hustles' ? 'jobs' : T.cat === 'vehicles' ? 'vehicles' : T.cat === 'shops' ? 'shops' : 'places';
+        const sec = bl.type === 'objective' || bl.type === 'encounter' || bl.type === 'hustle' || bl.type === 'online' ? 'now' : T.cat === 'story' || T.cat === 'jobs' || T.cat === 'hustles' ? 'jobs' : T.cat === 'vehicles' ? 'vehicles' : T.cat === 'shops' ? 'shops' : 'places';
         add({ type: bl.type, name: bl.label, x: bl.x, z: bl.z }, sec, T.name + ' · ' + this._districtName(bl.x, bl.z));
       }
       this.pins.forEach((p) => add({ type: 'pin', name: p.n, x: p.x, z: p.z, pin: p }, 'pins', 'Your pin · ' + this._districtName(p.x, p.z)));
@@ -183415,7 +183985,7 @@ void main() {
       p.teleport(L.x, L.z, L.yaw, KERB);
       if (g.cameraRig && g.cameraRig.snapBehind) g.cameraRig.snapBehind(p);
       const env = g.environment;
-      if (env && env.setTime) env.setTime(env.hours + T.minutes / 60);
+      if (env && env.setTime && !(g.mp && g.mp.active)) env.setTime(env.hours + T.minutes / 60); // (online the clock is the world's)
       this._fillStreets(L.x, L.z);
     }
 
@@ -183856,6 +184426,7 @@ void main() {
     }
 
     _saveRecords() {
+      if (this.game.mp && this.game.mp.active) return this.game.mp.saveRecords(this.records); // online: the profile's own records
       try {
         localStorage.setItem(RECORDS_KEY, JSON.stringify(this.records));
       } catch (err) {
@@ -185292,9 +185863,12 @@ void main() {
       });
       const news = this._button("What's new", () => this.show('whatsnew', true));
       news.classList.add('btn-new');
+      // Multiplayer (js/mp-session.js): one shared free-roam world.
+      const mp = VH.MPSession ? this._button('Multiplayer', () => this.actions.multiplayer && this.actions.multiplayer()) : null;
       menu.append(
         this.continueBtn,
         this.newGameBtn,
+        ...(mp ? [mp] : []),
         news,
         this._button('Settings', () => this.show('settings', true)),
         this._button('Credits', () => this.show('credits', true)),
@@ -185326,19 +185900,24 @@ void main() {
       this.pauseMeta = el('div', 'pause-meta');
       head.append(this.pauseMeta);
       const menu = el('nav', 'menu pause-menu');
+      // (sp-only: the story's buttons, hidden in Multiplayer by css/mp.css; quitBtn reads Leave Multiplayer there.)
+      const sp = (b) => {
+        b.classList.add('sp-only');
+        return b;
+      };
       menu.append(
         this._button('Resume', () => this.actions.resume(), { primary: true }),
         this._button('City map', () => this.actions.openMap()),
-        this._button('Story so far', () => this.show('story', true)),
+        sp(this._button('Story so far', () => this.show('story', true))),
         this._button('Photo mode', () => this.actions.photoMode && this.actions.photoMode()),
-        (this.dayBtn = this._button('Daytime: Off', () => this.actions.toggleDaytime && this.actions.toggleDaytime())),
-        this._button('Job log', () => this.openDialog('jobLog')),
+        (this.dayBtn = sp(this._button('Daytime: Off', () => this.actions.toggleDaytime && this.actions.toggleDaytime()))),
+        sp(this._button('Job log', () => this.openDialog('jobLog'))),
         this._button('Settings', () => this.show('settings', true)),
-        this._button('Progress', () => this.show('progress', true)),
+        sp(this._button('Progress', () => this.show('progress', true))),
         this._button('Statistics', () => this.show('stats', true)),
         this._button('Stuck? Back to the street', () => this.actions.unstick && this.actions.unstick()),
         this._button('Save game', () => this.actions.save()),
-        this._button('Quit to Menu', () => this.actions.quitToTitle())
+        (this.quitBtn = this._button('Quit to Menu', () => this.actions.quitToTitle()))
       );
       this.abandonBtn = this._button('Abandon', () => this.actions.abandonChallenge());
       this.abandonBtn.classList.add('btn-warn');
@@ -186657,6 +187236,11 @@ void main() {
       const [cmd, ...args] = line.split(/\s+/);
       const g = this.game;
       const p = g.player;
+      // Multiplayer: no cheats in a shared world, only the looking-around commands.
+      if (g.mp && g.mp.active && !['help', 'pos', 'fov', 'quality', 'colliders', 'clear'].includes((cmd || '').toLowerCase())) {
+        this.print('Not in Multiplayer.', 'err');
+        return;
+      }
       const num = (i, d) => (args[i] !== undefined && !isNaN(parseFloat(args[i])) ? parseFloat(args[i]) : d);
       const places = {
         plaza: [g.layout.spawn.x, g.layout.spawn.z],
@@ -186924,6 +187508,3669 @@ void main() {
 })();
 //# sourceURL=js/debug.js
 </script>
+  <script data-src="js/mp-config.js">
+/*
+ * mp-config.js — where the Multiplayer server is.
+ *
+ * One line, on purpose: tools/bundle.mjs --server wss://… writes the address
+ * into the built HTML by replacing it. Empty means "no server set up yet"
+ * (the Multiplayer screen says so; a server can still be typed in under
+ * Advanced). See server/README.md and docs/MULTIPLAYER.md.
+ */
+(function () {
+  'use strict';
+  const VH = window.VH;
+  VH.MP_SERVER_URL = '';
+})();
+//# sourceURL=js/mp-config.js
+</script>
+  <script data-src="js/mp-profile.js">
+/*
+ * mp-profile.js — the Multiplayer profile (decision 3 of docs/dev/MP.md).
+ *
+ * Online you are your own character with your own cash, guns and free-roam
+ * progress, kept apart from the story save under their own keys:
+ *
+ *   vicehaven.mp.profile.v1   { v, savedAt, name, look, money, armor, playerStats,
+ *                               playTime, weapons, activities, systems, records }
+ *   vicehaven.mp.prefs.v1     { chat: true }          (Chat on/off)
+ *   vicehaven.mp.server.v1    'wss://…'               (Advanced → Server)
+ *   vicehaven.mp.key.v1       32 random hex digits    (hashed by the server into a mute tag)
+ *
+ * A look is the crowd's look as seven numbers: six sRGB colours (skin,
+ * hair, top, shirt, bottoms, shoes) and style bits (1 cap, 2 long hair,
+ * 4 bag), so the same look draws a puppet (the crowd renderer) on other
+ * screens and the full model on yours (mp-session.js).
+ *
+ * Nothing here touches the story save (vicehaven.save.v1).
+ */
+(function () {
+  'use strict';
+
+  const VH = window.VH;
+
+  const KEY = 'vicehaven.mp.profile.v1';
+  const PREFS_KEY = 'vicehaven.mp.prefs.v1';
+  const SERVER_KEY = 'vicehaven.mp.server.v1';
+  const KEY_KEY = 'vicehaven.mp.key.v1';
+
+  // Six outfits to start from, in the crowd's palettes (crowd.js SKINS, HAIRS,
+  // TOPS, BOTTOMS, SHOES). None of them is Jay's brown jacket and jeans.
+  const PRESETS = [
+    { name: 'Beach day', look: [0xe0b08a, 0xa77b48, 0xff8a3d, 0xf4f1ea, 0xd7cdb8, 0xefefef, 1] },
+    { name: 'Night out', look: [0x8a5638, 0x101010, 0x7b6cd9, 0x1d2430, 0x1c1c1f, 0x202020, 0] },
+    { name: 'Sporty', look: [0xc68c64, 0x2a1d14, 0x2c7bb6, 0xffffff, 0x3b4a66, 0x2f6fc2, 1] },
+    { name: 'Artist', look: [0xf1c8a8, 0x5a1f14, 0x5fb59c, 0xf0c05a, 0x6b6f4a, 0x6b4a2e, 2 | 4] },
+    { name: 'Smart', look: [0x6b3f28, 0x16110d, 0x33415c, 0xf4f1ea, 0x243044, 0x202020, 0] },
+    { name: 'Bright', look: [0xd8a47e, 0xd8b878, 0xe57fa9, 0x8fd1e8, 0xe9e6de, 0xc0392b, 2] },
+  ];
+  // The swatches each outfit slot offers (the same palettes again).
+  const SWATCHES = {
+    skin: [0xf1c8a8, 0xe0b08a, 0xd8a47e, 0xc68c64, 0xb77b52, 0xa86e4c, 0x8a5638, 0x6b3f28, 0x4e2c1c],
+    hair: [0x16110d, 0x2a1d14, 0x4a3222, 0x6e4a2c, 0xa77b48, 0xd8b878, 0x8a8a8a, 0xc9c6c0, 0x5a1f14, 0x101010],
+    top: [0xf4f1ea, 0x1d2430, 0xd9534f, 0x2c7bb6, 0x5fb59c, 0xf0c05a, 0xe57fa9, 0x7b6cd9, 0x3d3d3d, 0xff8a3d, 0x8fd1e8, 0x9bc46a, 0xc7a17a, 0x33415c, 0xffffff, 0xb24a7a],
+    shirt: [0xf4f1ea, 0x1d2430, 0xd9534f, 0x2c7bb6, 0x5fb59c, 0xf0c05a, 0xe57fa9, 0x7b6cd9, 0x3d3d3d, 0xff8a3d, 0x8fd1e8, 0x9bc46a, 0xffffff],
+    bottom: [0x2e3f5c, 0x3b4a66, 0x1c1c1f, 0xd7cdb8, 0x6b6f4a, 0x9aa3ad, 0x4a3b2e, 0xe9e6de, 0x243044],
+    shoes: [0xefefef, 0x202020, 0x6b4a2e, 0xd8d0c0, 0x2f6fc2, 0xc0392b],
+  };
+  const SLOT_NAMES = ['skin', 'hair', 'top', 'shirt', 'bottom', 'shoes'];
+  const START_MONEY = 1500;
+
+  const read = (key) => {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  };
+  const write = (key, value) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      return false; // private mode or full: this session only
+    }
+  };
+
+  const MPProfile = {
+    KEY,
+    PRESETS,
+    SWATCHES,
+    SLOT_NAMES,
+    START_MONEY,
+
+    /** The saved profile, or null for a first visit. */
+    load() {
+      const p = read(KEY);
+      if (!p || p.v !== 1 || typeof p.name !== 'string') return null;
+      p.look = MPProfile.cleanLook(p.look);
+      if (!(p.money >= 0)) p.money = START_MONEY;
+      return p;
+    },
+
+    save(p) {
+      p.savedAt = Date.now();
+      return write(KEY, p);
+    },
+
+    /**
+     * A new profile: $1,500, the pistol with 45 rounds (15 in it, 30 spare:
+     * enough for armour and a box of ammo at Bayline Arms) and Street Rep at
+     * level 1, written out so it never back-dates from the story (rep.js).
+     */
+    create(name, look) {
+      return {
+        v: 1, savedAt: 0, name, look: MPProfile.cleanLook(look), money: START_MONEY, armor: 0,
+        playerStats: {}, playTime: 0,
+        weapons: { v: 2, inventory: { fists: { mag: 0 }, pistol: { mag: 15 } }, ammo: { '9mm': 30 }, current: 'pistol' },
+        activities: null,
+        systems: { rep: { level: 1, xp: 0, total: 0, seen: [], tut: [], car: false } },
+        records: {},
+      };
+    },
+
+    /** Seven numbers, each in range (a broken look becomes the first preset). */
+    cleanLook(look) {
+      const def = PRESETS[0].look;
+      if (!Array.isArray(look) || look.length < 7) return def.slice();
+      const out = [];
+      for (let i = 0; i < 6; i++) out.push(Number.isInteger(look[i]) && look[i] >= 0 && look[i] <= 0xffffff ? look[i] : def[i]);
+      out.push(Number.isInteger(look[6]) ? look[6] & 7 : 0);
+      return out;
+    },
+
+    /** The look as the crowd renderer wants it ({ skin, hair, top, … cap, longHair, bag }). */
+    crowdLook(look) {
+      const L = MPProfile.cleanLook(look);
+      return { skin: L[0], hair: L[1], top: L[2], trim: L[2], shirt: L[3], bottom: L[4], shoes: L[5], cap: !!(L[6] & 1), longHair: !!(L[6] & 2), bag: !!(L[6] & 4), height: 1, build: 1 };
+    },
+
+    /**
+     * The name as the server will see it (docs/dev/MP_DESIGN.md §4.5), checked
+     * live on the Multiplayer screen: { name, ok, why }.
+     */
+    checkName(raw) {
+      const name = String(raw || '').replace(/\s+/g, ' ').trim();
+      if (name.length < 3) return { name, ok: false, why: 'At least 3 letters or numbers.' };
+      if (name.length > 16) return { name, ok: false, why: 'At most 16 characters.' };
+      if (!/^[A-Za-z0-9 _-]+$/.test(name)) return { name, ok: false, why: 'Letters, numbers, spaces, _ and - only.' };
+      return { name, ok: true, why: '' };
+    },
+
+    /**
+     * A random number kept with the profile and sent in the hello. The server only hashes it into a
+     * per-world mute tag, so a mute holds when that player closes the tab and comes back.
+     */
+    key() {
+      let k = null;
+      try {
+        k = localStorage.getItem(KEY_KEY);
+      } catch (e) {
+        k = null;
+      }
+      if (k && /^[0-9a-f]{32}$/.test(k)) return k;
+      if (!this._key) {
+        const b = new Uint8Array(16);
+        crypto.getRandomValues(b);
+        this._key = Array.from(b, (x) => (x < 16 ? '0' : '') + x.toString(16)).join('');
+      }
+      try {
+        localStorage.setItem(KEY_KEY, this._key);
+      } catch (e) {
+        // private mode: this session only
+      }
+      return this._key;
+    },
+
+    prefs() {
+      const p = read(PREFS_KEY) || {};
+      return { chat: p.chat !== false };
+    },
+
+    setPrefs(p) {
+      write(PREFS_KEY, { chat: !!p.chat });
+    },
+
+    /** The server address: the one typed under Advanced, else the built-in one (js/mp-config.js). */
+    serverUrl() {
+      let saved = null;
+      try {
+        saved = localStorage.getItem(SERVER_KEY);
+      } catch (e) {
+        saved = null;
+      }
+      return saved || VH.MP_SERVER_URL || '';
+    },
+
+    savedServer() {
+      try {
+        return localStorage.getItem(SERVER_KEY) || '';
+      } catch (e) {
+        return '';
+      }
+    },
+
+    /** Remember an address (null or '' goes back to the built-in one). */
+    setServer(url) {
+      try {
+        if (url) localStorage.setItem(SERVER_KEY, url);
+        else localStorage.removeItem(SERVER_KEY);
+      } catch (e) {
+        // private mode: this session only
+      }
+    },
+
+    /** ws:// or wss:// and a host; returns the cleaned address or null. */
+    checkServer(raw) {
+      const s = String(raw || '').trim();
+      if (!/^wss?:\/\/[^\s/?#]+/i.test(s)) return null;
+      return s.replace(/\/+$/, '');
+    },
+  };
+
+  VH.MPProfile = MPProfile;
+})();
+//# sourceURL=js/mp-profile.js
+</script>
+  <script data-src="js/mp-net.js">
+/*
+ * mp-net.js — the Multiplayer connection (VH.MPNet).
+ *
+ * One WebSocket, JSON text frames (docs/dev/MP_DESIGN.md §3). The game
+ * (mp-session.js) fills one reused outgoing record and marks it ready; a
+ * setInterval flushes it at most once per 100 ms of *real* time (so a test
+ * that runs the game faster still sends 10 a second at most), and at least
+ * once a second as the heartbeat, hidden tab or not (only the heartbeat while
+ * the server is quiet, nothing while the socket still holds unsent data: a
+ * Wi-Fi blip must not release a flood). Incoming messages are
+ * queued and applied by the game once per frame (or by the heartbeat while
+ * the tab is hidden and no frames run).
+ *
+ * Also here: the hello/welcome handshake, the clock offset (serverNow ≈
+ * Date.now() + offset, from echoes every 2 s, the lowest round trip of the
+ * last 10 wins), reconnecting with back-off (1, 2, 4, 8, 15 s), the world-full
+ * retries, the quantise helpers and per-second message/byte counters.
+ *
+ * Nothing here runs until connect(): no socket, timer or listener before Play.
+ */
+(function () {
+  'use strict';
+
+  const VH = window.VH;
+
+  const PROTOCOL = 1; // server/protocol.mjs declares the same; a test compares them
+  const TICK_MS = 100; // at most 10 messages a second each way
+  const HEARTBEAT_MS = 1000;
+  const SILENT_MS = 5000; // no message from the server this long: treat the link as lost
+  const QUIET_MS = 1600; // the server sends at least once a second: quieter than this, the link has stalled
+  const BACKOFF = [1, 2, 4, 8, 15]; // seconds between reconnect tries
+  const FULL_TRIES = 3; // a world filled up while we joined: ask again, 0.5 s apart
+  const MAX_INBOX = 60;
+
+  const CODES = { normal: 1000, timeout: 4000, flood: 4001, version: 4002, full: 4003, hello: 4004, going: 4005 };
+
+  class MPNet {
+    /**
+     * h = { onWelcome(w, again), onClose(code, why, phase), onLost(tries), onGiveUp(), drain(), beforeSend(out) }
+     */
+    constructor(h) {
+      this.h = h;
+      this.ws = null;
+      this.url = '';
+      this.helloMsg = null;
+      this.phase = 'idle'; // idle | connecting | online | lost | closed
+      this.id = 0;
+      this.world = null;
+      this.rejoin = null;
+      this.offset = 0;
+      this._samples = [];
+      this.rtt = 0;
+      this.inbox = [];
+      this.out = { t: 'u', n: 0, at: 0, p: null, v: 0, d: null, ev: [] };
+      this.ready = false; // the session has something new to send
+      this.seq = 0;
+      this._lastSend = 0;
+      this._lastHeard = 0;
+      this._lastK = 0;
+      this._tries = 0;
+      this._fullTries = 0;
+      this._timer = null;
+      this._retryT = null;
+      this.stats = { upMsgs: 0, upBytes: 0, downMsgs: 0, downBytes: 0, orphans: 0 };
+      this._acc = { upMsgs: 0, upBytes: 0, downMsgs: 0, downBytes: 0 };
+      this._accT = 0;
+      this.hidden = false;
+      this._onVis = () => {
+        this.hidden = !!document.hidden;
+      };
+    }
+
+    /** ws(s)://host[:port][/path]: the play route is /play. */
+    static playUrl(url) {
+      const u = String(url || '').trim().replace(/\/+$/, '');
+      return /\/play$/i.test(u) ? u : u + '/play';
+    }
+
+    // --------------------------------------------------------- lifecycle
+    connect(url, hello) {
+      this.url = MPNet.playUrl(url);
+      this.helloMsg = Object.assign({ t: 'hello', v: PROTOCOL }, hello);
+      this._fullTries = 0;
+      this._tries = 0;
+      if (!this._timer) {
+        this._timer = setInterval(() => this._tick(), TICK_MS);
+        document.addEventListener('visibilitychange', this._onVis);
+        this._onVis();
+      }
+      this._open();
+    }
+
+    _open() {
+      this._closeSocket();
+      this.phase = this.phase === 'lost' ? 'lost' : 'connecting';
+      let ws;
+      // A reconnect asks for its old world (the matchmaker routes before the hello).
+      const back = this.world && this._fullTries === 0 && (this.phase === 'lost' || this.id > 0);
+      try {
+        ws = new WebSocket(back ? this.url + '?world=' + encodeURIComponent(this.world) : this.url);
+      } catch (e) {
+        this._closed(0, 'bad address');
+        return;
+      }
+      this.ws = ws;
+      this._welcomed = false;
+      this._kick = null;
+      ws.onopen = () => {
+        if (ws !== this.ws) return;
+        const h = Object.assign({}, this.helloMsg);
+        if (this.rejoin) h.rejoin = this.rejoin;
+        if (this.world && this._fullTries === 0) h.world = this.world;
+        this._send(h);
+        this._lastHeard = Date.now();
+      };
+      ws.onmessage = (e) => {
+        if (ws !== this.ws) return;
+        this._onMessage(e.data);
+      };
+      ws.onclose = (e) => {
+        if (ws !== this.ws) return;
+        this.ws = null;
+        this._closed(e.code, (this._kick && this._kick.why) || e.reason || '');
+      };
+      ws.onerror = () => {}; // onclose follows with the code
+    }
+
+    /** Leave for good (Leave Multiplayer). */
+    close(code) {
+      this.phase = 'closed';
+      clearTimeout(this._retryT);
+      this._retryT = null;
+      if (this._timer) {
+        clearInterval(this._timer);
+        this._timer = null;
+        document.removeEventListener('visibilitychange', this._onVis);
+      }
+      this._closeSocket(code || 1000);
+      this.inbox.length = 0;
+    }
+
+    _closeSocket(code) {
+      const ws = this.ws;
+      if (!ws) return;
+      this.ws = null;
+      ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+      try {
+        ws.close(code || 1000);
+      } catch (e) {
+        // already closing
+      }
+    }
+
+    _closed(code, why) {
+      if (this.phase === 'closed') return;
+      const wasOnline = this._welcomed || this.phase === 'lost';
+      // A world that filled up while we joined: ask the matchmaker again.
+      if (code === CODES.full && !this._welcomed && this._fullTries < FULL_TRIES - 1) {
+        this._fullTries++;
+        clearTimeout(this._retryT);
+        this._retryT = setTimeout(() => this._open(), 500);
+        return;
+      }
+      // (A 4004 while reconnecting is our hello arriving late from a busy page: the same hello got us in before.)
+      if (wasOnline && code !== CODES.flood && code !== CODES.version) {
+        this._lose(code);
+        return;
+      }
+      this.phase = 'idle';
+      if (this._timer) {
+        clearInterval(this._timer);
+        this._timer = null;
+        document.removeEventListener('visibilitychange', this._onVis);
+      }
+      this.h.onClose(code, why, wasOnline ? 'online' : 'connecting');
+    }
+
+    /** The link dropped in play: keep playing, try again after 1, 2, 4, 8, 15 s. */
+    _lose(code) {
+      this._closeSocket(4000);
+      const first = this.phase !== 'lost';
+      this.phase = 'lost';
+      this._welcomed = false;
+      if (first) this._tries = 0;
+      if (this._tries >= BACKOFF.length) {
+        this.h.onGiveUp();
+        return;
+      }
+      const wait = BACKOFF[this._tries] * 1000 + Math.random() * 500;
+      this._tries++;
+      this.h.onLost(this._tries, code);
+      clearTimeout(this._retryT);
+      this._retryT = setTimeout(() => {
+        if (this.phase === 'lost') this._open();
+      }, wait);
+    }
+
+    /** After the "Lost the server" dialog's Keep trying. */
+    retry() {
+      if (this.phase !== 'lost') return;
+      this._tries = 0;
+      clearTimeout(this._retryT);
+      this._open();
+    }
+
+    // ----------------------------------------------------------- traffic
+    _send(obj) {
+      const ws = this.ws;
+      if (!ws || ws.readyState !== 1) return false;
+      const text = JSON.stringify(obj);
+      try {
+        ws.send(text);
+      } catch (e) {
+        return false;
+      }
+      this._acc.upMsgs++;
+      this._acc.upBytes += text.length;
+      this._lastSend = Date.now();
+      return true;
+    }
+
+    _onMessage(text) {
+      this._lastHeard = Date.now();
+      this._acc.downMsgs++;
+      this._acc.downBytes += text.length;
+      let m;
+      try {
+        m = JSON.parse(text);
+      } catch (e) {
+        return;
+      }
+      if (!m || typeof m !== 'object') return;
+      if (m.t === 'welcome') {
+        const again = this.phase === 'lost' || this.id > 0;
+        this._welcomed = true;
+        this.phase = 'online';
+        this._tries = 0;
+        this.id = m.id | 0;
+        this.world = m.world || null;
+        this.rejoin = m.rejoin || null;
+        this._samples.length = 0;
+        if (typeof m.now === 'number') this.offset = m.now - Date.now();
+        this.inbox.length = 0;
+        this.h.onWelcome(m, again);
+        return;
+      }
+      if (m.t === 'kick') {
+        this._kick = m;
+        return;
+      }
+      if (m.t !== 's') return;
+      if (Array.isArray(m.k) && m.k.length === 3) this._clockSample(m.k);
+      if (this.inbox.length >= MAX_INBOX) this.inbox.splice(0, this.inbox.length - MAX_INBOX + 1);
+      this.inbox.push(m);
+    }
+
+    _clockSample(k) {
+      const now = Date.now();
+      const rtt = now - k[0] - (k[2] - k[1]);
+      if (!(rtt >= 0) || rtt > 10000) return;
+      const off = k[1] + rtt / 2 - now;
+      const S = this._samples;
+      S.push([rtt, off]);
+      if (S.length > 10) S.shift();
+      let best = S[0];
+      for (const s of S) if (s[0] < best[0]) best = s;
+      this.offset = best[1];
+      this.rtt = best[0];
+    }
+
+    /** The server's clock, in ms. */
+    get serverNow() {
+      return Date.now() + this.offset;
+    }
+
+    /** One chat line or rename: rides in the next tick like everything else. */
+    event(e) {
+      this.out.ev.push(e);
+      this.ready = true;
+    }
+
+    rename(name) {
+      return this._send({ t: 'nm', name });
+    }
+
+    /** Every 100 ms of real time. */
+    _tick() {
+      const now = Date.now();
+      // Counters, per second.
+      if (now - this._accT >= 1000) {
+        const s = this.stats;
+        const a = this._acc;
+        const k = this._accT ? 1000 / (now - this._accT) : 1;
+        s.upMsgs = a.upMsgs * k;
+        s.upBytes = a.upBytes * k;
+        s.downMsgs = a.downMsgs * k;
+        s.downBytes = a.downBytes * k;
+        a.upMsgs = a.upBytes = a.downMsgs = a.downBytes = 0;
+        this._accT = now;
+      }
+      // A page that was busy (a long frame, a shader compile) runs its timers before the messages that came
+      // in meanwhile: give those a moment before calling the link silent.
+      const late = now - (this._tickAt || now) > 1000;
+      this._tickAt = now;
+      if (late) this._lastHeard = Math.max(this._lastHeard, now - SILENT_MS + 2000);
+      if (this.phase !== 'online' || !this.ws) return;
+      if (now - this._lastHeard > SILENT_MS) {
+        this._lose(CODES.timeout);
+        return;
+      }
+      // A hidden tab runs no frames: apply what came in here, so nothing piles up.
+      if (this.hidden && this.h.drain) this.h.drain();
+      // A stalled link (a Wi-Fi blip): the browser or the network holds what we send and delivers it all at
+      // once when the link comes back. Send nothing while the last one hasn't gone, and only the heartbeat
+      // while the server is quiet, so the backlog stays a handful of messages (MP-CHECK-1 #1).
+      if (this.ws.bufferedAmount > 0) return;
+      const beat = now - this._lastSend >= HEARTBEAT_MS - 5;
+      if (!beat && (!this.ready || now - this._lastHeard > QUIET_MS)) return;
+      const o = this.out;
+      if (this.h.beforeSend) this.h.beforeSend(o);
+      o.n = ++this.seq;
+      o.at = Math.round(this.serverNow);
+      if (o.p && this.hidden) o.p[8] |= 4096;
+      else if (o.p) o.p[8] &= ~4096;
+      if (now - this._lastK >= 2000) {
+        o.k = now;
+        this._lastK = now;
+      } else delete o.k;
+      const ev = o.ev;
+      if (!ev.length) delete o.ev;
+      if (!o.d) delete o.d;
+      if (!o.p) delete o.p;
+      this._send(o);
+      o.ev = ev;
+      ev.length = 0;
+      if (o.d === undefined) o.d = null;
+      if (o.p === undefined) o.p = null;
+      this.ready = false;
+    }
+
+    // --------------------------------------------------------- quantise
+    static cm(m) {
+      return Math.round(m * 100);
+    }
+
+    static mrad(a) {
+      let x = a % (Math.PI * 2);
+      if (x > Math.PI) x -= Math.PI * 2;
+      if (x < -Math.PI) x += Math.PI * 2;
+      return Math.round(x * 1000);
+    }
+
+    static dm(v) {
+      return Math.round(v * 10);
+    }
+  }
+
+  MPNet.PROTOCOL = PROTOCOL;
+  MPNet.TICK_MS = TICK_MS;
+  MPNet.CODES = CODES;
+  VH.MPNet = MPNet;
+})();
+//# sourceURL=js/mp-net.js
+</script>
+  <script data-src="js/mp-puppets.js">
+/*
+ * mp-puppets.js — other players and their vehicles, as drawn on your screen
+ * (VH.MPPuppets, owned by game.mp). docs/dev/MP_DESIGN.md §5.7.
+ *
+ * Remote players: one rig-only Humanoid each (joints, no meshes), animated
+ * with the same state object Jay's updateVisual builds, from the streamed
+ * player record. All of them are drawn by one more crowd renderer (max 8):
+ * about 14 draw calls for every remote player together. A gun in the hand
+ * and a parachute canopy are scene objects placed from the rig's joints.
+ *
+ * Remote vehicles: real vehicles of the right type (vehicles.spawn), so they
+ * have their own model, lights, siren, horn, damage, doors, engine voice and
+ * LOD, with v.puppet set: vehicles.fixedUpdate calls puppet.fixed(v, dt)
+ * instead of the physics, which sets the pose from the stream. A puppet is
+ * kinematic in car-to-car contacts and never takes damage (vehicles.js).
+ *
+ * Interpolation: an 8-sample ring per puppet, drawn at renderTime (the
+ * server's clock minus ~120 ms): Hermite on position with the sampled
+ * velocities, shortest-arc on angles, extrapolated up to 250 ms past the
+ * newest sample, snapping on a teleport, a big jump or a gap over 1 s.
+ *
+ * Name tags are HTML (no draw calls): faded with distance, hidden behind
+ * walls by a camera→head ray four times a second.
+ */
+(function () {
+  'use strict';
+
+  const VH = window.VH;
+  const { clamp, lerp, smoothstep } = VH.math;
+
+  const RING = 8;
+  const TAU = Math.PI * 2;
+  const EXTRAP = 0.25; // s past the newest sample
+  const GAP = 1.0; // s between samples: no smoothing across
+  const SEE = 300; // remote bodies drawn to this distance
+  const TAG_FULL = 60;
+  const TAG_GONE = 150;
+  // A gun in the right hand: the hand at the end of the forearm (crowd.js GRIP).
+  let GRIP = null;
+  const _v = { x: 0, y: 0, z: 0 };
+
+  const angDelta = (a, b) => {
+    let d = (b - a) % TAU;
+    if (d > Math.PI) d -= TAU;
+    if (d < -Math.PI) d += TAU;
+    return d;
+  };
+  const lerpAng = (a, b, t) => a + angDelta(a, b) * t;
+  // Cubic Hermite with velocities (per second) over a span of h seconds.
+  const herm = (p0, v0, p1, v1, h, u) => {
+    const u2 = u * u;
+    const u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * h * v0 + (-2 * u3 + 3 * u2) * p1 + (u3 - u2) * h * v1;
+  };
+
+  // ------------------------------------------------------------ samples
+  // A player sample: [t, x, y, z, heading, vx, vz, vy, mode, flags, pitch, aimYaw, extra, tp, health, vnid]
+  // A vehicle sample: [t, x, y, z, yaw, pitch, roll, vx, vz, vy, steer, throttle, flags, health, e0, e1, e2, e3]
+  class Ring {
+    constructor(width) {
+      this.s = [];
+      for (let i = 0; i < RING; i++) this.s.push(new Float64Array(width));
+      this.n = 0; // samples held
+      this.head = 0; // next write
+      this.last = null;
+    }
+
+    push() {
+      const s = this.s[this.head];
+      this.head = (this.head + 1) % RING;
+      if (this.n < RING) this.n++;
+      this.last = s;
+      return s;
+    }
+
+    /** The i-th newest (0 = newest). */
+    back(i) {
+      return this.s[(this.head - 1 - i + RING * 2) % RING];
+    }
+
+    clear() {
+      this.n = 0;
+      this.last = null;
+    }
+
+    /**
+     * The samples either side of t: { a, b, u } (b null past the newest).
+     * Samples arrive in order; an out-of-order one is dropped by the caller.
+     */
+    around(t, out) {
+      if (!this.n) return null;
+      let a = this.back(0);
+      if (t >= a[0]) {
+        out.a = a;
+        out.b = null;
+        out.u = 0;
+        return out;
+      }
+      for (let i = 1; i < this.n; i++) {
+        const prev = this.back(i);
+        if (prev[0] <= t) {
+          out.a = prev;
+          out.b = a;
+          out.u = a[0] > prev[0] ? (t - prev[0]) / (a[0] - prev[0]) : 1;
+          return out;
+        }
+        a = prev;
+      }
+      out.a = a; // older than everything held
+      out.b = null;
+      out.u = 0;
+      return out;
+    }
+  }
+
+  // ------------------------------------------------------ remote players
+  class RemotePlayer {
+    constructor(puppets, id, name, look) {
+      this.puppets = puppets;
+      this.id = id;
+      this.name = name;
+      this.setLook(look);
+      this.rig = new VH.Humanoid({}, { rigOnly: true });
+      this.visible = false;
+      this._slot = -1;
+      this._paletteDirty = true;
+      this.ring = new Ring(16);
+      this.pos = new THREE.Vector3(0, -500, 0);
+      this.heading = 0;
+      this.vel = new THREE.Vector3();
+      this.mode = 0;
+      this.flags = 0;
+      this.pitch = 0;
+      this.aimYaw = 0;
+      this.extra = 0;
+      this.health = 100;
+      this.vnid = 0;
+      this.weapon = 'fists';
+      this.heat = 0;
+      this.build = '';
+      this.lastAt = 0; // capture time of the newest sample
+      this.heardAt = 0; // local ms of the newest sample
+      this.far = null; // [x, z, heading, mode] beyond the interest range
+      this.gun = null;
+      this.ragdoll = null;
+      this._knockT = 0;
+      this._recoil = 0;
+      this._swing = 0;
+      this._tp = -1;
+      this._occluded = false;
+      this.fade = 1; // 0..1, out when the link is lost
+      this.anim = { speed: 0, grounded: true, vy: 0, crouch: 0, aim: 0, reload: 0, climb: -1, pose: null, sprint: false, backwards: false, land: 0, lookPitch: 0, weaponPose: null, recoil: 0, swing: 0, dance: 0, danceStyle: 0, handsUp: 0 };
+      // What a bike's or a kart's poseRider reads (vehicles/bikes.js, fleet.js).
+      this.rider = { model: this.rig, aiming: false, weaponPose: null, _recoil: 0, aimYaw: 0 };
+      this.tag = null;
+    }
+
+    setLook(look) {
+      this.lookArr = VH.MPProfile.cleanLook(look);
+      this.look = VH.MPProfile.crowdLook(this.lookArr);
+      this.color = '#' + this.lookArr[2].toString(16).padStart(6, '0');
+      this._paletteDirty = true;
+    }
+
+    /** A player record P (already unquantised into the ring's layout by push()). */
+    push(at, P) {
+      if (at < this.lastAt - 1) return; // out of order
+      const s = this.ring.push();
+      s[0] = at;
+      s[1] = P[0] / 100;
+      s[2] = P[1] / 100;
+      s[3] = P[2] / 100;
+      s[4] = P[3] / 1000;
+      s[5] = P[4] / 10;
+      s[6] = P[5] / 10;
+      s[7] = P[6] / 10;
+      s[8] = P[7] | 0;
+      s[9] = P[8] | 0;
+      s[10] = (P[9] || 0) / 1000;
+      s[11] = (P[10] || 0) / 1000;
+      s[12] = P[16] | 0;
+      s[13] = P[15] | 0;
+      s[14] = P[12] === undefined ? 100 : P[12];
+      s[15] = P[14] | 0;
+      if (typeof P[11] === 'string') this.weapon = P[11];
+      this.heat = P[17] | 0;
+      this.lastAt = at;
+      this.heardAt = Date.now();
+      this.far = null;
+    }
+  }
+
+  // ---------------------------------------------------- remote vehicles
+  class VehPuppet {
+    constructor(puppets, nid, owner, d) {
+      this.puppets = puppets;
+      this.nid = nid;
+      this.owner = owner; // player id
+      this.d = d || null; // [nid, type, color, seed, kindBits, spot, gen]
+      this.ring = new Ring(18);
+      this.lastAt = 0;
+      this.heardAt = Date.now();
+      this.driven = false;
+      this.orphanAt = 0;
+      this._wreckShown = false;
+      this._vF = 0;
+      this._q = null;
+    }
+
+    push(at, V) {
+      if (at < this.lastAt - 1) return;
+      const s = this.ring.push();
+      s[0] = at;
+      s[1] = V[1] / 100;
+      s[2] = V[2] / 100;
+      s[3] = V[3] / 100;
+      s[4] = V[4] / 1000;
+      s[5] = (V[5] || 0) / 1000;
+      s[6] = (V[6] || 0) / 1000;
+      s[7] = (V[7] || 0) / 10;
+      s[8] = (V[8] || 0) / 10;
+      s[9] = (V[9] || 0) / 10;
+      s[10] = (V[10] || 0) / 1000;
+      s[11] = (V[11] || 0) / 100;
+      s[12] = V[12] | 0;
+      s[13] = V[13] === undefined ? 100 : V[13];
+      s[14] = V[14] || 0;
+      s[15] = V[15] || 0;
+      s[16] = V[16] || 0;
+      s[17] = V[17] || 0;
+      this.lastAt = at;
+      this.heardAt = Date.now();
+    }
+
+    /** Seed the ring with where the vehicle stands now (a spot copy turned puppet). */
+    hold(v) {
+      const s = this.ring.push();
+      s.fill(0);
+      s[0] = this.puppets.session.renderTime() - 1000;
+      s[1] = v.pos.x;
+      s[2] = v.pos.y;
+      s[3] = v.pos.z;
+      s[4] = v.yaw;
+      s[5] = v.pitch || 0;
+      s[6] = v.roll || 0;
+      s[13] = Math.round((v.health || 1000) / 10);
+      this.lastAt = s[0];
+    }
+
+    /** Instead of the physics, every fixed step (vehicles.js). */
+    fixed(v, dt) {
+      v.prevPos.copy(v.pos);
+      v.prevYaw = v.yaw;
+      if (v.prevQ) v.prevQ.copy(v.q);
+      const P = this.puppets;
+      const r = this.ring.around(P.session.renderTime(), P._around);
+      if (!r) return;
+      const a = r.a;
+      const b = r.b;
+      const big = v.kind === 'car' || v.kind === 'bike' ? 10 : 25;
+      let x, y, z, yaw, pitch, roll;
+      const n = b || a;
+      if (b && b[0] - a[0] < GAP * 1000 && Math.hypot(b[1] - a[1], b[3] - a[3]) < big + Math.hypot(a[7], a[8]) * (b[0] - a[0]) / 1000) {
+        const h = (b[0] - a[0]) / 1000;
+        const u = r.u;
+        x = herm(a[1], a[7], b[1], b[7], h, u);
+        y = herm(a[2], a[9], b[2], b[9], h, u);
+        z = herm(a[3], a[8], b[3], b[8], h, u);
+        yaw = lerpAng(a[4], b[4], u);
+        pitch = lerpAng(a[5], b[5], u);
+        roll = lerpAng(a[6], b[6], u);
+      } else if (b) {
+        const s = r.u < 0.5 ? a : b;
+        x = s[1];
+        y = s[2];
+        z = s[3];
+        yaw = s[4];
+        pitch = s[5];
+        roll = s[6];
+      } else {
+        // Past the newest sample: carry on along its velocity for a moment, then hold.
+        const ex = clamp((P.session.renderTime() - a[0]) / 1000, 0, EXTRAP);
+        x = a[1] + a[7] * ex;
+        y = a[2] + a[9] * ex;
+        z = a[3] + a[8] * ex;
+        yaw = a[4];
+        pitch = a[5];
+        roll = a[6];
+      }
+      v.pos.set(x, y, z);
+      v.yaw = yaw;
+      v.pitch = pitch;
+      v.roll = roll;
+      v.vel.set(n[7], n[9], n[8]);
+      v.steer = n[10];
+      v.sleeping = false;
+      const fl = n[12];
+      const sn = Math.sin(yaw);
+      const cs = Math.cos(yaw);
+      const vF = n[7] * sn + n[8] * cs;
+      v.vL = n[7] * cs - n[8] * sn;
+      v.ax = clamp((vF - this._vF) / Math.max(dt, 1e-3), -30, 30);
+      this._vF = vF;
+      v.vF = vF;
+      v.aL = v.vL * 2;
+      v.input.accel = n[11];
+      v.input.handbrake = fl & 32 ? 1 : 0;
+      v.input.boost = fl & 64 ? 1 : 0;
+      v.boostFx = fl & 64 ? 1 : Math.max(0, (v.boostFx || 0) - dt * 3);
+      v.braking = !!(fl & 8);
+      v.reversing = !!(fl & 16);
+      v.lightsOn = !!(fl & 1);
+      if (v.isPolice) v.siren = !!(fl & 2);
+      v.horn = !!(fl & 4);
+      v.grounded = v.kind === 'plane' || v.kind === 'heli' ? !(fl & 1024) : fl & 512 ? true : !!(fl & 512) || v.grounded;
+      if (v.siren) v.sirenTime = (v.sirenTime || 0) + dt;
+      const hp = n[13] * 10;
+      if (Math.abs(hp - v.health) > 5 && !v.wrecked) {
+        v.health = hp;
+        v.model.setDamage(clamp(1 - hp / 1000, 0, 1) * 0.9);
+      }
+      v.burning = fl & 128 && !v.wrecked ? Math.max(v.burning || 0, 0.001) : 0;
+      if (fl & 256 && !v.wrecked) P._wreck(v);
+      // Per kind.
+      if (v.kind === 'plane' || v.kind === 'heli') {
+        if (!this._q) this._q = new THREE.Euler();
+        this._q.set(pitch, yaw, roll, 'YXZ');
+        v.q.setFromEuler(this._q);
+        v.flying = !!(fl & 1024);
+        if (v.kind === 'plane') {
+          v.throttle = n[14] / 100;
+          v.flaps = n[15] / 100;
+          v.gearDown = !!(fl & 2048);
+        } else {
+          v.rotorRpm = n[14] / 100;
+          v.throttle = clamp(0.35 + v.rotorRpm * 0.4, 0, 1) * v.rotorRpm;
+        }
+        v.rpm = this.driven ? 0.25 + (v.throttle || 0) * 0.75 : Math.max(0, (v.rpm || 0) - 0.01);
+        v.altitude = v.pos.y - P.game.physics.groundHeight(v.pos.x, v.pos.z, v.pos.y + 0.5);
+        return;
+      }
+      if (v.kind === 'tank') {
+        v.turretYaw = n[14] / 1000;
+        v.gunPitch = n[15] / 1000;
+      } else if (v.kind === 'bike') {
+        v.lean = n[14] / 1000;
+        v.wheelie = n[15] / 1000;
+        v.stoppie = n[16] / 1000;
+        v.fallen = n[17] / 100;
+        if (v._fallSide === undefined) v._fallSide = 1;
+      }
+      v.wheelSpin = (v.wheelSpin || 0) + (vF / (v.wheelRadius || 0.33)) * dt;
+      if (v._engine) v._engine(dt);
+      // The visual suspension of vehicle.js _afterStep (not its fire, which belongs to the owner).
+      const pitchT = clamp(-v.ax * 0.011, -0.07, 0.07);
+      const rollT = clamp(v.aL * 0.013, -0.075, 0.075);
+      v._visPitchV += (90 * (pitchT - v._visPitch) - 12 * v._visPitchV) * dt;
+      v._visPitch += v._visPitchV * dt;
+      v._visRollV += (90 * (rollT - v._visRoll) - 12 * v._visRollV) * dt;
+      v._visRoll += v._visRollV * dt;
+    }
+
+    /** Stage 1: hits on someone else's vehicle do nothing (stage 2 forwards them to the owner). */
+    onDamage() {}
+  }
+
+  // ------------------------------------------------------------ the lot
+  class MPPuppets {
+    constructor(session) {
+      this.session = session;
+      this.game = session.game;
+      this.players = new Map(); // id → RemotePlayer
+      this.vehicles = new Map(); // nid → vehicle with .puppet
+      this._list = []; // the players to draw this frame (reused)
+      this._around = { a: null, b: null, u: 0 };
+      this._s = new Float64Array(16);
+      this._cam = new THREE.Vector3();
+      this._head = new THREE.Vector3();
+      this._tagT = 0;
+      if (!GRIP) GRIP = new THREE.Matrix4().compose(new THREE.Vector3(0, -0.31, 0.03), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), new THREE.Vector3(1, 1, 1));
+      this.renderer = new VH.Crowd.Renderer(this.game.scene, 8);
+      for (const m of this.renderer.meshes) m.mesh.name = 'mp:' + m.name;
+      this.tagBox = VH.util.el('div', 'mp-tags');
+      document.body.append(this.tagBox);
+    }
+
+    // ------------------------------------------------------- players
+    addPlayer(id, name, look, muteTag) {
+      let r = this.players.get(id);
+      if (r) {
+        if (typeof muteTag === 'string' && muteTag) r.muteTag = muteTag;
+        r.name = name;
+        r.setLook(look);
+        r.ring.clear();
+        r.lastAt = 0;
+        this._tagText(r, true);
+        return r;
+      }
+      r = new RemotePlayer(this, id, name, look);
+      if (typeof muteTag === 'string' && muteTag) r.muteTag = muteTag; // the server's mute tag (mp-session isMuted)
+      r.tag = VH.util.el('div', 'mp-tag');
+      r.tagName = VH.util.el('span', 'mp-tag-name', name);
+      r.tagNote = VH.util.el('span', 'mp-tag-note', '');
+      r.tag.append(r.tagName, r.tagNote);
+      r.tag.style.setProperty('--mp-col', r.color);
+      this.tagBox.append(r.tag);
+      this.players.set(id, r);
+      this._tagText(r, true);
+      return r;
+    }
+
+    removePlayer(id) {
+      const r = this.players.get(id);
+      if (!r) return;
+      this._dropGun(r);
+      this._dropCanopy(r);
+      if (r.tag) r.tag.remove();
+      this.players.delete(id);
+      // Their vehicles stay where they were left for a while (someone may be looking).
+      const now = Date.now();
+      for (const v of this.vehicles.values()) if (v.puppet.owner === id) v.puppet.orphanAt = now;
+    }
+
+    rename(id, name) {
+      const r = this.players.get(id);
+      if (!r) return;
+      r.name = name;
+      this._tagText(r, true);
+    }
+
+    // ------------------------------------------------------ vehicles
+    /** A vehicle record from player `id`. Builds the puppet when its descriptor is known. */
+    vehicleRecord(id, at, V, d) {
+      const nid = V[0];
+      let v = this.vehicles.get(nid);
+      if (!v) {
+        const D = d || this.session.descriptors.get(nid);
+        if (!D) return null; // its descriptor comes with it (or soon after)
+        v = this.spawnFromD(D, id, V);
+        if (!v) return null;
+      }
+      v.puppet.owner = id;
+      v.puppet.orphanAt = 0;
+      v.puppet.push(at, V);
+      return v;
+    }
+
+    /** A puppet built from a descriptor, at the first record's place (or the spot's). */
+    spawnFromD(D, owner, V) {
+      const nid = D[0];
+      const type = D[1];
+      if (!VH.Vehicle.typeSpec(type)) return null;
+      const g = this.game;
+      let x;
+      let z;
+      let yaw;
+      let y;
+      if (V) {
+        x = V[1] / 100;
+        y = V[2] / 100;
+        z = V[3] / 100;
+        yaw = V[4] / 1000;
+      } else {
+        const s = this.session.spotById(D[5]);
+        if (!s) return null;
+        x = s.x;
+        z = s.z;
+        yaw = s.yaw !== undefined ? s.yaw : s.heading || 0;
+        y = s.y;
+      }
+      const v = g.vehicles.spawn(type, x, z, yaw, { color: D[2], seed: D[3] || undefined, persistent: true, role: 'remote', y });
+      this.adopt(v, nid, owner, D);
+      // A kerb spot's twin: the puppet stands in it (the spot stays filled while it exists).
+      const s = D[5] ? this.session.spotById(D[5]) : null;
+      if (s && s.road && !s.vehicle) {
+        s.vehicle = v;
+        v.spot = s;
+      }
+      return v;
+    }
+
+    /** Make a vehicle the puppet of nid: the same object, the same place (nothing pops). */
+    adopt(v, nid, owner, D) {
+      const pp = new VehPuppet(this, nid, owner, D);
+      v.puppet = pp;
+      v.driver = null;
+      v.controller = null;
+      v.role = 'remote';
+      v.persistent = true;
+      v.keep = false;
+      v.sleeping = false;
+      v.netId = nid;
+      if (v.fixedSpot) {
+        // Off its fixed spot: the spot refills by its own rule once nothing stands there.
+        if (v.fixedSpot.v === v) v.fixedSpot.v = null;
+        v.fixedSpot = null;
+      }
+      pp.hold(v);
+      this.vehicles.set(nid, v);
+      return v;
+    }
+
+    removeVehicle(nid) {
+      const v = this.vehicles.get(nid);
+      if (!v) return;
+      this.vehicles.delete(nid);
+      for (const r of this.players.values()) if (r.vnid === nid) r.vnid = 0;
+      if (!v.removed) this.game.vehicles.remove(v);
+    }
+
+    _wreck(v) {
+      v.wrecked = true;
+      v.burning = 0;
+      v.health = 0;
+      v.siren = false;
+      v.model.setDamage(1);
+      v.model.setHeadlights(false);
+      v.model.setBrake(false);
+      if (v.isPolice) v.model.setSiren(null);
+    }
+
+    // ------------------------------------------------------- the frame
+    /** Interpolate, pose and draw every remote player; place the tags. */
+    update(dt, withTags) {
+      const g = this.game;
+      const S = this.session;
+      const rt = S.renderTime();
+      const cam = g.renderer.camera.position;
+      const list = this._list;
+      list.length = 0;
+      const now = Date.now();
+      for (const r of this.players.values()) {
+        const lost = S.net && S.net.phase === 'lost';
+        // The link is down: freeze after 1 s, fade out after 3 s.
+        const silent = (now - r.heardAt) / 1000;
+        r.fade = lost && silent > 3 ? Math.max(0, r.fade - dt * 2) : Math.min(1, r.fade + dt * 4);
+        if (!r.ring.n) {
+          r.visible = false;
+          this._hideExtras(r);
+          continue;
+        }
+        this._sample(r, rt, lost && silent > 1);
+        const d = Math.hypot(r.pos.x - cam.x, r.pos.z - cam.z);
+        const hidden = r.mode === 9 || r.fade < 0.05 || d > SEE;
+        if (hidden) {
+          r.visible = false;
+          this._hideExtras(r);
+          continue;
+        }
+        this._pose(r, dt, d);
+        if (r.visible) list.push(r);
+      }
+      this.renderer.draw(list);
+      if (withTags !== false) this._tags(dt);
+      else this.tagBox.style.display = 'none';
+      // Vehicles of players who left: gone after 30 s, once nobody near can see them.
+      for (const [nid, v] of this.vehicles) {
+        const pp = v.puppet;
+        if (!pp.orphanAt || now - pp.orphanAt < 30000) continue;
+        const d = Math.hypot(v.pos.x - g.player.pos.x, v.pos.z - g.player.pos.z);
+        if (d > 150 || !g.isVisible(v.pos.x, v.pos.y + 1, v.pos.z, 4)) this.removeVehicle(nid);
+      }
+    }
+
+    /** The interpolated state of a remote player at render time. */
+    _sample(r, rt, freeze) {
+      const ar = r.ring.around(freeze ? r.lastAt : rt, this._around);
+      const a = ar.a;
+      const b = ar.b;
+      const n = b || a;
+      let x, y, z, h;
+      if (b && b[13] === a[13] && b[0] - a[0] < GAP * 1000 && Math.hypot(b[1] - a[1], b[3] - a[3]) < 5 + Math.hypot(a[5], a[6]) * (b[0] - a[0]) / 1000) {
+        const span = (b[0] - a[0]) / 1000;
+        x = herm(a[1], a[5], b[1], b[5], span, ar.u);
+        y = herm(a[2], a[7], b[2], b[7], span, ar.u);
+        z = herm(a[3], a[6], b[3], b[6], span, ar.u);
+        h = lerpAng(a[4], b[4], ar.u);
+      } else if (b) {
+        const s = ar.u < 0.5 ? a : b;
+        x = s[1];
+        y = s[2];
+        z = s[3];
+        h = s[4];
+      } else {
+        const ex = freeze ? 0 : clamp((rt - a[0]) / 1000, 0, EXTRAP);
+        const mv = a[8] === 0 || a[8] === 1 || a[8] === 10;
+        x = a[1] + (mv ? a[5] * ex : 0);
+        y = a[2] + (mv && a[8] !== 0 ? a[7] * ex : 0);
+        z = a[3] + (mv ? a[6] * ex : 0);
+        h = a[4];
+      }
+      // A teleport (the counter went up): a puff of dust where they went.
+      if (r._tp !== n[13]) {
+        if (r._tp >= 0 && this.game.fx && this.game.fx.dust) this.game.fx.dust(n[1], n[2] + 0.1, n[3], 8);
+        r._tp = n[13];
+        if (r.ragdoll) r.ragdoll = null;
+      }
+      // Feet on the ground (no floating on stairs) when walking.
+      if (n[8] === 0) {
+        const gy = this.game.physics.groundHeight(x, z, y + 0.5);
+        if (Math.abs(gy - y) < 0.3) y = gy;
+      }
+      r.pos.set(x, y, z);
+      r.heading = h;
+      r.vel.set(n[5], n[7], n[6]);
+      r.mode = n[8];
+      r.flags = n[9];
+      r.pitch = n[10];
+      r.aimYaw = n[11];
+      r.extra = n[12];
+      r.health = n[14];
+      r.vnid = n[15];
+    }
+
+    _pose(r, dt, dist) {
+      const g = this.game;
+      const rig = r.rig;
+      const root = rig.root;
+      const fl = r.flags;
+      const an = r.anim;
+      const pose = r.weapon && r.weapon !== 'fists' && VH.Combat ? VH.Combat.poseFor(VH.Combat.def(r.weapon)) : null;
+      // In (or on) a vehicle: hidden in a car, posed on a bike or an open seat.
+      if (r.mode === 5 || r.mode === 6) {
+        const v = r.vnid ? this.vehicles.get(r.vnid) : null;
+        if (v) v.puppet.driven = r.mode === 5;
+        this._dropCanopy(r);
+        if (!v || !v.poseRider || v.removed) {
+          r.visible = false;
+          this._hideExtras(r);
+          return;
+        }
+        const R = r.rider;
+        R.aiming = !!(fl & 4);
+        R.weaponPose = pose;
+        R.aimYaw = r.aimYaw;
+        if (fl & 8) R._recoil = 1;
+        root.visible = true;
+        v.poseRider(R, dt, r.pitch);
+        if (!root.visible) {
+          r.visible = false;
+          this._hideExtras(r);
+          return;
+        }
+        root.scale.set(1, 1, 1);
+        root.updateMatrixWorld(true);
+        r.visible = true;
+        this._holdGun(r, dist, R.aiming);
+        return;
+      }
+      for (const v of this.vehicles.values()) if (v.puppet.owner === r.id) v.puppet.driven = false;
+      r.visible = true;
+      root.position.copy(r.pos);
+      // Knocked or out: thrown as a ragdoll (off a bike, or down for good), else a fall and back up.
+      if (r.mode === 4 || (r.mode === 3 && fl & 512)) {
+        if (!r.ragdoll && VH.Ragdoll) {
+          root.rotation.set(0, r.heading, 0);
+          root.updateMatrixWorld(true);
+          r.ragdoll = new VH.Ragdoll(rig, g.physics, { vx: r.vel.x, vy: Math.min(r.vel.y, 4), vz: r.vel.z, hit: null });
+        }
+        if (r.ragdoll) {
+          if (!r.ragdoll.settled) r.ragdoll.step(dt);
+          r.ragdoll.apply(rig);
+          root.updateMatrixWorld(true);
+          this._hideExtras(r);
+          return;
+        }
+      }
+      if (r.ragdoll) r.ragdoll = null;
+      if (r.mode === 3) {
+        r._knockT += dt;
+        const t = r._knockT;
+        const down = smoothstep(0, 0.35, t) * (1 - smoothstep(1.6, 2.1, t));
+        root.rotation.set(-1.45 * down, r.heading, 0);
+        root.position.y += 0.15 * down;
+      } else {
+        r._knockT = 0;
+        root.rotation.set(0, r.heading, 0);
+      }
+      const hs = Math.hypot(r.vel.x, r.vel.z);
+      const aiming = !!(fl & 4);
+      if (fl & 8) r._recoil = 1;
+      if (fl & 16) r._swing = 1;
+      an.speed = r.mode === 2 || r.mode === 3 || r.mode === 8 ? 0 : hs;
+      an.grounded = r.mode === 0 || r.mode === 2 || r.mode === 8;
+      an.vy = r.mode === 3 ? -4 : r.vel.y;
+      an.crouch = fl & 1 ? 1 : 0;
+      an.aim = aiming ? 1 : r._recoil > 0.3 && pose ? 0.9 : 0;
+      an.reload = fl & 32 ? 0.5 : 0;
+      an.climb = r.mode === 2 ? clamp(r.extra / 100, 0, 1) : -1;
+      an.sprint = !!(fl & 2);
+      an.backwards = aiming && r.vel.x * Math.sin(r.heading) + r.vel.z * Math.cos(r.heading) < -0.3;
+      an.lookPitch = r.pitch;
+      an.weaponPose = pose;
+      an.recoil = r._recoil;
+      an.swing = r._swing;
+      an.dance = fl & 1024 ? 1 : 0;
+      an.danceStyle = fl & 1024 ? r.extra : 0;
+      an.beat = fl & 1024 ? (Date.now() / 1000) * (124 / 60) : undefined;
+      an.handsUp = r.mode === 10 ? 0.85 : fl & 2048 ? 1 : 0;
+      rig.animate(dt, an);
+      if (r._recoil > 0) r._recoil = Math.max(0, r._recoil - dt * 9);
+      if (r._swing > 0) r._swing = Math.max(0, r._swing - dt * 3.2);
+      root.updateMatrixWorld(true);
+      this._holdGun(r, dist, aiming);
+      this._canopy(r, dt);
+    }
+
+    /** The weapon in the right hand (built once per weapon change, shared geometry). */
+    _holdGun(r, dist, aiming) {
+      const w = r.weapon;
+      const def = w && VH.Combat ? VH.Combat.def(w) : null;
+      const show = def && def.slot !== 'unarmed' && dist < 70 && VH.WeaponModels && r.mode !== 3 && r.mode !== 4;
+      if (!show) {
+        if (r.gun) r.gun.visible = false;
+        return;
+      }
+      if (!r.gun || r.gun.userData.mpId !== w) {
+        this._dropGun(r);
+        r.gun = VH.WeaponModels.build(w);
+        if (!r.gun) return;
+        r.gun.userData.mpId = w;
+        r.gun.matrixAutoUpdate = false;
+        r.gun.traverse((o) => {
+          if (o.isMesh) o.castShadow = false;
+        });
+        this.game.scene.add(r.gun);
+      }
+      r.gun.visible = true;
+      r.gun.matrix.multiplyMatrices(r.rig.joints.elbowR.matrixWorld, GRIP);
+      r.gun.matrixWorldNeedsUpdate = true;
+    }
+
+    _dropGun(r) {
+      if (!r.gun) return;
+      this.game.scene.remove(r.gun);
+      r.gun = null;
+    }
+
+    /** The parachute canopy over a remote player's head (mode 10). */
+    _canopy(r, dt) {
+      const open = r.mode === 10;
+      if (!open && !r.canopy) return;
+      if (!r.canopy) {
+        const dome = new THREE.SphereGeometry(3.2, 14, 5, 0, TAU, 0, Math.PI / 2.6);
+        dome.scale(1.25, 0.55, 0.85);
+        const mesh = new THREE.Mesh(dome, new THREE.MeshStandardMaterial({ color: r.lookArr[2], roughness: 0.8, side: THREE.DoubleSide }));
+        mesh.position.y = 4.4;
+        const gr = new THREE.Group();
+        gr.add(mesh);
+        gr.matrixAutoUpdate = false;
+        this.game.scene.add(gr);
+        r.canopy = gr;
+        r.canopyK = 0;
+      }
+      r.canopyK = clamp(r.canopyK + (open ? dt * 5 : -dt * 9), 0, 1);
+      r.canopy.visible = r.canopyK > 0.02;
+      r.canopy.matrix.copy(r.rig.root.matrixWorld);
+      r.canopy.matrix.scale(_scale.set(r.canopyK + 0.01, r.canopyK + 0.01, r.canopyK + 0.01));
+      r.canopy.matrixWorldNeedsUpdate = true;
+      if (!open && r.canopyK <= 0) this._dropCanopy(r);
+    }
+
+    _dropCanopy(r) {
+      if (!r.canopy) return;
+      this.game.scene.remove(r.canopy);
+      r.canopy.traverse((o) => {
+        if (o.isMesh) {
+          o.geometry.dispose();
+          o.material.dispose();
+        }
+      });
+      r.canopy = null;
+    }
+
+    _hideExtras(r) {
+      if (r.gun) r.gun.visible = false;
+      if (r.canopy) r.canopy.visible = false;
+    }
+
+    // ------------------------------------------------------- name tags
+    _tagText(r, force) {
+      const S = this.session;
+      const fl = r.flags;
+      let note = '';
+      if (fl & 128) note = '…';
+      else if (fl & (64 | 4096)) note = '(away)';
+      if (r.mode === 9) note = '· on a ride';
+      if (S.isMuted && S.isMuted(r.id)) note += ' 🔇';
+      if (fl & 256) note = '🛡 ' + note;
+      const key = r.name + '|' + note;
+      if (!force && key === r._tagKey) return;
+      r._tagKey = key;
+      r.tagName.textContent = r.name;
+      r.tagNote.textContent = note;
+    }
+
+    _tags(dt) {
+      const g = this.game;
+      const cam = g.renderer.camera;
+      const camPos = cam.position;
+      const box = this.tagBox;
+      box.style.display = '';
+      const W = g.renderer.width || window.innerWidth;
+      const H = g.renderer.height || window.innerHeight;
+      // Walls: a camera→head ray four times a second.
+      this._tagT -= dt;
+      const rays = this._tagT <= 0;
+      if (rays) this._tagT = 0.25;
+      for (const r of this.players.values()) {
+        const el = r.tag;
+        let op = 0;
+        if (r.ring.n && r.fade > 0.05) {
+          const v = r.mode === 5 || r.mode === 6 ? this.vehicles.get(r.vnid) : null;
+          const head = this._head;
+          if (v) head.set(v.renderPos.x, v.renderPos.y + (v.height || 1.5) + 0.6, v.renderPos.z);
+          else if (r.visible) {
+            const hj = r.rig.joints.head || r.rig.headGroup;
+            head.setFromMatrixPosition(hj.matrixWorld);
+            head.y += 0.42;
+          } else head.set(r.pos.x, r.pos.y + 2.2, r.pos.z);
+          const d = head.distanceTo(camPos);
+          op = d < TAG_FULL ? 1 : 1 - smoothstep(TAG_FULL, TAG_GONE, d);
+          if (op > 0 && rays) {
+            const dx = head.x - camPos.x;
+            const dy = head.y - camPos.y;
+            const dz = head.z - camPos.z;
+            const l = Math.hypot(dx, dy, dz) || 1;
+            const hit = g.physics.raycast(camPos.x, camPos.y, camPos.z, dx / l, dy / l, dz / l, Math.max(0, l - 0.6), { flags: VH.COLLIDE.CAMERA });
+            r._occluded = !!hit;
+          }
+          if (r._occluded) op = 0;
+          if (op > 0) {
+            const p = this._cam.copy(head).project(cam);
+            if (p.z > 1 || p.x < -1.1 || p.x > 1.1 || p.y < -1.1 || p.y > 1.1) op = 0;
+            else {
+              const sx = Math.round((p.x * 0.5 + 0.5) * W);
+              const sy = Math.round((-p.y * 0.5 + 0.5) * H);
+              const tr = 'translate(' + sx + 'px,' + sy + 'px)';
+              if (tr !== r._tagTr) {
+                r._tagTr = tr;
+                el.style.transform = tr;
+              }
+            }
+          }
+          op *= r.fade;
+        }
+        const o = Math.round(op * 20) / 20;
+        if (o !== r._tagOp) {
+          r._tagOp = o;
+          el.style.opacity = String(o);
+          el.style.visibility = o > 0 ? 'visible' : 'hidden';
+        }
+        this._tagText(r);
+      }
+    }
+
+    // ------------------------------------------------------- clean up
+    dispose() {
+      for (const r of this.players.values()) {
+        this._dropGun(r);
+        this._dropCanopy(r);
+      }
+      this.players.clear();
+      for (const nid of Array.from(this.vehicles.keys())) this.removeVehicle(nid);
+      for (const m of this.renderer.meshes) {
+        this.game.scene.remove(m.mesh);
+        m.mesh.geometry.dispose();
+        m.mesh.dispose && m.mesh.dispose();
+      }
+      this.renderer.material.dispose();
+      this.renderer.meshes.length = 0;
+      this.tagBox.remove();
+    }
+  }
+
+  const _scale = { set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }, x: 1, y: 1, z: 1 };
+
+  MPPuppets.RemotePlayer = RemotePlayer;
+  MPPuppets.VehPuppet = VehPuppet;
+  VH.MPPuppets = MPPuppets;
+})();
+//# sourceURL=js/mp-puppets.js
+</script>
+  <script data-src="js/mp-ui.js">
+/*
+ * mp-ui.js — everything Multiplayer puts on the screen (VH.MPUI, made by game.mp
+ * on the first Multiplayer click; docs/dev/MP_DESIGN.md §5.2, §5.10, §5.13).
+ *
+ *   the Multiplayer screen    name and outfit (first time; remembered), Chat on/off,
+ *                             Advanced → Server, Play, and why a connection failed
+ *   in play                   the chat box (T or Enter) and its feed, the player list
+ *                             (hold L, or D-pad right), connection banners, the
+ *                             pause menu's Players pane (Mute, Chat on/off) and the
+ *                             Leave Multiplayer label
+ *
+ * Styles: css/mp.css. Nothing here exists until the first click.
+ */
+(function () {
+  'use strict';
+
+  const VH = window.VH;
+  const el = (tag, cls, text) => VH.util.el(tag, cls, text);
+  const hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');
+
+  const FEED_MAX = 8;
+  const FEED_FADE = 12; // s a line stays before it fades
+  const CHAT_MAX = 120;
+  const CODES = { 4000: 'timeout', 4001: 'flood', 4002: 'version', 4003: 'full', 4004: 'hello', 4005: 'going' };
+
+  class MPUI {
+    constructor(session) {
+      this.s = session;
+      this.game = session.game;
+      this.prof = VH.MPProfile;
+      this._buildScreen();
+      this._phase = 'screen';
+    }
+
+    // ===================================================== the screen
+    _buildScreen() {
+      const ui = this.game.ui;
+      const scr = ui._screen('mp', 'screen-mp');
+      const panel = el('div', 'panel mp-panel');
+      const head = el('div', 'panel-head');
+      head.append(el('h2', '', 'Multiplayer'));
+      head.append(el('span', 'mp-sub', 'Up to 8 in one world'));
+      panel.append(head);
+      panel.append(el('p', 'pane-note', 'One Vicehaven for everyone online: drive, ride, fly, explore and cause trouble together. No story jobs here, and your story save is never touched: Multiplayer has its own cash, guns and progress.'));
+      this.noServer = el('p', 'mp-warn', 'No server is set up yet. Whoever runs your server can put its address under Advanced (see server/README.md).');
+      panel.append(this.noServer);
+
+      // You: the remembered name and outfit, or the editor on a first visit.
+      this.card = el('div', 'mp-card');
+      this.cardChip = el('span', 'mp-chip');
+      this.cardName = el('b', 'mp-card-name', '');
+      const change = this._btn('Change', () => this._edit(true));
+      change.classList.add('mp-small');
+      this.card.append(this.cardChip, el('span', 'mp-card-label', 'Playing as'), this.cardName, change);
+      panel.append(this.card);
+
+      this.editor = el('div', 'mp-editor');
+      const nameRow = el('label', 'mp-field');
+      nameRow.append(el('span', 'mp-field-label', 'Your name'));
+      this.nameInput = el('input', 'mp-input');
+      this.nameInput.type = 'text';
+      this.nameInput.maxLength = 16;
+      this.nameInput.placeholder = '3 to 16 letters or numbers';
+      this.nameInput.autocomplete = 'off';
+      this.nameInput.spellcheck = false;
+      this.nameInput.addEventListener('input', () => this._checkName());
+      this.nameNote = el('span', 'mp-field-note', '');
+      nameRow.append(this.nameInput, this.nameNote);
+      this.editor.append(nameRow);
+
+      this.editor.append(el('div', 'mp-field-label', 'Outfit'));
+      const presets = el('div', 'mp-presets');
+      this.presetBtns = [];
+      this.prof.PRESETS.forEach((p) => {
+        const b = el('button', 'mp-preset');
+        b.type = 'button';
+        const sw = el('span', 'mp-preset-sw');
+        for (let i = 0; i < 6; i++) {
+          const c = el('i');
+          c.style.background = hex(p.look[i]);
+          sw.append(c);
+        }
+        b.append(sw, el('span', 'mp-preset-name', p.name));
+        b.addEventListener('click', () => {
+          VH.events.emit('ui:click', {});
+          this.look = p.look.slice();
+          this._refreshLook();
+        });
+        presets.append(b);
+        this.presetBtns.push(b);
+      });
+      this.editor.append(presets);
+
+      const labels = { skin: 'Skin', hair: 'Hair', top: 'Top', shirt: 'Shirt', bottom: 'Bottoms', shoes: 'Shoes' };
+      this.swRows = [];
+      const sws = el('div', 'mp-swatches');
+      this.prof.SLOT_NAMES.forEach((slot, i) => {
+        const row = el('div', 'mp-sw-row');
+        row.append(el('span', 'mp-sw-label', labels[slot]));
+        const box = el('span', 'mp-sw-list');
+        for (const c of this.prof.SWATCHES[slot]) {
+          const b = el('button', 'mp-sw');
+          b.type = 'button';
+          b.style.background = hex(c);
+          b.title = labels[slot];
+          b.addEventListener('click', () => {
+            this.look[i] = c;
+            this._refreshLook();
+          });
+          b._c = c;
+          box.append(b);
+        }
+        row.append(box);
+        sws.append(row);
+        this.swRows.push(box);
+      });
+      this.editor.append(sws);
+      const toggles = el('div', 'mp-toggles');
+      this.styleBtns = [];
+      [['Cap', 1], ['Long hair', 2], ['Bag', 4]].forEach(([label, bit]) => {
+        const b = this._btn(label, () => {
+          this.look[6] ^= bit;
+          this._refreshLook();
+        });
+        b.classList.add('mp-small', 'mp-toggle');
+        b._bit = bit;
+        toggles.append(b);
+        this.styleBtns.push(b);
+      });
+      this.editor.append(toggles);
+      panel.append(this.editor);
+
+      // Chat on/off, and the server under Advanced.
+      const opts = el('div', 'mp-opts');
+      this.chatBtn = this._btn('Chat: On', () => this._toggleChat());
+      this.chatBtn.classList.add('mp-small');
+      opts.append(this.chatBtn);
+      panel.append(opts);
+      const adv = el('details', 'mp-advanced');
+      adv.append(el('summary', '', 'Advanced'));
+      const srow = el('label', 'mp-field');
+      srow.append(el('span', 'mp-field-label', 'Server'));
+      this.serverInput = el('input', 'mp-input');
+      this.serverInput.type = 'text';
+      this.serverInput.placeholder = 'wss://… or ws://…';
+      this.serverInput.spellcheck = false;
+      this.serverInput.autocomplete = 'off';
+      this.serverNote = el('span', 'mp-field-note', '');
+      srow.append(this.serverInput, this.serverNote);
+      const srv = el('div', 'mp-opts');
+      const save = this._btn('Use this server', () => this._saveServer());
+      const reset = this._btn('Reset', () => {
+        this.prof.setServer(null);
+        this._refresh();
+        this.serverNote.textContent = VH.MP_SERVER_URL ? 'Back to the built-in server.' : 'No built-in server in this copy.';
+      });
+      save.classList.add('mp-small');
+      reset.classList.add('mp-small');
+      srv.append(save, reset);
+      adv.append(srow, srv);
+      panel.append(adv);
+
+      this.status = el('p', 'mp-status', '');
+      panel.append(this.status);
+      const foot = el('div', 'panel-foot');
+      this.backBtn = this._btn('Back', () => this._back());
+      this.playBtn = this._btn('Play', () => this._play(), true);
+      foot.append(this.backBtn, this.playBtn);
+      panel.append(foot);
+      scr.append(panel);
+      this.screen = scr;
+      this._onScreenKey = (e) => {
+        if (this.game.ui.current !== 'mp' || e.code !== 'Escape') return;
+        const t = e.target;
+        if (t && t.tagName === 'INPUT') {
+          t.blur();
+          return;
+        }
+        this._back();
+      };
+      window.addEventListener('keydown', this._onScreenKey);
+    }
+
+    _btn(label, fn, primary) {
+      return this.game.ui._button(label, fn, { primary: !!primary });
+    }
+
+    openScreen() {
+      const pr = this.prof.load();
+      this.profile = pr;
+      this.look = pr ? pr.look.slice() : this.prof.PRESETS[Math.floor(Math.random() * this.prof.PRESETS.length)].look.slice();
+      this.nameInput.value = pr ? pr.name : '';
+      this._edit(!pr);
+      this._phase = 'screen';
+      this.status.textContent = '';
+      this.status.className = 'mp-status';
+      this.game.ui.show('mp', true);
+      this._refresh();
+      if (!pr) setTimeout(() => this.nameInput.focus({ preventScroll: true }), 50);
+    }
+
+    _edit(on) {
+      this.editing = on;
+      this.editor.style.display = on ? '' : 'none';
+      this.card.style.display = on ? 'none' : '';
+    }
+
+    _refresh() {
+      const url = this.prof.serverUrl();
+      this.noServer.style.display = url ? 'none' : '';
+      this.serverInput.value = this.prof.savedServer() || VH.MP_SERVER_URL || '';
+      const prefs = this.prof.prefs();
+      this.chatBtn.querySelector('.btn-label').textContent = prefs.chat ? 'Chat: On' : 'Chat: Off';
+      if (this.profile) {
+        this.cardName.textContent = this.profile.name;
+        this.cardChip.style.background = hex(this.profile.look[2]);
+      }
+      this._refreshLook();
+      this._checkName();
+    }
+
+    _refreshLook() {
+      const L = this.look;
+      this.swRows.forEach((box, i) => {
+        for (const b of box.children) b.classList.toggle('on', b._c === L[i]);
+      });
+      for (const b of this.styleBtns) b.classList.toggle('on', !!(L[6] & b._bit));
+      this.presetBtns.forEach((b, i) => {
+        const p = this.prof.PRESETS[i].look;
+        b.classList.toggle('on', p.every((v, k) => v === L[k]));
+      });
+    }
+
+    _checkName() {
+      const c = this.prof.checkName(this.editing ? this.nameInput.value : this.profile ? this.profile.name : '');
+      this.nameNote.textContent = this.editing ? (c.ok ? 'Others will see “' + c.name + '”.' : c.why) : '';
+      this.nameNote.classList.toggle('bad', !c.ok && this.nameInput.value.length > 0);
+      const url = this.prof.serverUrl();
+      this.playBtn.disabled = !c.ok || !url || this._phase === 'connecting';
+      return c;
+    }
+
+    _toggleChat() {
+      const p = this.prof.prefs();
+      p.chat = !p.chat;
+      this.prof.setPrefs(p);
+      if (this.s.prefs) this.s.prefs.chat = p.chat;
+      this._refresh();
+      this._refreshPane();
+      this._renderFeed();
+    }
+
+    _saveServer() {
+      const url = this.prof.checkServer(this.serverInput.value);
+      if (!url) {
+        this.serverNote.textContent = 'That doesn’t look like a server address (it starts with wss:// or ws://).';
+        this.serverNote.classList.add('bad');
+        return;
+      }
+      this.serverNote.classList.remove('bad');
+      this.prof.setServer(url === VH.MP_SERVER_URL ? null : url);
+      this.serverNote.textContent = 'Saved.';
+      this._refresh();
+    }
+
+    _back() {
+      if (this._phase === 'connecting') {
+        this._phase = 'screen';
+        this.s._closeNet(1000);
+        this.status.textContent = '';
+        this._checkName();
+        return;
+      }
+      this.game.ui.back();
+      if (!this.game.ui.current) this.game.ui.show('title');
+    }
+
+    _play() {
+      const c = this._checkName();
+      const url = this.prof.serverUrl();
+      if (!c.ok || !url) return;
+      // The profile: made on a first visit, otherwise its name and look updated.
+      let pr = this.prof.load();
+      if (!pr) pr = this.prof.create(c.name, this.look);
+      else {
+        pr.name = c.name;
+        pr.look = this.look.slice();
+      }
+      this.prof.save(pr);
+      this.profile = pr;
+      this._edit(false);
+      this._refresh();
+      this._phase = 'connecting';
+      this.playBtn.disabled = true;
+      this.status.className = 'mp-status';
+      this.status.textContent = 'Finding a world…';
+      this.s.connect(pr, url);
+    }
+
+    /** Is the screen still waiting for this welcome (not backed out of)? */
+    waitingForWelcome() {
+      return this._phase === 'connecting';
+    }
+
+    /** A connection that never got as far as the world. */
+    connectFailed(code, why) {
+      this._phase = 'screen';
+      this.status.className = 'mp-status bad';
+      this.status.textContent = this.closeReason(code, why, true);
+      this._checkName();
+      this.playBtn.querySelector('.btn-label').textContent = 'Try again';
+    }
+
+    /** Plain words for a close code (docs/dev/MP_DESIGN.md §5.13). */
+    closeReason(code, why, before) {
+      const c = CODES[code];
+      if (c === 'version') return 'Your game is older (or newer) than the server. Get the latest copy.';
+      if (c === 'full') return 'Every world is busy right now. Try again in a minute.';
+      if (c === 'hello') return 'The server didn’t accept your name or outfit.';
+      if (c === 'flood') return 'Disconnected: too many messages.';
+      if (c === 'going') return 'The server is restarting. Try again in a moment.';
+      let host = '';
+      try {
+        host = new URL(this.prof.serverUrl().replace(/^ws/i, 'http')).host;
+      } catch (e) {
+        host = this.prof.serverUrl();
+      }
+      return before ? 'Can’t reach the server at ' + host + '.' : why || 'Lost the server.';
+    }
+
+    /** Back on the title after being thrown out: say why on the Multiplayer screen. */
+    titleNote(why) {
+      this.openScreen();
+      this.status.className = 'mp-status bad';
+      this.status.textContent = why;
+    }
+
+    // ======================================================= in play
+    started() {
+      const g = this.game;
+      this._phase = 'playing';
+      this.playBtn.querySelector('.btn-label').textContent = 'Play';
+      // The chat: the feed above the radar and the box under it.
+      const root = (this.root = el('div', 'mp-hud'));
+      this.feed = el('div', 'mp-feed');
+      this.box = el('div', 'mp-chatbox');
+      this.input = el('input', 'mp-chat-input');
+      this.input.type = 'text';
+      this.input.maxLength = CHAT_MAX;
+      this.input.placeholder = 'Say something (Enter sends, Esc closes)';
+      this.input.autocomplete = 'off';
+      this.input.spellcheck = false;
+      this.box.append(this.input);
+      this.list = el('div', 'mp-list');
+      this.banner = el('div', 'mp-banner');
+      root.append(this.feed, this.box, this.list, this.banner);
+      (g.hud.root || document.body).append(root);
+      this.lines = [];
+      this._lastSent = { text: '', t: 0 };
+      this.input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+          e.preventDefault();
+          this._send();
+        } else if (e.code === 'Escape') {
+          e.preventDefault();
+          this.closeChat();
+        }
+      });
+      this.input.addEventListener('blur', () => {
+        if (this.s.chatOpen) setTimeout(() => this.s.chatOpen && this.closeChat(), 0);
+      });
+      // L (hold) for the list; Enter for the chat.
+      this._keyL = false;
+      this._offKey = VH.events.on('input:key', (e) => this._onKey(e));
+      // The pause menu: a Players button, Quit relabelled.
+      const pause = g.ui.screens.pause;
+      const menu = pause && pause.querySelector('.pause-menu');
+      if (menu) {
+        this.playersBtn = this._btn('Players', () => this._openPane());
+        this.playersBtn.classList.add('mp-only');
+        menu.insertBefore(this.playersBtn, menu.children[2] || null);
+      }
+      if (g.ui.quitBtn) g.ui.quitBtn.querySelector('.btn-label').textContent = 'Leave Multiplayer';
+      this._buildPane();
+      this._wasPlaying = false;
+      this._listT = 0;
+      this._renderFeed();
+    }
+
+    stopped() {
+      const g = this.game;
+      this._phase = 'screen';
+      if (this._offKey) this._offKey();
+      this._offKey = null;
+      if (this.root) this.root.remove();
+      this.root = null;
+      if (this.playersBtn) this.playersBtn.remove();
+      this.playersBtn = null;
+      if (g.ui.quitBtn) g.ui.quitBtn.querySelector('.btn-label').textContent = 'Quit to Menu';
+      if (this.pane) {
+        this.pane.remove();
+        delete g.ui.screens.mpplayers;
+        this.pane = null;
+      }
+      this._closeLostDialog();
+    }
+
+    _onKey(e) {
+      const g = this.game;
+      if (e.code === 'KeyL') this._keyL = e.down;
+      if (e.down && (e.code === 'Enter' || e.code === 'NumpadEnter') && g.state === 'playing' && this._wasPlaying && !this.s.chatOpen && !(g.minimap && g.minimap.isFullOpen) && !(g.phone && g.phone.isOpen)) this.openChat();
+      if (e.down && e.code === 'Escape' && g.ui.current === 'mpplayers') g.ui.back();
+    }
+
+    /** Every frame online. */
+    frame(dt) {
+      const g = this.game;
+      this._wasPlaying = g.state === 'playing';
+      // Feed lines fade 12 s after they came (all show while the box is open).
+      const now = performance.now() / 1000;
+      if (this.feed) {
+        for (const l of this.lines) {
+          const age = now - l.t;
+          const o = this.s.chatOpen ? 1 : age < FEED_FADE ? 1 : Math.max(0, 1 - (age - FEED_FADE) / 1.5);
+          const q = Math.round(o * 10) / 10;
+          if (q !== l.o) {
+            l.o = q;
+            l.el.style.opacity = String(q);
+          }
+        }
+      }
+      // The list: while L (or D-pad right) is held.
+      const pad = g.input.pad;
+      const held = (this._keyL || (pad && pad.connected && pad.down.has('daytime'))) && (g.state === 'playing' || g.state === 'dialog') && !this.s.chatOpen;
+      if (this.list) {
+        if (held !== this._listOn) {
+          this._listOn = held;
+          this.list.classList.toggle('show', held);
+          this._listT = 0;
+        }
+        if (held) {
+          this._listT -= dt;
+          if (this._listT <= 0) {
+            this._listT = 0.25;
+            this._renderList();
+          }
+        }
+      }
+    }
+
+    // ---------------------------------------------------------- chat
+    openChat() {
+      const g = this.game;
+      if (!this.input || this.s.chatOpen) return;
+      if (g.input.lastDevice === 'gamepad') return; // (D-pad right holds the list instead)
+      if (!this.s.prefs.chat) {
+        g.hud.showToast('Chat is off (pause menu → Players)');
+        return;
+      }
+      if (g.state !== 'playing') return;
+      this.s.chatOpen = true;
+      g.input.enabled = false;
+      g.input.releaseAll();
+      this.box.classList.add('open');
+      this.input.value = '';
+      this.input.focus({ preventScroll: true });
+      this._renderFeed();
+    }
+
+    closeChat() {
+      const g = this.game;
+      if (!this.s.chatOpen) return;
+      this.s.chatOpen = false;
+      this.s._chatClosedAt = performance.now();
+      this.box.classList.remove('open');
+      if (document.activeElement === this.input) this.input.blur();
+      g.input.enabled = g.state === 'playing' || g.state === 'dialog';
+      g.input.clearPresses();
+      g.input.releaseAll();
+      if (g.state === 'playing' && !g.input.locked) g.input.requestLock();
+    }
+
+    _send() {
+      const text = this.input.value.replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX);
+      this.input.value = '';
+      this.closeChat();
+      if (!text) return;
+      const now = performance.now();
+      if (text === this._lastSent.text && now - this._lastSent.t < 10000) {
+        this.system('You just said that.');
+        return;
+      }
+      this._lastSent.text = text;
+      this._lastSent.t = now;
+      this.s.sendChat(text);
+    }
+
+    chatLine(name, text, color) {
+      this._line({ who: name, text, color, sys: false });
+    }
+
+    system(text) {
+      if (!text) return;
+      this._line({ who: '', text, color: '', sys: true });
+    }
+
+    _line(l) {
+      if (!this.feed) return;
+      l.t = performance.now() / 1000;
+      l.o = -1;
+      const row = el('div', 'mp-line' + (l.sys ? ' sys' : ''));
+      if (!l.sys) {
+        const n = el('b', 'mp-who', l.who + ':');
+        n.style.color = l.color;
+        row.append(n, document.createTextNode(' ' + l.text));
+      } else row.textContent = l.text;
+      l.el = row;
+      this.lines.push(l);
+      while (this.lines.length > FEED_MAX) this.lines.shift().el.remove();
+      this.feed.append(row);
+      this._renderFeed();
+    }
+
+    _renderFeed() {
+      if (!this.feed) return;
+      const on = this.s.prefs ? this.s.prefs.chat : true;
+      for (const l of this.lines) l.el.style.display = l.sys || on ? '' : 'none';
+    }
+
+    // ---------------------------------------------------------- list
+    _renderList() {
+      const rows = this.s.roster();
+      const box = this.list;
+      box.textContent = '';
+      const head = el('div', 'mp-list-head');
+      head.append(el('b', '', this.s.label), el('span', '', rows.length + ' / 8 · ping ' + Math.round(this.s.net ? this.s.net.rtt : 0) + ' ms'));
+      box.append(head);
+      for (const r of rows) {
+        const row = el('div', 'mp-list-row' + (r.me ? ' me' : ''));
+        const chip = el('span', 'mp-chip');
+        chip.style.background = r.color;
+        row.append(chip, el('span', 'mp-list-name', r.name + (r.me ? ' (you)' : '')));
+        const note = r.typing ? 'typing' : r.away ? 'away' : '';
+        row.append(el('span', 'mp-list-note', (r.muted ? 'muted · ' : '') + note + (r.heat ? ' ' + '★'.repeat(r.heat) : '')));
+        box.append(row);
+      }
+    }
+
+    // --------------------------------------------- the Players pane
+    _buildPane() {
+      const g = this.game;
+      const scr = g.ui._screen('mpplayers', 'screen-mpplayers');
+      const panel = el('div', 'panel mp-pane');
+      const head = el('div', 'panel-head');
+      head.append(el('h2', '', 'Players'));
+      this.paneSub = el('span', 'mp-sub', '');
+      head.append(this.paneSub);
+      panel.append(head);
+      panel.append(el('p', 'pane-note', 'The world doesn’t stop while this menu is open. Mute hides a player’s chat for this session.'));
+      this.paneList = el('div', 'mp-pane-list');
+      panel.append(this.paneList);
+      const foot = el('div', 'panel-foot');
+      this.paneChat = this._btn('Chat: On', () => this._toggleChat());
+      foot.append(this.paneChat, this._btn('Back', () => g.ui.back(), true));
+      panel.append(foot);
+      scr.append(panel);
+      this.pane = scr;
+    }
+
+    _openPane() {
+      this.game.ui.show('mpplayers', true);
+      this._refreshPane();
+    }
+
+    _refreshPane() {
+      if (!this.pane || !this.s.active) return;
+      const rows = this.s.roster();
+      this.paneSub.textContent = this.s.label + ' · ' + rows.length + ' / 8';
+      this.paneChat.querySelector('.btn-label').textContent = this.s.prefs.chat ? 'Chat: On' : 'Chat: Off';
+      const box = this.paneList;
+      box.textContent = '';
+      for (const r of rows) {
+        const row = el('div', 'mp-list-row' + (r.me ? ' me' : ''));
+        const chip = el('span', 'mp-chip');
+        chip.style.background = r.color;
+        row.append(chip, el('span', 'mp-list-name', r.name + (r.me ? ' (you)' : '')));
+        if (!r.me) {
+          const b = this._btn(r.muted ? 'Unmute' : 'Mute', () => {
+            this.s.toggleMute(r.id);
+            this._refreshPane();
+          });
+          b.classList.add('mp-small');
+          row.append(b);
+        }
+        box.append(row);
+      }
+    }
+
+    onPause() {
+      const g = this.game;
+      const n = this.s.roster().length;
+      g.ui.setPauseMeta(g.ui.pauseMeta.textContent + ' · ' + this.s.label + ' · ' + n + (n === 1 ? ' player' : ' players'));
+      this._refreshPane();
+    }
+
+    onResume() {
+      if (this.game.ui.current === 'mpplayers') this.game.ui.hideAll();
+    }
+
+    // ------------------------------------------------ connection trouble
+    connection(what, tries) {
+      const g = this.game;
+      if (!this.banner) return;
+      if (what === 'lost') {
+        this.banner.textContent = 'Connection lost: reconnecting (' + tries + ')…';
+        this.banner.classList.add('show');
+      } else if (what === 'back') {
+        this.banner.classList.remove('show');
+        this._closeLostDialog();
+        this.system('Back online');
+      } else if (what === 'gaveup') {
+        this.banner.textContent = 'Lost the server.';
+        this.banner.classList.add('show');
+        this._lostDialog();
+      }
+      if (g.hud && what === 'lost' && tries === 1) g.hud.showToast('Connection lost: reconnecting…');
+    }
+
+    _lostDialog() {
+      if (this.lostBox) return;
+      const box = (this.lostBox = el('div', 'mp-modal'));
+      const p = el('div', 'panel mp-modal-panel');
+      p.append(el('h2', '', 'Lost the server'), el('p', 'pane-note', 'The game can’t reach the server any more. You can keep trying, or leave Multiplayer (your cash and guns are saved).'));
+      const foot = el('div', 'panel-foot');
+      foot.append(
+        this._btn('Leave Multiplayer', () => {
+          this._closeLostDialog();
+          this.s.quit();
+        }),
+        this._btn('Keep trying', () => {
+          this._closeLostDialog();
+          if (this.s.net) this.s.net.retry();
+        }, true)
+      );
+      p.append(foot);
+      box.append(p);
+      document.body.append(box);
+      this.game.input.exitLock();
+    }
+
+    _closeLostDialog() {
+      if (!this.lostBox) return;
+      this.lostBox.remove();
+      this.lostBox = null;
+    }
+  }
+
+  VH.MPUI = MPUI;
+})();
+//# sourceURL=js/mp-ui.js
+</script>
+  <script data-src="js/mp-session.js">
+/*
+ * mp-session.js — Multiplayer, stage 1 (VH.MPSession = game.mp).
+ * docs/dev/MP_DESIGN.md §5 and §6; docs/MULTIPLAYER.md explains it for the next builder.
+ *
+ * game.mp is made at boot and does nothing until the Multiplayer button:
+ * its constructor only keeps `game`, `active` stays false, and every hook in
+ * the old code is `if (g.mp && g.mp.active)`. Everything else (the socket, the
+ * puppets, the screen, listeners, wrappers) is built on the first click and
+ * taken down again by quit().
+ *
+ * What it owns online:
+ *   - start/quit: the story switched off (missions inert, only the free-roam
+ *     gates opened, airport life and achievements off), the online character
+ *     (the player's outfit on a Humanoid) and the online profile
+ *   - capturing our own state (the player record P, the driven vehicle's V and
+ *     its descriptor D) and our events (getting in and out, shots, thrown and
+ *     launched things, blasts, knocked-over props, spot claims)
+ *   - applying what the server sends (players, vehicles, chat, weather, claims)
+ *   - the shared clock and weather, the pause rule (menus hold only our hands),
+ *     respawning at the nearest hospital, our own cars' lifetime
+ */
+(function () {
+  'use strict';
+
+  const VH = window.VH;
+  const { clamp } = VH.math;
+
+  // Systems that can't be shared and are off online (docs/dev/MP_DESIGN.md §1, §5.4).
+  const OFF_SYSTEMS = ['airside', 'airportLife', 'cabin', 'airportHavoc', 'planeSteal', 'achievements', 'storyLog'];
+  // Saved state that belongs to the story or to the shared world, never in the profile.
+  const NOT_IN_PROFILE = { weather: 1, airside: 1, progress: 1, storylog: 1, phone: 1, airportLife: 1, cabin: 1, airportHavoc: 1, planeSteal: 1 };
+  const BLOCKED_KINDS = { mission: true, cabinControls: true };
+  const HIDDEN_APPS = { messages: true, story: true };
+  const RESPAWN_FEE = 50;
+  const WEATHER_BLEND = 35;
+  const NEAR = 60; // another player this close: full tick rate
+  const ALONE = 400; // nobody this close: the slow rate
+  const SH_GAP = 40; // ms between shots sent (25 a second at most)
+
+  const cm = (m) => Math.round(m * 100);
+  const dm = (v) => Math.round(v * 10);
+  const mrad = (a) => {
+    let x = a % (Math.PI * 2);
+    if (x > Math.PI) x -= Math.PI * 2;
+    if (x < -Math.PI) x += Math.PI * 2;
+    return Math.round(x * 1000);
+  };
+  const fnv = (s) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h >>> 0;
+  };
+
+  class MPSession {
+    constructor(game) {
+      this.game = game;
+      this.active = false;
+    }
+
+    // ------------------------------------------------------ the screen
+    /** Title → Multiplayer. */
+    openScreen() {
+      if (!this.ui) this.ui = new VH.MPUI(this);
+      this.ui.openScreen();
+    }
+
+    /** Play: connect with the profile's name and look. */
+    connect(profile, url) {
+      this.profile = profile;
+      this.url = url;
+      this._closeNet();
+      this.net = new VH.MPNet({
+        onWelcome: (w, again) => this._onWelcome(w, again),
+        onClose: (code, why, phase) => this._onClose(code, why, phase),
+        onLost: (tries) => this.ui.connection('lost', tries),
+        onGiveUp: () => this.ui.connection('gaveup'),
+        drain: () => this._apply(),
+        beforeSend: () => {
+          if (!this.active) return;
+          this._fill();
+          this._latch = 0;
+        },
+      });
+      this.net.connect(url, { name: profile.name, look: profile.look, build: VH.VERSION, key: VH.MPProfile.key() });
+    }
+
+    _closeNet(code) {
+      if (this.net) this.net.close(code);
+      this.net = null;
+    }
+
+    _onWelcome(w, again) {
+      if (!this.active) {
+        if (!this.ui.waitingForWelcome()) {
+          this._closeNet(1000);
+          return;
+        }
+        this.start(w);
+        return;
+      }
+      const oldWorld = this.worldId;
+      this._rewelcome(w);
+      this.ui.connection('back');
+      // Our world ended (a server restart) or filled up while we were away: say so plainly.
+      if (w.world !== oldWorld) this.ui.system('You are in a different world now: ' + this.label + '. Your old one had closed or filled up.');
+    }
+
+    _onClose(code, why, phase) {
+      if (this.active) {
+        // Thrown out for good (flooding, a version change): back to the title with the reason.
+        this.quit(this.ui.closeReason(code, why));
+        return;
+      }
+      this.ui.connectFailed(code, why);
+    }
+
+    // ------------------------------------------------------- start/quit
+    /** The welcome is in: into the shared world (docs/dev/MP_DESIGN.md §5.2 step 5). */
+    start(w) {
+      const g = this.game;
+      const p = g.player;
+      this.active = true;
+      this.id = w.id | 0;
+      this.name = String(w.name || this.profile.name);
+      this.label = String(w.label || 'Vicehaven');
+      this.worldId = w.world;
+      this.descriptors = new Map(); // nid → D (everyone's)
+      this.owned = new Map(); // nid → our networked vehicles
+      this.pendingD = new Map(); // nid → D not yet acknowledged
+      this.spotGen = new Map(); // spotId → generation
+      this.muted = this.muted || new Set(); // mute tags: they mean nothing in another world, so keeping them is safe
+      this.prefs = VH.MPProfile.prefs();
+      this._nidN = 0;
+      this._tp = 0;
+      this._last = new THREE.Vector3().copy(p.pos);
+      this._latch = 0;
+      this._shT = 0;
+      this._readyAt = 0;
+      this._ownT = 0;
+      this._seenThrown = new WeakSet();
+      this._visuals = [];
+      this.claim = null;
+      this.chatOpen = false;
+      this._chatClosedAt = 0;
+      this.P = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'fists', 100, 0, 0, 0, 0, 0];
+      this.V = [];
+      this._blips = new Map();
+      // 1. The opening of newGame(): a clean world.
+      g.waypoint = null;
+      g._wpRoute = null;
+      g.input.requestLock();
+      g.audio.unlock();
+      g.audio.setPaused(false);
+      g.environment.setShadowExtent(null);
+      g.ui.hideAll();
+      document.body.classList.remove('in-menu');
+      document.body.classList.add('mp-online');
+      g._resetWorld();
+      g._continuing = false;
+      // 2. The story off; only the free-roam gates open.
+      const m = g.missions;
+      m.completed = this.freeRoamGates();
+      m.flags = {};
+      m.refreshMarkers();
+      for (const k of OFF_SYSTEMS) {
+        const s = g[k];
+        if (!s) continue;
+        s.mpOff = true;
+        if (s.stop) s.stop();
+      }
+      g.interaction.filter = (it) => !BLOCKED_KINDS[it.kind];
+      this.blockedKinds = BLOCKED_KINDS;
+      this.hiddenApps = HIDDEN_APPS;
+      p.godMode = false;
+      g.input.held = false;
+      g.environment.clockRunning = false;
+      // 3. Our character, before anything attaches to the model (the gun goes on its hand).
+      this._wearOutfit(this.profile.look);
+      p.name = this.name;
+      // 4. The profile.
+      this._loadProfile(this.profile);
+      // 5. Puppets, the clock, the weather, the claimed spots.
+      this.puppets = new VH.MPPuppets(this);
+      this._spotIds();
+      this._install();
+      this._rewelcome(w, true);
+      // 6. Somewhere to stand: the shuttle stop nearest the others (Civic Plaza if alone).
+      const sp = this._spawnSpot();
+      p.respawn();
+      p.teleport(sp.x, sp.z, sp.yaw, sp.y);
+      this._last.copy(p.pos);
+      g.cameraRig.snapBehind(p);
+      g.cameraRig.modeIndex = 0;
+      g.cameraRig.zoom = 0;
+      this._clock(true);
+      g.world.setNightFactor(g.environment.shared.uWindowGlow.value);
+      g.hud.resetChecklist();
+      g.hud.show(true);
+      g.hud.setFade(1, 0);
+      g.state = 'intro';
+      g._introTime = 0;
+      const n = this.puppets.players.size + 1;
+      g.ui.showIntro(sp.name + ' · ' + g.environment.clockText(), 'Vicehaven Online · ' + this.label + ' · ' + n + (n === 1 ? ' player' : ' players'));
+      requestAnimationFrame(() => g.hud.setFade(0, 1400));
+      this.ui.started();
+      if (w.name && w.name !== this.profile.name) this.ui.system('Your name is shown as ' + w.name + '. Change it in the Multiplayer screen.');
+    }
+
+    /** Back to the title (Leave Multiplayer, or thrown out with `why`). */
+    quit(why) {
+      if (!this.active) return;
+      const g = this.game;
+      const p = g.player;
+      this.saveProfile({ silent: true });
+      this._closeNet(1000);
+      this._uninstall();
+      if (this.puppets) this.puppets.dispose();
+      this.puppets = null;
+      for (const v of this._visuals) v.dispose();
+      this._visuals = [];
+      if (g.challenges && g.challenges.run) g.challenges.abandon(true);
+      g.dialogue.stop();
+      g.police.reset();
+      g.hud.missionResult(null);
+      // Jay again: his model, his name, the gun back in his hand.
+      if (p.inVehicle) g.vehicles.exitVehicle();
+      this._takeOffOutfit();
+      g.combat._attachModel();
+      g.missions.completed = {};
+      g.missions.flags = {};
+      if (g.challenges) g.challenges.records = g.challenges._loadRecords();
+      g.input.held = false;
+      g.mpHold = undefined;
+      for (const k of OFF_SYSTEMS) if (g[k]) g[k].mpOff = false;
+      g.interaction.filter = null;
+      if (g.weather) {
+        g.weather.netControlled = false;
+        g.weather._followSetting(true);
+      }
+      document.body.classList.remove('mp-online');
+      this.active = false;
+      this.chatOpen = false;
+      if (this.ui) this.ui.stopped();
+      g.input.exitLock();
+      g.audio.setPaused(false);
+      g.audio.stopMusic(0.2);
+      g.toTitle();
+      g.ui.setContinue(g._saveInfo());
+      if (why && this.ui) this.ui.titleNote(why);
+    }
+
+    // ------------------------------------------------------- the profile
+    _loadProfile(pr) {
+      const g = this.game;
+      const p = g.player;
+      for (const k of Object.keys(p.stats)) p.stats[k] = 0;
+      Object.assign(p.stats, pr.playerStats || {});
+      p.money = Math.max(0, pr.money | 0);
+      g.playTime = pr.playTime || 0;
+      g.combat.load(pr.weapons);
+      if (g.activities && pr.activities) g.activities.load(pr.activities);
+      const sys = pr.systems || {};
+      for (const s of g.systems || []) {
+        if (!s.load || s.mpOff) continue;
+        if (s.saveKey && NOT_IN_PROFILE[s.saveKey]) continue;
+        s.load(s.saveKey ? sys[s.saveKey] : undefined);
+      }
+      // Everyone has the same body online: 100 health, 100 armour at most (rep.js, oddjobs.js).
+      p.health = p.maxHealth;
+      p.armor = clamp(pr.armor || 0, 0, p.maxArmor);
+      if (g.challenges) g.challenges.records = pr.records || (pr.records = {});
+    }
+
+    /** Write the profile (every path that saves the story in single player ends here online). */
+    saveProfile(opts) {
+      if (!this.active || !this.profile) return false;
+      const g = this.game;
+      const p = g.player;
+      const pr = this.profile;
+      pr.money = p.money;
+      pr.armor = Math.round(p.armor);
+      pr.playerStats = Object.assign({}, p.stats);
+      pr.playTime = g.playTime;
+      pr.weapons = g.combat.serialize();
+      pr.activities = g.activities ? g.activities.serialize() : null;
+      const sys = {};
+      for (const s of g.systems || []) {
+        if (!s.saveKey || !s.serialize || s.mpOff || NOT_IN_PROFILE[s.saveKey]) continue;
+        sys[s.saveKey] = s.serialize();
+      }
+      pr.systems = JSON.parse(JSON.stringify(sys));
+      if (g.challenges) pr.records = g.challenges.records;
+      const ok = VH.MPProfile.save(pr);
+      if (ok) {
+        g._autoSaveT = 0;
+        g._lastSaveAt = new Date();
+        if (opts && opts.silent === false) g.hud.showToast('Saved');
+      }
+      return ok;
+    }
+
+    /** Challenge records live in the profile online (challenges.js _saveRecords). */
+    saveRecords(records) {
+      if (this.profile) this.profile.records = records;
+      return this.saveProfile({ silent: true });
+    }
+
+    /**
+     * The story ids that open free-roam features (guns at Bayline Arms, taxi duty,
+     * the club's VIP deck, the world pickups) and nothing else: never d19, d27 or
+     * any other story beat (docs/dev/MP_DESIGN.md §5.4).
+     */
+    freeRoamGates() {
+      const out = {};
+      const add = (id) => {
+        for (const x of [].concat(id || [])) if (x) out[x] = true;
+      };
+      for (const w of (VH.Data && VH.Data.weapons) || []) add(w.shopAfter);
+      const g = this.game;
+      if (g.activities && g.activities.data) add(g.activities.data.taxiRequires);
+      if (VH.Club && VH.Club.VIP_JOB) add(VH.Club.VIP_JOB);
+      if (g.worldPickups && g.worldPickups.spots) for (const s of g.worldPickups.spots) add(s.after);
+      return out;
+    }
+
+    // ------------------------------------------------------ the character
+    /** The crowd look as a full Humanoid (jacket = top, trim = top × 0.55), with the cap, long hair and bag. */
+    _wearOutfit(look) {
+      const g = this.game;
+      const p = g.player;
+      const L = VH.MPProfile.cleanLook(look);
+      const shade = (hex, k) => {
+        const c = new THREE.Color(hex).multiplyScalar(k);
+        return c.getHex();
+      };
+      if (!this._jay) this._jay = { model: p.model, name: p.name };
+      else if (p.model !== this._jay.model) this._dropOutfit();
+      const m = new VH.Humanoid({ skin: L[0], hair: L[1], jacket: L[2], jacketTrim: shade(L[2], 0.55), shirt: L[3], pants: L[4], shoes: L[5] });
+      const mat = (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.8, metalness: 0 });
+      const head = m.headGroup;
+      if (L[6] & 1) {
+        const cap = new THREE.SphereGeometry(0.124, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+        cap.scale(0.95, 0.8, 1.02);
+        const capMat = mat(shade(L[2], 0.7));
+        m._mesh(cap, capMat, head, 0, 0.1, -0.005);
+        const brim = new THREE.CylinderGeometry(0.1, 0.1, 0.012, 12, 1, false, -Math.PI / 2, Math.PI);
+        brim.scale(1, 1, 1.5);
+        m._mesh(brim, capMat, head, 0, 0.105, 0.1);
+      }
+      if (L[6] & 2) m._mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.22, 12, 1, true, Math.PI * 0.55, Math.PI * 0.9), mat(L[1]), head, 0, 0, -0.02);
+      if (L[6] & 4) m._mesh(new THREE.BoxGeometry(0.06, 0.28, 0.22), mat(shade(L[5], 0.5)), m.joints.pelvis, 0.2, 0.02, 0);
+      m.onStep = this._jay.model.onStep;
+      g.scene.remove(p.model.root);
+      g.scene.add(m.root);
+      if (p._canopy && p._canopy.parent) p._canopy.parent.remove(p._canopy);
+      p._canopy = null;
+      p._clearRagdoll && p._clearRagdoll();
+      p.model = m;
+      m.root.position.copy(p.pos);
+    }
+
+    _dropOutfit() {
+      const p = this.game.player;
+      this.game.scene.remove(p.model.root);
+      p.model.root.traverse((o) => {
+        if (o.isMesh && o.geometry) o.geometry.dispose();
+      });
+    }
+
+    _takeOffOutfit() {
+      const g = this.game;
+      const p = g.player;
+      if (!this._jay) return;
+      if (p.model !== this._jay.model) {
+        if (p._canopy && p._canopy.parent) p._canopy.parent.remove(p._canopy);
+        p._canopy = null;
+        p._clearRagdoll && p._clearRagdoll();
+        this._dropOutfit();
+        p.model = this._jay.model;
+        g.scene.add(p.model.root);
+      }
+      p.name = this._jay.name;
+      p.model.setVisible(true);
+      this._jay = null;
+    }
+
+    // -------------------------------------------------- the spawn point
+    _spawnSpot() {
+      const g = this.game;
+      const stops = (VH.FastTravel && VH.FastTravel.STOPS) || [];
+      let ax = 0;
+      let az = 0;
+      let n = 0;
+      for (const r of this.puppets.players.values()) {
+        if (!r.ring.n) continue;
+        const s = r.ring.last;
+        ax += s[1];
+        az += s[3];
+        n++;
+      }
+      let best = stops.find((s) => s.id === 'civic') || stops[0];
+      if (n) {
+        ax /= n;
+        az /= n;
+        let bd = Infinity;
+        for (const s of stops) {
+          const d = Math.hypot(s.x - ax, s.z - az);
+          if (d < bd) {
+            bd = d;
+            best = s;
+          }
+        }
+      }
+      if (!best) {
+        const sp = g.layout.spawn;
+        return { x: sp.x, z: sp.z, yaw: sp.yaw || 0, name: 'Civic Plaza' };
+      }
+      const k = (best.kerb || 4) - 1.2;
+      // Spread along the kerb by our id, so two joining together don't stand inside each other.
+      const t = ((this.id % 8) - 3.5) * 1.3;
+      const q = g.safeSpotNear(best.x + best.nx * k - best.nz * t, best.z + best.nz * k + best.nx * t);
+      return { x: q.x, y: q.y, z: q.z, yaw: q.yaw, name: best.name };
+    }
+
+    // ----------------------------------------------------- welcome, again
+    /** The world as the welcome describes it (first time, and after a reconnect). */
+    _rewelcome(w, first) {
+      const P = this.puppets;
+      const oldId = this.id;
+      const fresh = !first && (w.world !== this.worldId || (w.id | 0) !== oldId); // a new world (a server restart) or a new id
+      this.id = w.id | 0;
+      this.worldId = w.world;
+      if (fresh) {
+        // Nothing of the old world carries over: its players' cars go (their nids mean other cars here),
+        // the spot generations start again, and our own cars get nids under our new id.
+        for (const nid of Array.from(P.vehicles.keys())) P.removeVehicle(nid);
+        this.spotGen.clear();
+        this.claim = null;
+        const mine = Array.from(this.owned.values());
+        this.owned.clear();
+        this.pendingD.clear();
+        for (const v of mine) {
+          this.descriptors.delete(v.netId);
+          v.netId = undefined;
+          v._mpSpot = null;
+          this._network(v);
+        }
+      }
+      this.label = String(w.label || this.label);
+      if (w.clock) this.clockInfo = { h0: +w.clock.h0 || 9, t0: +w.clock.t0 || 0, rate: +w.clock.rate || 1 };
+      if (w.weather) this.wx = { s: w.weather.s, from: w.weather.from, at: +w.weather.at || 0 };
+      if (!first) this.applyWeather();
+      else this._weatherNow();
+      const here = new Set();
+      const at = +w.now || this.net.serverNow;
+      for (const row of w.players || []) {
+        if (!Array.isArray(row)) continue;
+        const [id, name, look, Prec, Vrec, D, , muteTag] = row;
+        if (id === this.id) continue;
+        here.add(id);
+        P.addPlayer(id, String(name), look, muteTag);
+        if (Array.isArray(D)) this.descriptors.set(D[0], D);
+        if (Array.isArray(Prec)) P.players.get(id).push(at, Prec);
+        if (Array.isArray(Vrec)) P.vehicleRecord(id, at, Vrec, Array.isArray(D) ? D : null);
+      }
+      for (const id of Array.from(P.players.keys())) if (!here.has(id)) P.removePlayer(id);
+      for (const row of w.spots || []) {
+        if (!Array.isArray(row)) continue;
+        this.spotGen.set(row[0], row[1] | 0);
+      }
+      // After a reconnect: the server needs our vehicles' descriptors again.
+      if (!first) for (const [nid, v] of this.owned) this.pendingD.set(nid, this._descriptor(v, nid));
+      this._readyAt = 0;
+    }
+
+    // ---------------------------------------------------- wrappers etc.
+    _install() {
+      const g = this.game;
+      const V = g.vehicles;
+      this._offs = [];
+      const on = (ev, fn) => this._offs.push(VH.events.on(ev, fn));
+      // Getting in: our door opens on every screen, and a spot's vehicle is claimed.
+      const begin = V.beginEnter;
+      this._beginEnter = begin;
+      V.beginEnter = (target) => {
+        begin.call(V, target);
+        if (this.active && V.entering) this._onBeginEnter(V.entering);
+      };
+      V.onRemove = (v) => this._onRemove(v);
+      on('vehicle:enter', (e) => this._onEnter(e.v));
+      on('vehicle:exit', (e) => this._onExit(e.v, e));
+      on('combat:ray', (e) => this._onRay(e));
+      on('explosion', (e) => this._onExplosion(e));
+      on('vehicle:smash', (e) => this._onSmash(e));
+    }
+
+    _uninstall() {
+      const g = this.game;
+      if (this._beginEnter) g.vehicles.beginEnter = this._beginEnter;
+      this._beginEnter = null;
+      g.vehicles.onRemove = null;
+      for (const off of this._offs || []) off();
+      this._offs = [];
+      // Our networked vehicles become ordinary local ones again (the title clears them anyway).
+      for (const v of this.owned.values()) v.netId = undefined;
+      this.owned.clear();
+    }
+
+    // ---------------------------------------------------- our vehicles
+    _newNid() {
+      this._nidN = (this._nidN % 65535) + 1;
+      return this.id * 65536 + this._nidN;
+    }
+
+    /** D: [nid, type, color, seed, kindBits, spot, gen]. */
+    _descriptor(v, nid) {
+      const s = v._mpSpot;
+      const c = v.model && typeof v.model.color === 'number' ? v.model.color : 0;
+      return [nid, v.type, c, v.seed || 0, v.isPolice ? 1 : 0, s ? s.id : 0, s ? s.gen : 0];
+    }
+
+    /** Which spot (and generation) this vehicle stands on, if it is still the spot's own. */
+    _spotOf(v) {
+      const s = v.spot;
+      if (s && s.vehicle === v && s._mpId) return s;
+      const f = v.fixedSpot;
+      if (f && f.v === v && f._mpId && Math.hypot(v.pos.x - f.x, v.pos.z - f.z) < (f.r || 8)) return f;
+      return null;
+    }
+
+    _network(v) {
+      if (v.netId && this.owned.has(v.netId)) return v.netId;
+      const nid = this._newNid();
+      const s = this._spotOf(v);
+      if (s) v._mpSpot = { id: s._mpId, gen: this.spotGen.get(s._mpId) || 0, spot: s };
+      v.netId = nid;
+      this.owned.set(nid, v);
+      // Ours from now on: never streamed out by the single-player rules, off any fixed spot.
+      v.persistent = true;
+      if (v.fixedSpot) {
+        if (v.fixedSpot.v === v) v.fixedSpot.v = null;
+        v.fixedSpot = null;
+      }
+      const D = this._descriptor(v, nid);
+      this.descriptors.set(nid, D);
+      this.pendingD.set(nid, D);
+      if (s) {
+        this.claim = { spotId: s._mpId, gen: v._mpSpot.gen, nid, v };
+        this._ev(['tk', s._mpId, v._mpSpot.gen, nid]);
+      }
+      return nid;
+    }
+
+    _onBeginEnter(e) {
+      const v = e.v;
+      if (v.puppet) return;
+      const nid = this._network(v);
+      this._ev(['en', nid, e.side || 1, e.jacked ? 1 : 0]);
+      this._lastCar = v;
+    }
+
+    _onEnter(v) {
+      if (!this.active || v.puppet) return;
+      this._network(v);
+      v.persistent = true;
+    }
+
+    _onExit(v, e) {
+      if (!this.active || !v || v.puppet) return;
+      v.persistent = true; // getting out recomputes it from missionOwned/keep (vehicles.js): ours stays
+      if (v.netId) this._ev(['ex', v.netId, (e && e.side) || 1]);
+    }
+
+    _onRemove(v) {
+      if (!this.active) return;
+      if (v.puppet) {
+        if (this.puppets && this.puppets.vehicles.get(v.puppet.nid) === v) this.puppets.vehicles.delete(v.puppet.nid);
+        return;
+      }
+      const nid = v.netId;
+      if (nid && this.owned.get(nid) === v) {
+        this.owned.delete(nid);
+        this.pendingD.delete(nid);
+        this._ev(['vg', nid, 'gone']);
+      }
+    }
+
+    /**
+     * Once a second: our cars far from everybody and out of everyone's view go
+     * (vg gone), and a respray resends the descriptor.
+     */
+    _ownedTick() {
+      const g = this.game;
+      const me = g.player.pos;
+      const driving = g.player.vehicle;
+      let gone = 0;
+      for (const [nid, v] of this.owned) {
+        if (v === driving) {
+          const D = this.descriptors.get(nid);
+          if (D && v.model && typeof v.model.color === 'number' && v.model.color !== D[2]) {
+            const nd = this._descriptor(v, nid);
+            this.descriptors.set(nid, nd);
+            this.pendingD.set(nid, nd);
+          }
+          continue;
+        }
+        const dMe = Math.hypot(v.pos.x - me.x, v.pos.z - me.z);
+        const near = this._nearestOther(v.pos.x, v.pos.z);
+        const old = v !== this._lastCar && near > 150 && dMe > 150;
+        const far = dMe > 300 && near > 150;
+        // (At most 2 a second: the server's rate for vg. The rest go on the next ticks.)
+        if ((old || far) && !this.seenByAnyone(v.pos.x, v.pos.y + 1, v.pos.z, 4)) {
+          g.vehicles.remove(v); // onRemove sends vg
+          if (++gone >= 2) break;
+        }
+      }
+    }
+
+    // ---------------------------------------------------------- spots
+    /** Content ids for every kerb and fixed spot (docs/dev/MP_DESIGN.md §7.5). */
+    _spotIds() {
+      if (this._spots) return;
+      const V = this.game.vehicles;
+      const map = (this._spots = new Map());
+      const put = (s, key, i) => {
+        let id = fnv(key) || 1;
+        if (map.has(id)) id = fnv(key + '|' + i) || 2;
+        s._mpId = id;
+        map.set(id, s);
+      };
+      (V.fixedSpots || []).forEach((s, i) => put(s, s.type + '|' + Math.round(s.x * 10) + '|' + Math.round(s.z * 10), i));
+      (V.spots || []).forEach((s, i) => put(s, 'p|' + Math.round(s.x * 10) + '|' + Math.round(s.z * 10), i));
+    }
+
+    spotById(id) {
+      if (!id) return null;
+      this._spotIds();
+      return this._spots.get(id) || null;
+    }
+
+    /** A spot's vehicle of generation `gen` was claimed by `owner` as `nid` (the C event). */
+    _onClaim(spotId, gen, owner, nid) {
+      const g = this.game;
+      if (!spotId) return; // a networked vehicle changing hands: stage 2
+      this.spotGen.set(spotId, Math.max(this.spotGen.get(spotId) || 0, gen + 1));
+      const c = this.claim;
+      if (owner === this.id) {
+        if (c && c.spotId === spotId) this.claim = null;
+        return;
+      }
+      const s = this.spotById(spotId);
+      let v = null;
+      if (c && c.spotId === spotId && c.gen === gen) {
+        // Two of us at the same car: the other one got there first.
+        this.claim = null;
+        v = c.v;
+        const VS = g.vehicles;
+        if (VS.entering && VS.entering.v === v) {
+          if (VS.entry) VS.entry.abort(VS.entering);
+          VS.entering = null;
+          g.player.frozen = false;
+          g.player.enteringVehicle = false;
+        }
+        if (g.player.vehicle === v) VS.exitVehicle();
+        this.owned.delete(c.nid);
+        this.pendingD.delete(c.nid);
+        this.descriptors.delete(c.nid);
+        v.netId = undefined;
+        v._mpSpot = null;
+        g.hud.showToast('Someone beat you to it');
+      } else if (s) {
+        if (s.road) v = s.vehicle;
+        else if (s.v && Math.hypot(s.v.pos.x - s.x, s.v.pos.z - s.z) < (s.r || 8)) v = s.v;
+        if (v && (v.removed || v.puppet || v.wrecked || v === g.player.vehicle || v.netId)) v = null;
+      }
+      if (!v || v.removed || this.puppets.vehicles.has(nid)) return;
+      this.puppets.adopt(v, nid, owner, this.descriptors.get(nid) || null);
+    }
+
+    /** Is anyone (us or another player) near enough to a spot, or looking at it, to see a refill pop in? */
+    spotWatched(s) {
+      return this.seenByAnyone(s.x, (s.y || 0) + 2, s.z, s.r || 8, true);
+    }
+
+    /** Within 25 m of any player, or in the view of any other player within 160 m. */
+    seenByAnyone(x, y, z, r, othersOnly) {
+      if (!othersOnly) {
+        const p = this.game.player.pos;
+        const d = Math.hypot(x - p.x, z - p.z);
+        if (d < 25 || (d < 160 && this.game.isVisible(x, y, z, r))) return true;
+      }
+      if (!this.puppets) return false;
+      for (const o of this.puppets.players.values()) {
+        if (!o.ring.n) continue;
+        const s = o.ring.last;
+        const dx = x - s[1];
+        const dz = z - s[3];
+        const d = Math.hypot(dx, dz);
+        if (d < 25) return true;
+        if (d > 160) continue;
+        // Their camera's yaw (P[10]) looks along (sin, cos); a wide cone.
+        const ya = s[11];
+        const dot = (dx * Math.sin(ya) + dz * Math.cos(ya)) / (d || 1);
+        if (dot > 0.45) return true;
+      }
+      return false;
+    }
+
+    _nearestOther(x, z) {
+      let best = Infinity;
+      if (!this.puppets) return best;
+      for (const o of this.puppets.players.values()) {
+        if (!o.ring.n) {
+          if (o.far) best = Math.min(best, Math.hypot(o.far[0] - x, o.far[1] - z));
+          continue;
+        }
+        const s = o.ring.last;
+        best = Math.min(best, Math.hypot(s[1] - x, s[3] - z));
+      }
+      return best;
+    }
+
+    // -------------------------------------------------------- events
+    _ev(e) {
+      if (this.net) this.net.event(e);
+    }
+
+    /** A shot on foot (combat.js emits combat:ray for every pellet it traces). */
+    _onRay(e) {
+      if (!this.active) return;
+      const now = performance.now();
+      if (now - this._shT < SH_GAP) return;
+      this._shT = now;
+      const g = this.game;
+      const w = g.combat.weapon;
+      const m = g.combat._muzzleWorld ? g.combat._muzzleWorld() : g.player.pos;
+      const t = e.dist;
+      this._ev(['sh', w.id, cm(m.x), cm(m.y), cm(m.z), cm(e.ox + e.dx * t), cm(e.oy + e.dy * t), cm(e.oz + e.dz * t), 0]);
+    }
+
+    /** The tank's machine gun and the aircraft guns trace by themselves (tank.js, aircraft.js). */
+    vehicleShot(v, weapon, m, x, y, z, hit) {
+      if (!this.active) return;
+      const now = performance.now();
+      if (now - this._shT < SH_GAP) return;
+      this._shT = now;
+      this._ev(['sh', weapon, cm(m.x), cm(m.y), cm(m.z), cm(x), cm(y), cm(z), hit && hit.type === 'world' ? 1 : 0]);
+    }
+
+    _ours(src) {
+      if (!src) return false;
+      if (src === 'player' || src.driver === 'player') return true;
+      return !!(src.netId && this.owned && this.owned.get(src.netId) === src);
+    }
+
+    _onExplosion(e) {
+      if (!this.active || e.mpRemote || !this._ours(e.source)) return;
+      this._ev(['fx', 'x', cm(e.x), cm(e.y), cm(e.z), Math.round((e.power || 1) * 100), this.id]);
+    }
+
+    _onSmash(e) {
+      if (!this.active || !e.v || e.v !== this.game.player.vehicle) return;
+      this._ev(['fx', 's', cm(e.x), cm(e.v.pos.y), cm(e.z), 100, this.id, e.type]);
+    }
+
+    /** New entries in combat.thrown that are ours: a projectile everyone else draws (visual only). */
+    _watchThrown() {
+      const g = this.game;
+      const list = g.combat.thrown;
+      const pv = g.player.vehicle;
+      for (let i = 0; i < list.length; i++) {
+        const t = list[i];
+        if (this._seenThrown.has(t)) continue;
+        this._seenThrown.add(t);
+        if (t.pos && t.vel && t.w) {
+          if (t.owner !== 'player') continue;
+          const kind = t.w.projectile && t.w.projectile.model ? t.w.projectile.model : t.w.id;
+          this._ev(['pj', kind, cm(t.pos.x), cm(t.pos.y), cm(t.pos.z), dm(t.vel.x), dm(t.vel.y), dm(t.vel.z)]);
+        } else if (t.p && t.d) {
+          if (!t.owner || (t.owner !== pv && !this._ours(t.owner))) continue;
+          const kind = t.owner.kind === 'tank' ? 'shell' : 'airrocket';
+          const s = t.speed || 100;
+          this._ev(['pj', kind, cm(t.p.x), cm(t.p.y), cm(t.p.z), dm(t.d.x * s), dm(t.d.y * s), dm(t.d.z * s)]);
+        }
+      }
+    }
+
+    // ------------------------------------------------------ the frame
+    /** Every frame online (main.js _drawGameplay, and game.advance() for tests). */
+    frame(dt) {
+      if (!this.active || !this.net) return;
+      const g = this.game;
+      this._holdState();
+      this._capture(dt);
+      this._watchThrown();
+      this._apply();
+      this._clock();
+      this._visualsStep(dt);
+      this.puppets.update(dt, g.state !== 'photo' && !(g.minimap && g.minimap.isFullOpen) && !(g.phone && g.phone.isOpen));
+      this._ownT -= dt;
+      if (this._ownT <= 0) {
+        this._ownT = 1;
+        this._ownedTick();
+      }
+      if (this.ui) this.ui.frame(dt);
+    }
+
+    /** game.mpHold: our own controls are not ours right now (a menu, the map, the phone, photo mode, the chat, a dialog). */
+    _holdState() {
+      const g = this.game;
+      const st = g.state;
+      this.away = st === 'paused' || st === 'photo' || !!(g.minimap && g.minimap.isFullOpen) || !!(g.phone && g.phone.isOpen);
+      g.mpHold = this.away || this.chatOpen || st === 'dialog' || !!(g.ui && g.ui.dialogOpen);
+    }
+
+    /** Teleports and the one-tick flags every frame; the tick rate (docs/dev/MP_DESIGN.md §3.10). */
+    _capture(dt) {
+      const g = this.game;
+      const p = g.player;
+      const pos = p.inVehicle ? p.vehicle.pos : p.pos;
+      if (Math.hypot(pos.x - this._last.x, pos.z - this._last.z) > 15 || Math.abs(pos.y - this._last.y) > 15) this._tp = (this._tp + 1) & 255;
+      this._last.copy(pos);
+      if ((p._recoil || 0) > 0.6) this._latch |= 8;
+      if ((p._meleeSwing || 0) > 0.9) this._latch |= 16;
+      const now = Date.now();
+      const near = this._nearestOther(pos.x, pos.z);
+      const fast = p.inVehicle || Math.hypot(p.vel.x, p.vel.z) > 3 || p.state === 'air';
+      let gap;
+      if (this.away || near > ALONE) gap = fast && near < ALONE ? 200 : 500;
+      else if (fast || near < NEAR || this.net.out.ev.length) gap = 100;
+      else gap = 200;
+      if (!this.net.out.ev.length && Math.hypot(p.vel.x, p.vel.z) < 0.05 && !p.inVehicle && p.state === 'ground') gap = Math.max(gap, 500);
+      if (now - this._readyAt >= gap - 5 || this.net.out.ev.length || this.pendingD.size) {
+        this._readyAt = now;
+        this.net.ready = true;
+      }
+    }
+
+    /** Write P, V and the descriptors not yet acknowledged into the outgoing record. */
+    _fill() {
+      const g = this.game;
+      const p = g.player;
+      const P = this.P;
+      const v = p.inVehicle ? p.vehicle : null;
+      const pos = p.pos;
+      P[0] = cm(pos.x);
+      P[1] = cm(pos.y);
+      P[2] = cm(pos.z);
+      P[3] = mrad(p.heading);
+      P[4] = dm(p.vel.x);
+      P[5] = dm(p.vel.z);
+      P[6] = dm(p.vel.y);
+      let mode = 0;
+      let extra = 0;
+      const car = g.carnival && g.carnival.session;
+      if (v) mode = 5;
+      else if (g.vehicles.entering || p.enteringVehicle) mode = 7;
+      else if (p.state === 'dead') mode = 4;
+      else if (p.state === 'knocked') mode = 3;
+      else if (car && car.def && car.def.kind === 'ride') mode = 9;
+      else if (p.frozen || g.frozenControls) mode = 8;
+      else if (p.state === 'climb') {
+        mode = 2;
+        extra = p.climb ? Math.round(clamp(p.climb.t, 0, 1) * 100) : 0;
+      } else if (p.parachute && p.parachute.open) mode = 10;
+      else if (p.state === 'air') mode = 1;
+      if (p.dancing) extra = p.dancing.style | 0;
+      P[7] = mode;
+      let fl = this._latch;
+      if (p.crouched) fl |= 1;
+      if (p.sprinting) fl |= 2;
+      if (p.aiming) fl |= 4;
+      if (g.combat.reloading) fl |= 32;
+      if (this.away) fl |= 64;
+      if (this.chatOpen) fl |= 128;
+      if (p.state === 'knocked' && p._thrown) fl |= 512;
+      if (p.dancing) fl |= 1024;
+      P[8] = fl;
+      P[9] = mrad(g.cameraRig.pitch || 0);
+      P[10] = mrad(g.cameraRig.yaw || 0);
+      P[11] = g.combat.weapon.id;
+      P[12] = Math.round(clamp(p.health, 0, 100));
+      P[13] = Math.round(clamp(p.armor, 0, 100));
+      P[14] = v && v.netId ? v.netId : 0;
+      P[15] = this._tp;
+      P[16] = extra;
+      P[17] = g.police ? g.police.level | 0 : 0;
+      const o = this.net.out;
+      o.p = P;
+      o.v = v && v.netId ? this._fillV(v) : 0;
+      if (this.pendingD.size) {
+        const d = o.d || (o.d = {});
+        for (const k of Object.keys(d)) if (!this.pendingD.has(+k)) delete d[k];
+        for (const [nid, D] of this.pendingD) d[nid] = D;
+      } else o.d = null;
+    }
+
+    _fillV(v) {
+      const V = this.V;
+      V.length = 0;
+      let fl = 0;
+      if (v.lightsOn) fl |= 1;
+      if (v.siren) fl |= 2;
+      if (v.horn) fl |= 4;
+      if (v.braking) fl |= 8;
+      if (v.reversing) fl |= 16;
+      if (v.input.handbrake) fl |= 32;
+      if (v.input.boost && v.boostFx > 0.5) fl |= 64;
+      if (v.burning > 0) fl |= 128;
+      if (v.wrecked) fl |= 256;
+      if (v.grounded) fl |= 512;
+      if (v.flying) fl |= 1024;
+      if (v.gearDown) fl |= 2048;
+      V.push(v.netId, cm(v.pos.x), cm(v.pos.y), cm(v.pos.z), mrad(v.yaw), mrad(v.pitch || 0), mrad(v.roll || 0),
+        dm(v.vel.x), dm(v.vel.z), dm(v.vel.y), mrad(v.steer || 0), Math.round(clamp(v.input.accel || 0, -1, 1) * 100), fl, Math.round(clamp(v.health / 10, 0, 100)));
+      if (v.kind === 'bike') V.push(mrad(v.lean || 0), mrad(v.wheelie || 0), mrad(v.stoppie || 0), Math.round(clamp(v.fallen || 0, 0, 1) * 100));
+      else if (v.kind === 'tank') V.push(mrad(v.turretYaw || 0), mrad(v.gunPitch || 0));
+      else if (v.kind === 'plane') V.push(Math.round(clamp(v.throttle || 0, 0, 1) * 100), Math.round(clamp(v.flaps || 0, 0, 1) * 100));
+      else if (v.kind === 'heli') V.push(Math.round(clamp(v.rotorRpm || 0, 0, 1) * 100));
+      return V;
+    }
+
+    /** What the server sent since the last frame. */
+    _apply() {
+      const net = this.net;
+      if (!net || !this.puppets) return;
+      const box = net.inbox;
+      if (!box.length) return;
+      for (let i = 0; i < box.length; i++) this._applyOne(box[i]);
+      box.length = 0;
+    }
+
+    _applyOne(m) {
+      const P = this.puppets;
+      const env = +m.at || this.net.serverNow;
+      if (m.d && typeof m.d === 'object') {
+        for (const k of Object.keys(m.d)) {
+          const D = m.d[k];
+          if (!Array.isArray(D) || D.length < 2) continue;
+          this.descriptors.set(D[0], D);
+          const v = P.vehicles.get(D[0]);
+          if (v && typeof D[2] === 'number' && v.model && v.model.color !== D[2] && v.model.setColor) v.model.setColor(D[2]);
+        }
+      }
+      if (Array.isArray(m.ev)) for (const e of m.ev) if (Array.isArray(e)) this._event(e);
+      if (Array.isArray(m.p)) {
+        for (const row of m.p) {
+          if (!Array.isArray(row)) continue;
+          const r = P.players.get(row[0]);
+          if (!r) continue;
+          const hasAt = row[1] > 1e11;
+          r.push(hasAt ? row[1] : env, hasAt ? row.slice(2) : row.slice(1));
+        }
+      }
+      if (Array.isArray(m.v)) {
+        for (const row of m.v) {
+          if (!Array.isArray(row)) continue;
+          const hasAt = row[2] !== undefined && row[1] > 1e11;
+          const V = hasAt ? row.slice(2) : row.slice(1);
+          if (!V.length || this.owned.has(V[0])) continue;
+          P.vehicleRecord(row[0], hasAt ? row[1] : env, V);
+        }
+      }
+      if (Array.isArray(m.far)) {
+        for (const row of m.far) {
+          const r = Array.isArray(row) ? P.players.get(row[0]) : null;
+          if (!r) continue;
+          r.far = [row[1] / 100, row[2] / 100, (row[3] || 0) / 1000, row[4] | 0];
+          r.ring.clear();
+          r.lastAt = 0;
+        }
+      }
+      if (Array.isArray(m.da)) for (const nid of m.da) this.pendingD.delete(nid);
+    }
+
+    /** One event: relayed ones are [code, fromId, …args]; server-made ones [CODE, …args]. */
+    _event(e) {
+      const P = this.puppets;
+      const g = this.game;
+      const ui = this.ui;
+      const code = e[0];
+      switch (code) {
+        case 'c': {
+          if (this.isMuted(e[1]) || !this.prefs.chat) return;
+          const r = P.players.get(e[1]);
+          if (e[1] === this.id) ui.chatLine(this.name, String(e[2] || ''), this._myColor());
+          else if (r) ui.chatLine(r.name, String(e[2] || ''), r.color);
+          return;
+        }
+        case 'J': {
+          if (e[1] === this.id) return;
+          const r = P.addPlayer(e[1], String(e[2]), e[3], e[6]);
+          if (e[4]) r.build = String(e[4]);
+          ui.system(r.name + (e[5] ? ' is back' : ' joined'));
+          return;
+        }
+        case 'L': {
+          const r = P.players.get(e[1]);
+          if (!r) return;
+          ui.system(r.name + (e[2] === 'timeout' ? ' lost connection' : e[2] === 'kicked' ? ' was disconnected' : ' left'));
+          // The mute stays: it is kept by the player's mute tag, which they keep when they come back.
+          P.removePlayer(e[1]);
+          return;
+        }
+        case 'R': {
+          if (e[1] === this.id) {
+            this.name = String(e[2]);
+            g.player.name = this.name;
+            ui.system('You are now ' + this.name);
+            return;
+          }
+          const r = P.players.get(e[1]);
+          if (r) {
+            ui.system(r.name + ' is now ' + e[2]);
+            P.rename(e[1], String(e[2]));
+          }
+          return;
+        }
+        case 'W':
+          this.wx = { s: e[1], from: g.weather ? g.weather.state : 'clear', at: this.net.serverNow, blend: +e[2] || WEATHER_BLEND };
+          if (g.state !== 'photo') this.applyWeather();
+          return;
+        case 'S':
+          ui.system(String(e[1] || ''));
+          return;
+        case 'C':
+          this._onClaim(e[1], e[2] | 0, e[3] | 0, e[4]);
+          return;
+        case 'en':
+        case 'ex': {
+          const v = P.vehicles.get(e[2]);
+          const E = g.vehicles.entry;
+          if (!v || !E || v.type === 'albatross') return;
+          if (code === 'ex') E.exitDoor(v, e[3] || 1);
+          else {
+            const d = E.door(v, e[3] || 1);
+            if (d) {
+              d.target = 1;
+              d.closeIn = 0.8;
+            }
+          }
+          return;
+        }
+        case 'vg':
+          if (!this.owned.has(e[2])) P.removeVehicle(e[2]);
+          return;
+        case 'sh':
+          this._remoteShot(e);
+          return;
+        case 'pj':
+          this._remoteProjectile(e);
+          return;
+        case 'fx':
+          this._remoteFx(e);
+          return;
+        default:
+          // K, O, H, $ and the stage-2/3 events: later stages.
+          return;
+      }
+    }
+
+    _myColor() {
+      const L = VH.MPProfile.cleanLook(this.profile.look);
+      return '#' + L[2].toString(16).padStart(6, '0');
+    }
+
+    // --------------------------------------------- what others did, drawn here
+    _remoteShot(e) {
+      const g = this.game;
+      if (e[1] === this.id) return;
+      const ox = e[3] / 100, oy = e[4] / 100, oz = e[5] / 100;
+      const hx = e[6] / 100, hy = e[7] / 100, hz = e[8] / 100;
+      const cam = g.renderer.camera.position;
+      if (Math.hypot(ox - cam.x, oz - cam.z) > 320) return;
+      const w = VH.Combat && VH.Combat.def(e[2]);
+      g.fx.tracer(ox, oy, oz, hx, hy, hz, { width: w && w.slot === 'sniper' ? 0.05 : 0.03 });
+      g.fx.muzzle(ox, oy, oz, false);
+      const l = Math.hypot(hx - ox, hy - oy, hz - oz) || 1;
+      g.fx.impact(hx, hy, hz, -(hx - ox) / l, -(hy - oy) / l, -(hz - oz) / l, 'concrete');
+      const fb = g.vehicleFeedback;
+      if (g.audio.gunshot && fb) {
+        const sound = e[2] === 'tankmg' || e[2] === 'airgun' ? 'autocannon' : (w && w.sound) || 'pistol';
+        const d = Math.hypot(ox - cam.x, oz - cam.z);
+        g.audio.gunshot(sound, fb._pan(ox, oz), fb._gain(ox, oz, 30), d > 120 ? 1 : 0, { noMech: true });
+      }
+    }
+
+    _remoteProjectile(e) {
+      if (e[1] === this.id) return;
+      const g = this.game;
+      const cam = g.renderer.camera.position;
+      const x = e[3] / 100, y = e[4] / 100, z = e[5] / 100;
+      if (Math.hypot(x - cam.x, z - cam.z) > 400 || this._visuals.length > 24) return;
+      this._visuals.push(new Visual(g, String(e[2]), x, y, z, e[6] / 10, e[7] / 10, e[8] / 10));
+    }
+
+    _remoteFx(e) {
+      if (e[1] === this.id) return;
+      const g = this.game;
+      const kind = e[2];
+      const x = e[3] / 100, y = e[4] / 100, z = e[5] / 100;
+      const scale = (e[6] || 100) / 100;
+      if (kind === 'x') {
+        const cam = g.renderer.camera.position;
+        if (Math.hypot(x - cam.x, z - cam.z) > 400) return;
+        // The blast as you'd see and hear it (its push and damage belong to each game's own things: stage 2 and 3).
+        g.fx.explosion(x, y, z, scale);
+        const fb = g.vehicleFeedback;
+        if (g.audio.explosion && fb) g.audio.explosion(clamp(scale, 0.15, 1), fb._pan(x, z), fb._gain(x, z, 45));
+        g.cameraRig.addShake(clamp(1.3 - Math.hypot(x - cam.x, z - cam.z) / 60, 0, 1));
+        for (const vis of this._visuals) if (!vis.done && Math.hypot(vis.pos.x - x, vis.pos.z - z) < 8) vis.end();
+        return;
+      }
+      if (kind === 'f') {
+        g.fx.fireAt(x, y, z, 6, scale);
+        return;
+      }
+      if (kind === 's') {
+        // A street prop their car knocked over: the same one falls here.
+        const type = e[8];
+        const src = this._driven(e[1]);
+        let best = null;
+        let bd = 0.8;
+        g.physics.query(x - 0.8, z - 0.8, x + 0.8, z + 0.8, (col) => {
+          if (col.disabled || col.propType !== type) return;
+          const d = Math.hypot(col.cx - x, col.cz - z);
+          if (d < bd) {
+            bd = d;
+            best = col;
+          }
+        });
+        if (!best) return;
+        best.disabled = true;
+        best.flags = 0;
+        g.world.props.smash(best, src || { vel: { x: 0, y: 0, z: 0 }, pos: { x, y, z } });
+      }
+    }
+
+    /** The vehicle player `id` is driving, as a puppet here (or null). */
+    _driven(id) {
+      const r = this.puppets.players.get(id);
+      return r && r.vnid ? this.puppets.vehicles.get(r.vnid) || null : null;
+    }
+
+    _visualsStep(dt) {
+      const L = this._visuals;
+      for (let i = L.length - 1; i >= 0; i--) {
+        L[i].step(dt);
+        if (L[i].done) {
+          L[i].dispose();
+          L.splice(i, 1);
+        }
+      }
+    }
+
+    // --------------------------------------------------------- clock
+    /** The server's clock, minus the interpolation delay: when remote things are drawn. */
+    renderTime() {
+      return (this.net ? this.net.serverNow : Date.now()) - 120;
+    }
+
+    /** One game hour per real minute, from the world's epoch; nothing local moves it (photo mode aside). */
+    _clock(force) {
+      const g = this.game;
+      if (!this.clockInfo || (g.state === 'photo' && !force)) return;
+      const c = this.clockInfo;
+      const now = this.net ? this.net.serverNow : Date.now();
+      const h = (((c.h0 + ((now - c.t0) / 60000) * c.rate) % 24) + 24) % 24;
+      const env = g.environment;
+      env.clockRunning = false;
+      env.freeTime = true;
+      env.setTime(h);
+      env.freeTime = false;
+      if (force || Math.abs((this._nightAt || 0) - h) > 0.02) {
+        this._nightAt = h;
+        g.world.setNightFactor(env.shared.uWindowGlow.value);
+      }
+    }
+
+    _weatherNow() {
+      this.applyWeather();
+    }
+
+    /** The server's weather, with the part of its 35 s blend still to go. */
+    applyWeather() {
+      const g = this.game;
+      const w = this.wx;
+      if (!w || !g.weather || !g.weather.netState) return;
+      const len = w.blend || WEATHER_BLEND;
+      const gone = ((this.net ? this.net.serverNow : Date.now()) - (w.at || 0)) / 1000;
+      const left = len - gone;
+      g.weather.netState(w.s, left > 0.05 ? left : 0.05, left > 0.05 ? w.from : null);
+    }
+
+    /** main.js closePhoto(): the server's weather back (photo mode put back the one it found). */
+    onPhotoClosed() {
+      if (!this.active) return;
+      this.applyWeather();
+      this._clock(true);
+    }
+
+    // ------------------------------------------------ the pause rule
+    /**
+     * A held screen (the pause menu, the map, the phone, photo mode): our game
+     * keeps simulating everything it owns, with our hands held (input.held).
+     */
+    background(dt, how) {
+      if (!this.active) return;
+      const g = this.game;
+      const input = g.input;
+      input.held = true;
+      try {
+        g._simulate(dt, true);
+        if (g.combat) g.combat.update(dt);
+        g._waterRescue(dt);
+      } finally {
+        input.held = false;
+      }
+      if (how === 'paused') {
+        g._drawGameplay(dt, false); // runs mp.frame inside
+        return;
+      }
+      const alpha = g._acc / (1 / 60);
+      const sdt = dt * g.timeScale;
+      g.vehicles.update(sdt, alpha, g.player.pos);
+      g.player.updateVisual(sdt, alpha, g.cameraRig.pitch);
+      g.world.update(sdt, g.renderer.camera.position);
+      g.environment.update(sdt, g.player.renderPos);
+      g.traffic.update(sdt, g.player.pos);
+      g.crowd.update(sdt, g.player.pos);
+      g.police.update(sdt);
+      if (g.activities) g.activities.update(sdt);
+      if (g.club) g.club.update(sdt);
+      for (const s of g.systems) if (!s.mpOff) s.update(sdt);
+      g.vehicleFeedback.update(sdt);
+      g.fx.update(sdt, g.renderer.camera, g.renderer.height || window.innerHeight);
+      this.frame(dt);
+    }
+
+    /** A ui dialog is up: our grenades still fly (combat.update under held hands). */
+    heldCombat(dt) {
+      if (!this.active) return;
+      const input = this.game.input;
+      input.held = true;
+      try {
+        this.game.combat.update(dt);
+      } finally {
+        input.held = false;
+      }
+    }
+
+    onPause() {
+      if (this.ui) this.ui.onPause();
+    }
+
+    onResume() {
+      if (this.ui) this.ui.onResume();
+    }
+
+    /** The Esc that closed the chat box also ended pointer lock: don't open the pause menu for it. */
+    keepLock() {
+      if (!this.active) return false;
+      if (this.chatOpen || performance.now() - this._chatClosedAt < 500) {
+        this.game.hud.showToast('Click the game to capture the mouse');
+        return true;
+      }
+      return false;
+    }
+
+    /** T (the Daytime keys) or Enter: the chat box. */
+    openChat() {
+      if (!this.active || !this.ui) return;
+      this.ui.openChat();
+    }
+
+    sendChat(text) {
+      this._ev(['c', text]);
+    }
+
+    onStartPlaying() {
+      const g = this.game;
+      g.environment.clockRunning = false;
+      if (!this._tipShown) {
+        this._tipShown = true;
+        const k = g.input.labelFor('daytime');
+        g.hud.notify({ title: 'Vicehaven Online', text: (k && k !== '—' ? k : 'Enter') + ' to talk · hold L for players · Esc opens the menu, but the world doesn\'t stop. Too dark? Settings → Graphics → Night brightness.', icon: '☀', duration: 9000 });
+      }
+    }
+
+    // ----------------------------------------------- knocked out, cars
+    /** Knocked out: after the same 5 s, patched up at the nearest hospital for $50 (docs/dev/MP_DESIGN.md §5.12). */
+    respawnTick() {
+      const g = this.game;
+      const p = g.player;
+      if (!(p.isDead && !g.challenges.active && p.deadTime > 4.5)) return;
+      g.hud.setFade(1, 400);
+      if (p.deadTime <= 5.1) return;
+      g.police.reset();
+      // Let go of whatever was holding us (the gun-shop card, a script).
+      if (g.gunShops && g.gunShops.open) g.gunShops._closeCard();
+      p.frozen = false;
+      p.keepPresses = false;
+      g.frozenControls = false;
+      g.interaction.enabled = true;
+      const h = this._hospital(p.pos.x, p.pos.z);
+      p.respawn();
+      const s = g.safeSpotNear(h.x, h.z);
+      p.teleport(s.x, s.z, s.yaw, s.y);
+      const fee = Math.min(p.money, RESPAWN_FEE);
+      p.money -= fee;
+      if (fee) VH.events.emit('money:changed', { delta: -fee, reason: 'hospital' });
+      const ammo = Object.assign({}, g.combat.ammo);
+      if (g.combat) g.combat.onHospital();
+      Object.assign(g.combat.ammo, ammo);
+      g.cameraRig.snapBehind(p);
+      g.hud.setFade(0, 900);
+      g.hud.notify({ title: 'Patched up', text: 'Patched up at ' + h.name + '. ' + VH.util.formatMoney(fee) + ' for the paramedics.', icon: '✚', duration: 6000 });
+    }
+
+    _hospital(x, z) {
+      const pl = this.game.places;
+      const out = [];
+      const seen = new Set();
+      const consider = (p) => {
+        if (!p || seen.has(p) || p.kind !== 'hospital_front') return;
+        seen.add(p);
+        out.push(p);
+      };
+      if (pl) {
+        for (const id of Object.keys(pl.defs || {})) if (pl.defs[id] && pl.defs[id].kind === 'hospital_front') consider(pl.get(id));
+        for (const p of pl.map.values()) consider(p);
+      }
+      let best = null;
+      let bd = Infinity;
+      for (const p of out) {
+        const d = Math.hypot(p.x - x, p.z - z);
+        if (d < bd) {
+          bd = d;
+          best = p;
+        }
+      }
+      if (best) return best;
+      const sp = this.game.layout.spawn;
+      return { x: sp.x, z: sp.z, name: 'Civic Plaza' };
+    }
+
+    /** main.js resetCars() online: only what our game owns and nobody else can see; never puppets. */
+    resetCars() {
+      const g = this.game;
+      const keep = g.player.vehicle || null;
+      if (g.police) g.police.reset();
+      for (const v of g.vehicles.list.slice()) {
+        if (v === keep || v.puppet) continue;
+        if (v.netId && this.seenByAnyone(v.pos.x, v.pos.y + 1, v.pos.z, 4, true)) continue;
+        g.vehicles.remove(v);
+      }
+      if (keep && keep.repair) keep.repair();
+      g.vehicles.lastPlayerCar = keep;
+      for (const s of g.vehicles.spots || []) {
+        if (s.vehicle && !s.vehicle.removed) continue;
+        s.vehicle = null;
+        s.used = !!s.blocked || g.vehicles.list.some((v) => Math.hypot(v.pos.x - s.x, v.pos.z - s.z) < 6);
+      }
+      g.vehicles._streamTimer = 0;
+      const at = g.player.pos;
+      if (g.traffic && g.traffic.repopulate) g.traffic.repopulate(at.x, at.z);
+      VH.events.emit('cars:reset', {});
+    }
+
+    onDied() {
+      return false; // stage 1: the usual "Knocked out" note (stage 3 words the PvP case)
+    }
+
+    // ------------------------------------------------------- other hooks
+    /** Push our body out of other players' (main.js dynamicResolver). */
+    resolvePlayer(pos, r, y0) {
+      if (!this.puppets) return;
+      for (const o of this.puppets.players.values()) {
+        if (!o.visible || o.mode === 5 || o.mode === 6 || o.mode >= 3 && o.mode <= 4) continue;
+        if (Math.abs(o.pos.y - y0) > 1.2) continue;
+        const dx = pos.x - o.pos.x;
+        const dz = pos.z - o.pos.z;
+        const min = r + 0.3;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= min * min || d2 < 1e-8) continue;
+        const d = Math.sqrt(d2);
+        pos.x += (dx / d) * (min - d);
+        pos.z += (dz / d) * (min - d);
+      }
+    }
+
+    /** Remote players on the minimap and the map (type 'online': minimap.js, mapview.js). */
+    blips(out) {
+      if (!this.puppets) return;
+      for (const r of this.puppets.players.values()) {
+        let b = this._blips.get(r.id);
+        if (!b) this._blips.set(r.id, (b = { x: 0, z: 0, type: 'online', heading: 0, label: '', letter: '', color: '' }));
+        if (r.ring.n) {
+          b.x = r.pos.x;
+          b.z = r.pos.z;
+          b.heading = r.mode === 5 && r.vnid && this.puppets.vehicles.get(r.vnid) ? this.puppets.vehicles.get(r.vnid).yaw : r.heading;
+        } else if (r.far) {
+          b.x = r.far[0];
+          b.z = r.far[1];
+          b.heading = r.far[2];
+        } else continue;
+        b.label = r.name;
+        b.letter = r.name.charAt(0).toUpperCase();
+        b.color = r.color;
+        b.flash = r.heat > 0;
+        out.push(b);
+      }
+      for (const id of this._blips.keys()) if (!this.puppets.players.has(id)) this._blips.delete(id);
+    }
+
+    /**
+     * Mutes are kept by the server's mute tag (J and welcome rows), which a player keeps when their Wi-Fi
+     * drops or they close the tab and rejoin, and which means nothing in another world, so a mute never
+     * lands on someone else after a restart (MP-CHECK-1 #4). A server without tags: by world and id.
+     */
+    _muteKey(id) {
+      const r = this.puppets && this.puppets.players.get(id);
+      if (!r) return null;
+      return r.muteTag ? 't:' + r.muteTag : 'id:' + this.worldId + ':' + id;
+    }
+
+    isMuted(id) {
+      const k = this._muteKey(id);
+      return !!k && this.muted.has(k);
+    }
+
+    toggleMute(id) {
+      const k = this._muteKey(id);
+      if (!k) return false;
+      if (this.muted.has(k)) this.muted.delete(k);
+      else this.muted.add(k);
+      return this.muted.has(k);
+    }
+
+    /** Everyone in this world, for the list (hold L) and the Players pane. */
+    roster() {
+      const out = [{ id: this.id, name: this.name, color: this._myColor(), me: true, away: this.away, typing: this.chatOpen, heat: this.game.police ? this.game.police.level : 0 }];
+      if (this.puppets) {
+        for (const r of this.puppets.players.values()) {
+          out.push({ id: r.id, name: r.name, color: r.color, me: false, away: !!(r.flags & (64 | 4096)), typing: !!(r.flags & 128), heat: r.heat, muted: this.isMuted(r.id), build: r.build });
+        }
+      }
+      return out;
+    }
+  }
+
+  /** A thrown or launched thing someone else made: drawn in flight (its blast comes as an fx event). */
+  class Visual {
+    constructor(game, kind, x, y, z, vx, vy, vz) {
+      this.game = game;
+      this.kind = kind;
+      this.pos = new THREE.Vector3(x, y, z);
+      this.vel = new THREE.Vector3(vx, vy, vz);
+      this.t = 0;
+      this.done = false;
+      this.rocket = kind === 'shell' || kind === 'airrocket' || kind === 'rocket';
+      const w = VH.Combat && VH.Combat.def(kind);
+      this.gravity = this.rocket ? 0 : w && w.projectile ? w.projectile.gravity || 0 : 14;
+      this.life = this.rocket ? 6 : w && w.fuse ? w.fuse + 0.5 : 5;
+      const model = this.rocket ? 'rocket' : w && w.projectile && w.projectile.model ? w.projectile.model : kind;
+      let mesh = null;
+      try {
+        mesh = VH.WeaponModels && (kind !== 'shell' && kind !== 'airrocket') ? VH.WeaponModels.build(model) : null;
+      } catch (e) {
+        mesh = null;
+      }
+      if (!mesh) mesh = new THREE.Mesh(Visual.geo || (Visual.geo = new THREE.SphereGeometry(0.09, 8, 6)), Visual.mat || (Visual.mat = new THREE.MeshStandardMaterial({ color: 0x3a3d36, roughness: 0.6 })));
+      this.mesh = mesh;
+      mesh.position.copy(this.pos);
+      game.scene.add(mesh);
+      this._stuck = false;
+    }
+
+    step(dt) {
+      if (this.done) return;
+      const g = this.game;
+      this.t += dt;
+      if (this.t > this.life) {
+        this.end();
+        return;
+      }
+      if (this._stuck) return;
+      this.vel.y -= this.gravity * dt;
+      const sp = this.vel.length();
+      if (sp > 1e-3) {
+        const dx = this.vel.x / sp, dy = this.vel.y / sp, dz = this.vel.z / sp;
+        const hit = g.physics.raycast(this.pos.x, this.pos.y, this.pos.z, dx, dy, dz, sp * dt, { flags: VH.COLLIDE.SOLID });
+        if (hit) {
+          this.pos.set(this.pos.x + dx * hit.t, this.pos.y + dy * hit.t, this.pos.z + dz * hit.t);
+          if (this.rocket) {
+            this.end();
+            return;
+          }
+          this.vel.multiplyScalar(0);
+          this._stuck = true;
+        } else this.pos.addScaledVector(this.vel, dt);
+        if (this.rocket && g.fx.rocketTrail) g.fx.rocketTrail(this.pos.x, this.pos.y, this.pos.z, -dx, -dy, -dz);
+      }
+      this.mesh.position.copy(this.pos);
+      if (sp > 0.5) this.mesh.lookAt(this.pos.x + this.vel.x, this.pos.y + this.vel.y, this.pos.z + this.vel.z);
+    }
+
+    end() {
+      this.done = true;
+    }
+
+    dispose() {
+      this.done = true;
+      if (this.mesh && this.mesh.parent) this.mesh.parent.remove(this.mesh);
+    }
+  }
+
+  MPSession.Visual = Visual;
+  VH.MPSession = MPSession;
+})();
+//# sourceURL=js/mp-session.js
+</script>
   <script data-src="js/main.js">
 /*
  * main.js — boots the game and runs the main loop.
@@ -187137,6 +191384,7 @@ void main() {
       this.crowd = new VH.Crowd(this);
       this.player.dynamicResolver = (pos, r, y0, y1, out) => {
         this.crowd.resolvePlayer(pos, r, y0);
+        if (this.mp && this.mp.active) this.mp.resolvePlayer(pos, r, y0); // other players (Multiplayer)
         return this.vehicles.resolvePlayer(pos, r, y0, y1, out);
       };
       this.player.extraGround = (x, z, maxY) => this.vehicles.roofHeight(x, z, maxY);
@@ -187153,6 +191401,7 @@ void main() {
         input: this.input,
         actions: {
           newGame: () => this.newGame(),
+          multiplayer: () => this.mp && this.mp.openScreen(),
           resume: () => this.resume(),
           quitToTitle: () => this.quitToTitle(),
           getStats: () => this.statsList(),
@@ -187242,6 +191491,7 @@ void main() {
         }
       }
       if (VH.PhotoMode) this.photo = new VH.PhotoMode(this);
+      if (VH.MPSession) this.mp = new VH.MPSession(this); // Multiplayer: inert until its button is pressed
       if (VH.Minimap) {
         this.minimap = new VH.Minimap(this.layout, this.hud.root, {
           closeKey: this.input.labelFor('map'),
@@ -187331,7 +191581,7 @@ void main() {
           return;
         }
         if (!e.locked && this.state === 'playing' && this.carnival && this.carnival.escape()) return; // Esc on a ride: off at the next stop, no pause menu
-        if (!e.locked && this.state === 'playing' && !this.debug.inputEl.matches(':focus') && !(this.dialogue && this.dialogue._choice) && !(this.minimap && this.minimap.isFullOpen) && !(this.phone && this.phone.isOpen) && !(this.fastTravel && (this.fastTravel.isOpen || this.fastTravel.trip))) this.pause(); // a choice, the map, the phone and the shuttle panel free the mouse on purpose
+        if (!e.locked && this.state === 'playing' && !this.debug.inputEl.matches(':focus') && !(this.dialogue && this.dialogue._choice) && !(this.minimap && this.minimap.isFullOpen) && !(this.phone && this.phone.isOpen) && !(this.fastTravel && (this.fastTravel.isOpen || this.fastTravel.trip)) && !(this.mp && this.mp.keepLock())) this.pause(); // a choice, the map, the phone and the shuttle panel free the mouse on purpose
       });
       VH.events.on('input:lockerror', () => {
         if (this.state === 'playing') this.hud.showToast('Click the game to capture the mouse');
@@ -187340,6 +191590,7 @@ void main() {
         if (this.state === 'playing' && !this.input.locked) this.input.requestLock();
       });
       VH.events.on('player:died', (e) => {
+        if (this.mp && this.mp.active && this.mp.onDied(e)) return;
         // What did it (player.js damage and knock sources; a car on a bike crash is the bike's).
         const s = e && e.source;
         const why = {
@@ -187398,7 +191649,7 @@ void main() {
       VH.events.on('settings:changed', () => {
         this._needsRender = true;
         // The clock follows the Time of day setting straight away, not on the next load.
-        if (this.environment && this.state !== 'title' && this.state !== 'loading') this.environment.clockRunning = this.settings.get('gameplay.timeOfDay') === 'cycle';
+        if (this.environment && this.state !== 'title' && this.state !== 'loading' && !(this.mp && this.mp.active)) this.environment.clockRunning = this.settings.get('gameplay.timeOfDay') === 'cycle';
         // Lit windows and street lights follow the sky straight away (Always daytime).
         if (this.environment && this.world && this.world.setNightFactor) this.world.setNightFactor(this.environment.shared.uWindowGlow.value);
       });
@@ -187498,6 +191749,7 @@ void main() {
 
     /** Quiet save (see MissionEngine.autoSave). */
     _autoSave() {
+      if (this.mp && this.mp.active) return this.mp.saveProfile(); // Multiplayer: the online profile, never the story save
       if (!this.missions || this.noAutoSave) return false; // noAutoSave: automated tests
       const ok = this.missions.autoSave();
       if (ok) {
@@ -187584,7 +191836,7 @@ void main() {
       this.input.takeMouseDelta();
       this._acc = 0;
       if (!this.input.locked) this.input.requestLock();
-      this.environment.clockRunning = this.settings.get('gameplay.timeOfDay') === 'cycle';
+      this.environment.clockRunning = this.settings.get('gameplay.timeOfDay') === 'cycle' && !(this.mp && this.mp.active);
       this.missions.refreshMarkers();
       // Build every weapon model while nothing is happening, so the first draw of each doesn't stutter.
       if (!this._modelsWarm && VH.WeaponModels && VH.WeaponModels.preload) {
@@ -187599,6 +191851,7 @@ void main() {
         if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 4000 });
         else setTimeout(warm, 1500);
       }
+      if (this.mp && this.mp.active) return this.mp.onStartPlaying();
       if (this._continuing) {
         const job = this._interrupted;
         this._interrupted = null;
@@ -187681,6 +191934,7 @@ void main() {
       this.ui.show('pause');
       document.body.classList.add('in-menu');
       this._needsRender = true;
+      if (this.mp && this.mp.active) this.mp.onPause();
     },
 
     resume() {
@@ -187694,9 +191948,11 @@ void main() {
       this.input.clearPresses();
       this.input.takeMouseDelta();
       this._acc = 0;
+      if (this.mp && this.mp.active) this.mp.onResume();
     },
 
     quitToTitle() {
+      if (this.mp && this.mp.active) return this.mp.quit(); // Leave Multiplayer
       this._autoSave();
       this.challenges.abandon(true);
       if (this.missions.run) this.missions.fail('You quit the job.');
@@ -187725,6 +191981,7 @@ void main() {
 
     /** Story jobs passed: the main story and the story DLC counted apart. */
     _storyStats() {
+      if (this.mp && this.mp.active) return [];
       const m = this.missions;
       if (!m || !m.all) return [];
       const n = (f) => Array.from(m.all.values()).filter((x) => f(x) && m.completed[x.id]).length;
@@ -187808,12 +192065,13 @@ void main() {
         this.environment.update(FIXED_DT, this.player.renderPos);
         this.traffic.update(FIXED_DT, this.player.pos);
         this.crowd.update(FIXED_DT, this.player.pos);
-        if (this.state === 'playing') {
+        if (this.mp && this.mp.active) this.mp.frame(FIXED_DT);
+        if (this.state === 'playing' || (this.mp && this.mp.active)) {
           this.police.update(FIXED_DT);
           this.missions.update(FIXED_DT);
           if (this.activities) this.activities.update(FIXED_DT);
           if (this.club) this.club.update(FIXED_DT);
-          for (const s of this.systems) s.update(FIXED_DT);
+          for (const s of this.systems) if (!s.mpOff) s.update(FIXED_DT);
         }
         this.dialogue.update();
         this.vehicleFeedback.update(FIXED_DT);
@@ -187918,11 +192176,13 @@ void main() {
         case 'playing':
         case 'dialog': {
           if (this.minimap && this.minimap.isFullOpen) {
+            if (this.mp && this.mp.active) this.mp.background(dt, 'map'); // online the world doesn't stop
             this._mapFrame(dt);
             break;
           }
           // The phone (phone.js) holds the game still like the map; the picture only redraws if the window changes.
           if (this.phone && this.phone.isOpen) {
+            if (this.mp && this.mp.active) this.mp.background(dt, 'phone');
             this.phone.frame(dt);
             if (this._needsRender) {
               this.renderer.render(this.scene, dt);
@@ -187938,15 +192198,25 @@ void main() {
             if (this.combat) this.combat.update(dt);
             this._laterFeatureHints();
             this.challenges.update(dt);
-          } else input.takeMouseDelta();
+          } else {
+            input.takeMouseDelta();
+            if (this.mp && this.mp.active) this.mp.heldCombat(dt); // online our grenades don't hang in the air behind a dialog
+          }
           this._simulate(dt, true);
           this._drawGameplay(dt, false);
           break;
         }
         case 'photo':
+          if (this.mp && this.mp.active) this.mp.background(dt, 'photo');
           this.photo.frame(dt);
           break;
         case 'paused': {
+          if (this.mp && this.mp.active) {
+            // Online the pause menu holds only our hands: the world carries on behind it.
+            input.takeMouseDelta();
+            this.mp.background(dt, 'paused');
+            break;
+          }
           // Nothing moves; redraw only when something (settings, window size) changed.
           if (this._needsRender) {
             this.renderer.render(this.scene, dt);
@@ -187986,11 +192256,15 @@ void main() {
       }
       if (inp.consume('map') && this.minimap) this.toggleMap();
       if (this.phone) this.phone.handleKey(); // P: the phone (not in a cab or a work vehicle: their own P comes later)
-      if (!(this.combat && this.combat.wheelOpen) && inp.consume('daytime')) this.toggleDaytime();
+      if (!(this.combat && this.combat.wheelOpen) && inp.consume('daytime')) {
+        if (this.mp && this.mp.active) this.mp.openChat(); // online the Daytime keys (T) talk: the clock is shared
+        else this.toggleDaytime();
+      }
     },
 
     /** T, D-pad right or the pause menu: the sun stays up (Always daytime), or the day and night cycle comes back. */
     toggleDaytime() {
+      if (this.mp && this.mp.active) return;
       const env = this.environment;
       const on = !this.settings.get('gameplay.alwaysDay');
       if (on) this._hourBeforeDay = env.hours;
@@ -188112,7 +192386,8 @@ void main() {
       const st = stations[index];
       if (!st || !this.dialogue || this.dialogue.active || Math.random() > 0.55) return;
       const m = this.missions;
-      const unlocked = (l) => (!l.after || (m && m.completed[l.after])) && (!l.flag || (m && m.flags[l.flag]));
+      const online = this.mp && this.mp.active; // online no story beats (spoilers)
+      const unlocked = (l) => (online ? !l.after && !l.flag : (!l.after || (m && m.completed[l.after])) && (!l.flag || (m && m.flags[l.flag])));
       const open = st.lines.filter(unlocked);
       // Topical lines (ones that follow a story beat) get first go.
       this._djHeard = this._djHeard || {};
@@ -188145,6 +192420,7 @@ void main() {
 
     /** A slow-motion beat: `seconds` of real time at `scale` speed. */
     slowmo(seconds, scale) {
+      if (this.mp && this.mp.active) return; // a shared world has one speed
       if (!this.settings.get('gameplay.slowMotion')) return;
       this._slowT = Math.max(this._slowT, seconds);
       this.timeScale = Math.min(this.timeScale, scale);
@@ -188173,7 +192449,8 @@ void main() {
       if (this.missions && this.missions.blips) this.missions.blips(out);
       if (this.activities && this.activities.blips && !(this.missions && this.missions.run)) this.activities.blips(out);
       if (this.club && !(this.missions && this.missions.run)) this.club.blips(out);
-      for (const s of this.systems || []) if (s.blips) s.blips(out, !!(this.missions && this.missions.run));
+      for (const s of this.systems || []) if (s.blips && !s.mpOff) s.blips(out, !!(this.missions && this.missions.run));
+      if (this.mp && this.mp.active) this.mp.blips(out);
       if (this.waypoint) out.push({ x: this.waypoint.x, z: this.waypoint.z, type: 'waypoint', label: this.waypoint.name });
       if (this.minimap) this.minimap.pinBlips(out);
       return out;
@@ -188239,6 +192516,7 @@ void main() {
     closePhoto() {
       if (this.state !== 'photo') return;
       this.photo.close();
+      if (this.mp && this.mp.active) this.mp.onPhotoClosed(); // the server's weather back
       this.state = 'paused';
       this.input.clearPresses();
       this.input.releaseAll();
@@ -188270,7 +192548,7 @@ void main() {
       this._updateWaypoint(dt);
       this._waterRescue(dt);
       // The first time it gets properly dark, say how to bring the sun back.
-      if (!this._nightTipShown && this.environment.nightFactor > 0.6 && !this.settings.get('gameplay.alwaysDay') && this.state === 'playing' && !document.body.classList.contains('cutscene')) {
+      if (!this._nightTipShown && this.environment.nightFactor > 0.6 && !this.settings.get('gameplay.alwaysDay') && this.state === 'playing' && !document.body.classList.contains('cutscene') && !(this.mp && this.mp.active)) {
         let seen = false;
         try {
           seen = localStorage.getItem(NIGHT_TIP_KEY) === '1';
@@ -188435,6 +192713,7 @@ void main() {
      * that is running, and the King of the Road prize (back at its spot).
      */
     resetCars() {
+      if (this.mp && this.mp.active) return this.mp.resetCars(); // never other players' cars
       const keep = this.player.vehicle || null;
       const run = this.missions && this.missions.run;
       const jobCars = run ? Array.from(run.cars.values()) : [];
@@ -188578,8 +192857,9 @@ void main() {
       this.scheduler.update(dt);
 
       if (live) {
-        // Knocked out: respawn after a pause.
-        if (this.player.isDead && !this.challenges.active && this.player.deadTime > 4.5) {
+        // Knocked out: respawn after a pause (online: the nearest hospital, mp-session.js).
+        if (this.mp && this.mp.active) this.mp.respawnTick();
+        else if (this.player.isDead && !this.challenges.active && this.player.deadTime > 4.5) {
           this.hud.setFade(1, 400);
           if (this.player.deadTime > 5.1) {
             const p = this.player;
@@ -188636,12 +192916,13 @@ void main() {
       if (this.environment.clockRunning) this.world.setNightFactor(glow);
       this.traffic.update(sdt, player.pos);
       this.crowd.update(sdt, player.pos);
-      if (this.state === 'playing' || this.state === 'dialog') {
+      if (this.mp && this.mp.active) this.mp.frame(dt);
+      if (this.state === 'playing' || this.state === 'dialog' || (this.mp && this.mp.active)) {
         this.police.update(sdt);
         this.missions.update(sdt);
         if (this.activities) this.activities.update(sdt);
         if (this.club) this.club.update(sdt);
-        for (const s of this.systems) s.update(sdt);
+        for (const s of this.systems) if (!s.mpOff) s.update(sdt);
       }
       this.dialogue.update();
       const cw = this.combat.weapon;
