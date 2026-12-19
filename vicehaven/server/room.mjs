@@ -1073,7 +1073,7 @@ export class WorldRoom {
     const best = this._cellBest || (this._cellBest = new Map());
     best.clear();
     for (const p of this.players.values()) {
-      if (p.x === null || !this.isAwake(p)) continue;
+      if (p.x === null || !this.isAwake(p, now)) continue;
       const pc = cellOf(p.x, p.z);
       const cx0 = Math.floor(pc / 32);
       const cz0 = pc % 32;
@@ -1096,7 +1096,7 @@ export class WorldRoom {
       if (c && c.owner !== owner.id) {
         // The current owner keeps it until another covering player is two cells nearer.
         const cur = this.players.get(c.owner);
-        if (cur && cur.x !== null && this.isAwake(cur)) {
+        if (cur && cur.x !== null && this.isAwake(cur, now)) {
           const dc = cellDistance(cellOf(cur.x, cur.z), cell);
           if (dc <= CELL.cover && dc - b.d < 2) owner = cur;
         }
@@ -1338,6 +1338,12 @@ export class WorldRoom {
     const to = ownerId !== undefined ? this.players.get(ownerId) : null;
     if (!to || to === conn) return undefined;
     to.evOut.push([code, conn.id, ...args]);
+    // A hit or a knock may make a crime the owner reports back with `cr` (§7.6): one report each.
+    if (code === 'hi' || code === 'kn') {
+      const owed = to.crimesOwed || (to.crimesOwed = new Map());
+      const c = owed.get(conn.id);
+      owed.set(conn.id, { n: Math.min((c && now - c.at < LIMITS.crimeOwedMs ? c.n : 0) + 1, 25), at: now });
+    }
     return undefined;
   }
 
@@ -1346,6 +1352,14 @@ export class WorldRoom {
     if (code !== 'cr' && code !== 'ry') return undefined;
     const to = this.players.get(args[0]);
     if (!to || to === conn) return undefined;
+    if (code === 'cr') {
+      // Only a crime the receiver really did to one of the sender's things: they hit or knocked it
+      // (hi/kn to this sender) in the last few seconds, near the sender, and once for each of those.
+      const owed = conn.crimesOwed && conn.crimesOwed.get(to.id);
+      if (!owed || owed.n <= 0 || now - owed.at > LIMITS.crimeOwedMs) return this._say(conn, null, 'a crime report nobody owed');
+      if (conn.x !== null && Math.hypot(args[2] / 100 - conn.x, args[3] / 100 - conn.z) > LIMITS.nearM) return this._say(conn, null, 'a crime report far away');
+      owed.n--;
+    }
     to.evOut.push([code, conn.id, ...args.slice(1)]);
     return undefined;
   }
@@ -1358,9 +1372,14 @@ export class WorldRoom {
     return conn.x === null ? -1 : cellOf(conn.x, conn.z);
   }
 
-  /** Is the player's game running (not a hidden tab)? Hidden tabs own no cells (§7.7). */
-  isAwake(conn) {
-    return !!conn.P && !(conn.P[P.flags] & FLAG.hidden);
+  /**
+   * Is the player's game running (not a hidden tab, and heard from lately)? Hidden tabs own no cells
+   * (§7.7), and nor does a game gone quiet (a Wi-Fi drop): its cells go on to the next nearest player
+   * long before the 10 s timeout, so the street round the others doesn't stand still meanwhile.
+   */
+  isAwake(conn, now) {
+    if (!conn.P || conn.P[P.flags] & FLAG.hidden) return false;
+    return now === undefined || now - conn.heard < LIMITS.ownerQuietMs;
   }
 
   // ------------------------------------------------------------------------------------------
@@ -1460,7 +1479,10 @@ export class WorldRoom {
     }
     // Stage 2: street life in its 5 × 5 cells that others own (§3.8, §7.1).
     if (this.entities.size || conn.sentE.size) {
-      const pc = here ? cellOf(conn.x, conn.z) : -1;
+      // (A rejoin has no position until its first P: it is where it was last, as snapshot() said,
+      // so what that snapshot listed isn't taken away again in the same breath.)
+      const at = here ? conn : this.positions.get(conn.id);
+      const pc = at && at.x !== null ? cellOf(at.x, at.z) : -1;
       let e = null;
       let ed = null;
       for (const [nid, ent] of this.entities) {
@@ -1471,10 +1493,11 @@ export class WorldRoom {
             conn.sentED.set(nid, ent.dseq);
           }
           if (conn.sentE.get(nid) !== ent.seq) {
-            (e || (e = [])).push([ent.owner, ent.at, ...ent.E]);
+            // (Its time as an offset from this message's `at`: 13 digits fewer a row, a third of a walker's.)
+            (e || (e = [])).push([ent.owner, ent.at - now, ...ent.E]);
             conn.sentE.set(nid, ent.seq);
           }
-        } else if (conn.sentE.has(nid)) {
+        } else if (pc >= 0 && conn.sentE.has(nid)) {
           // Out of its range: its puppet goes (it is at least two cells away).
           conn.sentE.delete(nid);
           conn.sentED.delete(nid);

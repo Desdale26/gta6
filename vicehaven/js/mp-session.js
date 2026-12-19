@@ -133,6 +133,9 @@
       this.spotGen = new Map(); // spotId → generation
       this.muted = this.muted || new Set(); // mute tags: they mean nothing in another world, so keeping them is safe
       this.prefs = VH.MPProfile.prefs();
+      // The "New in Vicehaven" card (main.js _newsTip) is about the story: not online. It waits for single player.
+      this._newsWas = !!g._newsShown;
+      g._newsShown = true;
       this._nidN = 0;
       this._tp = 0;
       this._last = new THREE.Vector3().copy(p.pos);
@@ -218,6 +221,8 @@
       const p = g.player;
       this.saveProfile({ silent: true });
       this._closeNet(1000);
+      g._newsShown = this._newsWas;
+      g._newsT = 0;
       if (this.world) this.world.stop();
       this.world = null;
       this._uninstall();
@@ -440,7 +445,11 @@
       if (fresh) {
         // Nothing of the old world carries over: its players' cars go (their nids mean other cars here),
         // the spot generations start again, and our own cars get nids under our new id.
-        for (const nid of Array.from(P.vehicles.keys())) P.removeVehicle(nid);
+        for (const nid of Array.from(P.vehicles.keys())) {
+          const ent = this.world && this.world.ents.get(nid);
+          if (ent && !ent.mine && ent.kind === 'c') continue; // street life: kept in place for a moment (MPWorld.rewelcome)
+          P.removeVehicle(nid);
+        }
         this.spotGen.clear();
         this.claim = null;
         const mine = Array.from(this.owned.values());

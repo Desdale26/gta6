@@ -67,6 +67,8 @@ export const LIMITS = {
   teleportMs: 3000, //     at most one teleport (P[15] change) this often
   weaponChanges: 5, //     more P[11] changes than this in a second drops the record
   ownershipMs: 500, //     the stage-2 ownership pass
+  ownerQuietMs: 3000, //   a game this long without a message owns no cells (its heartbeat is 1 s)
+  crimeOwedMs: 10000, //   a `cr` must follow the receiver's hi/kn to the sender within this long
   entitiesPerPlayer: 200, // stage 2: street life one player may own at once (more are refused: ['r', nid])
   entitiesMax: 1200, //    … and in the whole world
   crossM: 6, //            an entity moves to the next cell's owner this far past the border (no flapping)
@@ -164,7 +166,7 @@ export const EVENTS = {
   pv: { stage: 3, route: 'victim', args: 'pssiii n?', rate: 25, burst: 25, pos: -1 },
   ko: { stage: 3, route: 'server', args: 'iss', rate: 1, burst: 2, pos: -1 },
   hi: { stage: 2, route: 'owner', args: 'nsiiiiiiiis', rate: 25, burst: 25, pos: 3 },
-  kn: { stage: 2, route: 'owner', args: 'niiii', rate: 5, burst: 5, pos: -1 },
+  kn: { stage: 2, route: 'owner', args: 'niiiii?', rate: 10, burst: 10, pos: -1 }, // [nid, vx, vy, vz, stun, damage?] (damage: run over)
   jk: { stage: 2, route: 'owner', args: 'nv', rate: 1, burst: 2, pos: -1 },
   rd: { stage: 2, route: 'owner', args: 'ni?', rate: 1, burst: 3, pos: -1 }, // [vnid] ask for a lift; [vnid, 0] I got out
   cr: { stage: 2, route: 'victim', args: 'psii', rate: 5, burst: 5, pos: -1 },
@@ -224,7 +226,8 @@ export const LINES = {
  *                           [nid, x, y, z, heading, speed, state, anim, health, vx, vy, vz] (cm, mrad, dm/s)
  *     gx: [nid, …]          entities it removed (out of everyone's view)
  *   server → client, in `s`:
- *     e:  [[ownerId, at, …E], …]   entities in its 5 × 5 cells that others own (changed ones only)
+ *     e:  [[ownerId, dt, …E], …]   entities in its 5 × 5 cells that others own (changed ones only);
+ *                                  dt = the record's time minus this `s`'s `at` (ms, ≤ 0)
  *     ed: { nid: D }               their descriptors (once each)
  *     o:  ownership, in order: ['+', cell, [[nid, D, E], …]] you own this cell now (spawn there; adopt
  *         these), ['-', cell] you no longer do (spawn there no more), ['e+', nid, D, E] this entity is

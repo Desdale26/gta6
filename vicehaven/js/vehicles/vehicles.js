@@ -434,9 +434,10 @@
       const total = ma + mb;
       // Another player's car (a puppet) is kinematic here: it can't be moved, only shoved against.
       // The impulse still uses both real masses, so a bus puppet shoves a scooter and not the other way round.
-      // (So is a parked car here that another game looks after: netStatic, until its owner claims it, mp-world.js.)
-      const sa = a.puppet || a.netStatic;
-      const sb = b.puppet || b.netStatic;
+      // (So is a parked car here that another game looks after: netStatic, until someone claims it, mp-world.js;
+      // the car we drive moves it all the same, and our game then claims it.)
+      const sa = a.puppet || (a.netStatic && (b.driver !== 'player' || b.puppet));
+      const sb = b.puppet || (b.netStatic && (a.driver !== 'player' || a.puppet));
       const ka = sb ? 1 : sa ? 0 : mb / total;
       const kb = sa ? 1 : sb ? 0 : ma / total;
       a.pos.x += r.nx * r.depth * ka;

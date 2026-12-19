@@ -49,6 +49,8 @@
   const SILENT_MS = 5000; // a puppet this quiet in our range is an orphan (§7.7)
   const JACK_MS = 2500; //   how long a car-jack or a lift may take to be answered
   const NEAR_ME = 60; //     a removal this close to us is a deliberate one (boarding a bus, a door), not "far away"
+  const HIT_WAIT_MS = 1500; // a person we ran over stays down here this long waiting for their owner's records
+  const HIT_RANGE = 25; //    … and the owner believes it only if our player is this near them
 
   function lookArray(L) {
     const bits = (L.cap ? 1 : 0) | (L.longHair ? 2 : 0) | (L.bag ? 4 : 0);
@@ -77,6 +79,7 @@
       this.lastAt = 0;
       this.heard = Date.now();
       this._s = new Float64Array(12);
+      this.hitAt = 0; // when the car we drive knocked them down here (until the owner's records agree)
     }
 
     push(at, E) {
@@ -165,6 +168,15 @@
       const s = this._sample(W.session.renderTime());
       if (!s) return;
       const st = s[6];
+      if (this.hitAt) {
+        // Run over by us a moment ago: down here at once, while the owner's word is on its way.
+        if (st >= ST_DOWN && st <= ST_DEAD) this.hitAt = 0;
+        else if (Date.now() - this.hitAt < HIT_WAIT_MS && a.down) {
+          a.down.t = Math.min(a.down.t, 2);
+          W.crowd._downStep(a, dt);
+          return;
+        } else this.hitAt = 0; // the owner didn't agree (it had them elsewhere): back as they are there
+      }
       a.health = s[8];
       if (st === ST_DOWN || st === ST_DEAD) {
         if (a.state !== 'down' || !a.down) {
@@ -217,6 +229,22 @@
       if (source === 'player' && !(damage > 0)) this.world.sendKnock(this.nid, vx, vy, vz, stun);
     }
 
+    /**
+     * The car we drive hit them (crowd.js _carCheck): they go down here at once, thrown the way the car
+     * threw them, and the owner applies the same knock and harm (`kn`) and reports a death as our crime.
+     */
+    onCarHit(a, vx, vy, vz, damage) {
+      if (a.dead || this.hitAt) return;
+      this.hitAt = Date.now();
+      a.down = { t: 0, vx, vy, vz, spin: (Math.random() - 0.5) * 6, rest: false, flip: 0, stun: 0 };
+      a.state = 'down';
+      a.grounded = false;
+      a.anim.sprint = false;
+      a.lastHit = null;
+      a.hitTime = this.world.game.time;
+      this.world.sendKnock(this.nid, vx, vy, vz, 0, damage);
+    }
+
     /** A bullet, a punch: its owner applies it; the flinch shows at once here. */
     onDamage(a, amount, source, kind, hit) {
       if (source !== 'player' || kind === 'blast' || kind === 'fire' || kind === 'impact' || kind === 'crash' || a.dead) return;
@@ -262,6 +290,8 @@
       this._focus = { traffic: { x: 0, z: 0, count: 0 }, crowd: { x: 0, z: 0, count: 0 } };
       this._claims = new Map(); //   spotId → { gen, nid, v }: spot cars we claimed as street life
       this.orphanLog = []; //        [nid, kind, owner, role, ms silent] of the orphans removed (tests)
+      this._stale = []; //           { obj, kind, D, at }: puppets of an old world kept in place after a server restart
+      this._freshAt = 0; //          when the last fresh welcome (a server restart) came
       const stats = S.net && S.net.stats;
       if (stats) stats.orphans = stats.orphans || 0;
 
@@ -405,6 +435,12 @@
           if (!ent.obj.removed) this._removeVehicle(ent.obj);
         } else if (!ent.obj.removed) this._removeAgent(ent.obj);
       }
+      for (const st of this._stale) {
+        if (st.obj.removed) continue;
+        if (st.kind === 'c') this._removeVehicle(st.obj);
+        else this._removeAgent(st.obj);
+      }
+      this._stale.length = 0;
       for (const v of V.list) v.netStatic = false;
       this.ents.clear();
       this.cells.clear();
@@ -758,8 +794,10 @@
         Math.round((h.dx || 0) * 100), Math.round((h.dy || 0) * 100), Math.round((h.dz || 0) * 100), h.head ? 1 : 0, weapon]);
     }
 
-    sendKnock(nid, vx, vy, vz, stun) {
-      this.session._ev(['kn', nid, dm(vx), dm(vy), dm(vz), Math.round((stun || 0) * 1000)]);
+    sendKnock(nid, vx, vy, vz, stun, damage) {
+      const e = ['kn', nid, dm(vx), dm(vy), dm(vz), Math.round((stun || 0) * 1000)];
+      if (damage > 0) e.push(Math.round(clamp(damage, 0, 2000))); // (a run-over by the car we drive)
+      this.session._ev(e);
     }
 
     // ----------------------------------------------------- receiving
@@ -772,7 +810,7 @@
       if (Array.isArray(m.e)) {
         for (const row of m.e) {
           if (!Array.isArray(row) || row.length < 8) continue;
-          const at = row[1] > 1e11 ? row[1] : env;
+          const at = row[1] > 1e11 ? row[1] : env + (+row[1] || 0); // (the server sends it as an offset from the message's time)
           this._record(row[0], at, row.slice(2));
         }
       }
@@ -802,7 +840,10 @@
           return;
         case 'x': {
           const ent = this.ents.get(o[1]);
-          if (ent && !ent.mine) this._removeNow(ent.obj);
+          if (ent && !ent.mine) {
+            this._forget(ent); // (or a record before the next watch would be drawn on the removed one)
+            this._removeNow(ent.obj);
+          }
           this.descs.delete(o[1]);
           return;
         }
@@ -810,7 +851,10 @@
           const ent = this.ents.get(o[1]);
           if (ent && ent.mine) {
             this._forget(ent);
-            this._removeNow(ent.obj);
+            // Just after a server restart the player who got back first owns the cells, and their game
+            // carries on with its copies of our things: ours are held where they stand to become those.
+            if (!ent.obj.removed && Date.now() - this._freshAt < 20000 && ent.obj !== this.game.player.vehicle) this._holdRefused(ent);
+            else this._removeNow(ent.obj);
           }
           return;
         }
@@ -824,6 +868,10 @@
       if (owner === this.session.id) return; // (never ours: the server doesn't send us our own)
       let ent = this.ents.get(nid);
       if (ent && ent.mine) return; // ours now (a record from its old owner, in flight)
+      if (ent && ent.obj.removed) {
+        this._forget(ent); // removed here (an orphan, a clear-out) but streamed again: a new puppet
+        ent = null;
+      }
       if (!ent) {
         const D = this.descs.get(nid);
         if (!D) return;
@@ -855,6 +903,11 @@
           S.pendingD.delete(nid);
           if (!mine.removed) v = P.adopt(mine, nid, owner, Dv);
         }
+        if (!v && this._stale.length) {
+          // The same car, held in place since the server restarted: it carries on as this one.
+          const c = this._fromStale(D, E, 60);
+          if (c) v = P.adopt(c, nid, owner, Dv);
+        }
         if (!v && D[7]) {
           // A touched spot car: our own copy at that spot becomes it (§7.5).
           const s = S.spotById(D[7]);
@@ -873,6 +926,16 @@
         obj = v;
       } else if (D[0] === 'a') {
         if (!Array.isArray(E) || E.length < 4) return null;
+        const old = this._stale.length ? this._fromStale(D, E, 15) : null;
+        if (old) {
+          // The same person, held in place since the server restarted: they carry on as this one.
+          old.netId = nid;
+          old.puppet = new AgentPuppet(this, nid);
+          old.puppet.hold(old, this.session.renderTime());
+          const ent = { nid, kind: 'a', obj: old, mine: false, po: D[1], D, acked: true, owner, heard: Date.now(), sentAt: 0, sentState: -1, cell: -1, wait: false, rec: [] };
+          this.ents.set(nid, ent);
+          return ent;
+        }
         const a = this.crowd.spawn(E[1] / 100, E[3] / 100, { look: lookObject(D[2]) || undefined, persistent: true, net: true, faction: D[4] || 'civilian', role: D[3] || 'ped', y: E[2] / 100 - 1, heading: (E[4] || 0) / 1000 });
         a.pos.y = E[2] / 100;
         a.netId = nid;
@@ -886,12 +949,116 @@
       return ent;
     }
 
+    /**
+     * A server restart (a fresh welcome): another game's thing is kept where it stands, held still. Street
+     * life in a cell the new world gives us is ours at once (_staleWatch); anything else waits for its
+     * owner to describe it again under a new nid, and _build carries on with this object (no pop). One
+     * nobody describes within a few seconds goes out of view.
+     */
+    _keepStale(ent) {
+      const o = ent.obj;
+      if (ent.kind === 'c') {
+        o.puppet.ring.clear();
+        o.puppet.hold(o);
+        o.puppet.orphanAt = 0;
+      } else o.puppet.hold(o, this.session.renderTime());
+      o.netId = undefined;
+      o.puppet.nid = 0; // (a hit on it meanwhile goes nowhere: its old nid may name something else now)
+      this._stale.push({ obj: o, kind: ent.kind, D: ent.D, at: Date.now() });
+    }
+
+    /** One of ours the server refused after a restart: a puppet now, held in place like the others (_keepStale). */
+    _holdRefused(ent) {
+      const o = ent.obj;
+      const D = ent.D || this._describe(ent);
+      ent.D = D;
+      if (ent.kind === 'c') {
+        const P = this.session.puppets;
+        P.adopt(o, 0, 0, [0, D[2], D[3], D[4], D[5], D[7] || 0, 0]);
+        P.vehicles.delete(0);
+      } else {
+        if (o.gun) this.crowd._dropGun(o);
+        o.brain = null;
+        o.walk = null;
+        o.flee = null;
+        o.held = null;
+        o.persistent = true;
+        o.puppet = new AgentPuppet(this, 0);
+      }
+      this._keepStale(ent);
+    }
+
+    /** A held thing of the old world that matches a new D (the same model, colour, seed or look) near E. */
+    _fromStale(D, E, R) {
+      if (!Array.isArray(E) || E.length < 4) return null;
+      const x = E[1] / 100;
+      const z = E[3] / 100;
+      const key = JSON.stringify(D[0] === 'c' ? D.slice(2, 6) : D[2]);
+      let best = -1;
+      let bd = R;
+      for (let i = 0; i < this._stale.length; i++) {
+        const st = this._stale[i];
+        if (st.kind !== D[0] || st.obj.removed || !st.D) continue;
+        if (JSON.stringify(st.kind === 'c' ? st.D.slice(2, 6) : st.D[2]) !== key) continue;
+        const d = Math.hypot(st.obj.pos.x - x, st.obj.pos.z - z);
+        if (d < bd) {
+          bd = d;
+          best = i;
+        }
+      }
+      if (best < 0) return null;
+      const o = this._stale[best].obj;
+      this._stale.splice(best, 1);
+      return o;
+    }
+
+    /** Held things: street life in our cells is ours again (new nids); the rest, if nobody describes it again, goes out of view. */
+    _staleWatch(now) {
+      const g = this.game;
+      for (let i = this._stale.length - 1; i >= 0; i--) {
+        const st = this._stale[i];
+        const o = st.obj;
+        if (o.removed) {
+          this._stale.splice(i, 1);
+          continue;
+        }
+        if (!this.online) continue;
+        // Street life in a cell of ours: its old owner's copy would be refused here, so it's ours at once.
+        // Anything else waits for its owner to describe it again (they may reconnect a few seconds after us).
+        if (this.owns(o.pos.x, o.pos.z) && st.D && !st.D[1]) {
+          this._stale.splice(i, 1);
+          const nid = this.session._newNid();
+          o.netId = nid;
+          const D = st.D.slice();
+          D[1] = 0;
+          const ent = { nid, kind: st.kind, obj: o, mine: false, po: 0, D, acked: true, owner: 0, heard: Date.now(), sentAt: 0, sentState: -1, cell: -1, wait: false, rec: [] };
+          this.ents.set(nid, ent);
+          if (st.kind === 'c') this.session.puppets.vehicles.set(nid, o);
+          this._take(nid, D, null);
+          ent.D = null; // described to the server as new street life of ours
+          ent.acked = false;
+          continue;
+        }
+        if (now - st.at < 8000) continue;
+        const seen = g.isVisible(o.pos.x, o.pos.y + 1, o.pos.z, 3) && Math.hypot(o.pos.x - g.player.pos.x, o.pos.z - g.player.pos.z) < 160;
+        if (seen && now - st.at < 30000) continue;
+        this._stale.splice(i, 1);
+        this._removeNow(o);
+      }
+    }
+
     /** It's ours now (a cell or the entity was handed to us): the same object, simulated here from now on. */
     _take(nid, D, E) {
       const g = this.game;
       if (!Array.isArray(D)) return;
       let ent = this.ents.get(nid);
       if (ent && ent.mine) return;
+      if (ent && ent.obj.removed) {
+        // Its puppet went here a moment ago (the orphan watch): taking the removed object would stream
+        // it as gone and lose it for everyone, so it is built afresh from its latest state.
+        this._forget(ent);
+        ent = null;
+      }
       if (!ent) {
         ent = this._build(nid, D, E, this.session.id);
         if (!ent) return;
@@ -1053,7 +1220,11 @@
       const from = e[1];
       if (code === 'cr') {
         const kind = e[2];
-        if (g.police && (kind === 'killPed' || kind === 'killCop' || kind === 'hitPed')) g.police.crime(kind, e[3] / 100, e[4] / 100);
+        // (The server passes on only a crime we really did to the sender's things; and it must be near us.)
+        const x = e[3] / 100;
+        const z = e[4] / 100;
+        if (!(Math.hypot(x - g.player.pos.x, z - g.player.pos.z) < 150)) return;
+        if (g.police && (kind === 'killPed' || kind === 'killCop' || kind === 'hitPed')) g.police.crime(kind, x, z);
         return;
       }
       if (code === 'ry') return this._lift(from, e[2], !!e[3]);
@@ -1075,8 +1246,16 @@
       }
       if (code === 'kn') {
         if (!obj.rig) return;
+        const damage = clamp(+e[7] || 0, 0, 2000);
+        if (damage > 0) {
+          // Their car ran this one over on their screen: believed only if they are really that near.
+          const r = this.session.puppets && this.session.puppets.players.get(from);
+          if (!r || Math.hypot(r.pos.x - obj.pos.x, r.pos.z - obj.pos.z) > HIT_RANGE || (obj.dead && obj.down)) return;
+        }
+        const was = obj.dead;
         obj._mpBy = from;
-        obj.knock((e[3] || 0) / 10, (e[4] || 0) / 10, (e[5] || 0) / 10, 0, 'remote', (e[6] || 0) / 1000);
+        obj.knock((e[3] || 0) / 10, (e[4] || 0) / 10, (e[5] || 0) / 10, damage, 'remote', (e[6] || 0) / 1000);
+        if (damage > 0 && !was && obj.dead) this._crimeBy(from, obj);
         return;
       }
       if (code === 'jk') {
@@ -1296,9 +1475,11 @@
     }
 
     /**
-     * Twice a second: parked spot cars in cells we don't own are netStatic (kinematic, never woken here:
-     * their owner's game moves them); one in a cell we own that something has moved is claimed and
-     * streamed as street life (§7.5).
+     * Twice a second: parked spot cars in cells we don't own are netStatic (kinematic to everything but
+     * the car we drive: their owner's game moves them); one that something has moved is claimed and
+     * streamed as street life (§7.5). In a cell we don't own only the car we drive can have moved it:
+     * the owner's game may have no copy of it at all (each keeps its nearest 18), so we claim it
+     * ourselves (the server's spot generations settle a race with an owner that does).
      */
     _spotScan() {
       const g = this.game;
@@ -1312,7 +1493,7 @@
         }
         const mine = this.owns(v.pos.x, v.pos.z);
         v.netStatic = !mine && others;
-        if (!mine || !others || !this.online || v === g.player.vehicle) continue;
+        if (!others || !this.online || v === g.player.vehicle) continue;
         const s = S._spotOf(v);
         if (!s || !s._mpId || this._claims.has(s._mpId)) continue;
         const sx = s.x;
@@ -1326,6 +1507,7 @@
         ent.wait = true; // until the server says the claim is ours
         ent.spotId = s._mpId;
         v.role = 'abandoned';
+        v.netStatic = false;
         if (v.fixedSpot) {
           if (v.fixedSpot.v === v) v.fixedSpot.v = null;
           v.fixedSpot = null;
@@ -1352,9 +1534,11 @@
         if (g.isVisible(o.pos.x, o.pos.y + 1, o.pos.z, 3) && Math.hypot(o.pos.x - g.player.pos.x, o.pos.z - g.player.pos.z) < 160) continue;
         if (stats) stats.orphans = (stats.orphans || 0) + 1;
         if (this.orphanLog.length < 20) this.orphanLog.push([ent.nid, ent.kind, ent.owner, ent.D ? ent.D[ent.kind === 'c' ? 6 : 3] : '?', now - ent.heard]);
+        this._forget(ent);
         this._removeNow(o);
       }
       for (const [id, c] of this._claims) if (c.v.removed) this._claims.delete(id);
+      if (this._stale.length) this._staleWatch(now);
       // Other players' bikes: a pillion only while someone rides along (mp-puppets.js sets it).
       const P = this.session.puppets;
       if (P) {
@@ -1380,6 +1564,7 @@
      * new world or a new id (nothing carries over but our own things, under new nids).
      */
     rewelcome(w, fresh) {
+      if (fresh) this._freshAt = Date.now();
       this.cells.clear();
       this._claims.clear();
       this._jack = null;
@@ -1410,7 +1595,9 @@
           continue;
         }
         if (fresh || !x) {
-          this._removeNow(ent.obj); // gone meanwhile (or another world's)
+          this._forget(ent);
+          if (fresh && !ent.obj.removed) this._keepStale(ent); // (a server restart: the same things come back under new nids)
+          else this._removeNow(ent.obj); // gone meanwhile (or another world's)
           continue;
         }
         ent.owner = x[1];

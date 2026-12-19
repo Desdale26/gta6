@@ -823,7 +823,7 @@
         if (a.state !== 'down' && !a.held && !a.puppet) {
           this._move(a, dt);
           this._carCheck(a);
-        }
+        } else if (a.puppet && a.state !== 'down' && !a.held && movers.length) this._carCheck(a, true); // (only the car we drive: mp-world.js)
         // Draw and animate only what can be seen.
         a.visible = dist < 115 && (dist < 12 || game.isVisible(a.pos.x, a.pos.y + 1, a.pos.z, 1.2)) && !a.hidden;
         if (a.visible) this._animate(a, dt, dist);
@@ -884,13 +884,13 @@
       return null;
     }
 
-    /** Cars hitting people. */
-    _carCheck(a) {
+    /** Cars hitting people. `ours`: another game's person (Multiplayer), hit only by the car we drive. */
+    _carCheck(a, ours) {
       // Passengers sit at their car's position: never "run over" by it (or any car).
       if (a.hidden || a.inCar) return;
       // (Only the cars moving at the start of the frame: a knock only ever slows a car down.)
       for (const v of this._movers) {
-        if (v.removed) continue;
+        if (v.removed || (ours && (v.driver !== 'player' || v.puppet))) continue;
         const dx = a.pos.x - v.pos.x;
         const dz = a.pos.z - v.pos.z;
         if (dx * dx + dz * dz > (v.hz + 1) * (v.hz + 1)) continue;
@@ -902,7 +902,11 @@
         const toward = -(v.vel.x * dx + v.vel.z * dz) / (Math.hypot(dx, dz) || 1);
         if (toward < 1.5 && Math.abs(l.z) < v.hz) continue;
         const k = sp;
-        a.knock(v.vel.x * 0.85 + (dx / (Math.hypot(dx, dz) || 1)) * 2, 2.5 + k * 0.28, v.vel.z * 0.85 + (dz / (Math.hypot(dx, dz) || 1)) * 2, 12 + k * k * 0.9, v.driver === 'player' ? 'player' : v);
+        const kx = v.vel.x * 0.85 + (dx / (Math.hypot(dx, dz) || 1)) * 2;
+        const kz = v.vel.z * 0.85 + (dz / (Math.hypot(dx, dz) || 1)) * 2;
+        // (Another game's person: knocked down here at once, and its owner told: mp-world.js.)
+        if (ours) a.puppet.onCarHit(a, kx, 2.5 + k * 0.28, kz, 12 + k * k * 0.9);
+        else a.knock(kx, 2.5 + k * 0.28, kz, 12 + k * k * 0.9, v.driver === 'player' ? 'player' : v);
         if (this.game.audio.bodyHit) this.game.audio.bodyHit(clamp(k / 20, 0.2, 1), 0);
         v.vel.x *= 0.93;
         v.vel.z *= 0.93;

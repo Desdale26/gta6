@@ -914,28 +914,35 @@ try {
     }
 
     // 17. B shoots a walker A owns (the hit goes to A); A's game knocks one down: B sees the same one go down.
+    // (The owner is whichever page owns the street round the middle now: a page busy for more than 3 s
+    // hands its cells on, server/room.mjs isAwake.)
+    const streetOwner = async () => {
+      const n = await Promise.all(pages.map((p) => p.evaluate((m) => { let k = 0; for (const e of VH.game.mp.world.ents.values()) if (e.mine && Math.hypot(e.obj.pos.x - m.x, e.obj.pos.z - m.z) < 90) k++; return k; }, mid)));
+      return n[1] > n[0] ? [B, A] : [A, B];
+    };
     if (want(17)) {
-      const pick = await A.evaluate((m) => {
+      const [O, N] = await streetOwner();
+      const pick = await O.evaluate((m) => {
         const W = VH.game.mp.world;
         const out = [];
-        for (const e of W.ents.values()) if (e.mine && e.kind === 'a' && !e.obj.dead && e.obj.state !== 'down' && !e.po && Math.hypot(e.obj.pos.x - m.x, e.obj.pos.z - m.z) < 60) out.push(e.nid);
+        for (const e of W.ents.values()) if (e.mine && e.kind === 'a' && !e.obj.dead && e.obj.state !== 'down' && !e.po && Math.hypot(e.obj.pos.x - m.x, e.obj.pos.z - m.z) < 90) out.push(e.nid);
         return out.slice(0, 2);
       }, mid);
       let res = { pick };
       if (pick.length >= 2) {
         await step(0.5);
         // B: as combat.js does for a bullet (source 'player').
-        const shotB = await B.evaluate((nid) => { const e = VH.game.mp.world.ents.get(nid); if (!e || e.mine) return 'not a puppet here'; e.obj.damage(500, 'player', 'bullet', { x: e.obj.pos.x, y: e.obj.pos.y + 1.4, z: e.obj.pos.z, dx: 1, dy: 0, dz: 0, head: false }); return 'ok'; }, pick[0]);
+        const shotB = await N.evaluate((nid) => { const e = VH.game.mp.world.ents.get(nid); if (!e || e.mine) return 'not a puppet here'; e.obj.damage(500, 'player', 'bullet', { x: e.obj.pos.x, y: e.obj.pos.y + 1.4, z: e.obj.pos.z, dx: 1, dy: 0, dz: 0, head: false }); return 'ok'; }, pick[0]);
         // A: its own walker knocked flying (what a car does in crowd._carCheck).
-        await A.evaluate((nid) => { const e = VH.game.mp.world.ents.get(nid); e.obj.knock(6, 3, 0, 400, 'remote'); }, pick[1]);
+        await O.evaluate((nid) => { const e = VH.game.mp.world.ents.get(nid); e.obj.knock(6, 3, 0, 400, 'remote'); }, pick[1]);
         let t = 0;
         let s = null;
         for (; t < 30; t++) {
           await step(0.1);
-          s = await B.evaluate((n) => n.map((nid) => { const e = VH.game.mp.world.ents.get(nid); return e ? (e.obj.dead ? 'dead' : e.obj.state) : 'missing'; }), pick);
+          s = await N.evaluate((n) => n.map((nid) => { const e = VH.game.mp.world.ents.get(nid); return e ? (e.obj.dead ? 'dead' : e.obj.state) : 'missing'; }), pick);
           if (s[0] === 'dead' && (s[1] === 'dead' || s[1] === 'down')) break;
         }
-        const a = await A.evaluate((n) => n.map((nid) => { const e = VH.game.mp.world.ents.get(nid); return e ? (e.obj.dead ? 'dead' : e.obj.state) : 'missing'; }), pick);
+        const a = await O.evaluate((n) => n.map((nid) => { const e = VH.game.mp.world.ents.get(nid); return e ? (e.obj.dead ? 'dead' : e.obj.state) : 'missing'; }), pick);
         res = { pick, shotB, onA: a, onB: s, seconds: +(t / 10).toFixed(1) };
       }
       record('17. stage 2: B shoots A\'s walker → dead on A and on B; A knocks one down → down on B within 1 s', res.onA && res.onA[0] === 'dead' && res.onB[0] === 'dead' && res.onB[1] !== 'walk' && res.onB[1] !== 'flee' && res.seconds <= 1.5, res);
@@ -943,15 +950,16 @@ try {
 
     // 18. A car shot to a wreck by B is a wreck on A and B.
     if (want(18)) {
-      const nid = await A.evaluate((m) => {
+      const [O, N] = await streetOwner();
+      const nid = await O.evaluate((m) => {
         for (const e of VH.game.mp.world.ents.values()) if (e.mine && e.kind === 'c' && !e.obj.wrecked && Math.hypot(e.obj.pos.x - m.x, e.obj.pos.z - m.z) < 90) return e.nid;
         return 0;
       }, mid);
-      const onB = await B.evaluate((n) => { const e = VH.game.mp.world.ents.get(n); if (!e) return 'missing'; e.obj.damage(1500, 'player', 'bullet'); return e.mine ? 'mine' : 'puppet'; }, nid);
+      const onB = await N.evaluate((n) => { const e = VH.game.mp.world.ents.get(n); if (!e) return 'missing'; e.obj.damage(1500, 'player', 'bullet'); return e.mine ? 'mine' : 'puppet'; }, nid);
       let w = null;
       for (let k = 0; k < 20; k++) {
         await step(0.1);
-        w = await Promise.all(pages.map((p) => p.evaluate((n) => { const e = VH.game.mp.world.ents.get(n); return e ? !!e.obj.wrecked : null; }, nid)));
+        w = await Promise.all([O, N].map((p) => p.evaluate((n) => { const e = VH.game.mp.world.ents.get(n); return e ? !!e.obj.wrecked : null; }, nid)));
         if (w[0] && w[1]) break;
       }
       record('18. stage 2: B shoots A\'s traffic car to a wreck → a wreck on both pages', nid && onB === 'puppet' && w[0] === true && w[1] === true, { nid, onB, wrecked: w });
@@ -1238,14 +1246,24 @@ try {
           }
           if (s === 'down' || s === 'dead') break;
         }
+        // Where they went down on the driver's page, in the car's frame: in front of its middle, not behind it.
+        const lz = await N.evaluate((n) => { const e = VH.game.mp.world.ents.get(n); if (!e) return null; const l = window.__runner.worldToLocal(e.obj.pos.x, e.obj.pos.z, {}); return +l.z.toFixed(2); }, wnid);
+        const stars = await N.evaluate(() => VH.game.police.level);
         await N.evaluate(() => T.release('moveForward'));
-        const o = await O.evaluate((n) => { const e = VH.game.mp.world.ents.get(n); return e ? (e.obj.dead ? 'dead' : e.obj.state) : 'missing'; }, wnid);
+        // (The owner hears of it a moment later: its `kn`.)
+        let o = null;
+        for (let k = 0; k < 15; k++) {
+          o = await O.evaluate((n) => { const e = VH.game.mp.world.ents.get(n); return e ? (e.obj.dead ? 'dead' : e.obj.state) : 'missing'; }, wnid);
+          if (o === 'down' || o === 'dead') break;
+          await step(0.1);
+        }
         const inN = await N.evaluate(() => VH.game.player.vehicle === window.__runner);
-        run = { wnid, onOwner: o, onDriver: s, owner: ownsMid ? 'A' : 'B', inN, path: (o === 'down' || o === 'dead') ? trace.length : trace };
+        run = { wnid, onOwner: o, onDriver: s, lz, stars, owner: ownsMid ? 'A' : 'B', inN, path: (o === 'down' || o === 'dead') ? trace.length : trace };
         await N.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
         await step(1);
       }
-      record('25. stage 2: the other page\'s car runs over the owner\'s walker → down on the owner (its physics) and on the driver\'s page', (run.onOwner === 'down' || run.onOwner === 'dead') && (run.onDriver === 'down' || run.onDriver === 'dead'), run);
+      record('25. stage 2: the other page\'s car runs over the owner\'s walker → down on the owner and on the driver\'s page at the bumper (not behind the car)',
+        (run.onOwner === 'down' || run.onOwner === 'dead') && (run.onDriver === 'down' || run.onDriver === 'dead') && run.lz !== null && run.lz > 0, run);
 
       // The car-jack: the nearest traffic car one page owns, held at a standstill (as at a red light).
       const findCar = (m) => {

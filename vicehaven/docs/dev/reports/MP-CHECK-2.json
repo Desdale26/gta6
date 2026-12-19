@@ -1,0 +1,59 @@
+{
+ "summary": "I play-tested stage 2 (shared streets) with 2\u20133 browser pages driven by real keys against server/local.mjs, plus protocol bots up to 8 players. I found 2 high, 3 medium and 4 low problems; the networked street life itself stayed in sync in normal play.\n\nThe 2 high findings:\n- **Non-owner run-overs:** on the screen of a player who doesn't own the area, the car drives straight through pedestrians. They drop dead behind it 0.4\u20130.5 s later.\n- **Rejoin wipes the street:** a rejoin by token after the server noticed the drop removes every listed puppet on the rejoiner's screen.\n\nThe 3 medium findings:\n- **Owner's Wi-Fi drop:** everyone else's street freezes for 5 s, then most of it disappears and never comes back.\n- **No crime for non-owner run-overs:** nobody's police react when the non-owner runs people over.\n- **Immovable parked cars:** a player whose area another player owns from about 150 m away hits parked cars like walls.\n\nThe lows:\n- **Server restart:** street life in view pops out and back.\n- **Bandwidth:** down traffic is about double what server/README.md says.\n- **Fake crime reports:** any client can send one and give another player stars.\n- **What's new tip:** it shows online, covers the radar at 800x450 and talks about story jobs.\n\nChecked and fine:\n- Nothing networked was missing or duplicated on either page.\n- A tab closed mid-play hands the area over cleanly.\n- There were 0 orphans with 8 players.\n- The owner's extra simulation cost is about 0.6 ms a frame.\n- Smoke passed 73/73 (800 draw calls), and save-test passed.\n\nThe full report is in /home/user/gta6/vicehaven/docs/dev/reports/MP-CHECK-2.md and my notes in /home/user/gta6/vicehaven/docs/dev/notes/MP-CHECK-2.md. Scripts and screenshots are in /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scratchpad/MP-CHECK-2/ (screenshots in its shots/ subfolder). I edited only the notes and the report. The local server and every browser are stopped.",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "A run-over by the player who doesn't own the area drives straight through the person",
+   "file": "js/crowd.js",
+   "detail": "Tests s7 and s8: A stood a person in a lane and B drove at them with W held, about 21 m/s, 3 runs. On B's screen, every time, the person was still standing when they were 3.5 m behind the rear bumper (car-local z -3.49 and -5.75 while still in the walk state). They died behind the car 0.4-0.5 s later. On A's screen they died one tick after B's puppet car reached them. In single player (sp2) the person dies at the bumper and is thrown ahead of the car. Screenshot s7-B.png shows the person upright between the camera and the car at 92 km/h. crowd.js:823 skips _carCheck for puppets, so only the owner's physics can knock them down. While two players are together, the one who joined later owns no cells, so every run-over by that player looks like this."
+  },
+  {
+   "severity": "high",
+   "title": "A rejoin by token after the server saw the drop removes every listed puppet",
+   "file": "server/room.mjs",
+   "detail": "Until the rejoiner's first P arrives, conn.x is null. _send then sets pc = -1 (room.mjs:1463) and sends ['x', nid] (room.mjs:1481) for every entity that snapshot() (room.mjs:572) has just put in sentE. t1.mjs reproduces it every time: snap.ents listed 5 entities, and the first 's' carried 'x' for all 5 before the client had sent anything. In the browser (s3), C dropped and rejoined while A, the owner, was offline: C had 0 of 46 puppets for 7 s while B still showed all 46. On the client, _own('x') (mp-world.js:803) removes the object without _forget, so records arriving before the next _watch are pushed into the removed object (mp-world.js:826)."
+  },
+  {
+   "severity": "medium",
+   "title": "When the owner's Wi-Fi drops, the street freezes for others, then most of it is lost for good",
+   "file": "js/mp-world.js",
+   "detail": "Test s2, drop mode: A, the owner, went offline. On B, all 40 moving puppets froze from 2 to 5 s (cars stopped dead in the lane, which also makes them kinematic walls). At 6 s the orphan watchdog removed 42 of the 47. After A's cells reached B (about 6.5 s), 35 of the 40 I tracked never came back. The likely race: _watch removes with _removeNow (mp-world.js:1355) and forgets the entry only on its next pass. A '+' in between makes _take (mp-world.js:894) adopt the removed object. fill (mp-world.js:688) then pushes gx, and the server drops the thing for everyone. Possible fix: hand the cells on after about 2 s without records from the owner."
+  },
+  {
+   "severity": "medium",
+   "title": "Running people over as the non-owner gives nobody a crime",
+   "file": "js/police.js",
+   "detail": "On the owner's game, ped:hitByCar and agent:died fire with source = the puppet car (crowd.js:905). police.js:333-340 only react when the driver or source is 'player', so the owner's police ignore it. mp-world.js sends 'cr' only after a forwarded 'hi' kill (mp-world.js:1072), so the driver's own police never hear of it. In s8, after 5 kills, police.level was 0 on both pages. That result is weak on its own; the code path is the main evidence."
+  },
+  {
+   "severity": "medium",
+   "title": "Parked cars become immovable walls for a player whose area another player owns",
+   "file": "js/mp-world.js",
+   "detail": "Test s10: B was about 150 m from A, and A kept B's cells (the hand-over rule needs another player to be two cells nearer before a cell changes owner). B's copies of the parked cars there are netStatic (mp-world.js:1314). A's game has no copy of them, because each game keeps only its nearest 18 parked cars within 105 m (vehicles.js _streamParked), so nobody ever claims them. B rammed two at 12 m/s: B's car went from 11.8 to 0 m/s in 0.2 s and its health fell from 1000 to 797. The parked car moved 0.00 m."
+  },
+  {
+   "severity": "low",
+   "title": "A server restart pops street life in view",
+   "file": "js/mp-world.js",
+   "detail": "s5: after the restart both pages were back in w-1 within about 2 s. The fresh rewelcome removed B's 3 people in view and rebuilt them as new objects. A, the owner, kept its own. No duplicates afterwards."
+  },
+  {
+   "severity": "low",
+   "title": "Down traffic is about double what server/README.md says",
+   "file": "server/README.md",
+   "detail": "README line 140 says 6-9 KB/s down for the player next to the owner. s9 had 3 pages a cell apart and 5 mp-bots, 8 players in all, in a quiet street. The two non-owners received 17-22 KB/s at 10 messages a second, which is already the design's worst case with no firefight in it. The owner sent 8-13 KB/s at 5-7 messages a second."
+  },
+  {
+   "severity": "low",
+   "title": "Any client can send 'cr' and give another player stars",
+   "file": "server/room.mjs",
+   "detail": "victimEvent (room.mjs:1345) relays any sender's cr to any player id, 5 a second, with no check. The receiver calls police.crime(kind, x, z) at the position given (mp-world.js:1054). One line typed in the console, such as VH.game.mp._ev(['cr', id, 'killCop', x, z]), gives a friend stars. Design \u00a78.2 says console forgeries should not do much."
+  },
+  {
+   "severity": "low",
+   "title": "The 'New in Vicehaven 3.0.1' tip shows online and covers the radar at 800x450",
+   "file": "js/main.js",
+   "detail": "Screenshot s2-B-drop-6s.png: online, the version tip covers the radar and talks about story jobs. This is the lead's _newsTip."
+  }
+ ]
+}

@@ -191,14 +191,15 @@ ones on every screen. `docs/dev/MP_DESIGN.md` §7 is the design; what was built:
 - **The wire** (`server/protocol.mjs` "Stage 2 on the wire"): the owner adds `ed` (descriptors, resent
   until `da`), `e` (states grouped by cell: a car's record is laid out as V, a person's is
   `[nid, x, y, z, heading, speed, state, anim, health, vx, vy, vz]`, trailing defaults left off) and `gx`
-  (removed nids) to its tick; the server adds `e` rows `[owner, at, …E]`, `ed` and `o` (ownership:
+  (removed nids) to its tick; the server adds `e` rows `[owner, dt, …E]` (dt: the record's time minus the
+  message's `at`), `ed` and `o` (ownership:
   `+`/`-` cells, `e+`/`e-` single things, `x` gone, `r` refused). Rates by the nearest other player:
   cars 10/5/2 Hz within 60/150/256 m, people 5/2 Hz, 0.5 Hz standing still, nothing when no other player
   covers the cell.
 - **Puppets.** Cars are ordinary vehicles with `v.puppet` (the stage-1 `VehPuppet`; `driver 'ai'` for
   traffic so police and near misses treat them as traffic); people are ordinary crowd agents with
   `a.puppet` (`AgentPuppet`): `crowd.update` calls `a.puppet.step` instead of their brain and skips
-  `_move`/`_carCheck`; down and dead ones fall with the crowd's own `_downStep` (ragdolls included) from
+  `_move` (and `_carCheck` against every car but the one we drive, below); down and dead ones fall with the crowd's own `_downStep` (ragdolls included) from
   the streamed impulse and settle where the owner's lies.
 - **Hand-over in place.** `e-`: our thing becomes a puppet seeded with its current state (one the server
   never acknowledged is removed instead). `e+`/`+`: a puppet becomes ours (a car gets a `LaneDriver`,
@@ -210,14 +211,23 @@ ones on every screen. `docs/dev/MP_DESIGN.md` §7 is the design; what was built:
   with `gx`.
 - **Doing things to someone else's.** A bullet or a punch on a puppet (`source 'player'`) → `hi` to its
   owner, who applies it with `source 'remote'` (its police never blame their own player) and sends `cr`
-  back if it killed someone, so *your* police decide. A shove or stun → `kn`. Running someone over and
-  ramming are the owner's own physics (it sees your car's puppet). Blasts from another player (`fx` x)
+  back if it killed someone, so *your* police decide. A shove or stun → `kn`. Running someone over: your
+  game's `_carCheck` (only the car you drive, `_carCheck(a, true)`) knocks the puppet down at once where
+  it stands, thrown the way your car threw it (`AgentPuppet.onCarHit`, held down for up to 1.5 s until
+  the owner's records agree), and sends `kn` with the damage; the owner applies it if your player is
+  within 25 m of the person, and sends `cr` back for a death. Your own police hear the hit at once
+  (`ped:hitByCar`, driver `'player'`). The server passes a `cr` on only after the receiver's `hi` or `kn`
+  to that sender in the last 10 s, once each, near the sender (`crimesOwed`), and the receiver ignores
+  one more than 150 m away, so a console line can't hand a friend stars. Ramming cars is the owner's
+  own physics (it sees your car's puppet). Blasts from another player (`fx` x)
   run `vehicleFeedback.explosion(…, 'remote')` locally: our people and cars take it, puppets ignore it.
   Remote shots scare our own people; our own people's shots (`combat.npcFire`, wrapped) go out as `sh`.
 - **Parked cars.** Untouched spot cars are each game's own copy; in a cell we don't own the copy is
-  `netStatic` (kinematic in `_resolvePair`, never woken here). The owner's game claims one that has been
-  moved or hit (`tk` with the spot's generation) and streams it as street life; other games turn their
-  copy into its puppet.
+  `netStatic` (kinematic in `_resolvePair` to everything but the car we drive). A game claims one that
+  has been moved or hit (`tk` with the spot's generation) and streams it as street life; other games
+  turn their copy into its puppet. Any game may claim, not only the cell's owner: each game keeps only
+  its nearest 18 spot cars within 105 m, so the owner may have no copy of the one you hit; when both
+  claim, the server's generation decides and the loser's copy becomes the winner's puppet.
 - **Car-jacks and lifts.** `findEnterable`/`beginEnter` are wrapped: F by someone else's street car →
   `jk` to its owner, who hands it over (`tk [0, 0, nid, you]`) unless it is wrecked, fast or busy; the
   normal jack sequence then runs on your game, and the car becomes your vehicle under the same nid.
@@ -229,10 +239,21 @@ ones on every screen. `docs/dev/MP_DESIGN.md` §7 is the design; what was built:
 - **Drops.** Offline, nothing is spawned or registered. The rejoin `welcome.snap.ents` lists every
   entity round us with its owner; `world.rewelcome` reconciles by nid before anything is sent (ours that
   are someone else's now become puppets, including our own parked car the server handed to the street;
-  puppets not listed go; listed ones we lack are built). A player who leaves: their cells go to the next
-  player at once, their own things (police, chases, parked cars) become the cell owner's street life.
+  puppets not listed go; listed ones we lack are built). Until a rejoin's first record the server takes
+  it to be where it was last (`positions`), so it doesn't send `x` for what the snapshot just listed. A
+  player who leaves: their cells go to the next player at once, their own things (police, chases, parked
+  cars) become the cell owner's street life. A game that has sent nothing for 3 s (a Wi-Fi drop; the
+  heartbeat is 1 s) owns no cells (`isAwake`, `LIMITS.ownerQuietMs`), so the others' street stands still
+  for at most about 3 s instead of the 10 s timeout.
+- **Server restarts.** A fresh welcome (a new world) keeps other games' things where they stand, held
+  (`_keepStale`); the same thing described again under its new nid (the same model, colour and seed, or
+  the same look, nearby: `_fromStale`) carries on as that object. Street life held in a cell the new
+  world gives us is ours at once; ours that the server refuses (`r`: the player who got back first has
+  the cells) is held the same way (`_holdRefused`) and becomes their copy. Nothing in view pops.
 - **Orphans.** A puppet in our range that hears nothing for 5 s is removed out of view and counted in
-  `net.stats.orphans` (mp-test asserts 0). The server counts an old owner as holding the thing after a
+  `net.stats.orphans` (mp-test asserts 0); every removal of a puppet (`x`, the orphan watch, a rewelcome)
+  forgets its entry at once, and a record or `e+` for a removed one builds it afresh, so a late `+` never
+  adopts a removed object (which would stream it as gone for everyone). The server counts an old owner as holding the thing after a
   hand-over (`_heldBy`), so it hears the `x` when the new owner removes it; a backlog of messages (a page
   busy for seconds) is applied, never dropped (`MPNet` drains its inbox at 60), because a lost `e+` would
   leave a thing nobody streams.

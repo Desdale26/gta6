@@ -1003,11 +1003,18 @@ async function protocolTests(base) {
     await sleep(1300);
     const bGot = os(b, '+', mb).some((o) => o[1] === cellOfA) || own(b).has(cellOfA);
     const c2 = C();
-    c2.P = P(210, 10);
-    const w = await c2.join('Owner C', { rejoin: tokenC });
+    const w = await c2.join('Owner C', { rejoin: tokenC, keepAlive: false });
     const snap = w && w.snap && w.snap.ents && w.snap.ents.find((x) => x[0] === nid);
     record('13. stage 2: a dropped owner\'s cells go to the other; its rejoin welcome carries snap.ents with the new owners',
       bGot && w && w.id === idC && snap && snap[1] === b.id, `B gained ${bGot}; snap ${JSON.stringify(snap)}`);
+    // Before its first record the rejoiner is where it was: what the snapshot listed isn't taken away.
+    await sleep(450);
+    const early = os(c2, 'x');
+    record('13. stage 2: a rejoin\'s first ticks (no record yet) carry no [\'x\'] for the snapshot\'s entities',
+      early.length === 0, `x before the first record: ${JSON.stringify(early)}`);
+    c2.P = P(210, 10);
+    c2.keepAlive();
+    await sleep(300);
     // The owner removes it: everyone that had it hears x.
     mc = c2.mark();
     b.u({ gx: [nid] });
@@ -1015,6 +1022,32 @@ async function protocolTests(base) {
     inf = await info(b);
     record('13. stage 2: an owner removes an entity → [\'x\', nid] to the others, and the server forgets it',
       !!x && inf && !inf.ents.some((e) => e[0] === nid), `x ${!!x}`);
+    // An owner gone quiet (a Wi-Fi drop: no messages, socket still open) loses its cells in about 3 s.
+    mc = c2.mark();
+    b.stopKeepAlive();
+    const quiet = await c2.waitFor((m) => m.t === 's' && m.o && m.o.some((o) => o[0] === '+' && o[1] === cellOfA), 6000, mc);
+    b.keepAlive();
+    record('13. stage 2: an owner silent for 3 s (socket open) hands its cells to the next player',
+      !!quiet, `C got the cell ${!!quiet}`);
+    // cr: only for something the receiver really hit or knocked of the sender's, once each.
+    await sleep(600);
+    const nid3 = c2.id * 65536 + 9;
+    c2.u({ ed: { [nid3]: ['a', 1, look, 'ped', 'civilian'] }, e: { [cellOfA]: [[nid3, 1200, 150, 1200, 0, 12, 0, 0, 100]] } });
+    await sleep(400);
+    mb = b.mark();
+    c2.u({ ev: [['cr', b.id, 'killPed', 1200, 1200]] });
+    await sleep(400);
+    const forged = b.log.slice(mb).some((m) => m.t === 's' && m.ev && m.ev.some((e) => e[0] === 'cr'));
+    const m2 = c2.mark();
+    b.u({ ev: [['kn', nid3, 100, 30, 100, 0, 300]] });
+    const kn = await c2.waitEvent('kn', (e) => e[2] === nid3, 1500, m2);
+    mb = b.mark();
+    c2.u({ ev: [['cr', b.id, 'killPed', 1200, 1200], ['cr', b.id, 'killPed', 1200, 1200]] });
+    await sleep(500);
+    const crs = [];
+    for (const m of b.log.slice(mb)) if (m.t === 's' && m.ev) for (const e of m.ev) if (e[0] === 'cr') crs.push(e);
+    record('13. stage 2: a crime report (cr) is passed on only after the receiver\'s hit or knock (kn with damage), once each',
+      !forged && kn && kn[7] === 300 && crs.length === 1 && crs[0][1] === c2.id, `unasked ${forged}; kn ${JSON.stringify(kn)}; owed ones passed ${crs.length}`);
     await closeAll();
   }
   record('14. (stage 3: PvP and hold-ups) not in stage 1', true, 'skipped');

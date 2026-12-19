@@ -136,10 +136,21 @@ hidden tab), about 6 a second on a typical mix.
 
 **Shared streets (stage 2) add bytes, not messages.** The street life one player's game looks after
 for the others (traffic, walkers, parked cars someone touched) rides in the same once-per-tick
-message, so the request figures above do not change. It costs bandwidth on the players' connections:
-about 6–7 KB/s up from the game that owns a busy street and 6–9 KB/s down for the one next to it
-(measured in `tools/mp-test.mjs` check 24), within the design's worst case of ~21 KB/s up and
-~22 KB/s down; Durable Objects bill no bandwidth.
+message, so the request figures above do not change. It costs bandwidth on the players' connections
+(Durable Objects bill no bandwidth). Measured with three game pages a cell apart in downtown and 5
+bots (8 players, a quiet street with about 95 cars and people round them, no firefight):
+
+| per player | messages a second | KB/s |
+|---|---|---|
+| the game that owns the street: up (its player, its car and the street life) | 5–7 | 12–13 |
+| the same game: down (the 7 other players) | 10 | 6.5 |
+| a player next to it: down (the 7 others and the street life) | 10 | 15–19 |
+| a player next to it: up | 2 | 0.2 |
+
+With two players alone the street life is about 6–7 KB/s up and 6–9 KB/s down (`tools/mp-test.mjs`
+check 24). The design's worst case is ~21 KB/s up and ~22 KB/s down: a busy downtown with a full
+world can come close to it (a home connection carries that easily; a phone's data allowance would
+notice over an evening: 3 hours at 19 KB/s is about 200 MB).
 
 So one full world for an evening fits with plenty to spare; two full worlds for 3 hours at the worst
 case come close to the daily request limit. A world with nobody in it stops its timer and costs
