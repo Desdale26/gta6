@@ -237,7 +237,7 @@
 
     update(dt) {
       const g = this.game;
-      if (g.state !== 'playing' && g.state !== 'dialog') return;
+      if (g.state !== 'playing' && g.state !== 'dialog' && !(g.mp && g.mp.active)) return; // (online the world doesn't stop behind a menu)
       this._chases(dt);
       this._walkers();
       this._tourFly(dt);
