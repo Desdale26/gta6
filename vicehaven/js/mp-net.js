@@ -5,7 +5,9 @@
  * (mp-session.js) fills one reused outgoing record and marks it ready; a
  * setInterval flushes it at most once per 100 ms of *real* time (so a test
  * that runs the game faster still sends 10 a second at most), and at least
- * once a second as the heartbeat, hidden tab or not. Incoming messages are
+ * once a second as the heartbeat, hidden tab or not (only the heartbeat while
+ * the server is quiet, nothing while the socket still holds unsent data: a
+ * Wi-Fi blip must not release a flood). Incoming messages are
  * queued and applied by the game once per frame (or by the heartbeat while
  * the tab is hidden and no frames run).
  *
@@ -25,6 +27,7 @@
   const TICK_MS = 100; // at most 10 messages a second each way
   const HEARTBEAT_MS = 1000;
   const SILENT_MS = 5000; // no message from the server this long: treat the link as lost
+  const QUIET_MS = 1600; // the server sends at least once a second: quieter than this, the link has stalled
   const BACKOFF = [1, 2, 4, 8, 15]; // seconds between reconnect tries
   const FULL_TRIES = 3; // a world filled up while we joined: ask again, 0.5 s apart
   const MAX_INBOX = 60;
@@ -307,8 +310,12 @@
       }
       // A hidden tab runs no frames: apply what came in here, so nothing piles up.
       if (this.hidden && this.h.drain) this.h.drain();
+      // A stalled link (a Wi-Fi blip): the browser or the network holds what we send and delivers it all at
+      // once when the link comes back. Send nothing while the last one hasn't gone, and only the heartbeat
+      // while the server is quiet, so the backlog stays a handful of messages (MP-CHECK-1 #1).
+      if (this.ws.bufferedAmount > 0) return;
       const beat = now - this._lastSend >= HEARTBEAT_MS - 5;
-      if (!this.ready && !beat) return;
+      if (!beat && (!this.ready || now - this._lastHeard > QUIET_MS)) return;
       const o = this.out;
       if (this.h.beforeSend) this.h.beforeSend(o);
       o.n = ++this.seq;

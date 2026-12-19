@@ -159,15 +159,22 @@ messages and bytes a second per bot and in all, and the requests an hour they co
   which parked car is whose. It sends each player at most one message per 100 ms tick.
 - **Protection** (`protocol.mjs` has every number):
   - names 3–16 characters (letters, digits, space, `_`, `-`), unique in the world (" 2" added), rude
-    words starred, mostly-starred names become "Player n";
+    words starred, mostly-starred names, "Player n" look-alikes and a few names nobody may play under
+    (Admin, Moderator, Hitler, Nazi) become "Player n";
   - chat up to 120 characters, swears and slurs starred even in disguise (l33t digits, repeated
-    letters, spaces or dots between letters), links, e-mail addresses, phone numbers and @handles
+    letters, spaces, dots or emoji between letters, a word split by spaces, digits or "boy" and the
+    like round a word, look-alike letters from other alphabets and small capitals, common sound-alike
+    spellings), "kill yourself" and the like, links, e-mail addresses, phone numbers and @handles
     starred whole, about one line a second (bursts of 3), the same line twice in 10 s dropped;
     the word list is `filter-words.mjs` (patterns with masked middles), the rules `filter.mjs`;
-  - messages over 16 KB dropped; more than 12 a second (over 3 s) dropped; 40 in one second, or 20
-    broken messages, closes the connection; no `hello` in 5 s or 10 s of silence closes it;
+  - messages over 16 KB dropped; more than 12 a second (over 3 s) dropped; a flood (a bucket of 80
+    messages refilled at 20 a second runs dry), or 20 broken messages, closes the connection (the
+    backlog a few seconds of Wi-Fi trouble releases at once fits in the bucket); no `hello` in 5 s or
+    10 s of silence closes it; a full world keeps a dropped player's place for 60 s;
     impossible positions and speeds are dropped.
-  - Mute and Chat on/off are in the game (the server always relays).
+  - Mute and Chat on/off are in the game (the server always relays). A mute is kept by the player's
+    mute tag, a hash of a random key their game keeps and this world's salt: it holds when they drop
+    and come back or close the tab and rejoin, and means nothing in another world.
 - **Stages 2 and 3** (shared streets; hold-ups, police and PvP) have their seams marked in `room.mjs`
   ("stage 2", "stage 3"): the event table already lists their messages.
 

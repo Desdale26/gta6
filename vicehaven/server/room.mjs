@@ -50,6 +50,23 @@ function utf8Length(s) {
   return n;
 }
 
+/**
+ * A player's mute tag: a short hash of the key their game sends (a random number kept with their
+ * Multiplayer profile) and this world's salt. It stays the same when they drop and come back, or
+ * close the tab and rejoin, so a mute holds (MP-CHECK-1 #4); it means nothing outside this world.
+ */
+function muteTag(salt, key) {
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  const s = salt + ':' + key;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c ^ (a >>> 7), 0x5bd1e995) >>> 0;
+  }
+  return (a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0')).slice(0, 12);
+}
+
 function isInt(x, lo, hi) {
   return typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi;
 }
@@ -166,9 +183,10 @@ export class WorldRoom {
     }
     // The weather: clear for the first few minutes, then weather.js's own cycle.
     this.weather = { s: 'clear', from: 'clear', at: now, next: now + WEATHER.first * 1000 };
+    this.salt = this.token().slice(0, 16); // mute tags (muteTag)
     this.conns = new Set(); //       every open socket (waiting for hello, or in the world)
     this.players = new Map(); //     id → conn, in the world
-    this.gone = new Map(); //        id → { id, name, look, build, token, joinOrder, leftAt, dropped }
+    this.gone = new Map(); //        id → { id, name, look, build, token, tag, joinOrder, leftAt, dropped }
     this.vehicles = new Map(); //    nid → { owner, V, at, seq, D, dseq, x, z, leftAt }
     this.claims = new Map(); //      nid → owner id: who owns which networked vehicle (stage 2: any nid)
     this.spots = new Map(); //       spotId → { gen, list: Map<gen, { owner, nid }> }
@@ -200,7 +218,7 @@ export class WorldRoom {
       strikes: 0,
       strikeAt: now,
       recordStrikeAt: 0,
-      recv: { buf: new Array(LIMITS.rateHard + 1).fill(-Infinity), i: 0 },
+      flood: { n: LIMITS.floodBurst, at: now },
       ok: { buf: new Array(LIMITS.rateAvg * (LIMITS.rateWindow / 1000)).fill(-Infinity), i: 0 },
     };
     this.conns.add(conn);
@@ -214,7 +232,8 @@ export class WorldRoom {
   adopt(sock, info) {
     const conn = this.open(sock);
     if (!info || !isInt(info.id, 1, 255) || this.players.has(info.id)) return conn;
-    this._enter(conn, info.id, info.name, info.look, info.build || '', info.token, info.joinOrder || ++this.joins);
+    if (typeof info.salt === 'string' && info.salt) this.salt = info.salt;
+    this._enter(conn, info.id, info.name, info.look, info.build || '', info.token, info.joinOrder || ++this.joins, null, info.tag || muteTag(this.salt, info.token));
     return conn;
   }
 
@@ -223,11 +242,14 @@ export class WorldRoom {
     if (conn.state === 'closed') return;
     const now = this.now();
     conn.heard = now;
-    // More than 40 in any second: flooding.
-    const r = conn.recv;
-    r.buf[r.i] = now;
-    r.i = (r.i + 1) % r.buf.length;
-    if (now - r.buf[r.i] < 1000) return this._kick(conn, CLOSE.FLOOD, LINES.flood, 'kicked');
+    // Flooding: a bucket of floodBurst messages refilled at floodRate a second. A client sends 10 a
+    // second at most, so the bucket stays full, and the backlog a Wi-Fi blip releases all at once
+    // (a few seconds of ticks, MP-CHECK-1 #1) fits in it; only a sustained flood empties it.
+    const f = conn.flood;
+    f.n = Math.min(LIMITS.floodBurst, f.n + ((now - f.at) / 1000) * LIMITS.floodRate);
+    f.at = now;
+    if (f.n < 1) return this._kick(conn, CLOSE.FLOOD, LINES.flood, 'kicked');
+    f.n -= 1;
     if (conn.state === 'hello') return this._hello(conn, data, now);
     if (typeof data !== 'string') return this._strike(conn, 'a binary frame');
     if (data.length > LIMITS.maxMessage || (data.length * 3 > LIMITS.maxMessage && utf8Length(data) > LIMITS.maxMessage)) {
@@ -324,7 +346,10 @@ export class WorldRoom {
       for (const g of this.gone.values()) if (g.token === msg.rejoin) back = g;
       if (!back) for (const p of this.players.values()) if (p.token === msg.rejoin) takeover = p;
     }
-    if (!takeover && this.players.size >= LIMITS.maxPlayers) {
+    // Full: the players here and the places kept for dropped players coming back (a returning one
+    // uses its own kept place), so a newcomer cannot take a dropped player's place (MP-CHECK-1 #2).
+    const keptForBack = back && back.dropped && now - back.leftAt < LIMITS.rejoinMs ? 1 : 0;
+    if (!takeover && this.players.size + this._holding(now) - keptForBack >= LIMITS.maxPlayers) {
       // _close reports (count 8, a reservation released), so the matchmaker stops sending players here.
       return this._close(conn, CLOSE.FULL, LINES.full);
     }
@@ -332,10 +357,13 @@ export class WorldRoom {
     let id;
     let name;
     let joinOrder;
+    let tag;
+    const token = this.token();
     if (takeover) {
       id = takeover.id;
       name = takeover.name;
       joinOrder = takeover.joinOrder;
+      tag = takeover.tag;
       // The old socket is dead or dying: retire it quietly (no "left" line), keep everything it owned.
       takeover.state = 'closed';
       this.conns.delete(takeover);
@@ -349,6 +377,7 @@ export class WorldRoom {
       id = back.id;
       name = back.name;
       joinOrder = back.joinOrder;
+      tag = back.tag;
       this.gone.delete(id);
     } else {
       id = 0;
@@ -363,18 +392,25 @@ export class WorldRoom {
       name = dedupeName(cleanName(msg.name, id, LIMITS.nameMin, LIMITS.nameMax), taken, LIMITS.nameMax);
       joinOrder = ++this.joins;
     }
+    // The mute tag: from the game's key (the same after closing the tab and rejoining), or, from a game
+    // without one, this connection's token. A rejoin by token keeps the tag it had.
+    if (!tag) {
+      tag = muteTag(this.salt, typeof msg.key === 'string' && /^[0-9a-f]{16,64}$/.test(msg.key) ? msg.key : token);
+      // Two tabs of one browser share the key: the second gets its own tag, so muting one isn't muting both.
+      for (const o of this.players.values()) if (o.tag === tag) tag = muteTag(this.salt, tag + ':' + id);
+    }
     const prior = takeover || null;
-    this._enter(conn, id, name, look, build, this.token(), joinOrder, prior);
+    this._enter(conn, id, name, look, build, token, joinOrder, prior, tag);
     if (back || takeover) {
       // Its vehicles are its own again.
       for (const v of this.vehicles.values()) if (v.owner === id) v.leftAt = 0;
     }
     this._welcome(conn, now);
-    this._toAll(['J', id, name, look, build, back || takeover ? 1 : 0], conn);
+    this._toAll(['J', id, name, look, build, back || takeover ? 1 : 0, tag], conn);
     this._release(conn, now);
   }
 
-  _enter(conn, id, name, look, build, token, joinOrder, prior) {
+  _enter(conn, id, name, look, build, token, joinOrder, prior, tag) {
     Object.assign(conn, {
       state: 'in',
       id,
@@ -382,6 +418,7 @@ export class WorldRoom {
       look,
       build,
       token,
+      tag,
       joinOrder,
       P: prior ? prior.P : null,
       pAt: prior ? prior.pAt : 0,
@@ -409,7 +446,7 @@ export class WorldRoom {
       renamedAt: 0,
     });
     this.players.set(id, conn);
-    if (conn.sock.attach) conn.sock.attach({ id, name, look, build, token, joinOrder });
+    if (conn.sock.attach) conn.sock.attach({ id, name, look, build, token, tag, salt: this.salt, joinOrder });
   }
 
   _welcome(conn, now) {
@@ -418,7 +455,7 @@ export class WorldRoom {
       if (o === conn) continue;
       const vnid = o.P && o.P[P.vnid];
       const veh = vnid && (o.P[P.mode] === MODE.driving || o.P[P.mode] === MODE.passenger) ? this.vehicles.get(vnid) : null;
-      players.push([o.id, o.name, o.look, o.P || 0, veh && veh.V ? veh.V : 0, veh && veh.D ? veh.D : 0, o.build]);
+      players.push([o.id, o.name, o.look, o.P || 0, veh && veh.V ? veh.V : 0, veh && veh.D ? veh.D : 0, o.build, o.tag]);
       if (veh && veh.D) conn.sentD.set(vnid, veh.dseq);
     }
     const spots = [];
@@ -464,7 +501,7 @@ export class WorldRoom {
     this.players.delete(conn.id);
     const dropped = why !== 'quit';
     this.gone.set(conn.id, {
-      id: conn.id, name: conn.name, look: conn.look, build: conn.build, token: conn.token,
+      id: conn.id, name: conn.name, look: conn.look, build: conn.build, token: conn.token, tag: conn.tag,
       joinOrder: conn.joinOrder, leftAt: now, dropped,
     });
     // Its vehicles stay its own for a while (the one it was driving for the whole rejoin window).
@@ -541,7 +578,7 @@ export class WorldRoom {
     const name = dedupeName(cleanName(msg.name, conn.id, LIMITS.nameMin, LIMITS.nameMax), this._takenNames(conn.id), LIMITS.nameMax);
     if (name === conn.name) return;
     conn.name = name;
-    if (conn.sock.attach) conn.sock.attach({ id: conn.id, name, look: conn.look, build: conn.build, token: conn.token, joinOrder: conn.joinOrder });
+    if (conn.sock.attach) conn.sock.attach({ id: conn.id, name, look: conn.look, build: conn.build, token: conn.token, tag: conn.tag, salt: this.salt, joinOrder: conn.joinOrder });
     this._toAll(['R', conn.id, name], null);
   }
 
@@ -949,7 +986,12 @@ export class WorldRoom {
 
   /** A line for one client (S), or just a note in the debug log. */
   _say(conn, line, why) {
-    if (line && conn.evOut) conn.evOut.push(['S', line]);
+    // One copy of a line per tick: a `u` holding 64 chat lines gets one "Slow down", not 61.
+    if (line && conn.evOut && !(conn.saidTick === this.tickNo && conn.saidLine === line)) {
+      conn.evOut.push(['S', line]);
+      conn.saidTick = this.tickNo;
+      conn.saidLine = line;
+    }
     if (this.debug && why) this.debug(`world ${this.id}: player ${conn.id || '?'}: ${why}`);
   }
 

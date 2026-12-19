@@ -8,13 +8,18 @@
  *        2. swears and slurs starred, first letter kept ("f***"). Matching runs on a folded copy
  *           of the text that maps back to the original characters: lower case, look-alike letters
  *           from other alphabets folded, accents dropped, l33t digits and symbols matched as the
- *           letters they stand for, repeated letters matched ("fuuuck"), separators inside a word
- *           dropped ("f.u.c.k", "f_u-c*k") and runs of single letters joined ("f u c k").
+ *           letters they stand for, repeated letters matched ("fuuuck"), separators and emoji
+ *           inside a word dropped ("f.u.c.k", "f_u-c*k"), runs of single letters joined ("f u c k"),
+ *           and two or three pieces split by spaces joined when they make up the word exactly
+ *           ("fu cking", "sh it", "kill your self"). Small capitals, IPA, Armenian and flag letters
+ *           are folded too ("ꜰᴜᴄᴋ", "fսck", "🇫🇺🇨🇰").
  *           Short words that hide inside clean ones ("class", "Scunthorpe") match only as whole
- *           words (filter-words.mjs `wholeWord`); `clean` lists clean words that contain a longer one.
+ *           words (filter-words.mjs `wholeWord`), with digits or a few stock bits round them
+ *           ("Coon7", "xXfagXx", "fagboy"); `clean` lists clean words that contain a longer one.
  * Names: letters, digits, space, _ and - only (accents dropped), 3–16 characters, the swear
- *        filter (also across CamelCase and underscores), phone numbers starred; more than half
- *        stars, or too short, and the name becomes "Player <id>". dedupeName adds " 2", " 3" ….
+ *        filter (also across CamelCase and underscores) and `nameOnly`, phone numbers starred; more
+ *        than half stars, too short, or "Player <n>" (the server's own name for a player without
+ *        one), and the name becomes "Player <id>". dedupeName adds " 2", " 3" ….
  */
 
 import * as WORDS from './filter-words.mjs';
@@ -79,12 +84,20 @@ export function patternSource(pattern) {
   return src;
 }
 
+// Digits or stock bits round a whole word ("Coon7", "xXfagXx", "fagboy"): filter-words.mjs `affixes`.
+const BEFORE = '(?:[0-9]|' + WORDS.affixes.before.join('|') + ')*';
+const AFTER = '(?:[0-9]|' + WORDS.affixes.after.join('|') + ')*';
+// Captures: 1 what is before the word, 2 the word (only the word is starred: "C***7", "f**boy").
+const affixed = (p) => ({ p, re: new RegExp('^(' + BEFORE + ')(' + patternSource(p) + ')' + AFTER + '$') });
+
 const LIST = {
   anywhere: [...WORDS.anywhere, ...WORDS.slurs].map((p) => ({ p, re: new RegExp(patternSource(p), 'g') })),
-  whole: WORDS.wholeWord.map((p) => ({ p, re: new RegExp('^(?:' + patternSource(p) + ')$') })),
+  whole: WORDS.wholeWord.map(affixed),
+  names: WORDS.nameOnly.map(affixed),
   // Also tried inside joined single-letter runs ("u r a d i c k"), where nobody writes clean words.
   wholeIn: WORDS.wholeWord.map((p) => ({ p, re: new RegExp(patternSource(p), 'g') })),
   clean: WORDS.clean.map((w) => w.toLowerCase()),
+  cleanPieces: new Set(WORDS.cleanPieces),
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -96,7 +109,21 @@ const CONFUSABLE = {
   'н': 'h', 'о': 'o', 'п': 'n', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'ѕ': 's', 'ԁ': 'd',
   'ɡ': 'g', 'ӏ': 'l', 'ь': 'b', 'α': 'a', 'β': 'b', 'ε': 'e', 'η': 'n', 'ι': 'i', 'κ': 'k', 'ν': 'v',
   'ο': 'o', 'ρ': 'p', 'τ': 't', 'υ': 'u', 'χ': 'x', 'γ': 'y', 'ς': 's', 'σ': 'o', 'ω': 'w',
+  'һ': 'h', 'ԛ': 'q', 'ԝ': 'w', 'ү': 'y', 'г': 'r', 'ꙇ': 'i',
+  // small capitals (NFKC leaves them alone): "ꜰᴜᴄᴋ", "sʜɪᴛ"
+  'ᴀ': 'a', 'ʙ': 'b', 'ᴄ': 'c', 'ᴅ': 'd', 'ᴇ': 'e', 'ꜰ': 'f', 'ɢ': 'g', 'ʜ': 'h', 'ɪ': 'i', 'ᴊ': 'j',
+  'ᴋ': 'k', 'ʟ': 'l', 'ᴍ': 'm', 'ɴ': 'n', 'ᴏ': 'o', 'ᴘ': 'p', 'ꞯ': 'q', 'ʀ': 'r', 'ꜱ': 's', 'ᴛ': 't',
+  'ᴜ': 'u', 'ᴠ': 'v', 'ᴡ': 'w', 'ʏ': 'y', 'ᴢ': 'z',
+  // Latin and IPA letters that keep their own shape: "ƒuck"
+  'ƒ': 'f', 'ɑ': 'a', 'ɐ': 'a', 'ɓ': 'b', 'ƈ': 'c', 'ɔ': 'c', 'ɗ': 'd', 'ɖ': 'd', 'ə': 'e', 'ɛ': 'e',
+  'ɠ': 'g', 'ɦ': 'h', 'ɨ': 'i', 'ɩ': 'i', 'ı': 'i', 'ɟ': 'j', 'ƙ': 'k', 'ɫ': 'l', 'ɭ': 'l', 'ł': 'l',
+  'ɱ': 'm', 'ɲ': 'n', 'ɳ': 'n', 'ŋ': 'n', 'ɵ': 'o', 'ø': 'o', 'ƥ': 'p', 'ʠ': 'q', 'ɽ': 'r', 'ʂ': 's',
+  'ʈ': 't', 'ƭ': 't', 'ʉ': 'u', 'ʋ': 'v', 'ƴ': 'y', 'ʐ': 'z', 'ʑ': 'z', 'ȥ': 'z', 'đ': 'd', 'ħ': 'h',
+  // Armenian and Cherokee look-alikes: "fսck"
+  'ս': 'u', 'օ': 'o', 'ց': 'g', 'հ': 'h', 'ո': 'n', 'ռ': 'n', 'զ': 'q', 'ա': 'w', 'ꮪ': 's', 'ꭺ': 'a',
 };
+// Emoji: between letters they are dropped like dots ("f🙂u🙂c🙂k"); folded to a joiner.
+const EMOJI = /\p{Extended_Pictographic}/u;
 
 /** NFKC; control characters to spaces; zero-width, bidi and other format characters out; stacked marks cut to one. */
 export function normalise(text) {
@@ -115,6 +142,13 @@ function cut(text, n) {
 
 /** One character, folded: lower case, accents dropped, look-alikes folded. '' for a mark. */
 function foldChar(ch) {
+  const cp = ch.codePointAt(0);
+  if (cp > 0xffff) {
+    // Flag letters (🇫🇺🇨🇰) and squared or circled capitals (🄵, 🅕, 🅵) are letters; emoji join.
+    if (cp >= 0x1f1e6 && cp <= 0x1f1ff) return String.fromCharCode(97 + cp - 0x1f1e6);
+    for (const base of [0x1f130, 0x1f150, 0x1f170]) if (cp >= base && cp < base + 26) return String.fromCharCode(97 + cp - base);
+    if (EMOJI.test(ch)) return '~';
+  }
   let c = ch.toLowerCase();
   if (c.length !== 1) c = c[0];
   if (CONFUSABLE[c]) return CONFUSABLE[c];
@@ -129,6 +163,7 @@ function foldChar(ch) {
 // Separators: dropped between word characters ("f.u.c.k"), and between the letters of a run of
 // single letters ("f u c k"). Names add '_' and '-' as word breaks (see fold()).
 const JOINERS = new Set(['.', '_', '-', '*', '~', "'", '`', '’', '‘', '^', '"']);
+const CONTRACTION = /^(?:re|ll|ve|s|t|d|m)(?![a-z0-9])/i;
 const SPACERS = new Set([' ', '.', '_', '-', '*', '~', ',', '/', '\\', '’', "'", '`', '+', '=', ':', ';']);
 
 /**
@@ -175,7 +210,9 @@ function fold(text, opts) {
       let j = k + 1;
       while (j < chars.length && JOINERS.has(foldChar(chars[j]))) j++;
       const next = j < chars.length ? foldChar(chars[j]) : '';
-      if (next.length === 1 && WORD_CHARS.has(next)) {
+      // An apostrophe before a contraction's ending ("who're", "it's") ends the word: "who're" is not a swear.
+      const contraction = j === k + 1 && (f === "'" || f === '’') && CONTRACTION.test(text.slice(idx[j], idx[j] + 4));
+      if (next.length === 1 && WORD_CHARS.has(next) && !contraction) {
         k = j - 1;
         continue;
       }
@@ -187,14 +224,22 @@ function fold(text, opts) {
   if (cur) raw.push(cur);
 
   // 2. Runs of three or more single-letter tokens, separated only by SPACERS, become one token.
+  //    `near`: the token before is only a few spaces away ("fu cking"), for the pieces rule.
   const tokens = [];
   let i = 0;
+  let gaps = 0;
+  let gapsOk = false;
   while (i < raw.length) {
     const t = raw[i];
     if (t.gap !== undefined) {
+      gaps++;
+      if (t.gap !== ' ') gapsOk = false;
       i++;
       continue;
     }
+    const near = tokens.length > 0 && gapsOk && gaps >= 1 && gaps <= 3;
+    gaps = 0;
+    gapsOk = true;
     if (t.s.length === 1) {
       const run = [t];
       let j = i + 1;
@@ -211,21 +256,53 @@ function fold(text, opts) {
         } else break;
       }
       if (run.length >= 3) {
-        tokens.push({ s: run.map((r) => r.s).join(''), map: run.flatMap((r) => r.map), run: true });
+        tokens.push({ s: run.map((r) => r.s).join(''), map: run.flatMap((r) => r.map), run: true, near });
         i = j;
         continue;
       }
     }
+    t.near = near;
     tokens.push(t);
     i++;
   }
   return tokens;
 }
 
+/** Endings an `anywhere` word may carry when it is split into pieces ("fu cking"). */
+const PIECE_ENDINGS = new Set(['', 's', 'es', 'ed', 'er', 'ers', 'ing', 'in', 'y', 'ie', 'ies', 'z', 'a', 'head', 'face']);
+
 /** Spans [startIndex, endIndex] (UTF-16, inclusive) of the original text to star, first letter kept. */
 function wordSpans(text, opts) {
   const spans = [];
-  for (const tok of fold(text, opts)) {
+  const whole = opts && opts.names ? [...LIST.whole, ...LIST.names] : LIST.whole;
+  const toks = fold(text, opts);
+  // Two or three pieces split by spaces that make up a word exactly ("fu cking", "sh it", "puss y",
+  // "kill your self"). An `anywhere` word must start at the first piece's start, reach into the last
+  // piece and leave at most a plain ending, so "this hit" and "a bit chilly" stay clean.
+  for (let k = 0; k + 1 < toks.length; k++) {
+    let s = toks[k].s;
+    let map = toks[k].map;
+    let said = s;
+    for (let n = 1; n <= 2 && k + n < toks.length && toks[k + n].near; n++) {
+      const last = s.length;
+      s += toks[k + n].s;
+      said += ' ' + toks[k + n].s;
+      map = map.concat(toks[k + n].map);
+      if (LIST.cleanPieces.has(said)) continue;
+      for (const { re } of whole) {
+        const m = re.exec(s);
+        if (m && m[1] === '' && m[2].length > last) spans.push([map[0], map[m[2].length - 1]]);
+      }
+      for (const { re } of LIST.anywhere) {
+        re.lastIndex = 0;
+        const m = re.exec(s);
+        if (!m || m.index !== 0) continue;
+        const end = m[0].length;
+        if (end > last && PIECE_ENDINGS.has(s.slice(end)) && !insideClean(s, 0, end)) spans.push([map[0], map[end - 1]]);
+      }
+    }
+  }
+  for (const tok of toks) {
     const s = tok.s;
     const hits = [];
     // Anywhere (swears and slurs), unless inside a clean word.
@@ -246,9 +323,10 @@ function wordSpans(text, opts) {
     while (a < b && '!|+'.includes(s[a])) a++;
     while (b > a && '!|+'.includes(s[b - 1])) b--;
     const core = s.slice(a, b);
-    for (const { re } of LIST.whole) {
-      if (re.test(s)) hits.push([0, s.length]);
-      else if (core !== s && core && re.test(core)) hits.push([a, b]);
+    for (const { re } of whole) {
+      let m = re.exec(s);
+      if (m) hits.push([m[1].length, m[1].length + m[2].length]);
+      else if (core !== s && core && (m = re.exec(core))) hits.push([a + m[1].length, a + m[1].length + m[2].length]);
     }
     if (tok.run) {
       for (const { re } of LIST.wholeIn) {
@@ -279,17 +357,19 @@ function insideClean(s, from, to) {
   return false;
 }
 
-/** Star the given spans: every non-space character after the first of each span. */
+/** Star the given spans: every non-space character after the first of each span (one star a character). */
 function starSpans(text, spans, keepFirst) {
   if (!spans.length) return text;
   const chars = text.split('');
+  const high = (k) => /[\ud800-\udbff]/.test(chars[k] || '');
   for (const [a, b] of spans) {
-    for (let k = keepFirst ? a + 1 : a; k <= b && k < chars.length; k++) {
-      if (!/\s/.test(chars[k])) chars[k] = '*';
+    for (let k = keepFirst ? a + (high(a) ? 2 : 1) : a; k <= b && k < chars.length; k++) {
+      if (chars[k] === '' || /\s/.test(chars[k])) continue;
+      if (high(k)) chars[k + 1] = ''; // a surrogate pair is one character: one star
+      chars[k] = '*';
     }
   }
-  // A starred surrogate pair becomes two stars; fold the pair to one.
-  return chars.join('').replace(/\*(?=[\udc00-\udfff])[\udc00-\udfff]/g, '*');
+  return chars.join('');
 }
 
 /**
@@ -297,7 +377,8 @@ function starSpans(text, spans, keepFirst) {
  * "BigWord" and "big_word" one by one, as well as the whole ("FuCk", "f_u_c_k").
  */
 export function starWords(text, opts) {
-  const spans = wordSpans(text, null);
+  const names = opts && opts.names;
+  const spans = wordSpans(text, names ? { names } : null);
   if (opts && opts.camel) spans.push(...wordSpans(text, opts));
   return starSpans(text, spans, true);
 }
@@ -339,6 +420,9 @@ function starPhones(text) {
   return text.replace(PHONE, (m) => {
     const digits = m.replace(/\D/g, '');
     if (/^[1-9]0+$/.test(digits)) return m; // a round number ("1000000 coins") is not a phone
+    // One plain run of digits not starting with 0 and under 10 long is a score or an amount
+    // ("scored 1234567"); a phone number has a leading 0 or +, separators, or 10 digits or more.
+    if (/^\d+$/.test(m) && m[0] !== '0' && m.length < 10) return m;
     return m.replace(/\S/g, '*');
   });
 }
@@ -391,8 +475,11 @@ export function cleanName(raw, id, min = 3, max = 16) {
     .trim();
   if (name.length > max) name = name.slice(0, max).trim();
   if (name.length < min) return fallback;
+  // "Player 3" is how the server names a player without a name: nobody may pass for one.
+  const plain = name.toLowerCase().replace(/[\s_-]/g, '');
+  if (/^p[l1i|]+[a4]+y+[e3]+r+[0-9oils]*$/.test(plain)) return fallback;
   name = starPhones(name);
-  name = starWords(name, { camel: true });
+  name = starWords(name, { camel: true, names: true });
   const visible = name.replace(/\s/g, '');
   const stars = (visible.match(/\*/g) || []).length;
   if (stars * 2 > visible.length) return fallback;

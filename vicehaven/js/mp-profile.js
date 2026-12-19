@@ -8,6 +8,7 @@
  *                               playTime, weapons, activities, systems, records }
  *   vicehaven.mp.prefs.v1     { chat: true }          (Chat on/off)
  *   vicehaven.mp.server.v1    'wss://…'               (Advanced → Server)
+ *   vicehaven.mp.key.v1       32 random hex digits    (hashed by the server into a mute tag)
  *
  * A look is the crowd's look as seven numbers: six sRGB colours (skin,
  * hair, top, shirt, bottoms, shoes) and style bits (1 cap, 2 long hair,
@@ -24,6 +25,7 @@
   const KEY = 'vicehaven.mp.profile.v1';
   const PREFS_KEY = 'vicehaven.mp.prefs.v1';
   const SERVER_KEY = 'vicehaven.mp.server.v1';
+  const KEY_KEY = 'vicehaven.mp.key.v1';
 
   // Six outfits to start from, in the crowd's palettes (crowd.js SKINS, HAIRS,
   // TOPS, BOTTOMS, SHOES). None of them is Jay's brown jacket and jeans.
@@ -127,6 +129,31 @@
       if (name.length > 16) return { name, ok: false, why: 'At most 16 characters.' };
       if (!/^[A-Za-z0-9 _-]+$/.test(name)) return { name, ok: false, why: 'Letters, numbers, spaces, _ and - only.' };
       return { name, ok: true, why: '' };
+    },
+
+    /**
+     * A random number kept with the profile and sent in the hello. The server only hashes it into a
+     * per-world mute tag, so a mute holds when that player closes the tab and comes back.
+     */
+    key() {
+      let k = null;
+      try {
+        k = localStorage.getItem(KEY_KEY);
+      } catch (e) {
+        k = null;
+      }
+      if (k && /^[0-9a-f]{32}$/.test(k)) return k;
+      if (!this._key) {
+        const b = new Uint8Array(16);
+        crypto.getRandomValues(b);
+        this._key = Array.from(b, (x) => (x < 16 ? '0' : '') + x.toString(16)).join('');
+      }
+      try {
+        localStorage.setItem(KEY_KEY, this._key);
+      } catch (e) {
+        // private mode: this session only
+      }
+      return this._key;
     },
 
     prefs() {

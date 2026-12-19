@@ -385,9 +385,10 @@
     }
 
     // ------------------------------------------------------- players
-    addPlayer(id, name, look) {
+    addPlayer(id, name, look, muteTag) {
       let r = this.players.get(id);
       if (r) {
+        if (typeof muteTag === 'string' && muteTag) r.muteTag = muteTag;
         r.name = name;
         r.setLook(look);
         r.ring.clear();
@@ -396,6 +397,7 @@
         return r;
       }
       r = new RemotePlayer(this, id, name, look);
+      if (typeof muteTag === 'string' && muteTag) r.muteTag = muteTag; // the server's mute tag (mp-session isMuted)
       r.tag = VH.util.el('div', 'mp-tag');
       r.tagName = VH.util.el('span', 'mp-tag-name', name);
       r.tagNote = VH.util.el('span', 'mp-tag-note', '');
@@ -783,7 +785,7 @@
       if (fl & 128) note = '…';
       else if (fl & (64 | 4096)) note = '(away)';
       if (r.mode === 9) note = '· on a ride';
-      if (S.muted && S.muted.has(r.id)) note += ' 🔇';
+      if (S.isMuted && S.isMuted(r.id)) note += ' 🔇';
       if (fl & 256) note = '🛡 ' + note;
       const key = r.name + '|' + note;
       if (!force && key === r._tagKey) return;

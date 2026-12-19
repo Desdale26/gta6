@@ -84,7 +84,7 @@
           this._latch = 0;
         },
       });
-      this.net.connect(url, { name: profile.name, look: profile.look, build: VH.VERSION });
+      this.net.connect(url, { name: profile.name, look: profile.look, build: VH.VERSION, key: VH.MPProfile.key() });
     }
 
     _closeNet(code) {
@@ -101,8 +101,11 @@
         this.start(w);
         return;
       }
+      const oldWorld = this.worldId;
       this._rewelcome(w);
       this.ui.connection('back');
+      // Our world ended (a server restart) or filled up while we were away: say so plainly.
+      if (w.world !== oldWorld) this.ui.system('You are in a different world now: ' + this.label + '. Your old one had closed or filled up.');
     }
 
     _onClose(code, why, phase) {
@@ -128,7 +131,7 @@
       this.owned = new Map(); // nid → our networked vehicles
       this.pendingD = new Map(); // nid → D not yet acknowledged
       this.spotGen = new Map(); // spotId → generation
-      this.muted = this.muted || new Set();
+      this.muted = this.muted || new Set(); // mute tags: they mean nothing in another world, so keeping them is safe
       this.prefs = VH.MPProfile.prefs();
       this._nidN = 0;
       this._tp = 0;
@@ -455,10 +458,10 @@
       const at = +w.now || this.net.serverNow;
       for (const row of w.players || []) {
         if (!Array.isArray(row)) continue;
-        const [id, name, look, Prec, Vrec, D] = row;
+        const [id, name, look, Prec, Vrec, D, , muteTag] = row;
         if (id === this.id) continue;
         here.add(id);
-        P.addPlayer(id, String(name), look);
+        P.addPlayer(id, String(name), look, muteTag);
         if (Array.isArray(D)) this.descriptors.set(D[0], D);
         if (Array.isArray(Prec)) P.players.get(id).push(at, Prec);
         if (Array.isArray(Vrec)) P.vehicleRecord(id, at, Vrec, Array.isArray(D) ? D : null);
@@ -981,7 +984,7 @@
       const code = e[0];
       switch (code) {
         case 'c': {
-          if (this.muted.has(e[1]) || !this.prefs.chat) return;
+          if (this.isMuted(e[1]) || !this.prefs.chat) return;
           const r = P.players.get(e[1]);
           if (e[1] === this.id) ui.chatLine(this.name, String(e[2] || ''), this._myColor());
           else if (r) ui.chatLine(r.name, String(e[2] || ''), r.color);
@@ -989,7 +992,7 @@
         }
         case 'J': {
           if (e[1] === this.id) return;
-          const r = P.addPlayer(e[1], String(e[2]), e[3]);
+          const r = P.addPlayer(e[1], String(e[2]), e[3], e[6]);
           if (e[4]) r.build = String(e[4]);
           ui.system(r.name + (e[5] ? ' is back' : ' joined'));
           return;
@@ -998,8 +1001,8 @@
           const r = P.players.get(e[1]);
           if (!r) return;
           ui.system(r.name + (e[2] === 'timeout' ? ' lost connection' : e[2] === 'kicked' ? ' was disconnected' : ' left'));
+          // The mute stays: it is kept by the player's mute tag, which they keep when they come back.
           P.removePlayer(e[1]);
-          this.muted.delete(e[1]);
           return;
         }
         case 'R': {
@@ -1413,12 +1416,36 @@
       for (const id of this._blips.keys()) if (!this.puppets.players.has(id)) this._blips.delete(id);
     }
 
+    /**
+     * Mutes are kept by the server's mute tag (J and welcome rows), which a player keeps when their Wi-Fi
+     * drops or they close the tab and rejoin, and which means nothing in another world, so a mute never
+     * lands on someone else after a restart (MP-CHECK-1 #4). A server without tags: by world and id.
+     */
+    _muteKey(id) {
+      const r = this.puppets && this.puppets.players.get(id);
+      if (!r) return null;
+      return r.muteTag ? 't:' + r.muteTag : 'id:' + this.worldId + ':' + id;
+    }
+
+    isMuted(id) {
+      const k = this._muteKey(id);
+      return !!k && this.muted.has(k);
+    }
+
+    toggleMute(id) {
+      const k = this._muteKey(id);
+      if (!k) return false;
+      if (this.muted.has(k)) this.muted.delete(k);
+      else this.muted.add(k);
+      return this.muted.has(k);
+    }
+
     /** Everyone in this world, for the list (hold L) and the Players pane. */
     roster() {
       const out = [{ id: this.id, name: this.name, color: this._myColor(), me: true, away: this.away, typing: this.chatOpen, heat: this.game.police ? this.game.police.level : 0 }];
       if (this.puppets) {
         for (const r of this.puppets.players.values()) {
-          out.push({ id: r.id, name: r.name, color: r.color, me: false, away: !!(r.flags & (64 | 4096)), typing: !!(r.flags & 128), heat: r.heat, muted: this.muted.has(r.id), build: r.build });
+          out.push({ id: r.id, name: r.name, color: r.color, me: false, away: !!(r.flags & (64 | 4096)), typing: !!(r.flags & 128), heat: r.heat, muted: this.isMuted(r.id), build: r.build });
         }
       }
       return out;

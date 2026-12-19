@@ -43,10 +43,11 @@ export class Matchmaker {
     return changed;
   }
 
+  /** Places used: players in, places kept for dropped players, players on their way in. */
   _taken(id) {
     const w = this.state.worlds[id];
     const r = this.reserved.get(id);
-    return (w ? w.count : 0) + (r ? r.length : 0);
+    return (w ? w.count + (w.hold || 0) : 0) + (r ? r.length : 0);
   }
 
   _freeLabel() {
@@ -62,7 +63,8 @@ export class Matchmaker {
     let changed = this._prune(now);
     const worlds = this.state.worlds;
     let pick = null;
-    if (typeof hint === 'string' && worlds[hint] && this._taken(hint) < this.max) pick = hint;
+    // A reconnect asks for its world: a place kept for a dropped player is (most likely) its own.
+    if (typeof hint === 'string' && worlds[hint] && this._taken(hint) - (worlds[hint].hold > 0 ? 1 : 0) < this.max) pick = hint;
     if (!pick) {
       let best = -1;
       for (const id of Object.keys(worlds)) {

@@ -707,7 +707,7 @@ try {
     const st = await A.evaluate(() => ({ chat: VH.game.mp.chatOpen, state: VH.game.state }));
     record('8. Esc in the chat box closes it and does not pause', open && !st.chat && st.state === 'playing', st);
     // B mutes A: A's next line is not shown on B.
-    await B.evaluate(() => { const g = VH.game; const r = [...g.mp.puppets.players.values()].find((r) => r.name === 'Ava'); g.mp.muted.add(r.id); });
+    await B.evaluate(() => { const g = VH.game; const r = [...g.mp.puppets.players.values()].find((r) => r.name === 'Ava'); g.mp.toggleMute(r.id); });
     await step(3);
     await say(A, 'can you hear me');
     await step(0.6);
@@ -805,6 +805,8 @@ try {
   // ---------------------------------------------------------------- 11. disconnects (local server only)
   if (want(11) && ADMIN) {
     const idB = await B.evaluate(() => VH.game.mp.id);
+    // A mutes B first: the mute must hold when B comes back (it is kept by B's mute tag, not dropped on L).
+    await A.evaluate(() => { const g = VH.game; const r = [...g.mp.puppets.players.values()].find((r) => r.name === 'Bea'); g.mp.toggleMute(r.id); });
     await B.evaluate(() => VH.game.mp.net._send({ t: 'admin', op: 'drop' }));
     let back = null;
     const t = Date.now();
@@ -815,6 +817,13 @@ try {
     }
     const fb = await B.evaluate(() => window.__feed.slice(-3).join(' | '));
     record('11. a dropped link: B reconnects with the same id', back === idB, { back, idB, s: ((Date.now() - t) / 1000).toFixed(1), fb });
+    await step(1.5);
+    await say(B, 'still muted');
+    await step(0.8);
+    const fa = await A.evaluate(() => window.__feed.slice(-4).join(' | '));
+    const stillMuted = await A.evaluate(() => { const g = VH.game; const r = [...g.mp.puppets.players.values()].find((r) => r.name === 'Bea'); return !!r && g.mp.isMuted(r.id); });
+    record("11. A's mute of B holds after B's drop and return (B's line absent on A)", stillMuted && !/still muted/.test(fa), { stillMuted, fa });
+    await A.evaluate(() => VH.game.mp.muted.clear());
     // The server restarts: both find their way into one new world.
     await fetch(HTTP + '/admin/reset');
     let w = null;

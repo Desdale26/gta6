@@ -124,7 +124,12 @@ Multiplayer button; every hook in the old code is `if (this.mp && this.mp.active
 ## Connection trouble
 
 Close codes: 4000 timeout, 4001 flood (back to the title), 4002 version, 4003 full (asked again 3 times),
-4004 bad or late hello, 4005 server restarting. In play a closed socket or 5 s of silence shows "Connection
+4004 bad or late hello, 4005 server restarting. While the server has been quiet for 1.6 s the game sends only
+the once-a-second heartbeat, and nothing while the socket still holds unsent data, so a Wi-Fi blip doesn't
+release a burst of stored ticks (the server's flood bucket would take one anyway). A full world keeps a dropped
+player's place for the 60 s rejoin window; if the world is gone or full regardless, the game says it is a
+different world. Mutes are kept by the server's mute tag (`J[6]`, welcome rows `[7]`; mp-session.js
+`isMuted`/`toggleMute`), so they hold through a drop and a closed tab and never land on someone else after a restart. In play a closed socket or 5 s of silence shows "Connection
 lost: reconnecting (n)…", keeps your game running, freezes puppets after 1 s and fades them after 3 s, and
 reconnects with `rejoin` and `world` (the same id and name within 60 s). A page that was busy for over a
 second gets 2 s grace before silence counts, and a 4004 while reconnecting (our hello arriving late from a

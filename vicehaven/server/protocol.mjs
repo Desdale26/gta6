@@ -11,7 +11,10 @@
  *   - a relayed player record is `[id, at, …P]` and a relayed vehicle record `[ownerId, at, …V]`,
  *     `at` being the sender's capture time in server ms (clamped), so puppets can interpolate;
  *   - a relayed client event is `[code, senderId, …args]` (chat: `['c', id, text]`);
- *   - `J` is `[id, name, look, build, back]` (back = 1 when a dropped player rejoined);
+ *   - `J` is `[id, name, look, build, back, tag]` (back = 1 when a dropped player rejoined; tag is the
+ *     player's mute tag, the same when they come back or rejoin from the same game, see room.mjs
+ *     muteTag; a welcome's player rows end with it too: `[id, name, look, P, V, D, build, tag]`);
+ *   - `hello` may carry `key`: 16–64 hex characters the game keeps with its profile (only hashed into the tag);
  *   - `far` is `[id, x, z, heading, mode]` in centimetres and milliradians;
  *   - a reconnect asks for its old world with `/play?world=<id>` (routing happens before `hello`).
  *
@@ -40,7 +43,8 @@ export const LIMITS = {
   maxMessage: 16384, //    bytes; larger ones are dropped (1 strike)
   rateAvg: 12, //          messages a second, averaged over rateWindow
   rateWindow: 3000,
-  rateHard: 40, //         more than this in any second closes 4001
+  floodRate: 20, //        a token bucket of messages: refills this many a second …
+  floodBurst: 80, //       … holds this many (a 5 s Wi-Fi blip's backlog fits); empty closes 4001
   strikes: 20, //          bad messages before 4001
   strikeForgiveMs: 10000, // one strike forgiven per this long
   recordStrikeMs: 2000, // a dropped P/V record counts at most one strike per this long
@@ -180,7 +184,7 @@ export function argShape(spec) {
 
 /** Server-made events (the first element of each array in `s.ev`). */
 export const SERVER_EVENTS = {
-  J: 'joined [id, name, look, build, back]',
+  J: 'joined [id, name, look, build, back, tag]',
   L: "left [id, why] ('quit', 'timeout', 'kicked')",
   R: 'renamed [id, name]',
   W: 'weather [state, blendSeconds]',

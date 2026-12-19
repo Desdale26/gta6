@@ -587,8 +587,7 @@
         row.append(chip, el('span', 'mp-list-name', r.name + (r.me ? ' (you)' : '')));
         if (!r.me) {
           const b = this._btn(r.muted ? 'Unmute' : 'Mute', () => {
-            if (this.s.muted.has(r.id)) this.s.muted.delete(r.id);
-            else this.s.muted.add(r.id);
+            this.s.toggleMute(r.id);
             this._refreshPane();
           });
           b.classList.add('mp-small');

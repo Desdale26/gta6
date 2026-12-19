@@ -416,7 +416,7 @@ nobody in it ends.
 | limit | value | on breach |
 |---|---|---|
 | message size | 16 KB (stage 1 messages stay under 2 KB) | dropped, 1 strike |
-| messages | ≤ 12/s averaged over 3 s; > 40 in any second | over-rate ones dropped; 40/s → close 4001 |
+| messages | ≤ 12/s averaged over 3 s; a flood bucket of 80 refilled at 20/s (MP-FIX-1: was > 40 in any second, which a Wi-Fi blip's backlog tripped) | over-rate ones dropped; bucket empty → close 4001 |
 | malformed JSON / unknown type / bad shape | | dropped, 1 strike; 20 strikes → close 4001 |
 | per-event rate | §3.7 | over-rate events dropped (chat: `S` "Slow down a bit: one line a second.") |
 | hello | within 5 s, once | close 4004 |

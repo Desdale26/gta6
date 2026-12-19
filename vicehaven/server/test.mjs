@@ -118,6 +118,13 @@ function unitTests() {
     ['sh1t', 's***'], ['sh!t', 's***'], ['$h!t', '$***'], ['bullshit', 'bulls***'], ['a$$', 'a**'], ['fück', 'f***'],
     ['fυck', 'f***'], ['ｆｕｃｋ', 'f***'], ['f​u​c​k', 'f***'], ['u r a d i c k', 'u r a d * * *'],
     ['you ass!', 'you a**!'], ['what the fuck', 'what the f***'],
+    // MP-CHECK-1 #3: digits and stock bits round whole words, pieces split by spaces, look-alike and
+    // sound-alike spellings, emoji between letters, telling someone to harm themselves
+    ['Coon7', 'C***7'], ['Dick99', 'D***99'], ['Rapist1', 'R*****1'], ['fagboy', 'f**boy'], ['xXfagXx', 'xXf**Xx'],
+    ['Spic1', 'S***1'], ['fu cking', 'f* **ing'], ['fu ck', 'f* **'], ['sh it', 's* **'], ['puss y', 'p*** *'],
+    ['ꜰᴜᴄᴋ', 'ꜰ***'], ['sʜɪᴛ', 's***'], ['ƒuck', 'ƒ***'], ['fսck', 'f***'], ['f🙂u🙂c🙂k', 'f******'], ['🇫🇺🇨🇰', '🇫***'],
+    ['kunt', 'k***'], ['biatch', 'b*****'], ['nibba', 'n****'], ['niga', 'n***'], ['shyt', 's***'], ['fck', 'f**'],
+    ['kill yourself', 'k*** ********'], ['kill urself', 'k*** ******'], ['kill your self', 'k*** **** ****'],
   ];
   const bad = more.filter(([a, b]) => F.filterChat(a) !== b).map(([a, b]) => `"${a}" → "${F.filterChat(a)}" (want "${b}")`);
   record('filter: disguises (spaces, dots, repeats, l33t, accents, Greek, full-width, zero-width)', bad.length === 0, bad.join(' | '));
@@ -132,6 +139,10 @@ function unitTests() {
     'i have 1000000 coins', 'meet at 10:30', 'it costs $1,500', 'e.g. this one', 'well-known', "don't", 'bloody hell',
     'damn it', 'that was crap', 'Who wants a hold-up at the shop?', 'Shoot the tyres!', 'wanna race? 3, 2, 1, go',
     'my score is 42', 'flame retardant', 'Scunthorpe United', 'the assassin passed the class', 'Dick Turpin rode out',
+    // pieces that only look like a word joined up, contractions, scores (MP-CHECK-1 #3, #5)
+    'this hit me', 'a bit chilly', 'a bit cheeky', 'push it', 'sh, it is late', 'the pen is red', 'the bell ended',
+    "who're you", 'go ok?', 'Nigeria', 'Niger', 'I love 🙂 you', 'i scored 1234567 points', 'my cash is 2500000',
+    'I love my therapist', 'who is the admin', 'us hag', 'ur ape',
   ];
   const changed = corpus.filter((c) => c !== 'Dick Turpin rode out' && F.filterChat(c) !== c).map((c) => `"${c}" → "${F.filterChat(c)}"`);
   record(`filter: ${corpus.length - 1} clean phrases pass unchanged`, changed.length === 0, changed.join(' | '));
@@ -142,6 +153,7 @@ function unitTests() {
     'example . com', 'example dot com', 'example (dot) com', 'my site is cool-site.xyz', 'discord.gg/abcd',
     'mail me sam@example.co.uk', 'sam @ example.com', 'sam at gmail dot com', 'sam (at) mail (dot) com',
     'call 07700 900123', '+44 7700 900123', '(0161) 496-0000', '0 7 7 0 0 9 0 0 1 2 3', '07700.900.123', '555-0199 123',
+    'ring 07700900123', 'ring 5551234567',
     'follow @samsam', 'add me @sam_the_man',
   ];
   const leaks = personal
@@ -162,6 +174,10 @@ function unitTests() {
     ['ThisNameIsWayTooLongForTheGame', 'ThisNameIsWayToo'], ['Zoë', 'Zoe'], ['Sam!@#$%', 'Sam'], ['Bollocks', 'Player 4'],
     ['BigAss', 'BigA**'], ['xX_Ass_Xx', 'xX_A**_Xx'], ['FuCkBoy', 'F***Boy'], ['Sam 07700900123', 'Player 4'],
     ['Scunthorpe FC', 'Scunthorpe FC'], ['Grape Ape', 'Grape Ape'], ['Сэм Petrov', 'Cm Petrov'], [42, 'Player 4'],
+    // MP-CHECK-1 #3 and #9
+    ['Paki123', 'Player 4'], ['Coon7', 'Player 4'], ['Rapist1', 'Player 4'], ['ꜰᴜᴄᴋ', 'Player 4'], ['Fag123', 'F**123'],
+    ['Player 1', 'Player 4'], ['player_2', 'Player 4'], ['P1ayer 3', 'Player 4'], ['Hitler', 'Player 4'],
+    ['Admin', 'Player 4'], ['Badminton', 'Badminton'], ['Nazir', 'Nazir'], ['Therapist', 'Therapist'], ['Players Club', 'Players Club'],
   ];
   const nameBad = names.filter(([a, b]) => F.cleanName(a, 4) !== b).map(([a, b]) => `${JSON.stringify(a)} → "${F.cleanName(a, 4)}" (want "${b}")`);
   record('filter: names cleaned (length, characters, stars, "Player n")', nameBad.length === 0, nameBad.join(' | '));
@@ -277,7 +293,7 @@ class Client {
   }
   async join(name, opts = {}) {
     await this.opened;
-    this.send({ t: 'hello', v: PROTOCOL, name, look: opts.look || LOOK, build: '3.0-test', ...(opts.rejoin ? { rejoin: opts.rejoin } : {}) });
+    this.send({ t: 'hello', v: PROTOCOL, name, look: opts.look || LOOK, build: '3.0-test', ...(opts.rejoin ? { rejoin: opts.rejoin } : {}), ...(opts.key ? { key: opts.key } : {}) });
     const w = await this.waitFor((m) => m.t === 'welcome' || m.t === 'kick', 4000);
     if (w && w.t === 'welcome') {
       this.welcome = w;
@@ -589,14 +605,27 @@ async function protocolTests(base) {
     const still = await b.waitEvent('c', (e) => e[1] === a.id, 1500, m);
     record('7. limits: a 17 KB message is dropped (and the connection stays)', !a.closed && !!still, a.closed ? `closed ${a.closed.code}` : 'open, next message relayed');
 
+    // A Wi-Fi blip: a few seconds of silence, then the ticks the page buffered arrive all at once (MP-CHECK-1 #1).
+    const w = C();
+    await w.join('Blip');
+    w.stopKeepAlive();
+    await sleep(3500);
+    const mw = b.mark();
+    for (let i = 0; i < 50; i++) w.u({});
+    await sleep(600);
+    const wl = await b.waitEvent('L', (e) => e[1] === w.id, 300, mw);
+    record('7. limits: 50 buffered messages at once after a 3.5 s blip → still connected', !w.closed && !wl,
+      w.closed ? `closed ${w.closed.code}` : wl ? `L ${JSON.stringify(wl)}` : 'open');
+    await w.close();
+
     const f = C();
     await f.join('Flood');
     f.stopKeepAlive();
     const mf = b.mark();
-    for (let i = 0; i < 45; i++) f.u({});
+    for (let i = 0; i < 120; i++) f.u({});
     const fc = await f.closing;
     const left = await b.waitEvent('L', (e) => e[1] === f.id, 1500, mf);
-    record('7. limits: 45 messages in a second → closed 4001, others told', fc.code === CLOSE.FLOOD && left && left[2] === 'kicked',
+    record('7. limits: 120 messages at once → closed 4001, others told', fc.code === CLOSE.FLOOD && left && left[2] === 'kicked',
       `close ${fc.code}, L ${JSON.stringify(left)}`);
 
     const g = C();
@@ -636,6 +665,19 @@ async function protocolTests(base) {
     await closeAll();
   }
 
+  // 4b. One "Slow down" a tick, however many lines a modified client packs into one message (MP-CHECK-1 #6).
+  if (want(4)) {
+    const a = C();
+    await a.join('Packer');
+    const m = a.mark();
+    a.u({ ev: Array.from({ length: 64 }, (_, i) => ['c', 'line ' + i]) });
+    await sleep(500);
+    const slow = a.events('S', m).filter((e) => /Slow down/.test(e[1])).length;
+    const relayed = a.events('c', m).length;
+    record('4. chat: 64 lines in one message → 3 relayed, one "Slow down"', slow === 1 && relayed === 3, `${relayed} relayed, ${slow} "Slow down"`);
+    await closeAll();
+  }
+
   // 9. Reconnect.
   if (want(9)) {
     const a = C();
@@ -664,6 +706,56 @@ async function protocolTests(base) {
     const extraLeft = b.events('L', m3).some((e) => e[1] === id);
     record('9. reconnect: a second socket with the token replaces the first (same id, no "left" line)',
       w3 && w3.id === id && !extraLeft, `id ${w3 && w3.id}, L sent: ${extraLeft}`);
+    // Mute tags (MP-CHECK-1 #4): the same after a drop and rejoin, and after closing the tab and joining
+    // again from the same game (its key); two tabs of one game get different tags.
+    const row = b.welcome.players.find((r) => r[0] === id);
+    const tagBefore = row && row[7];
+    const KEY = 'ab'.repeat(16);
+    const t1 = C();
+    const mt = b.mark();
+    await t1.join('Troll', { key: KEY });
+    const j1 = await b.waitEvent('J', (e) => e[1] === t1.id, 1500, mt);
+    await t1.close();
+    const t2 = C();
+    await t2.join('Troll', { key: KEY });
+    const j2 = await b.waitEvent('J', (e) => e[1] === t2.id, 1500, mt);
+    const t3 = C();
+    await t3.join('Troll', { key: KEY });
+    const j3 = await b.waitEvent('J', (e) => e[1] === t3.id, 1500, mt);
+    record('9. mute tags: kept through a drop and rejoin, and a closed tab joining again; a second tab gets its own',
+      !!tagBefore && back && back[6] === tagBefore && j1 && j2 && j1[6] === j2[6] && j2[1] !== j1[1] && j3 && j3[6] !== j2[6],
+      `rejoin ${tagBefore}→${back && back[6]}; tab ${j1 && j1[6]} (id ${j1 && j1[1]}) → ${j2 && j2[6]} (id ${j2 && j2[1]}); second tab ${j3 && j3[6]}`);
+    await closeAll();
+  }
+
+  // 9b. A dropped player's place in a full world is kept for them (MP-CHECK-1 #2).
+  if (want(9)) {
+    // Earlier checks leave dropped players' places kept for 60 s: start from no worlds.
+    await httpGet(base, '/admin/reset');
+    await sleep(300);
+    const eight = [];
+    for (let i = 0; i < 8; i++) {
+      const c = C();
+      await c.join('Full' + i);
+      eight.push(c);
+    }
+    const world = eight[0].welcome.world;
+    const gone = eight[7];
+    const token = gone.welcome.rejoin;
+    const id = gone.id;
+    const m = eight[0].mark();
+    eight[0].send({ t: 'admin', op: 'drop', id });
+    await eight[0].waitEvent('L', (e) => e[1] === id, 1500, m);
+    await Promise.race([gone.closing, sleep(3000)]);
+    const newcomer = C();
+    const wn = await newcomer.join('Newcomer');
+    const forced = C({ world });
+    const wf = await forced.join('Pushy');
+    const back = C({ world });
+    const wb = await back.join('Full7', { rejoin: token });
+    record('9. reconnect: a full world keeps a dropped player\'s place; a newcomer goes elsewhere and the player gets back in',
+      eight.every((c) => c.welcome && c.welcome.world === world) && wn && wn.t === 'welcome' && wn.world !== world && wf && wf.t === 'kick' && wf.code === CLOSE.FULL && wb && wb.t === 'welcome' && wb.world === world && wb.id === id,
+      `newcomer → ${wn && wn.world}; forced into ${world} → ${wf && (wf.t === 'kick' ? 'kick ' + wf.code : wf.world)}; returning → ${wb && wb.world} id ${wb && wb.id}`);
     await closeAll();
   }
 
