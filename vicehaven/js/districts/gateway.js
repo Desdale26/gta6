@@ -1926,8 +1926,8 @@
     _lapUpdate() {
       const g = this.game, L = this.lap, p = g.player;
       if (!p) return;
-      const v = p.inVehicle && p.vehicle ? p.vehicle : null;
-      const pos = v ? v.pos : p.pos;
+      const v = p.inVehicle && p.vehicle && !p.vehicle.puppet ? p.vehicle : null; // (a passenger online rides no laps)
+      const pos = p.inVehicle && p.vehicle ? p.vehicle.pos : p.pos;
       const inside = pos.x > MX.x0 && pos.x < MX.fenceX && pos.z > MX.z0 && pos.z < MX.z1;
       const busy = (g.missions && g.missions.run) || (g.challenges && g.challenges.active);
       if (!v || !inside || busy) {

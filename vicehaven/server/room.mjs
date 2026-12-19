@@ -16,7 +16,7 @@
 
 import {
   PROTOCOL, CLOSE, LIMITS, MAX_SPEED, RANGE, P, P_MIN, P_LEN, MODE, FLAG, V_MIN, V_LEN, D_MIN, D_LEN,
-  LOOK_LEN, WEATHER, CLOCK, EVENTS, argShape, LINES, cellOf,
+  LOOK_LEN, WEATHER, CLOCK, EVENTS, argShape, LINES, cellOf, CELL,
 } from './protocol.mjs';
 import { cleanName, dedupeName, filterChat } from './filter.mjs';
 
@@ -129,6 +129,71 @@ function eventArgs(shape, ev) {
       default:
         y = null;
     }
+    if (y === null) return null;
+    out[i] = y;
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------
+// Stage-2 helpers (cells and entity records, §3.8, §7.1).
+
+/** Chebyshev distance between two cells, in cells. */
+function cellDistance(a, b) {
+  return Math.max(Math.abs(Math.floor(a / 32) - Math.floor(b / 32)), Math.abs((a % 32) - (b % 32)));
+}
+
+/** Does a player in cell pc cover cell c (the 5 × 5 round theirs)? */
+function coversCell(pc, c) {
+  return c >= 0 && cellDistance(pc, c) <= CELL.cover;
+}
+
+/** Is (x, z) metres more than LIMITS.crossM outside cell c? */
+function pastBorder(c, x, z) {
+  const x0 = CELL.x0 + Math.floor(c / 32) * CELL.size;
+  const z0 = CELL.z0 + (c % 32) * CELL.size;
+  const m = LIMITS.crossM;
+  return x < x0 - m || x > x0 + CELL.size + m || z < z0 - m || z > z0 + CELL.size + m;
+}
+
+/** An entity descriptor (protocol.mjs, Stage 2): rounded copy, or null if broken. */
+function checkEntityD(D) {
+  if (!Array.isArray(D) || D.length < 3 || D.length > 10) return null;
+  const po = D[1] === 1 ? 1 : D[1] === 0 ? 0 : null;
+  if (po === null) return null;
+  const role = typeof D[D[0] === 'c' ? 6 : 3] === 'string' ? D[D[0] === 'c' ? 6 : 3] : '';
+  if (role.length > 24 || (role && !ID_RE.test(role))) return null;
+  if (D[0] === 'c') {
+    const [, , type, color, seed, bits, , spot] = D;
+    const sp = spot === undefined ? 0 : spotKey(spot);
+    if (typeof type !== 'string' || !TYPE_RE.test(type) || !isInt(color, 0, 0xffffff) || !isInt(seed, -(2 ** 31), 2 ** 32)
+      || !isInt(bits || 0, 0, 65535) || sp === null) return null;
+    return ['c', po, type, Math.round(color), Math.round(seed), Math.round(bits || 0), role, sp];
+  }
+  if (D[0] === 'a') {
+    const look = D[2];
+    if (!Array.isArray(look) || look.length > 12 || !look.every((x) => isInt(x, 0, 0xffffff))) return null;
+    const faction = typeof D[4] === 'string' && D[4].length <= 24 && ID_RE.test(D[4]) ? D[4] : '';
+    const weapon = typeof D[5] === 'string' && WEAPON_RE.test(D[5]) ? D[5] : '';
+    return ['a', po, look.map(Math.round), role, faction, weapon];
+  }
+  return null;
+}
+
+/** An agent's record [nid, x, y, z, heading, speed, state, anim, health, vx, vy, vz]: rounded copy, or null. */
+function checkAgentE(E) {
+  if (E.length < 6 || E.length > 12) return null;
+  const out = new Array(E.length);
+  out[0] = E[0];
+  for (let i = 1; i < E.length; i++) {
+    const x = E[i];
+    let y;
+    if (i === 1 || i === 3) y = isInt(x, -RANGE.xz, RANGE.xz) ? Math.round(x) : null;
+    else if (i === 2) y = isInt(x, RANGE.yMin, RANGE.yMax) ? Math.round(x) : null;
+    else if (i === 4) y = wrapAngle(x);
+    else if (i === 5 || i >= 9) y = isInt(x, -RANGE.vel, RANGE.vel) ? Math.round(x) : null;
+    else if (i === 6 || i === 7) y = isInt(x, 0, 65535) ? Math.round(x) : null;
+    else y = isInt(x, 0, 1000) ? Math.round(x) : null; // health
     if (y === null) return null;
     out[i] = y;
   }
@@ -435,6 +500,9 @@ export class WorldRoom {
       sentV: new Map(), //   nid → seq
       vFullAt: new Map(), // nid → when
       sentD: new Map(), //   nid → dseq
+      sentE: new Map(), //   stage 2: entity nid → seq last sent
+      sentED: new Map(), //  stage 2: entity nid → dseq last sent
+      o: [], //              stage 2: ownership messages for the next `s`
       farAt: 0,
       lastSent: 0,
       evOut: [],
@@ -462,7 +530,7 @@ export class WorldRoom {
     for (const [spotId, spot] of this.spots) {
       let latest = false;
       for (const [gen, e] of spot.list) {
-        const exists = e.nid && this.vehicles.has(e.nid);
+        const exists = e.nid && (this.vehicles.has(e.nid) || this.entities.has(e.nid));
         if (gen === spot.gen - 1) latest = true;
         if (exists) spots.push([spotId, gen, e.nid]);
         else if (gen === spot.gen - 1) spots.push([spotId, gen, 0]);
@@ -487,9 +555,26 @@ export class WorldRoom {
     });
   }
 
-  /** Stage 2 adds cells and entities (snap.ents), stage 3 hold-ups and the kill feed. */
+  /**
+   * Stage 2: the entities round the player (a rejoin knows where it was), so a reconnecting game can
+   * reconcile by nid before it sends anything (§7.7): [[nid, ownerId, cell, D, E], …]. Stage 3 adds
+   * hold-ups and the kill feed.
+   */
   snapshot(conn, now) {
-    return {};
+    const ents = [];
+    const at = conn.x !== null ? conn : this.positions.get(conn.id); // a rejoin: where it was last
+    if (at && at.x !== null) {
+      const pc = cellOf(at.x, at.z);
+      for (const [nid, ent] of this.entities) {
+        if (!ent.E || !ent.D || !coversCell(pc, ent.cell)) continue;
+        ents.push([nid, ent.owner, ent.cell, ent.D, ent.E]);
+        if (ent.owner !== conn.id) {
+          conn.sentE.set(nid, ent.seq);
+          conn.sentED.set(nid, ent.dseq);
+        }
+      }
+    }
+    return { ents };
   }
 
   _leave(conn, why) {
@@ -595,7 +680,9 @@ export class WorldRoom {
       else if (msg.d !== 0) this._strike(conn, 'a broken d');
     }
     if (msg.v !== undefined && msg.v !== 0) this._takeV(conn, msg.v, at);
+    if (msg.ed !== undefined) this.takeEntityDescriptors(conn, msg.ed, now);
     if (msg.e !== undefined) this.takeEntities(conn, msg.e, at, now);
+    if (msg.gx !== undefined) this.removeEntities(conn, msg.gx, now);
     if (msg.ev !== undefined) {
       if (!Array.isArray(msg.ev)) this._strike(conn, 'a broken ev');
       else {
@@ -725,6 +812,8 @@ export class WorldRoom {
 
   /** May player `id` speak for vehicle `nid`? Its claim says so, or it is unclaimed and in its own range. */
   _mayOwn(id, nid) {
+    const ent = this.entities.get(nid);
+    if (ent) return ent.owner === id; // stage 2: its owner may turn it into the vehicle it drives
     const owner = this.claims.get(nid);
     if (owner !== undefined) return owner === id;
     return Math.floor(nid / 65536) === id;
@@ -760,6 +849,7 @@ export class WorldRoom {
         continue;
       }
       const rec = [nid, type, Math.round(color), Math.round(seed), Math.round(kind), spot, Math.round(gen)];
+      this._entityToVehicle(nid, conn);
       let v = this.vehicles.get(nid);
       if (!v) {
         v = { owner: conn.id, V: null, at: 0, seq: 0, D: null, dseq: 0, x: conn.x, z: conn.z, leftAt: 0, keepMs: 0 };
@@ -781,6 +871,26 @@ export class WorldRoom {
     const nid = V[0];
     if (!isInt(nid, 1, RANGE.nid) || !Number.isInteger(nid)) return this._recordFail(conn, 'V has a bad nid', now);
     if (!this._mayOwn(conn.id, nid)) return this._recordFail(conn, `V for nid ${nid}, which is not theirs`, now);
+    const rec = this._checkV(conn, V, now);
+    if (!rec) return undefined;
+    this._entityToVehicle(nid, conn);
+    let v = this.vehicles.get(nid);
+    if (!v) {
+      v = { owner: conn.id, V: null, at: 0, seq: 0, D: null, dseq: 0, x: 0, z: 0, leftAt: 0, keepMs: 0 };
+      this.vehicles.set(nid, v);
+    }
+    v.owner = conn.id;
+    v.V = rec;
+    v.at = at;
+    v.seq++;
+    v.x = rec[1] / 100;
+    v.z = rec[3] / 100;
+    this.claims.set(nid, conn.id);
+  }
+
+  /** A V-shaped record, checked and rounded (cars' E records have the same layout); null if broken. */
+  _checkV(conn, V, now) {
+    const nid = V[0];
     const n = Math.min(V.length, V_LEN);
     const rec = new Array(n);
     rec[0] = nid;
@@ -796,27 +906,24 @@ export class WorldRoom {
       else if (i === 12) y = isInt(x, 0, 65535) && Number.isInteger(x) ? x : null;
       else if (i === 13) y = isInt(x, 0, 100) ? Math.round(x) : null;
       else y = isInt(x, -1e5, 1e5) ? Math.round(x) : null; // kind extras: mrad and 0..100
-      if (y === null) return this._recordFail(conn, `V[${i}] out of range (${JSON.stringify(x)})`, now);
+      if (y === null) {
+        this._recordFail(conn, `V[${i}] out of range (${JSON.stringify(x)})`, now);
+        return null;
+      }
       rec[i] = y;
     }
-    let v = this.vehicles.get(nid);
-    if (!v) {
-      v = { owner: conn.id, V: null, at: 0, seq: 0, D: null, dseq: 0, x: 0, z: 0, leftAt: 0, keepMs: 0 };
-      this.vehicles.set(nid, v);
-    }
-    v.owner = conn.id;
-    v.V = rec;
-    v.at = at;
-    v.seq++;
-    v.x = rec[1] / 100;
-    v.z = rec[3] / 100;
-    this.claims.set(nid, conn.id);
+    return rec;
   }
 
   /** A networked vehicle has gone for good (sold, despawned, or its owner long gone). */
   _vehicleGone(nid) {
     this.vehicles.delete(nid);
     this.claims.delete(nid);
+    this._spotForget(nid);
+  }
+
+  /** A spot's claimed vehicle has gone: the spot's table forgets its nid. */
+  _spotForget(nid) {
     for (const spot of this.spots.values()) {
       for (const [gen, e] of spot.list) {
         if (e.nid === nid) {
@@ -920,6 +1027,16 @@ export class WorldRoom {
       }
       return undefined;
     }
+    const ent = this.entities.get(nid);
+    if (ent) {
+      // Stage 2: street life. Its owner hands it to a player (a car-jack: §7.8), or a player takes one
+      // whose owner has gone.
+      if (toId !== undefined) {
+        const to = this.players.get(toId);
+        if (ent.owner === id && to && to !== conn) this._giveEntity(nid, ent, to, 1);
+      } else if (!this.players.has(ent.owner)) this._giveEntity(nid, ent, conn, 1);
+      return undefined;
+    }
     const owner = this.claims.get(nid);
     if (toId !== undefined) {
       // Give one of your own to another player (a car-jack, stage 3).
@@ -947,22 +1064,291 @@ export class WorldRoom {
   }
 
   // ------------------------------------------------------------------------------------------
-  // Seams for stages 2 and 3 (§4.7). Stage 1 accepts these by shape and does nothing more.
+  // Stage 2: shared streets (§7). Cells have owners; street life belongs to the owner of its cell;
+  // player-owned things (a player's police, a chase …) to that player. The server keeps the latest D
+  // and E of every entity, accepts states only from the owner, and hands entities over in place.
 
-  /** Stage 2: decide the owner of every covered cell from the players' last positions (§7.1). */
-  ownershipPass(now) {}
+  /** Decide the owner of every covered cell from the players' last positions (§7.1), in one pass. */
+  ownershipPass(now) {
+    const best = this._cellBest || (this._cellBest = new Map());
+    best.clear();
+    for (const p of this.players.values()) {
+      if (p.x === null || !this.isAwake(p)) continue;
+      const pc = cellOf(p.x, p.z);
+      const cx0 = Math.floor(pc / 32);
+      const cz0 = pc % 32;
+      for (let dx = -CELL.cover; dx <= CELL.cover; dx++) {
+        const cx = cx0 + dx;
+        if (cx < 0 || cx >= CELL.nx) continue;
+        for (let dz = -CELL.cover; dz <= CELL.cover; dz++) {
+          const cz = cz0 + dz;
+          if (cz < 0 || cz >= CELL.nz) continue;
+          const cell = cx * 32 + cz;
+          const d = Math.max(Math.abs(dx), Math.abs(dz));
+          const b = best.get(cell);
+          if (!b || d < b.d || (d === b.d && p.joinOrder < b.p.joinOrder)) best.set(cell, { p, d });
+        }
+      }
+    }
+    for (const [cell, b] of best) {
+      const c = this.cells.get(cell);
+      let owner = b.p;
+      if (c && c.owner !== owner.id) {
+        // The current owner keeps it until another covering player is two cells nearer.
+        const cur = this.players.get(c.owner);
+        if (cur && cur.x !== null && this.isAwake(cur)) {
+          const dc = cellDistance(cellOf(cur.x, cur.z), cell);
+          if (dc <= CELL.cover && dc - b.d < 2) owner = cur;
+        }
+      }
+      if (c && c.owner === owner.id) continue;
+      if (c) {
+        const old = this.players.get(c.owner);
+        if (old) old.o.push(['-', cell]);
+      }
+      this.cells.set(cell, { owner: owner.id, since: now });
+      this._giveCell(owner, cell);
+    }
+    for (const [cell, c] of this.cells) {
+      if (best.has(cell)) continue;
+      // Nobody covers it any more: nobody can see it. Its owner keeps simulating what it has there
+      // (and removes it by its own rules); things whose owner has gone are dropped.
+      this.cells.delete(cell);
+      const old = this.players.get(c.owner);
+      if (old) old.o.push(['-', cell]);
+      for (const [nid, ent] of this.entities) if (ent.cell === cell && !this.players.has(ent.owner)) this._dropEntity(nid, ent);
+    }
+  }
 
-  /** Stage 2: hand on the cells and player-owned things of a player who left (§7.7). */
-  leftOwnership(id, now) {}
+  /** A cell's new owner: every street-life entity in it becomes theirs, in place ('+' with D and E). */
+  _giveCell(owner, cell) {
+    const list = [];
+    for (const [nid, ent] of this.entities) {
+      if (ent.cell !== cell || ent.po || !ent.E) continue;
+      if (ent.owner !== owner.id) {
+        const prev = this.players.get(ent.owner);
+        if (prev) this._heldBy(prev, nid, ent);
+        ent.owner = owner.id;
+      }
+      owner.sentE.delete(nid);
+      owner.sentED.delete(nid);
+      list.push([nid, ent.D, ent.E]);
+    }
+    owner.o.push(['+', cell, list]);
+    if (this.debug) this.debug(`world ${this.id}: cell ${cell} → player ${owner.id} with ${list.length} entities`);
+  }
 
-  /** Stage 2: entity records `e: { <cell>: [[…E], …] }` from a cell's owner (§3.8). */
-  takeEntities(conn, e, at, now) {}
+  /** One entity to a new owner ('e-' to the old, 'e+' with its latest state to the new). */
+  _giveEntity(nid, ent, to, po) {
+    if (ent.owner === to.id) return;
+    const prev = this.players.get(ent.owner);
+    if (prev) this._heldBy(prev, nid, ent);
+    ent.owner = to.id;
+    if (po !== undefined) ent.po = po;
+    to.sentE.delete(nid);
+    to.sentED.delete(nid);
+    to.o.push(['e+', nid, ent.D, ent.E]);
+  }
 
-  /** Stage 2: an event for the owner of the nid in args[0] (hi, kn, jk, rd). */
-  ownerEvent(conn, code, args, now) {}
+  /**
+   * The old owner hears 'e-' and keeps the thing as a puppet: it holds the latest state already, so it
+   * counts as sent it (it then gets the new owner's changes, and an 'x' when the thing goes).
+   */
+  _heldBy(prev, nid, ent) {
+    prev.o.push(['e-', nid]);
+    prev.sentE.set(nid, ent.seq);
+    prev.sentED.set(nid, ent.dseq);
+  }
 
-  /** Stage 3: an event for the player in args[0] (pv, cr), after the server's checks (§8.2). */
-  victimEvent(conn, code, args, now) {}
+  /** An entity has gone: everyone who was sent it hears ['x', nid]. */
+  _dropEntity(nid, ent) {
+    if (this.debug) this.debug(`world ${this.id}: entity ${nid} (owner ${ent.owner}, cell ${ent.cell}) gone`);
+    this.entities.delete(nid);
+    this._spotForget(nid);
+    for (const o of this.players.values()) {
+      if (o.sentE.has(nid) || o.sentED.has(nid)) {
+        o.sentE.delete(nid);
+        o.sentED.delete(nid);
+        o.o.push(['x', nid]);
+      }
+    }
+  }
+
+  /** A street-life car its owner now drives (or a claimed one it described as a vehicle): a vehicle from now on, same nid. */
+  _entityToVehicle(nid, conn) {
+    const ent = this.entities.get(nid);
+    if (!ent || ent.owner !== conn.id) return;
+    this.entities.delete(nid);
+    for (const o of this.players.values()) {
+      o.sentE.delete(nid);
+      o.sentED.delete(nid);
+    }
+  }
+
+  /** Hand on the cells and player-owned things of a player who left (§7.7). */
+  leftOwnership(id, now) {
+    // Its cells go to the next nearest covering player now, not at the next pass.
+    this.ownershipPass(now);
+    for (const [nid, ent] of this.entities) {
+      if (ent.owner !== id) continue;
+      const c = this.cells.get(ent.cell);
+      const to = c && this.players.get(c.owner);
+      if (to) this._giveEntity(nid, ent, to, 0); // their police and chases become street life
+      else this._dropEntity(nid, ent);
+    }
+    // Its parked cars (not the one it was driving, kept for the rejoin window) become abandoned street cars.
+    for (const [nid, v] of this.vehicles) {
+      if (v.owner !== id || !v.V || !v.D || v.keepMs === LIMITS.rejoinMs) continue;
+      const cell = cellOf(v.x, v.z);
+      const c = this.cells.get(cell);
+      const to = c && this.players.get(c.owner);
+      if (!to) continue;
+      const D = v.D;
+      this.vehicles.delete(nid);
+      this.claims.delete(nid);
+      const ent = { owner: 0, cell, po: 0, D: ['c', 0, D[1], D[2], D[3], D[4], 'a', D[5] || 0], E: v.V, at: v.at, seq: 1, dseq: 1, x: v.x, z: v.z };
+      this.entities.set(nid, ent);
+      this._giveEntity(nid, ent, to, 0);
+    }
+  }
+
+  /** `ed: { nid: D }`: descriptors of a client's entities (§3.8). New ones wait for their first E. */
+  takeEntityDescriptors(conn, ed, now) {
+    if (!ed || typeof ed !== 'object' || Array.isArray(ed)) return this._strike(conn, 'a broken ed');
+    const keys = Object.keys(ed);
+    if (keys.length > 64) return this._strike(conn, 'too many entity descriptors');
+    for (const key of keys) {
+      const nid = +key;
+      const D = checkEntityD(ed[key]);
+      if (!isInt(nid, 1, RANGE.nid) || !Number.isInteger(nid) || !D) {
+        this._recordFail(conn, 'a broken entity descriptor', now);
+        continue;
+      }
+      let ent = this.entities.get(nid);
+      if (ent) {
+        if (ent.owner !== conn.id) continue; // an owner that has just lost it
+        if (ent.D.join() !== D.join()) {
+          ent.D = D;
+          ent.dseq++;
+        }
+        if (ent.po && !D[1]) {
+          // Let go to the street (its owner's police lost interest, say): now the cell's owner's.
+          ent.po = 0;
+          const c = ent.cell >= 0 ? this.cells.get(ent.cell) : null;
+          const to = c && this.players.get(c.owner);
+          if (to && to !== conn) {
+            if (!conn.da.includes(nid)) conn.da.push(nid);
+            this._giveEntity(nid, ent, to);
+            continue;
+          }
+        }
+      } else {
+        // A new one: its nid is the sender's own, or a spot vehicle it has just claimed (§7.5).
+        const claimed = this.claims.get(nid) === conn.id && this.vehicles.has(nid) && !this.vehicles.get(nid).D;
+        if (!claimed && (Math.floor(nid / 65536) !== conn.id || this.claims.has(nid) || this.vehicles.has(nid))) continue;
+        if (claimed) {
+          this.vehicles.delete(nid);
+          this.claims.delete(nid);
+        }
+        let mine = 0;
+        for (const e of this.entities.values()) if (e.owner === conn.id) mine++;
+        if (mine >= LIMITS.entitiesPerPlayer || this.entities.size >= LIMITS.entitiesMax) {
+          conn.o.push(['r', nid]);
+          continue;
+        }
+        ent = { owner: conn.id, cell: -1, po: D[1], D, E: null, at: 0, seq: 0, dseq: 1, x: 0, z: 0, claimed };
+        this.entities.set(nid, ent);
+      }
+      if (!conn.da.includes(nid)) conn.da.push(nid);
+    }
+    return undefined;
+  }
+
+  /** Entity records `e: { <cell>: [E, …] }` from their owners (§3.8). Only the owner's are kept. */
+  takeEntities(conn, e, at, now) {
+    if (!e || typeof e !== 'object' || Array.isArray(e)) return this._strike(conn, 'a broken e');
+    let n = 0;
+    for (const key of Object.keys(e)) {
+      const rows = e[key];
+      if (!Array.isArray(rows)) return this._strike(conn, 'a broken e');
+      for (const E of rows) {
+        if (++n > LIMITS.entitiesPerPlayer) return undefined;
+        if (!Array.isArray(E)) {
+          this._recordFail(conn, 'a broken entity record', now);
+          continue;
+        }
+        const nid = E[0];
+        const ent = Number.isInteger(nid) ? this.entities.get(nid) : null;
+        if (!ent || ent.owner !== conn.id) continue; // not (or no longer) theirs: a late record from an old owner
+        const rec = ent.D[0] === 'c' ? (E.length >= V_MIN && E.length <= V_LEN + 4 ? this._checkV(conn, E, now) : null) : checkAgentE(E);
+        if (!rec) {
+          this._recordFail(conn, `entity ${nid} has a broken record`, now);
+          continue;
+        }
+        const x = rec[1] / 100;
+        const z = rec[3] / 100;
+        if (ent.cell < 0) {
+          // Its first record: street life only in a cell the sender owns (§7.7, the hand-over window).
+          const cell = cellOf(x, z);
+          const c = this.cells.get(cell);
+          if (!ent.po && !ent.claimed && (!c || c.owner !== conn.id)) {
+            this.entities.delete(nid);
+            conn.o.push(['r', nid]);
+            continue;
+          }
+          ent.cell = cell;
+        } else if (cellOf(x, z) !== ent.cell && pastBorder(ent.cell, x, z)) {
+          // Into another cell: street life goes to that cell's owner (§7.7).
+          ent.cell = cellOf(x, z);
+          const c = this.cells.get(ent.cell);
+          const to = c && this.players.get(c.owner);
+          ent.E = rec;
+          ent.at = at;
+          ent.seq++;
+          ent.x = x;
+          ent.z = z;
+          if (!ent.po && to && to !== conn) this._giveEntity(nid, ent, to);
+          continue;
+        }
+        ent.E = rec;
+        ent.at = at;
+        ent.seq++;
+        ent.x = x;
+        ent.z = z;
+      }
+    }
+    return undefined;
+  }
+
+  /** `gx: [nid, …]`: entities their owner removed (out of everyone's view, §7.4). */
+  removeEntities(conn, gx, now) {
+    if (!Array.isArray(gx) || gx.length > 256) return this._strike(conn, 'a broken gx');
+    for (const nid of gx) {
+      const ent = Number.isInteger(nid) ? this.entities.get(nid) : null;
+      if (ent && ent.owner === conn.id) this._dropEntity(nid, ent);
+    }
+    return undefined;
+  }
+
+  /** An event for the owner of the nid in args[0] (hi, kn, jk, rd): relayed as [code, senderId, …args]. */
+  ownerEvent(conn, code, args, now) {
+    const nid = args[0];
+    const ent = this.entities.get(nid);
+    const ownerId = ent ? ent.owner : this.claims.get(nid);
+    const to = ownerId !== undefined ? this.players.get(ownerId) : null;
+    if (!to || to === conn) return undefined;
+    to.evOut.push([code, conn.id, ...args]);
+    return undefined;
+  }
+
+  /** An event for the player in args[0]: stage 2 relays cr and ry; stage 3 adds pv after its checks (§8.2). */
+  victimEvent(conn, code, args, now) {
+    if (code !== 'cr' && code !== 'ry') return undefined;
+    const to = this.players.get(args[0]);
+    if (!to || to === conn) return undefined;
+    to.evOut.push([code, conn.id, ...args.slice(1)]);
+    return undefined;
+  }
 
   /** Stage 3: ko → the kill feed `K`; hu and bc → hold-up locks and bags (§8.4, §8.6). */
   serverEvent(conn, code, args, now) {}
@@ -1070,6 +1456,43 @@ export class WorldRoom {
     }
     if (dmap) {
       s.d = dmap;
+      any = true;
+    }
+    // Stage 2: street life in its 5 × 5 cells that others own (§3.8, §7.1).
+    if (this.entities.size || conn.sentE.size) {
+      const pc = here ? cellOf(conn.x, conn.z) : -1;
+      let e = null;
+      let ed = null;
+      for (const [nid, ent] of this.entities) {
+        if (ent.owner === conn.id || !ent.E) continue;
+        if (pc >= 0 && coversCell(pc, ent.cell)) {
+          if (conn.sentED.get(nid) !== ent.dseq) {
+            (ed || (ed = {}))[nid] = ent.D;
+            conn.sentED.set(nid, ent.dseq);
+          }
+          if (conn.sentE.get(nid) !== ent.seq) {
+            (e || (e = [])).push([ent.owner, ent.at, ...ent.E]);
+            conn.sentE.set(nid, ent.seq);
+          }
+        } else if (conn.sentE.has(nid)) {
+          // Out of its range: its puppet goes (it is at least two cells away).
+          conn.sentE.delete(nid);
+          conn.sentED.delete(nid);
+          conn.o.push(['x', nid]);
+        }
+      }
+      if (ed) {
+        s.ed = ed;
+        any = true;
+      }
+      if (e) {
+        s.e = e;
+        any = true;
+      }
+    }
+    if (conn.o.length) {
+      s.o = conn.o;
+      conn.o = [];
       any = true;
     }
     if (conn.evOut.length) {
@@ -1194,6 +1617,8 @@ export class WorldRoom {
           spots: [...this.spots.entries()].map(([k, s]) => [k, s.gen, [...s.list.entries()].map(([g, e]) => [g, e.owner, e.nid])]),
           clock: this.clock,
           weather: this.weather,
+          cells: [...this.cells.entries()].map(([c, o]) => [c, o.owner]),
+          ents: [...this.entities.entries()].map(([nid, e]) => [nid, e.owner, e.cell, e.D[0], e.po]),
         });
         break;
       default:

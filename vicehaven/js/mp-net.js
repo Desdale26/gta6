@@ -34,6 +34,9 @@
 
   const CODES = { normal: 1000, timeout: 4000, flood: 4001, version: 4002, full: 4003, hello: 4004, going: 4005 };
 
+  // Parts of `u` left out when empty: descriptors, the player record, stage-2 street life (e, ed, gx).
+  const OPTIONAL = ['d', 'p', 'e', 'ed', 'gx'];
+
   class MPNet {
     /**
      * h = { onWelcome(w, again), onClose(code, why, phase), onLost(tries), onGiveUp(), drain(), beforeSend(out) }
@@ -250,7 +253,12 @@
       }
       if (m.t !== 's') return;
       if (Array.isArray(m.k) && m.k.length === 3) this._clockSample(m.k);
-      if (this.inbox.length >= MAX_INBOX) this.inbox.splice(0, this.inbox.length - MAX_INBOX + 1);
+      // A backlog (a page busy for seconds): apply it now rather than drop any of it, because ownership
+      // hand-overs and events must never be lost (stage 2: a lost 'e+' leaves a thing nobody streams).
+      if (this.inbox.length >= MAX_INBOX) {
+        if (this.h.drain) this.h.drain();
+        else this.inbox.splice(0, this.inbox.length - MAX_INBOX + 1);
+      }
       this.inbox.push(m);
     }
 
@@ -328,13 +336,12 @@
       } else delete o.k;
       const ev = o.ev;
       if (!ev.length) delete o.ev;
-      if (!o.d) delete o.d;
-      if (!o.p) delete o.p;
+      for (const k of OPTIONAL) if (!o[k]) delete o[k];
       this._send(o);
       o.ev = ev;
       ev.length = 0;
-      if (o.d === undefined) o.d = null;
-      if (o.p === undefined) o.p = null;
+      for (const k of OPTIONAL) if (o[k] === undefined) o[k] = null;
+      o.gx = null; // (sent once)
       this.ready = false;
     }
 

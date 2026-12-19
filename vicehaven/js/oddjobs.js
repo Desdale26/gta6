@@ -513,7 +513,7 @@
       }
       const run = g.missions && g.missions.run;
       const p = g.player;
-      const v = p.vehicle;
+      const v = p.vehicle && !p.vehicle.puppet ? p.vehicle : null; // (a passenger in someone else's car isn't on duty: Multiplayer)
       const duty = run ? null : this.dutyFor(v);
       // P in a work vehicle: on duty, off duty (anywhere else P is the phone's).
       if (duty && g.input.consume('phone')) this._toggle(duty, v);

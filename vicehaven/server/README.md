@@ -134,6 +134,13 @@ hidden tab), about 6 a second on a typical mix.
 | storage rows written (the world table on each join/leave; a world's epoch) | < 500 of 100,000 | same |
 | a second full world at the same time | doubles messages and duration: ~87,000 requests | ~52,000 |
 
+**Shared streets (stage 2) add bytes, not messages.** The street life one player's game looks after
+for the others (traffic, walkers, parked cars someone touched) rides in the same once-per-tick
+message, so the request figures above do not change. It costs bandwidth on the players' connections:
+about 6–7 KB/s up from the game that owns a busy street and 6–9 KB/s down for the one next to it
+(measured in `tools/mp-test.mjs` check 24), within the design's worst case of ~21 KB/s up and
+~22 KB/s down; Durable Objects bill no bandwidth.
+
 So one full world for an evening fits with plenty to spare; two full worlds for 3 hours at the worst
 case come close to the daily request limit. A world with nobody in it stops its timer and costs
 nothing. If the limits change, the rates are constants: `TICK_HZ` in `protocol.mjs` and the idle
@@ -175,8 +182,16 @@ messages and bytes a second per bot and in all, and the requests an hour they co
   - Mute and Chat on/off are in the game (the server always relays). A mute is kept by the player's
     mute tag, a hash of a random key their game keeps and this world's salt: it holds when they drop
     and come back or close the tab and rejoin, and means nothing in another world.
-- **Stages 2 and 3** (shared streets; hold-ups, police and PvP) have their seams marked in `room.mjs`
-  ("stage 2", "stage 3"): the event table already lists their messages.
+- **Shared streets (stage 2)**: the map is cut into 128 m cells; every half second the world gives
+  each cell some player covers (the 5 × 5 round them) one owner, the nearest awake player (a hidden
+  tab owns nothing; a player in a menu keeps theirs; an owner keeps a cell until someone is two cells
+  nearer). The owner's game streams that street life; the world keeps the latest state of every
+  thing, accepts states only from its owner, hands things over in place (`'+'`, `'e+'`, `'e-'`) when
+  a cell or a thing changes owner or a player leaves, refuses new things in a cell the sender no
+  longer owns (`'r'`), sends each player only the 5 × 5 cells round them, and passes hits, shoves,
+  car-jacks and requests for a lift to the thing's owner.
+- **Stage 3** (hold-ups, police and PvP) has its seams marked in `room.mjs` ("stage 3"): the event
+  table already lists its messages.
 
 `docs/dev/MP_DESIGN.md` has the full protocol; `docs/MULTIPLAYER.md` the game's side.
 

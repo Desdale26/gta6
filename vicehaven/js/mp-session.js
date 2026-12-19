@@ -186,6 +186,8 @@
       this.puppets = new VH.MPPuppets(this);
       this._spotIds();
       this._install();
+      this.world = new VH.MPWorld(this); // stage 2: the shared streets
+      this.world.start();
       this._rewelcome(w, true);
       // 6. Somewhere to stand: the shuttle stop nearest the others (Civic Plaza if alone).
       const sp = this._spawnSpot();
@@ -216,6 +218,8 @@
       const p = g.player;
       this.saveProfile({ silent: true });
       this._closeNet(1000);
+      if (this.world) this.world.stop();
+      this.world = null;
       this._uninstall();
       if (this.puppets) this.puppets.dispose();
       this.puppets = null;
@@ -473,6 +477,8 @@
       }
       // After a reconnect: the server needs our vehicles' descriptors again.
       if (!first) for (const [nid, v] of this.owned) this.pendingD.set(nid, this._descriptor(v, nid));
+      // Stage 2: the street life round us, reconciled by nid before anything is sent (§7.7).
+      if (this.world) this.world.rewelcome(w, fresh);
       this._readyAt = 0;
     }
 
@@ -533,6 +539,16 @@
 
     _network(v) {
       if (v.netId && this.owned.has(v.netId)) return v.netId;
+      if (v.netId && this.world && this.world.takeAsVehicle(v)) {
+        // Street life we own (a traffic car we jacked): our vehicle from now on, under the same nid.
+        const nid = v.netId;
+        this.owned.set(nid, v);
+        v.persistent = true;
+        const D = this._descriptor(v, nid);
+        this.descriptors.set(nid, D);
+        this.pendingD.set(nid, D);
+        return nid;
+      }
       const nid = this._newNid();
       const s = this._spotOf(v);
       if (s) v._mpSpot = { id: s._mpId, gen: this.spotGen.get(s._mpId) || 0, spot: s };
@@ -800,6 +816,7 @@
       this._clock();
       this._visualsStep(dt);
       this.puppets.update(dt, g.state !== 'photo' && !(g.minimap && g.minimap.isFullOpen) && !(g.phone && g.phone.isOpen));
+      if (this.world) this.world.frame(dt);
       this._ownT -= dt;
       if (this._ownT <= 0) {
         this._ownT = 1;
@@ -833,7 +850,7 @@
       else if (fast || near < NEAR || this.net.out.ev.length) gap = 100;
       else gap = 200;
       if (!this.net.out.ev.length && Math.hypot(p.vel.x, p.vel.z) < 0.05 && !p.inVehicle && p.state === 'ground') gap = Math.max(gap, 500);
-      if (now - this._readyAt >= gap - 5 || this.net.out.ev.length || this.pendingD.size) {
+      if (now - this._readyAt >= gap - 5 || this.net.out.ev.length || this.pendingD.size || (this.world && this.world.wantsSend(now) && now - this._readyAt >= 95)) {
         this._readyAt = now;
         this.net.ready = true;
       }
@@ -844,7 +861,7 @@
       const g = this.game;
       const p = g.player;
       const P = this.P;
-      const v = p.inVehicle ? p.vehicle : null;
+      const v = p.inVehicle ? p.vehicle : null; // (a passenger's is someone else's car: its puppet)
       const pos = p.pos;
       P[0] = cm(pos.x);
       P[1] = cm(pos.y);
@@ -856,7 +873,7 @@
       let mode = 0;
       let extra = 0;
       const car = g.carnival && g.carnival.session;
-      if (v) mode = 5;
+      if (v) mode = p.passengerOf ? 6 : 5;
       else if (g.vehicles.entering || p.enteringVehicle) mode = 7;
       else if (p.state === 'dead') mode = 4;
       else if (p.state === 'knocked') mode = 3;
@@ -890,7 +907,8 @@
       P[17] = g.police ? g.police.level | 0 : 0;
       const o = this.net.out;
       o.p = P;
-      o.v = v && v.netId ? this._fillV(v) : 0;
+      o.v = v && v.netId && !v.puppet ? this._fillV(v) : 0;
+      if (this.world) this.world.fill(o);
       if (this.pendingD.size) {
         const d = o.d || (o.d = {});
         for (const k of Object.keys(d)) if (!this.pendingD.has(+k)) delete d[k];
@@ -898,8 +916,8 @@
       } else o.d = null;
     }
 
-    _fillV(v) {
-      const V = this.V;
+    _fillV(v, out) {
+      const V = out || this.V;
       V.length = 0;
       let fl = 0;
       if (v.lightsOn) fl |= 1;
@@ -916,7 +934,7 @@
       if (v.gearDown) fl |= 2048;
       V.push(v.netId, cm(v.pos.x), cm(v.pos.y), cm(v.pos.z), mrad(v.yaw), mrad(v.pitch || 0), mrad(v.roll || 0),
         dm(v.vel.x), dm(v.vel.z), dm(v.vel.y), mrad(v.steer || 0), Math.round(clamp(v.input.accel || 0, -1, 1) * 100), fl, Math.round(clamp(v.health / 10, 0, 100)));
-      if (v.kind === 'bike') V.push(mrad(v.lean || 0), mrad(v.wheelie || 0), mrad(v.stoppie || 0), Math.round(clamp(v.fallen || 0, 0, 1) * 100));
+      if (v.isBike) V.push(mrad(v.lean || 0), mrad(v.wheelie || 0), mrad(v.stoppie || 0), Math.round(clamp(v.fallen || 0, 0, 1) * 100));
       else if (v.kind === 'tank') V.push(mrad(v.turretYaw || 0), mrad(v.gunPitch || 0));
       else if (v.kind === 'plane') V.push(Math.round(clamp(v.throttle || 0, 0, 1) * 100), Math.round(clamp(v.flaps || 0, 0, 1) * 100));
       else if (v.kind === 'heli') V.push(Math.round(clamp(v.rotorRpm || 0, 0, 1) * 100));
@@ -946,6 +964,7 @@
         }
       }
       if (Array.isArray(m.ev)) for (const e of m.ev) if (Array.isArray(e)) this._event(e);
+      if (this.world) this.world.apply(m, env);
       if (Array.isArray(m.p)) {
         for (const row of m.p) {
           if (!Array.isArray(row)) continue;
@@ -961,6 +980,7 @@
           const hasAt = row[2] !== undefined && row[1] > 1e11;
           const V = hasAt ? row.slice(2) : row.slice(1);
           if (!V.length || this.owned.has(V[0])) continue;
+          if (this.world) this.world.onVehicleRecord(V[0]);
           P.vehicleRecord(row[0], hasAt ? row[1] : env, V);
         }
       }
@@ -973,7 +993,12 @@
           r.lastAt = 0;
         }
       }
-      if (Array.isArray(m.da)) for (const nid of m.da) this.pendingD.delete(nid);
+      if (Array.isArray(m.da)) {
+        for (const nid of m.da) {
+          this.pendingD.delete(nid);
+          if (this.world) this.world.onAck(nid);
+        }
+      }
     }
 
     /** One event: relayed ones are [code, fromId, …args]; server-made ones [CODE, …args]. */
@@ -1027,7 +1052,17 @@
           ui.system(String(e[1] || ''));
           return;
         case 'C':
+          if (this.world && this.world.onClaim(e[1], e[2] | 0, e[3] | 0, e[4])) return;
           this._onClaim(e[1], e[2] | 0, e[3] | 0, e[4]);
+          return;
+        case 'hi':
+        case 'kn':
+        case 'jk':
+        case 'rd':
+        case 'cr':
+        case 'ry':
+          // Stage 2: for something we own, or for us (mp-world.js).
+          if (this.world) this.world.event(e);
           return;
         case 'en':
         case 'ex': {
@@ -1073,6 +1108,8 @@
       if (e[1] === this.id) return;
       const ox = e[3] / 100, oy = e[4] / 100, oz = e[5] / 100;
       const hx = e[6] / 100, hy = e[7] / 100, hz = e[8] / 100;
+      // Stage 2: our people near the shot run, as from our own (others' people are puppets: their owners do the same).
+      if (this.world && g.crowd) g.crowd.threat(ox, oz, 30, 'gun');
       const cam = g.renderer.camera.position;
       if (Math.hypot(ox - cam.x, oz - cam.z) > 320) return;
       const w = VH.Combat && VH.Combat.def(e[2]);
@@ -1106,11 +1143,15 @@
       if (kind === 'x') {
         const cam = g.renderer.camera.position;
         if (Math.hypot(x - cam.x, z - cam.z) > 400) return;
-        // The blast as you'd see and hear it (its push and damage belong to each game's own things: stage 2 and 3).
-        g.fx.explosion(x, y, z, scale);
-        const fb = g.vehicleFeedback;
-        if (g.audio.explosion && fb) g.audio.explosion(clamp(scale, 0.15, 1), fb._pan(x, z), fb._gain(x, z, 45));
-        g.cameraRig.addShake(clamp(1.3 - Math.hypot(x - cam.x, z - cam.z) / 60, 0, 1));
+        // The blast as you'd see and hear it, and its push and damage to what this game owns (§7.6):
+        // its people, its street cars, our own car (others' things are puppets and ignore it).
+        if (this.world) this.world.remoteBlast(x, y, z, scale);
+        else {
+          g.fx.explosion(x, y, z, scale);
+          const fb = g.vehicleFeedback;
+          if (g.audio.explosion && fb) g.audio.explosion(clamp(scale, 0.15, 1), fb._pan(x, z), fb._gain(x, z, 45));
+          g.cameraRig.addShake(clamp(1.3 - Math.hypot(x - cam.x, z - cam.z) / 60, 0, 1));
+        }
         for (const vis of this._visuals) if (!vis.done && Math.hypot(vis.pos.x - x, vis.pos.z - z) < 8) vis.end();
         return;
       }

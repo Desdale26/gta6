@@ -801,7 +801,7 @@
           let on = null;
           const crowd = this.driver === 'player' && game && game.crowd;
           if (crowd) for (const a of crowd.agents) if (a.inCar === this && !a.dead) { on = a.look || true; break; }
-          m.setPillion(on);
+          m.setPillion(on || this.mpPillion || null); // (Multiplayer: another player riding along, mp-world.js)
         }
       }
 

@@ -67,6 +67,9 @@ export const LIMITS = {
   teleportMs: 3000, //     at most one teleport (P[15] change) this often
   weaponChanges: 5, //     more P[11] changes than this in a second drops the record
   ownershipMs: 500, //     the stage-2 ownership pass
+  entitiesPerPlayer: 200, // stage 2: street life one player may own at once (more are refused: ['r', nid])
+  entitiesMax: 1200, //    … and in the whole world
+  crossM: 6, //            an entity moves to the next cell's owner this far past the border (no flapping)
   reportMs: 60000, //      a world reports its count to the matchmaker at least this often
 };
 
@@ -163,8 +166,9 @@ export const EVENTS = {
   hi: { stage: 2, route: 'owner', args: 'nsiiiiiiiis', rate: 25, burst: 25, pos: 3 },
   kn: { stage: 2, route: 'owner', args: 'niiii', rate: 5, burst: 5, pos: -1 },
   jk: { stage: 2, route: 'owner', args: 'nv', rate: 1, burst: 2, pos: -1 },
-  rd: { stage: 2, route: 'owner', args: 'n', rate: 1, burst: 2, pos: -1 },
+  rd: { stage: 2, route: 'owner', args: 'ni?', rate: 1, burst: 3, pos: -1 }, // [vnid] ask for a lift; [vnid, 0] I got out
   cr: { stage: 2, route: 'victim', args: 'psii', rate: 5, burst: 5, pos: -1 },
+  ry: { stage: 2, route: 'victim', args: 'pni', rate: 2, burst: 3, pos: -1 },
   hu: { stage: 3, route: 'server', args: 'ks f?f?f?f?f?', rate: 5, burst: 5, pos: -1 },
   bc: { stage: 3, route: 'server', args: 'kv', rate: 2, burst: 3, pos: -1 },
 };
@@ -191,7 +195,7 @@ export const SERVER_EVENTS = {
   K: 'kill feed [killerId|0, victimId, weapon, how] (stage 3)',
   S: 'a line for this client only [text]',
   C: 'claimed [spotId, gen, ownerId, nid]; [0, 0, ownerId, nid] a networked vehicle changed hands',
-  O: 'ownership (stage 2)',
+  O: 'ownership (stage 2): rides in `s.o`, not in `ev` (see the Stage-2 records note below)',
   H: 'hold-up (stage 3)',
   $: 'cash grant [amount, reason] (stage 3)',
 };
@@ -208,6 +212,27 @@ export const LINES = {
   timeout: 'Lost the connection.',
   restart: 'The server is restarting.',
 };
+
+/*
+ * Stage 2 (shared streets, docs/dev/MP_DESIGN.md §7) on the wire:
+ *   client → server, in `u`:
+ *     ed: { nid: D }        descriptors of the client's new entities (resent until the server lists the nid in `da`)
+ *                           car   ['c', po, type, color, seed, bits, role, spotId]
+ *                           agent ['a', po, look[10], role, faction]
+ *                           po = 1: player-owned (their police, a chase …), 0: street life owned by its cell's owner
+ *     e:  { cell: [E, …] }  states of entities it owns; car E is laid out as V (§3.6), agent E is
+ *                           [nid, x, y, z, heading, speed, state, anim, health, vx, vy, vz] (cm, mrad, dm/s)
+ *     gx: [nid, …]          entities it removed (out of everyone's view)
+ *   server → client, in `s`:
+ *     e:  [[ownerId, at, …E], …]   entities in its 5 × 5 cells that others own (changed ones only)
+ *     ed: { nid: D }               their descriptors (once each)
+ *     o:  ownership, in order: ['+', cell, [[nid, D, E], …]] you own this cell now (spawn there; adopt
+ *         these), ['-', cell] you no longer do (spawn there no more), ['e+', nid, D, E] this entity is
+ *         yours now, ['e-', nid] it isn't (draw it as a puppet), ['x', nid] gone (or out of your range),
+ *         ['r', nid] your new entity was refused (its cell isn't yours: remove it)
+ *   events: hi, kn, jk, rd go to the owner of their nid; cr and ry to the player in their first argument.
+ */
+export const ENTITY_STATES = ['walk', 'flee', 'down', 'dead', 'idle', 'brain'];
 
 /** Stage-2 cells (§7.1): 128 m squares over the map, cell = cx * 32 + cz. */
 export const CELL = { size: 128, x0: -1600, z0: -1800, nx: 25, nz: 29, cover: 2 };

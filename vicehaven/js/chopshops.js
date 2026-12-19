@@ -765,7 +765,7 @@
         this._runJob(dt);
         return;
       }
-      const v = p.inVehicle ? p.vehicle : null;
+      const v = p.inVehicle && !p.vehicle.puppet ? p.vehicle : null; // (a passenger can't sell someone else's car: Multiplayer)
       const s = v && !v.wrecked && v.driver === 'player' ? this.bayOf(v) : null;
       if (s !== this.here) {
         this.here = s;

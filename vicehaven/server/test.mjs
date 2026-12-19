@@ -332,6 +332,7 @@ function P(x, z, extra = {}) {
   const p = [Math.round(x * 100), 150, Math.round(z * 100), 1571, 0, 0, 0, 0, 0, -200, 1571, 'pistol', 100, 50, 0, extra.tp || 0, 0, 0];
   if (extra.mode !== undefined) p[7] = extra.mode;
   if (extra.vnid !== undefined) p[14] = extra.vnid;
+  if (extra.flags !== undefined) p[8] = extra.flags;
   return p;
 }
 
@@ -873,7 +874,149 @@ async function protocolTests(base) {
       `IP reads in: ${hits.join(',') || 'none'}; file or storage writes outside worker.js: ${writes.join(',') || 'none'}`);
   }
 
-  record('13. (stage 2: ownership) not in stage 1', true, 'skipped');
+  // 13. Stage 2: cells, entities, hand-over (§7.1, §7.7).
+  if (want(13)) {
+    await httpGet(base, '/admin/reset');
+    await sleep(200);
+    const a = C();
+    const b = C();
+    const c = C();
+    await a.join('Owner A');
+    await b.join('Owner B');
+    await c.join('Owner C');
+    const info = async (cl) => {
+      const m0 = cl.mark();
+      cl.send({ t: 'admin', op: 'info' });
+      return cl.waitFor((m) => m.t === 'info', 2000, m0);
+    };
+    const own = (cl, from = 0) => {
+      // Cells this client owns, by replaying its `o` messages.
+      const set = new Set();
+      for (let i = from; i < cl.log.length; i++) {
+        const m = cl.log[i];
+        if (m.t !== 's' || !m.o) continue;
+        for (const o of m.o) {
+          if (o[0] === '+') set.add(o[1]);
+          else if (o[0] === '-') set.delete(o[1]);
+        }
+      }
+      return set;
+    };
+    const os = (cl, code, from = 0) => {
+      const out = [];
+      for (let i = from; i < cl.log.length; i++) {
+        const m = cl.log[i];
+        if (m.t === 's' && m.o) for (const o of m.o) if (o[0] === code) out.push(o);
+      }
+      return out;
+    };
+    const rows = (cl, nid, from = 0) => {
+      const out = [];
+      for (let i = from; i < cl.log.length; i++) {
+        const m = cl.log[i];
+        if (m.t === 's' && m.e) for (const r of m.e) if (r[2] === nid) out.push(r);
+      }
+      return out;
+    };
+    // Two arriving together, in one tick; C a little way off.
+    a.P = P(10, 10);
+    b.P = P(20, 10);
+    c.P = P(210, 10);
+    a.u({});
+    b.u({});
+    c.u({});
+    await sleep(1300);
+    let inf = await info(a);
+    const cellsA = own(a);
+    const cellsB = own(b);
+    const cellsC = own(c);
+    const both = [...cellsA].filter((x) => cellsB.has(x) || cellsC.has(x)).length + [...cellsB].filter((x) => cellsC.has(x)).length;
+    const total = cellsA.size + cellsB.size + cellsC.size;
+    record('13. stage 2: players arriving together → every covered cell has exactly one owner',
+      inf && both === 0 && total === inf.cells.length && cellsB.size === 0 && cellsA.has(398) && total === 35,
+      `A ${cellsA.size}, B ${cellsB.size}, C ${cellsC.size} cells; server ${inf && inf.cells.length}; owned twice ${both}`);
+    // A's walker, at (12, 12): B and C get its descriptor and states.
+    const nid = a.id * 65536 + 7;
+    const look = [0xf1c8a8, 0x16110d, 0xd9534f, 0xd9534f, 0x2c7bb6, 0x2e3f5c, 0xefefef, 1, 100, 100];
+    const cellOfA = Math.floor((10 + 1600) / 128) * 32 + Math.floor((10 + 1800) / 128);
+    let mb = b.mark();
+    let mc = c.mark();
+    a.u({ ed: { [nid]: ['a', 0, look, 'ped', 'civilian'] }, e: { [cellOfA]: [[nid, 1200, 150, 1200, 0, 12, 0, 0, 100]] } });
+    await sleep(500);
+    const gotB = rows(b, nid, mb);
+    const dB = b.log.slice(mb).find((m) => m.t === 's' && m.ed && m.ed[nid]);
+    record('13. stage 2: an owner\'s new entity reaches the players covering its cell, with its descriptor',
+      gotB.length >= 1 && gotB[0][0] === a.id && dB && rows(c, nid, mc).length >= 1, `B rows ${gotB.length}, D ${!!dB}, C rows ${rows(c, nid, mc).length}`);
+    // A state from a non-owner is dropped.
+    mc = c.mark();
+    b.u({ e: { [cellOfA]: [[nid, 99900, 150, 1200, 0, 12, 0, 0, 100]] } });
+    await sleep(400);
+    record('13. stage 2: states from a non-owner are dropped', rows(c, nid, mc).every((r) => r[3] !== 99900), `C saw ${rows(c, nid, mc).length} rows, none from B`);
+    // B hits A's walker: the hit goes to A.
+    let ma = a.mark();
+    b.u({ ev: [['hi', nid, 'bullet', 25, 1200, 150, 1200, 0, 0, 100, 0, 'pistol']] });
+    const hi = await a.waitEvent('hi', (e) => e[2] === nid, 1500, ma);
+    record('13. stage 2: a hit on someone else\'s entity goes to its owner', hi && hi[1] === b.id, JSON.stringify(hi));
+    // A moves 600 m away → B gets A's cells with the cached state of the walker; A hears e-.
+    ma = a.mark();
+    mb = b.mark();
+    a.P = P(610, 10, { tp: 1 }); // (a jump: the teleport counter goes up)
+    a.u({});
+    await sleep(1300);
+    const plus = os(b, '+', mb).find((o) => o[1] === cellOfA);
+    const handed = plus && plus[2].find((x) => x[0] === nid);
+    const eMinus = os(a, 'e-', ma).some((o) => o[1] === nid);
+    record('13. stage 2: the owner moves 600 m away → the other gets + with the cached states; the old owner e-',
+      handed && handed[2][1] === 1200 && eMinus, `B + cell ${!!plus}, entity ${handed ? JSON.stringify(handed[2]) : 'missing'}; A e- ${eMinus}`);
+    // A's late record and a new entity in the cell it lost.
+    mc = c.mark();
+    ma = a.mark();
+    const nid2 = a.id * 65536 + 8;
+    a.u({ ed: { [nid2]: ['a', 0, look, 'ped', 'civilian'] }, e: { [cellOfA]: [[nid, 5000, 150, 1200, 0, 12, 0, 0, 100], [nid2, 1500, 150, 1500, 0, 12, 0, 0, 100]] } });
+    const refused = await a.waitFor((m) => m.t === 's' && m.o && m.o.some((o) => o[0] === 'r' && o[1] === nid2), 1500, ma);
+    await sleep(300);
+    record('13. stage 2: a new entity in a cell the sender has lost → [\'r\', nid]; its late state is dropped',
+      !!refused && rows(c, nid, mc).every((r) => r[3] !== 5000) && rows(c, nid2, mc).length === 0, `r ${!!refused}`);
+    // Away (64) keeps cells; hidden (4096) loses them.
+    mb = b.mark();
+    b.P = P(20, 10, { flags: 64 });
+    b.u({});
+    await sleep(1200);
+    const lostAway = os(b, '-', mb).length;
+    mb = b.mark();
+    mc = c.mark();
+    b.P = P(20, 10, { flags: 4096 });
+    b.u({});
+    await sleep(1200);
+    const lostHidden = os(b, '-', mb).length;
+    const cGot = os(c, '+', mc).some((o) => o[1] === cellOfA);
+    record('13. stage 2: away (64) keeps its cells; a hidden tab (4096) loses them to the next player',
+      lostAway === 0 && lostHidden > 0 && cGot, `away lost ${lostAway}, hidden lost ${lostHidden}, C gained A's old cell ${cGot}`);
+    // C owns them now; C drops; B (awake again) takes them; C's rejoin welcome lists the walker with its new owner.
+    b.P = P(20, 10);
+    b.u({});
+    await sleep(700);
+    mb = b.mark();
+    const tokenC = c.welcome.rejoin;
+    const idC = c.id;
+    c.send({ t: 'admin', op: 'drop' });
+    await sleep(1300);
+    const bGot = os(b, '+', mb).some((o) => o[1] === cellOfA) || own(b).has(cellOfA);
+    const c2 = C();
+    c2.P = P(210, 10);
+    const w = await c2.join('Owner C', { rejoin: tokenC });
+    const snap = w && w.snap && w.snap.ents && w.snap.ents.find((x) => x[0] === nid);
+    record('13. stage 2: a dropped owner\'s cells go to the other; its rejoin welcome carries snap.ents with the new owners',
+      bGot && w && w.id === idC && snap && snap[1] === b.id, `B gained ${bGot}; snap ${JSON.stringify(snap)}`);
+    // The owner removes it: everyone that had it hears x.
+    mc = c2.mark();
+    b.u({ gx: [nid] });
+    const x = await c2.waitFor((m) => m.t === 's' && m.o && m.o.some((o) => o[0] === 'x' && o[1] === nid), 1500, mc);
+    inf = await info(b);
+    record('13. stage 2: an owner removes an entity → [\'x\', nid] to the others, and the server forgets it',
+      !!x && inf && !inf.ents.some((e) => e[0] === nid), `x ${!!x}`);
+    await closeAll();
+  }
   record('14. (stage 3: PvP and hold-ups) not in stage 1', true, 'skipped');
 
   await Promise.all(slow);

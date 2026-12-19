@@ -1,6 +1,6 @@
 # VICEHAVEN Online — how Multiplayer works (for the next builder)
 
-Stage 1 ("together in the world") is built. This page is the map of it: what each file owns, how a
+Stages 1 ("together in the world") and 2 ("shared streets") are built. This page is the map of it: what each file owns, how a
 session starts and stops, how state moves, the hooks in the old code, and how to test. The full
 design, with every message and every stage-2 and stage-3 rule, is `docs/dev/MP_DESIGN.md`; the server
 and how to deploy it are in `server/README.md`.
@@ -24,6 +24,7 @@ save and its achievements are switched off and never touched.
 | `js/mp-profile.js` | `VH.MPProfile`: the online profile (`vicehaven.mp.profile.v1`: name, look, cash, weapons, garage, Rep, challenge records), prefs (`…prefs.v1`: Chat on/off), the server address typed under Advanced (`…server.v1`), the outfit presets and look checks. |
 | `js/mp-net.js` | `VH.MPNet`: the socket, hello/welcome, the 100 ms flush and 1 s heartbeat (a `setInterval` on real time), the clock offset, the silence check (5 s), reconnecting (1, 2, 4, 8, 15 s), counters (`net.stats`: messages and bytes a second each way). |
 | `js/mp-puppets.js` | `VH.MPPuppets`: remote players (a rig each, drawn by one more instanced `Crowd.Renderer`, name tags, guns, riders, ragdolls, the parachute) and remote vehicles (ordinary `Vehicle`s with `v.puppet` set), the interpolation rings. |
+| `js/mp-world.js` | `VH.MPWorld` = `game.mp.world` (stage 2): the cells we own, every networked street thing (`ents`: ours and puppets), spawning only where we own, streaming ours, drawing others' (`AgentPuppet` for people; cars use `VehPuppet`), hand-overs, removal requests, hits/shoves/car-jacks/lifts to owners, parked cars someone touched, the orphan watchdog, reconciling after a drop. |
 | `js/mp-session.js` | `VH.MPSession` = `game.mp`: start/quit, the story off, our character and profile, capturing our state and events, applying what the server sends, the clock and weather, the pause rule, respawning, our cars' lifetime, the parked-spot claims. |
 | `js/mp-ui.js` | `VH.MPUI`: the Multiplayer screen, the chat box and feed, the player list (hold **L**), the pause menu's Players pane (Mute, Chat on/off), connection banners and the "Lost the server" dialog. |
 | `css/mp.css` | the screen, chat, list, tags, banners. `body.mp-online` hides the story's pause buttons (`.sp-only`). |
@@ -169,10 +170,105 @@ achievements.js; interaction.js (filter); phone.js (`hiddenApps`); debug.js (lim
 - `node server/test.mjs` (protocol), `node tools/mp-bots.mjs --server ws://… --n 6` (bots).
 - Single player: smoke 73/73, save-test, validate-story, `dry-run.mjs --dlc` (COMMON.md).
 
-## For stage 2 and 3
+## Shared streets (stage 2)
 
-The seams are in place: `mp-world.js` (cells, entities, hand-over) and `mp-combat.js` (PvP, police, hold-ups)
-are new files in MP_DESIGN.md §5.1; the server's room has the ownership pass and event routes (`route:
-'owner'`); events already carry nids; `findEnterable`'s puppet skip and `_resolvePair`'s kinematic puppets
-are where car-jacking and ramming other players' cars will plug in; `mp.blockedKinds` takes the store counter
-during a hold-up.
+The traffic, the walkers, the people at bus stops and the parked cars somebody has touched are the same
+ones on every screen. `docs/dev/MP_DESIGN.md` §7 is the design; what was built:
+
+- **Cells and owners.** 128 m cells (`cellOf`, the same in `server/protocol.mjs` and `js/mp-world.js`).
+  Every 500 ms the server gives each cell that a player covers (the 5 × 5 round them) one owner: the
+  nearest awake player, ties to whoever joined first, kept until another is two cells nearer. A hidden
+  tab (P flag 4096) owns nothing; the menu, map, phone and photo mode (flag 64) keep their cells.
+- **Who spawns.** Only an owner spawns street life, only in its cells: `traffic.spawnAt` and
+  `crowd._spawnWalker` are wrapped (on the instances) to refuse other cells; the bus-stop queues
+  (`fleet._waiting`) fill only in owned cells. `focusFn` points traffic.js and crowd.js at the player
+  (us or another in our cells) most short of street life, `distFn` is the distance to the nearest player
+  and `seenFn` anyone's view; online the densities are the Medium preset's on every machine.
+- **What is networked.** While a wrapper runs, `world.ctx` says whose a new thing is: `'ambient'`
+  (traffic, walkers, bus queues → owned by the cell's owner) or `'player'` (spawned by our police,
+  ambient chases, encounters, odd jobs, taxi fares, a pulled-out driver: ours wherever they go). Anything
+  else (place casts, ambient.js's strollers on their loops, untouched parked cars) stays each game's own.
+- **The wire** (`server/protocol.mjs` "Stage 2 on the wire"): the owner adds `ed` (descriptors, resent
+  until `da`), `e` (states grouped by cell: a car's record is laid out as V, a person's is
+  `[nid, x, y, z, heading, speed, state, anim, health, vx, vy, vz]`, trailing defaults left off) and `gx`
+  (removed nids) to its tick; the server adds `e` rows `[owner, at, …E]`, `ed` and `o` (ownership:
+  `+`/`-` cells, `e+`/`e-` single things, `x` gone, `r` refused). Rates by the nearest other player:
+  cars 10/5/2 Hz within 60/150/256 m, people 5/2 Hz, 0.5 Hz standing still, nothing when no other player
+  covers the cell.
+- **Puppets.** Cars are ordinary vehicles with `v.puppet` (the stage-1 `VehPuppet`; `driver 'ai'` for
+  traffic so police and near misses treat them as traffic); people are ordinary crowd agents with
+  `a.puppet` (`AgentPuppet`): `crowd.update` calls `a.puppet.step` instead of their brain and skips
+  `_move`/`_carCheck`; down and dead ones fall with the crowd's own `_downStep` (ragdolls included) from
+  the streamed impulse and settle where the owner's lies.
+- **Hand-over in place.** `e-`: our thing becomes a puppet seeded with its current state (one the server
+  never acknowledged is removed instead). `e+`/`+`: a puppet becomes ours (a car gets a `LaneDriver`,
+  a person `_rejoinWalk`). Nothing is despawned, so nothing pops. A server that keeps only the owner's
+  states and always hands over the latest cached one means never two authorities and never none.
+- **Removal is a request.** `vehicles.remove`/`crowd.remove` are wrapped: a puppet goes only by its
+  owner's `x`; ours that another player can see (within 150 m or in their view), and not within 60 m of
+  us (a deliberate removal: boarding a bus), is let go to the street instead (`_toStreet`); the rest go,
+  with `gx`.
+- **Doing things to someone else's.** A bullet or a punch on a puppet (`source 'player'`) → `hi` to its
+  owner, who applies it with `source 'remote'` (its police never blame their own player) and sends `cr`
+  back if it killed someone, so *your* police decide. A shove or stun → `kn`. Running someone over and
+  ramming are the owner's own physics (it sees your car's puppet). Blasts from another player (`fx` x)
+  run `vehicleFeedback.explosion(…, 'remote')` locally: our people and cars take it, puppets ignore it.
+  Remote shots scare our own people; our own people's shots (`combat.npcFire`, wrapped) go out as `sh`.
+- **Parked cars.** Untouched spot cars are each game's own copy; in a cell we don't own the copy is
+  `netStatic` (kinematic in `_resolvePair`, never woken here). The owner's game claims one that has been
+  moved or hit (`tk` with the spot's generation) and streams it as street life; other games turn their
+  copy into its puppet.
+- **Car-jacks and lifts.** `findEnterable`/`beginEnter` are wrapped: F by someone else's street car →
+  `jk` to its owner, who hands it over (`tk [0, 0, nid, you]`) unless it is wrecked, fast or busy; the
+  normal jack sequence then runs on your game, and the car becomes your vehicle under the same nid.
+  F by a car another player is driving → `rd`; they answer `ry` (a seat free?) and you ride as a
+  passenger (P mode 6, `player.passengerOf`): no driving, horn, nitro, chop shop, respray, duty or stunt
+  jumps in their car (guards in vehicles.js, chopshops.js, sprayshops.js, oddjobs.js, activities.js); a
+  pillion on a bike (`v.mpPillion`, read by bikes.js); F puts you out by a door (`exitPassenger`) without
+  touching their car.
+- **Drops.** Offline, nothing is spawned or registered. The rejoin `welcome.snap.ents` lists every
+  entity round us with its owner; `world.rewelcome` reconciles by nid before anything is sent (ours that
+  are someone else's now become puppets, including our own parked car the server handed to the street;
+  puppets not listed go; listed ones we lack are built). A player who leaves: their cells go to the next
+  player at once, their own things (police, chases, parked cars) become the cell owner's street life.
+- **Orphans.** A puppet in our range that hears nothing for 5 s is removed out of view and counted in
+  `net.stats.orphans` (mp-test asserts 0). The server counts an old owner as holding the thing after a
+  hand-over (`_heldBy`), so it hears the `x` when the new owner removes it; a backlog of messages (a page
+  busy for seconds) is applied, never dropped (`MPNet` drains its inbox at 60), because a lost `e+` would
+  leave a thing nobody streams.
+- **Puppet cars' speed** is interpolated between records as well as their place (`VehPuppet.fixed`), so a
+  car that stopped dead against something still knocks down the people on its way there.
+
+**Where it differs from MP_DESIGN.md §3.8/§7** (the builder's choices, for the next one): car records
+are V-shaped in centimetres (so `VehPuppet` serves both) rather than decimetres from the cell corner;
+`-` only ends spawning rights and the per-entity `e-`/`e+` carry every hand-over; `rd` takes `[vnid, 0]`
+to say "I got out" and the driver answers with a new event `ry`; the owner answers `jk` with
+`tk [0, 0, nid, toId]`; brainless player-owned people are not handed to their cell's owner after 20 s
+(they stay the player's until let go or the player leaves); ambient.js's strollers stay local.
+
+**Hooks (stage 2)**, all null or skipped in single player: crowd.js (`knock`/`damage` → `puppet`,
+`spawn` → `onSpawn`, `update`: `distFn`/`seenFn`/`focusFn`, `puppet.step`, no `_move`/`_carCheck` for
+puppets); traffic.js (`distFn`/`seenFn`/`focusFn`); vehicles.js (`spawn` → `onSpawn`, a puppet
+`playerVehicle` skips `_playerControls`/`_playerExtras`, `exitVehicle` → `exitPassenger`, `netStatic`
+kinematic in `_collidePairs`/`_resolvePair`); police.js (a patrol car in traffic is a witness);
+fleet.js (`owns()` for bus queues); bikes.js (`mpPillion`); chopshops.js, sprayshops.js, oddjobs.js,
+activities.js (no car-acting features for a passenger). The wrapped instance methods (no file change):
+`traffic.spawnAt`, `crowd._spawnWalker`, `fleet._waiting`, `police/ambient/encounters/oddJobs/activities
+.update`, `vehicles.update/remove/findEnterable/beginEnter`, `crowd.remove`, and the instances'
+`targetCount`.
+
+**Tests:** `server/test.mjs` check 13 (ownership: arriving together, hand-over with cached state,
+non-owner states dropped, `r`, away vs hidden, a dropped owner and its rejoin snapshot, `x`);
+`tools/mp-test.mjs` checks 16–26 (the same nids and places on both pages, nothing doubled; hits and
+knock-downs; a wreck; a parked car shoved; hand-over with nothing gained or lost in view; arriving
+together; a lift on a bike; map vs hidden tab; orphans, bytes and a reconnect; a run-over and a
+car-jack; the owner's systems clearing its street life round the other player). `--only 16,…,26` runs
+them alone (about 4 minutes).
+
+## For stage 3
+
+The seams are in place: `mp-combat.js` (PvP, police, hold-ups) is a new file in MP_DESIGN.md §5.1; the
+server's room routes `pv` to `victimEvent` (stage 2 fills it for `cr` and `ry` only) and `ko`/`hu`/`bc`
+to `serverEvent`; player-owned police already stream to everyone (stage 2), and `cr` already brings a
+crime home to the player whose hit caused it; `mp.blockedKinds` takes the store counter during a
+hold-up.

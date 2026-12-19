@@ -180,7 +180,7 @@
       make: (L) => ({ goal: span(L, 5, 15, 1) * 1000 }), label: (n) => 'Drive ' + n / 1000 + ' km',
       hint: 'Any car or bike counts.', poll: (dt, task, D) => {
         const p = D.game.player;
-        const v = p.inVehicle ? p.vehicle : null;
+        const v = p.inVehicle && !p.vehicle.puppet ? p.vehicle : null; // (a passenger online isn't driving)
         return v && (v.kind === 'car' || v.kind === 'bike') && !v.wrecked ? Math.abs(v.speed) * dt : 0;
       } },
     { id: 'near_miss', group: 'traffic', icon: '😬', diff: 1,

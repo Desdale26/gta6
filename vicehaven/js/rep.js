@@ -365,8 +365,8 @@
     update(dt) {
       const g = this.game;
       const p = g.player;
-      // Miles on the clock (cars and bikes; not flying about).
-      const v = p.inVehicle ? p.vehicle : null;
+      // Miles on the clock (cars and bikes; not flying about; not as someone's passenger online).
+      const v = p.inVehicle && !p.vehicle.puppet ? p.vehicle : null;
       if (v && (v.kind === 'car' || v.kind === 'bike') && !v.wrecked) {
         this._metres += Math.abs(v.speed) * dt;
         if (this._metres >= 1000) {

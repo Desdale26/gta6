@@ -305,6 +305,7 @@
 
     /** Knock over with a velocity (stun: seconds on the ground before getting up). */
     knock(vx, vy, vz, damage, source, stun) {
+      if (this.puppet) return this.puppet.onKnock(this, vx, vy, vz, damage, source, stun); // (Multiplayer: another game's person; mp-world.js)
       if (this.dead && this.down) return;
       if (this.inCar) return; // riding in a car: the car takes the hit, not the passenger
       this.down = { t: 0, vx, vy, vz, spin: (Math.random() - 0.5) * 6, rest: false, flip: 0, stun: stun || 0 };
@@ -320,6 +321,7 @@
 
     /** hit (optional) = { x, y, z, dx, dy, dz, head }: where it struck and which way it was going. */
     damage(amount, source, kind, hit) {
+      if (this.puppet) return this.puppet.onDamage(this, amount, source, kind, hit); // (Multiplayer: its owner's to hurt)
       if (this.dead) return;
       if (this.damageScale) amount *= this.damageScale; // named crew are hard to kill
       this.lastHit = hit || null;
@@ -448,6 +450,7 @@
       a.heading = opts.heading || 0;
       if (opts.brain) a.brain = opts.brain;
       this.agents.push(a);
+      if (this.onSpawn) this.onSpawn(a, opts); // (Multiplayer: mp-world.js; null in single player)
       return a;
     }
 
@@ -768,11 +771,13 @@
         const dist = game.world.districtAt(focus.x, focus.z);
         this._areaK = dist && dist.v3 && dist.ambient && dist.ambient.peds ? dist.ambient.peds : 1;
         let walkers = 0;
+        // (Multiplayer sets distFn/seenFn/focusFn: the nearest player, anyone's view, the player most short of people.)
+        const distFn = this.distFn;
         for (let i = this.agents.length - 1; i >= 0; i--) {
           const a = this.agents[i];
-          const d = Math.hypot(a.pos.x - focus.x, a.pos.z - focus.z);
+          const d = distFn ? distFn(a.pos.x, a.pos.z) : Math.hypot(a.pos.x - focus.x, a.pos.z - focus.z);
           if (!a.persistent && !a.brain) {
-            const gone = d > 140 || (a.dead && a.deadTime > 25 && !game.isVisible(a.pos.x, a.pos.y + 0.5, a.pos.z, 1));
+            const gone = d > 140 || (a.dead && a.deadTime > 25 && !(this.seenFn ? this.seenFn(a.pos.x, a.pos.y + 0.5, a.pos.z, 1) : game.isVisible(a.pos.x, a.pos.y + 0.5, a.pos.z, 1)));
             if (gone) {
               this.remove(a);
               continue;
@@ -783,8 +788,10 @@
         }
         if (this.enabled) {
           let n = 0;
-          while (walkers < this.targetCount && n++ < 3) {
-            if (this._spawnWalker(focus)) walkers++;
+          const f = this.focusFn ? this.focusFn('crowd', walkers) : focus;
+          if (f && f !== focus) walkers = f.count;
+          while (f && walkers < this.targetCount && n++ < 3) {
+            if (this._spawnWalker(f)) walkers++;
           }
         }
       }
@@ -806,13 +813,14 @@
           a.heading = a.held.heading;
           a.speed = 0;
         }
-        // Think.
+        // Think. (Another game's person: posed from the stream instead, mp-world.js.)
+        else if (a.puppet) a.puppet.step(a, dt);
         else if (a.state === 'down') this._downStep(a, dt);
         else if (a.brain && a.brain.update) a.brain.update(a, dt);
         else if (a.state === 'flee') this._fleeStep(a, dt);
         else if (a.walk) this._walkerStep(a, dt);
         else this._rejoinWalk(a);
-        if (a.state !== 'down' && !a.held) {
+        if (a.state !== 'down' && !a.held && !a.puppet) {
           this._move(a, dt);
           this._carCheck(a);
         }

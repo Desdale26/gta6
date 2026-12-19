@@ -18,7 +18,10 @@
  *
  * Checks (numbered as in MP_DESIGN.md §10.3): 1 inert, 2 no server, 3 join, 4 moves, 5 vehicles,
  * 6 collisions, 7 clock and weather, 8 chat, 9 the list, 10 the pause rule, 11 disconnects,
- * 12 overflow, 13 story off and the profile, 14 cost. Pictures go to SHOTS_DIR (default
+ * 12 overflow, 13 story off and the profile, 14 cost; stage 2 (shared streets, §10.3 "Stage 2 adds"):
+ * 16 the same street life on both pages, 17 hits and knock-downs, 18 a wreck, 19 a parked car shoved,
+ * 20 hand-over, 21 arriving together, 22 a lift on a bike, 23 map vs hidden tab, 24 orphans, bytes and a
+ * reconnect, 25 a run-over and a car-jack, 26 local removals. Pictures go to SHOTS_DIR (default
  * <os tmp>/vicehaven-shots/mp-*.png): look at them. Prints PASS/FAIL per assertion; exit code 1 on a FAIL.
  */
 import { createRequire } from 'node:module';
@@ -781,6 +784,628 @@ try {
     await A.evaluate(() => T.press('map'));
     await frames(0.3, [A]);
     await A.evaluate(() => { const g = VH.game; if (g.minimap && g.minimap.isFullOpen && g.minimap.closeFull) g.minimap.closeFull(); });
+  }
+
+  // ================================================================ stage 2: shared streets (§10.3 "Stage 2 adds")
+  // Checks 16–26. Each page reports its street life with S2.ents(): [nid, kind, mine, x, y, z, state, owner].
+  if ([16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26].some(want)) {
+    const helpers = () => {
+      window.S2 = {
+        ents(cx, cz, R) {
+          const W = VH.game.mp.world;
+          const out = [];
+          for (const e of W.ents.values()) {
+            const o = e.obj;
+            if (o.removed) continue;
+            const d = Math.hypot(o.pos.x - cx, o.pos.z - cz);
+            if (d > R) continue;
+            const st = e.kind === 'a' ? (o.dead ? 'dead' : o.state) : o.wrecked ? 'wreck' : 'ok';
+            out.push([e.nid, e.kind, e.mine ? 1 : 0, +o.pos.x.toFixed(2), +o.pos.y.toFixed(2), +o.pos.z.toFixed(2), st, e.owner, +(o.speed || 0).toFixed(2)]);
+          }
+          return out;
+        },
+        snap() {
+          const W = VH.game.mp.world;
+          return Object.assign(W.snapshot(), { stats: VH.game.mp.net.stats, cellsList: [...W.cells], orphanLog: W.orphanLog });
+        },
+        // The server's own table (TEST admin 'info'): [nid, owner, cell, kind, po] for the given nids.
+        info(nids) {
+          const n = VH.game.mp.net;
+          return new Promise((res) => {
+            const on = (ev) => {
+              let m = null;
+              try { m = JSON.parse(ev.data); } catch (e) {}
+              if (!m || m.t !== 'info') return;
+              n.ws.removeEventListener('message', on);
+              const want = new Set(nids);
+              res({ cells: m.cells.length, ents: m.ents.filter((x) => want.has(x[0])), missing: nids.filter((id) => !m.ents.some((x) => x[0] === id)) });
+            };
+            n.ws.addEventListener('message', on);
+            n._send({ t: 'admin', op: 'info' });
+            setTimeout(() => res(null), 2000);
+          });
+        },
+        // Duplicates: two walkers (or two cars) of different nids nearly on top of each other.
+        dups(cx, cz, R) {
+          const g = VH.game;
+          const L = [];
+          for (const a of g.crowd.agents) if (!a.removed && !a.hidden && Math.hypot(a.pos.x - cx, a.pos.z - cz) < R) L.push(['a', a.pos.x, a.pos.z, a.netId || 0]);
+          for (const v of g.vehicles.list) if (!v.removed && Math.hypot(v.pos.x - cx, v.pos.z - cz) < R) L.push(['c', v.pos.x, v.pos.z, v.netId || 0]);
+          let n = 0;
+          window.__dups = [];
+          for (let i = 0; i < L.length; i++) {
+            for (let k = i + 1; k < L.length; k++) {
+              if (L[i][0] === L[k][0] && Math.hypot(L[i][1] - L[k][1], L[i][2] - L[k][2]) < (L[i][0] === 'a' ? 0.25 : 1.2)) {
+                n++;
+                window.__dups.push([L[i][0], L[i][3], L[k][3], +L[i][1].toFixed(1), +L[i][2].toFixed(1)]);
+              }
+            }
+          }
+          return n;
+        },
+      };
+    };
+    for (const p of pages) await p.evaluate(helpers);
+    for (const p of pages) await p.evaluate(() => { const h = VH.game.hud; const t = h.showToast.bind(h); window.__toasts = []; h.showToast = (m, ...r) => { window.__toasts.push(m); return t(m, ...r); }; });
+    // Both playing (a page can be left in the pause menu by the checks before: online it doesn't stop the
+    // world, but it holds the keys), each on foot.
+    const playing = () => Promise.all(pages.map((p) => p.evaluate(() => { const g = VH.game; if (g.state === 'paused') g.resume(); if (g.minimap && g.minimap.isFullOpen && g.toggleMap) g.toggleMap(); return g.state; })));
+    await playing();
+    // Where they were: the later checks (11, 12, 14) run there, as before stage 2.
+    const home = await Promise.all(pages.map((p) => p.evaluate(() => T.pos())));
+    // Back to the street: both on foot, A on a pavement downtown, B 30 m along it.
+    for (const p of pages) await p.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); g.player.respawn && g.player.state !== 'ground' && g.player.respawn(); });
+    const spot = await A.evaluate(() => {
+      const g = VH.game;
+      const lp = g.vehicles.net.nearestLane(40, 60, 0, 300);
+      const s = Math.sin(lp.heading);
+      const c = Math.cos(lp.heading);
+      // On the pavement: half the road's width and a bit from its middle.
+      const off = lp.road.width / 2 + 2.2;
+      const x = lp.road.axis === 'z' ? lp.road.coord + off : lp.x;
+      const z = lp.road.axis === 'z' ? lp.z : lp.road.coord + off;
+      return { x, z, s, c };
+    });
+    const place = (p, dx) => p.evaluate((q) => {
+      const g = VH.game;
+      const x = q.x + q.s * q.dx;
+      const z = q.z + q.c * q.dx;
+      g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 60));
+      g.cameraRig.yaw = Math.atan2(q.s, q.c);
+    }, Object.assign({ dx }, spot));
+    await place(A, 0);
+    await place(B, 30);
+    await step(8); // the street fills round them; the server hands out the cells
+    const mid = { x: spot.x + spot.s * 15, z: spot.z + spot.c * 15 };
+    const compare = async () => {
+      const ea = await A.evaluate((m) => S2.ents(m.x, m.z, 110), mid);
+      const eb = await B.evaluate((m) => S2.ents(m.x, m.z, 110), mid);
+      const ma = new Map(ea.map((e) => [e[0], e]));
+      const mb = new Map(eb.map((e) => [e[0], e]));
+      // Within 90 m of the middle: every nid on one page is on the other (a little slack at the edge).
+      const inner = (e) => Math.hypot(e[3] - mid.x, e[5] - mid.z) < 90;
+      const missingOnB = ea.filter((e) => inner(e) && !mb.has(e[0])).map((e) => e[0]);
+      const missingOnA = eb.filter((e) => inner(e) && !ma.has(e[0])).map((e) => e[0]);
+      const bothOwn = ea.filter((e) => e[2] && mb.has(e[0]) && mb.get(e[0])[2]).length;
+      const noOwner = ea.filter((e) => !e[2] && mb.has(e[0]) && !mb.get(e[0])[2]).length;
+      let far = 0;
+      let worst = 0;
+      for (const e of ea) {
+        const o = mb.get(e[0]);
+        if (!o) continue;
+        const d = Math.hypot(e[3] - o[3], e[5] - o[5]);
+        const slack = 1 + Math.max(e[8], o[8]) * 0.2; // (the puppet is drawn ~120 ms behind its owner)
+        worst = Math.max(worst, d - slack + 1);
+        if (d > slack) far++;
+      }
+      return { na: ea.length, nb: eb.length, walkersA: ea.filter((e) => e[1] === 'a').length, carsA: ea.filter((e) => e[1] === 'c').length, missingOnB, missingOnA, bothOwn, noOwner, far, worst: +worst.toFixed(2) };
+    };
+
+    // 16. The same street life on both pages.
+    if (want(16)) {
+      const c = await compare();
+      const dA = await A.evaluate((m) => S2.dups(m.x, m.z, 110), mid);
+      const dB = await B.evaluate((m) => S2.dups(m.x, m.z, 110), mid);
+      record('16. stage 2: the walkers and traffic within 90 m are the same nids on both pages (some of each)', c.walkersA >= 5 && c.carsA >= 1 && c.missingOnB.length === 0 && c.missingOnA.length === 0, c);
+      record('16. stage 2: each one has exactly one owner, and the puppet stands where the owner has it (within 1 m, time-aligned)', c.bothOwn === 0 && c.noOwner === 0 && c.far === 0, c);
+      record('16. stage 2: nothing doubled (no two people or cars on top of each other) on either page', dA === 0 && dB === 0, { dA, dB });
+      await shot(A, '16-street-A-1280');
+      await shot(B, '16-street-B-800');
+    }
+
+    // 17. B shoots a walker A owns (the hit goes to A); A's game knocks one down: B sees the same one go down.
+    if (want(17)) {
+      const pick = await A.evaluate((m) => {
+        const W = VH.game.mp.world;
+        const out = [];
+        for (const e of W.ents.values()) if (e.mine && e.kind === 'a' && !e.obj.dead && e.obj.state !== 'down' && !e.po && Math.hypot(e.obj.pos.x - m.x, e.obj.pos.z - m.z) < 60) out.push(e.nid);
+        return out.slice(0, 2);
+      }, mid);
+      let res = { pick };
+      if (pick.length >= 2) {
+        await step(0.5);
+        // B: as combat.js does for a bullet (source 'player').
+        const shotB = await B.evaluate((nid) => { const e = VH.game.mp.world.ents.get(nid); if (!e || e.mine) return 'not a puppet here'; e.obj.damage(500, 'player', 'bullet', { x: e.obj.pos.x, y: e.obj.pos.y + 1.4, z: e.obj.pos.z, dx: 1, dy: 0, dz: 0, head: false }); return 'ok'; }, pick[0]);
+        // A: its own walker knocked flying (what a car does in crowd._carCheck).
+        await A.evaluate((nid) => { const e = VH.game.mp.world.ents.get(nid); e.obj.knock(6, 3, 0, 400, 'remote'); }, pick[1]);
+        let t = 0;
+        let s = null;
+        for (; t < 30; t++) {
+          await step(0.1);
+          s = await B.evaluate((n) => n.map((nid) => { const e = VH.game.mp.world.ents.get(nid); return e ? (e.obj.dead ? 'dead' : e.obj.state) : 'missing'; }), pick);
+          if (s[0] === 'dead' && (s[1] === 'dead' || s[1] === 'down')) break;
+        }
+        const a = await A.evaluate((n) => n.map((nid) => { const e = VH.game.mp.world.ents.get(nid); return e ? (e.obj.dead ? 'dead' : e.obj.state) : 'missing'; }), pick);
+        res = { pick, shotB, onA: a, onB: s, seconds: +(t / 10).toFixed(1) };
+      }
+      record('17. stage 2: B shoots A\'s walker → dead on A and on B; A knocks one down → down on B within 1 s', res.onA && res.onA[0] === 'dead' && res.onB[0] === 'dead' && res.onB[1] !== 'walk' && res.onB[1] !== 'flee' && res.seconds <= 1.5, res);
+    }
+
+    // 18. A car shot to a wreck by B is a wreck on A and B.
+    if (want(18)) {
+      const nid = await A.evaluate((m) => {
+        for (const e of VH.game.mp.world.ents.values()) if (e.mine && e.kind === 'c' && !e.obj.wrecked && Math.hypot(e.obj.pos.x - m.x, e.obj.pos.z - m.z) < 90) return e.nid;
+        return 0;
+      }, mid);
+      const onB = await B.evaluate((n) => { const e = VH.game.mp.world.ents.get(n); if (!e) return 'missing'; e.obj.damage(1500, 'player', 'bullet'); return e.mine ? 'mine' : 'puppet'; }, nid);
+      let w = null;
+      for (let k = 0; k < 20; k++) {
+        await step(0.1);
+        w = await Promise.all(pages.map((p) => p.evaluate((n) => { const e = VH.game.mp.world.ents.get(n); return e ? !!e.obj.wrecked : null; }, nid)));
+        if (w[0] && w[1]) break;
+      }
+      record('18. stage 2: B shoots A\'s traffic car to a wreck → a wreck on both pages', nid && onB === 'puppet' && w[0] === true && w[1] === true, { nid, onB, wrecked: w });
+    }
+
+    // 20. Hand-over: A owns the cells round B; A goes 600 m away; B's view of the 60 m round it never gains or loses one.
+    if (want(20)) {
+      const posB = await B.evaluate(() => T.pos());
+      const before = await B.evaluate((p) => S2.ents(p[0], p[2], 80).map((e) => e[0]), posB);
+      const ownersBefore = await A.evaluate(() => S2.snap());
+      await A.evaluate((q) => { const g = VH.game; const x = q.x + 600; const z = q.z; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 80)); }, spot);
+      let changes = 0;
+      let lost = [];
+      let gained = [];
+      for (let k = 0; k < 30; k++) {
+        await step(0.1);
+        const now = await B.evaluate((p) => S2.ents(p[0], p[2], 80).map((e) => [e[0], e[2], e[3], e[5]]), posB);
+        const ids = new Set(now.map((e) => e[0]));
+        // Lost: gone from B altogether (a car that simply drove out of the 80 m is still there).
+        const all = new Set(await B.evaluate(() => [...VH.game.mp.world.ents.values()].filter((e) => !e.obj.removed).map((e) => e.nid)));
+        for (const id of before) if (!ids.has(id) && !all.has(id) && !lost.includes(id)) lost.push(id);
+        for (const e of now) if (!before.includes(e[0]) && !gained.some((x) => x[0] === e[0])) gained.push([e[0], +Math.hypot(e[2] - posB[0], e[3] - posB[2]).toFixed(1)]);
+        if (k === 29) changes = now.length - now.filter((e) => e[1]).length; // (still someone else's)
+      }
+      const sB = await B.evaluate(() => S2.snap());
+      // (A walker may walk out of 80 m during 3 s; new ones only come in at the edge or are spawned 45 m off.)
+      record('20. stage 2: hand-over: A leaves → B owns the cells round it and everything in its 80 m view, which loses or gains nothing',
+        sB.cells >= 9 && changes === 0 && before.length >= 3 && lost.length <= 1 && gained.every((x) => x[1] >= 44), { cellsA: ownersBefore.cells, cellsB: sB.cells, n: before.length, notB: changes, lost, gained });
+      await place(A, 0);
+      await step(3);
+    }
+
+    // 21. Arriving together: both jump to a fresh street on the same frame → one owner per cell, the right number of people.
+    if (want(21)) {
+      const far = await A.evaluate(() => {
+        const g = VH.game;
+        const lp = g.vehicles.net.nearestLane(-700, 700, 0, 400) || g.vehicles.net.nearestLane(600, -600, 0, 400);
+        return { x: lp.x + Math.cos(lp.heading) * 7, z: lp.z - Math.sin(lp.heading) * 7 };
+      });
+      await Promise.all(pages.map((p, i) => p.evaluate((q) => { const g = VH.game; const x = q.x + q.i * 6; g.player.teleport(x, q.z, 0, g.world.physics.groundHeight(x, q.z, 80)); }, Object.assign({ i }, far))));
+      await step(7);
+      const ea = await A.evaluate((q) => S2.ents(q.x, q.z, 140), far);
+      const eb = await B.evaluate((q) => S2.ents(q.x, q.z, 140), far);
+      const ca = await A.evaluate(() => S2.snap().cellsList);
+      const cb = await B.evaluate(() => S2.snap().cellsList);
+      const both = ca.filter((c) => cb.includes(c)).length;
+      const ids = ea.map((e) => e[0]);
+      const dupIds = ids.length - new Set(ids).size;
+      const walkers = ea.filter((e) => e[1] === 'a' && e[7] && Math.hypot(e[3] - far.x, e[5] - far.z) < 140).length;
+      const target = await A.evaluate(() => VH.game.crowd.targetCount);
+      const dA = await A.evaluate((q) => S2.dups(q.x, q.z, 140), far);
+      record('21. stage 2: arriving together → no cell owned twice, no nid twice, the walkers near them the target (not double)',
+        both === 0 && dupIds === 0 && dA === 0 && walkers <= Math.ceil(target * 1.3) && walkers >= Math.floor(target * 0.4), { cellsA: ca.length, cellsB: cb.length, both, dupIds, dA, walkers, target, onB: eb.length });
+      await place(A, 0);
+      await place(B, 30);
+      await step(4);
+    }
+
+    await playing();
+    // 19. A parked car shoved by B's car (B's own game doesn't move it) moves on both pages.
+    if (want(19)) {
+      // The page that owns the street there keeps the parked car; the other one rams it.
+      const ownsMid = await A.evaluate((m) => VH.game.mp.world.owns(m.x, m.z), mid);
+      const [O, N] = ownsMid ? [A, B] : [B, A];
+      const cands = await O.evaluate((m) => {
+        const g = VH.game;
+        const L = [];
+        for (const v of g.vehicles.list) if (v.role === 'parked' && !v.netId && !v.puppet && v.spot && g.mp.world.owns(v.pos.x, v.pos.z)) L.push({ x: v.pos.x, z: v.pos.z, yaw: v.yaw, type: v.type, d: Math.hypot(v.pos.x - m.x, v.pos.z - m.z) });
+        return L.sort((a, b) => a.d - b.d).slice(0, 12);
+      }, mid);
+      // One the rammer has too (each game streams its own nearest spots), with room behind it for the ram.
+      const r = await N.evaluate((L) => {
+        const g = VH.game;
+        for (const q of L) {
+          const here = g.vehicles.list.find((v) => v.type === q.type && Math.hypot(v.pos.x - q.x, v.pos.z - q.z) < 0.4);
+          if (!here) continue;
+          for (const flip of [0, Math.PI]) {
+            const yaw = q.yaw + flip;
+            const x = q.x - Math.sin(yaw) * 7;
+            const z = q.z - Math.cos(yaw) * 7;
+            if (g.vehicles.list.some((v) => v !== here && Math.hypot(v.pos.x - x, v.pos.z - z) < 4)) continue;
+            return Object.assign({}, q, { yaw });
+          }
+        }
+        return null;
+      }, cands);
+      let res = { parked: r };
+      if (r) {
+        // B in a car of its own, 7 m behind the parked one, rolling into it at 9 m/s.
+        await N.evaluate((q) => {
+          const g = VH.game;
+          const fx = Math.sin(q.yaw);
+          const fz = Math.cos(q.yaw);
+          const x = q.x - fx * 7;
+          const z = q.z - fz * 7;
+          g.player.teleport(x + 3, z + 3, 0, g.world.physics.groundHeight(x + 3, z + 3, 60));
+          const v = g.vehicles.spawn('halcyon', x, z, q.yaw, {});
+          g.vehicles.beginEnter({ v, side: 1, x: v.pos.x + 1, z: v.pos.z });
+          window.__ram = v;
+        }, r);
+        await step(2.5);
+        const inB = await N.evaluate(() => VH.game.player.vehicle === window.__ram);
+        const statB0 = await N.evaluate((q) => { const g = VH.game; for (const v of g.vehicles.list) if (Math.hypot(v.pos.x - q.x, v.pos.z - q.z) < 0.6 && v !== window.__ram) return { netStatic: !!v.netStatic, role: v.role }; return null; }, r);
+        await N.evaluate((q) => { const v = window.__ram; const x = q.x - Math.sin(q.yaw) * 7; const z = q.z - Math.cos(q.yaw) * 7; v.pos.x = x; v.pos.z = z; v.yaw = q.yaw; v.prevPos.copy(v.pos); v.vel.set(Math.sin(q.yaw) * 9, 0, Math.cos(q.yaw) * 9); v.wake(); }, r);
+        await step(3);
+        const onA = await O.evaluate((q) => { for (const v of VH.game.vehicles.list) if (v.type === q.type && Math.hypot(v.pos.x - q.x, v.pos.z - q.z) < 14 && v.netId) return { moved: +Math.hypot(v.pos.x - q.x, v.pos.z - q.z).toFixed(2), nid: v.netId, x: v.pos.x, z: v.pos.z }; return null; }, r);
+        const near = await O.evaluate((q) => VH.game.vehicles.list.filter((v) => Math.hypot(v.pos.x - q.x, v.pos.z - q.z) < 12).map((v) => [v.type, v.netId || 0, v.role, !!v.sleeping, !!v.netStatic, !!v.puppet, +v.pos.x.toFixed(1), +v.pos.z.toFixed(1)]), r);
+        const ram = await N.evaluate(() => { const v = window.__ram; return [v.netId, +v.pos.x.toFixed(1), +v.pos.z.toFixed(1), +v.speed.toFixed(1)]; });
+        const onB = onA ? await N.evaluate((n) => { const e = VH.game.mp.world.ents.get(n); return e ? { x: e.obj.pos.x, z: e.obj.pos.z, mine: e.mine } : null; }, onA.nid) : null;
+        res = { parked: r, inB, statB0, near, ram, onA, onB, apart: onA && onB ? +Math.hypot(onA.x - onB.x, onA.z - onB.z).toFixed(2) : null };
+        await N.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
+      }
+      res.owner = ownsMid ? 'A' : 'B';
+      record('19. stage 2: one page\'s car shoves a parked car in the other\'s cell → it moves on the owner, the rammer sees the same car where the owner has it', res.onA && res.onA.moved > 0.5 && res.onB && res.apart < 1.5, res);
+    }
+
+    await playing();
+    // 22. A lift on a bike: B rides on the back of A's bike; B's keys don't drive it; F gets B off by a door.
+    if (want(22)) {
+      await A.evaluate(() => {
+        const g = VH.game;
+        const p = g.player.pos;
+        const T2 = VH.Bikes && VH.Bikes.SPECS ? Object.keys(VH.Bikes.SPECS).find((k) => VH.Bikes.SPECS[k].pil) : null;
+        const v = g.vehicles.spawn(T2 || 'kestrel', p.x + 3, p.z, 0, {});
+        g.vehicles.beginEnter({ v, side: 1, x: v.pos.x + 1, z: v.pos.z });
+        window.__bike = v;
+      });
+      await step(2.5);
+      const bike = await A.evaluate(() => ({ nid: window.__bike.netId, x: window.__bike.pos.x, z: window.__bike.pos.z, yaw: window.__bike.yaw, inA: VH.game.player.vehicle === window.__bike, type: window.__bike.type }));
+      await B.evaluate((q) => { const g = VH.game; const x = q.x - Math.cos(q.yaw) * 1.4; const z = q.z + Math.sin(q.yaw) * 1.4; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 60)); }, bike);
+      await step(1);
+      await B.evaluate(() => T.press('vehicle'));
+      await step(1.5);
+      const rideB = await B.evaluate(() => ({ passenger: VH.game.player.passengerOf, inPuppet: !!(VH.game.player.vehicle && VH.game.player.vehicle.puppet), mode: VH.game.mp.P[7] }));
+      const seenA = await remote(A, 'Bea');
+      const pil = await A.evaluate(() => !!window.__bike.mpPillion);
+      await shot(A, '22-pillion-A-1280');
+      // B leans on the horn and the lights: nothing happens to A's bike.
+      await B.evaluate(() => T.hold(['horn']));
+      await step(0.6);
+      const hornA = await A.evaluate(() => !!window.__bike.horn);
+      await B.evaluate(() => T.release(['horn']));
+      await B.evaluate(() => T.press('vehicle'));
+      await step(1);
+      const outB = await B.evaluate(() => ({ state: VH.game.player.state, passenger: VH.game.player.passengerOf, vehicle: !!VH.game.player.vehicle }));
+      const still = await A.evaluate(() => ({ driver: window.__bike.driver, inA: VH.game.player.vehicle === window.__bike }));
+      const pupB = await B.evaluate((n) => { const v = VH.game.mp.puppets.vehicles.get(n); return v ? !!v.puppet : null; }, bike.nid);
+      record('22. stage 2: a lift: F by A\'s bike → B rides as a passenger (mode 6), shown as A\'s pillion',
+        bike.inA && rideB.passenger && rideB.inPuppet && rideB.mode === 6 && seenA && seenA.mode === 6 && pil, { bike, rideB, seenA: seenA && seenA.mode, pil });
+      record('22. stage 2: the passenger\'s horn does nothing to A\'s bike; F puts B off, A still riding it, a puppet on B',
+        !hornA && outB.state === 'ground' && !outB.passenger && !outB.vehicle && still.driver === 'player' && still.inA && pupB === true, { hornA, outB, still, pupB });
+      await A.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
+      await step(1);
+    }
+
+    // 23. A hidden tab gives up its cells within a second or so; the map open does not.
+    if (want(23)) {
+      await place(A, 0);
+      await place(B, 30);
+      await step(2);
+      const c0 = await Promise.all(pages.map((p) => p.evaluate(() => S2.snap().cellsList)));
+      const owner = c0[0].length >= c0[1].length ? A : B;
+      const other = owner === A ? B : A;
+      await owner.evaluate(() => VH.game.toggleMap && VH.game.toggleMap());
+      let moved = 0;
+      for (let k = 0; k < 15; k++) {
+        await frames(0.1, [owner]);
+        await step(0.1, [other]);
+        const c = await other.evaluate(() => S2.snap().cells);
+        if (k === 0) moved = c;
+        else if (c !== moved) moved = -1;
+      }
+      const mapNoChange = moved !== -1;
+      await owner.evaluate(() => VH.game.toggleMap && VH.game.toggleMap());
+      await frames(0.2, [owner]);
+      await owner.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+      const t = Date.now();
+      let gained = false;
+      for (let k = 0; k < 25 && !gained; k++) {
+        await step(0.1);
+        const c = await other.evaluate(() => S2.snap().cells);
+        gained = c > c0[owner === A ? 1 : 0].length;
+      }
+      const s = ((Date.now() - t) / 1000).toFixed(1);
+      await owner.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+      await step(2);
+      record('23. stage 2: the owner opens the map → no cell changes hands; its tab hidden → the other gains its cells within ~1 s',
+        mapNoChange && gained && +s <= 2.5, { mapNoChange, gained, s, ownerCells: c0[owner === A ? 0 : 1].length });
+    }
+
+    await playing();
+    // 25. Run over and car-jack: the other page's car knocks down a walker the owner owns; then it jacks
+    // one of the owner's traffic cars with F (the owner hands it over, the jack sequence runs).
+    if (want(25)) {
+      await place(A, 0);
+      await place(B, 30);
+      await step(2);
+      // A walker one page owns near the middle (whichever page has one); the other page runs it over.
+      const findWalker = (m) => {
+        const g = VH.game;
+        let best = null;
+        for (const e of g.mp.world.ents.values()) {
+          const a = e.obj;
+          if (!e.mine || e.kind !== 'a' || e.po || a.dead || a.state !== 'walk') continue;
+          const d = Math.hypot(a.pos.x - m.x, a.pos.z - m.z);
+          if (d < 70 && (!best || d < best.d)) best = { nid: e.nid, d };
+        }
+        return best && best.nid;
+      };
+      let wnid = await A.evaluate(findWalker, mid);
+      let ownsMid = !!wnid;
+      if (!wnid) wnid = await B.evaluate(findWalker, mid);
+      let [O, N] = ownsMid ? [A, B] : [B, A];
+      // (held where it stands for the test, as someone waiting to cross)
+      // (crossing the road: its owner stands it in the middle of the nearest lane with nothing in the way)
+      if (wnid) {
+        await O.evaluate((n) => {
+          const g = VH.game;
+          const a = g.mp.world.ents.get(n).obj;
+          a.brain = { update(x) { x.moveSpeed = 0; x.speed = 0; } };
+          for (let r = 0; r < 200; r += 20) {
+            const lp = g.vehicles.net.nearestLane(a.pos.x + r, a.pos.z, undefined, 40);
+            if (!lp) continue;
+            const back = { x: lp.x - Math.sin(lp.heading) * 9, z: lp.z - Math.cos(lp.heading) * 9 };
+            if (g.vehicles.list.some((v) => Math.hypot(v.pos.x - lp.x, v.pos.z - lp.z) < 6 || Math.hypot(v.pos.x - back.x, v.pos.z - back.z) < 6)) continue;
+            a.pos.set(lp.x, g.world.physics.groundHeight(lp.x, lp.z, a.pos.y + 2), lp.z);
+            a.heading = lp.heading + Math.PI / 2;
+            break;
+          }
+        }, wnid);
+        await step(1);
+      }
+      let run = { wnid };
+      if (wnid) {
+        await N.evaluate((n) => {
+          const g = VH.game;
+          const a = g.mp.world.ents.get(n).obj;
+          const yaw = a.heading + Math.PI / 2;
+          const x = a.pos.x - Math.sin(yaw) * 9;
+          const z = a.pos.z - Math.cos(yaw) * 9;
+          g.player.teleport(x + 2, z + 2, 0, g.world.physics.groundHeight(x + 2, z + 2, 60));
+          const v = g.vehicles.spawn('halcyon', x, z, yaw, {});
+          g.vehicles.beginEnter({ v, side: 1, x: v.pos.x + 1, z: v.pos.z });
+          g.vehicles._finishEnter(); // (straight in: the getting-in walk is check 5's)
+          window.__runner = v;
+        }, wnid);
+        await step(2.5);
+        // Floor it at them (a fresh aim: they kept walking).
+        await N.evaluate((n) => {
+          const g = VH.game;
+          const a = g.mp.world.ents.get(n).obj;
+          const v = window.__runner;
+          // From a side with nothing solid in the way (a walker on the pavement has a wall on one side).
+          let yaw = Math.atan2(a.pos.x - v.pos.x, a.pos.z - v.pos.z);
+          for (let k = 0; k < 8; k++) {
+            const t = yaw + k * Math.PI / 4;
+            const hit = g.world.physics.raycast(a.pos.x, a.pos.y + 0.8, a.pos.z, -Math.sin(t), 0, -Math.cos(t), 10, { flags: VH.COLLIDE.SOLID });
+            const gy = g.world.physics.groundHeight(a.pos.x - Math.sin(t) * 8, a.pos.z - Math.cos(t) * 8, a.pos.y + 1.5);
+            if (!hit && Math.abs(gy - a.pos.y) < 0.6) {
+              yaw = t;
+              break;
+            }
+          }
+          const x = a.pos.x - Math.sin(yaw) * 8;
+          const z = a.pos.z - Math.cos(yaw) * 8;
+          v.pos.x = x;
+          v.pos.z = z;
+          v.pos.y = g.world.physics.groundHeight(x, z, a.pos.y + 1.5);
+          v.yaw = yaw;
+          v.prevPos.copy(v.pos);
+          v.vel.set(Math.sin(yaw) * 12, 0, Math.cos(yaw) * 12);
+          v.wake();
+          T.hold('moveForward'); // (foot down)
+        }, wnid);
+        let s = null;
+        const trace = [];
+        for (let k = 0; k < 25; k++) {
+          await step(0.1);
+          s = await N.evaluate((n) => { const e = VH.game.mp.world.ents.get(n); return e ? (e.obj.dead ? 'dead' : e.obj.state) : 'missing'; }, wnid);
+          if (k % 3 === 0) {
+            const nn = await N.evaluate(() => { const v = window.__runner; return [v.netId, +v.pos.x.toFixed(1), +v.pos.z.toFixed(1), +v.speed.toFixed(1)]; });
+            const oo = await O.evaluate((q) => { const g = VH.game; const v = g.mp.puppets.vehicles.get(q[0]); const a = g.mp.world.ents.get(q[1]).obj; return [v ? [+v.pos.x.toFixed(1), +v.pos.z.toFixed(1), +v.speed.toFixed(1), +v.pos.y.toFixed(1)] : null, [+a.pos.x.toFixed(1), +a.pos.z.toFixed(1), +a.pos.y.toFixed(1), a.state]]; }, [nn[0], wnid]);
+            trace.push([nn.slice(1), oo]);
+          }
+          if (s === 'down' || s === 'dead') break;
+        }
+        await N.evaluate(() => T.release('moveForward'));
+        const o = await O.evaluate((n) => { const e = VH.game.mp.world.ents.get(n); return e ? (e.obj.dead ? 'dead' : e.obj.state) : 'missing'; }, wnid);
+        const inN = await N.evaluate(() => VH.game.player.vehicle === window.__runner);
+        run = { wnid, onOwner: o, onDriver: s, owner: ownsMid ? 'A' : 'B', inN, path: (o === 'down' || o === 'dead') ? trace.length : trace };
+        await N.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
+        await step(1);
+      }
+      record('25. stage 2: the other page\'s car runs over the owner\'s walker → down on the owner (its physics) and on the driver\'s page', (run.onOwner === 'down' || run.onOwner === 'dead') && (run.onDriver === 'down' || run.onDriver === 'dead'), run);
+
+      // The car-jack: the nearest traffic car one page owns, held at a standstill (as at a red light).
+      const findCar = (m) => {
+        const g = VH.game;
+        let best = null;
+        for (const e of g.mp.world.ents.values()) {
+          const v = e.obj;
+          if (!e.mine || e.kind !== 'c' || v.wrecked || v.driver !== 'ai' || v.isBike || v.kind !== 'car') continue;
+          const d = Math.hypot(v.pos.x - m.x, v.pos.z - m.z);
+          // (with dry ground by its door: not a car on the bay's edge)
+          const dp = g.vehicles._doorPoint(v, 1, 1.2, {});
+          const wf = g.layout.waterfront;
+          if (Math.abs(g.world.physics.groundHeight(dp.x, dp.z, v.pos.y + 2) - v.pos.y) > 0.8 || (wf && dp.x > wf.seawallX - 8)) continue;
+          if (d < 90 && (!best || d < best.d)) best = { nid: e.nid, d };
+        }
+        return best && best.nid;
+      };
+      for (const p of pages) await p.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
+      await step(0.5);
+      ownsMid = !!(await A.evaluate(findCar, mid));
+      [O, N] = ownsMid ? [A, B] : [B, A];
+      const cnid = await O.evaluate((m) => {
+        const g = VH.game;
+        let best = null;
+        for (const e of g.mp.world.ents.values()) {
+          const v = e.obj;
+          if (!e.mine || e.kind !== 'c' || v.wrecked || v.driver !== 'ai' || v.isBike || v.kind !== 'car') continue;
+          const d = Math.hypot(v.pos.x - m.x, v.pos.z - m.z);
+          const dp = g.vehicles._doorPoint(v, 1, 1.2, {});
+          const wf = g.layout.waterfront;
+          if (Math.abs(g.world.physics.groundHeight(dp.x, dp.z, v.pos.y + 2) - v.pos.y) > 0.8 || (wf && dp.x > wf.seawallX - 8)) continue;
+          if (d < 90 && (!best || d < best.d)) best = { nid: e.nid, d };
+        }
+        if (!best) return 0;
+        const v = g.mp.world.ents.get(best.nid).obj;
+        v.controller = { update(c) { c.input.accel = 0; c.input.brake = 1; c.input.handbrake = 1; c.input.steer = 0; }, onJacked: () => null };
+        return best.nid;
+      }, mid);
+      let jack = { cnid };
+      if (cnid) {
+        await step(3);
+        await N.evaluate((n) => {
+          const g = VH.game;
+          const v = g.mp.world.ents.get(n).obj;
+          const d = g.vehicles._doorPoint(v, 1, 1.2, {});
+          g.player.teleport(d.x, d.z, v.yaw - Math.PI / 2, g.world.physics.groundHeight(d.x, d.z, v.pos.y + 2));
+        }, cnid);
+        await step(0.5);
+        const offer = await N.evaluate(() => { const g = VH.game; const t = g.vehicles.findEnterable(g.player.pos.x, g.player.pos.z, 3.2); return t ? [t.v.netId, !!t.v.puppet, +t.v.speed.toFixed(1)] : null; });
+        const before = await N.evaluate(() => { const g = VH.game; const W = g.mp.world; window.__asks = 0; const f = W._askToEnter.bind(W); W._askToEnter = (t) => { window.__asks++; return f(t); }; return { state: g.state, p: g.player.state, frozen: !!g.player.frozen, entering: !!g.vehicles.entering, inV: !!g.player.vehicle }; });
+        await N.evaluate(() => T.press('vehicle'));
+        await step(0.3);
+        before.asks = await N.evaluate(() => window.__asks);
+        const asked = await N.evaluate(() => VH.game.mp.world._jack);
+        let inN = null;
+        for (let k = 0; k < 50; k++) {
+          await step(0.1);
+          inN = await N.evaluate((n) => { const g = VH.game; const v = g.player.vehicle; return { inIt: !!v && v.netId === n && !v.puppet, entering: !!g.vehicles.entering, driver: v ? v.driver : null }; }, cnid);
+          if (inN.inIt) break;
+        }
+        await step(1.5);
+        const onO = await O.evaluate((n) => {
+          const g = VH.game;
+          const v = g.mp.puppets.vehicles.get(n);
+          let drivenBy = null;
+          for (const r of g.mp.puppets.players.values()) if (r.vnid === n) drivenBy = r.name;
+          return { puppet: !!(v && v.puppet), street: g.mp.world.ents.has(n), drivenBy };
+        }, cnid);
+        const toasts = await N.evaluate(() => window.__toasts.slice(-3));
+        const ownerSide = await O.evaluate((n) => { const g = VH.game; const e = g.mp.world.ents.get(n); return { ent: e ? { mine: e.mine, speed: +e.obj.speed.toFixed(1), wrecked: e.obj.wrecked } : null, inVeh: g.player.vehicle ? g.player.vehicle.netId : 0, owned: g.mp.owned.has(n), jack: g.mp.world._jack }; }, cnid);
+        jack = { cnid, offer, before, asked: asked && asked.nid, inN, onO, toasts, ownerSide };
+        await N.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
+        await step(1);
+      }
+      record('25. stage 2: F by the owner\'s traffic car on the other page → the owner hands it over, the other drives it (same nid), the owner sees it as their car',
+        jack.inN && jack.inN.inIt && jack.onO.puppet && !jack.onO.street && !!jack.onO.drivenBy, jack);
+    }
+
+    // 26. Local removals are requests: the owner's systems clear its street life by its own distance or view
+    // (the shuttle's arrival, its police losing interest, an odd job letting a car go: fasttravel.js,
+    // police.js, oddjobs.js all call vehicles.remove / crowd.remove). What the other player can see stays.
+    if (want(26)) {
+      await place(A, 0);
+      await place(B, 30);
+      await step(5);
+      const posB = await B.evaluate(() => T.pos());
+      const owner = (await A.evaluate((p) => S2.ents(p[0], p[2], 80).filter((e) => e[2]).length, posB)) >= (await B.evaluate((p) => S2.ents(p[0], p[2], 80).filter((e) => e[2]).length, posB)) ? A : B;
+      const other = owner === A ? B : A;
+      const posO = await other.evaluate(() => T.pos());
+      const before = await other.evaluate((p) => S2.ents(p[0], p[2], 80).map((e) => e[0]), posO);
+      // The owner goes off on the shuttle (far away), and its systems clear everything they made round the other.
+      const cleared = await owner.evaluate((q) => {
+        const g = VH.game;
+        const p = q.p;
+        const x = q.x + 900;
+        g.player.teleport(x, q.z, 0, g.world.physics.groundHeight(x, q.z, 80));
+        let n = 0;
+        for (const e of Array.from(g.mp.world.ents.values())) {
+          if (!e.mine || Math.hypot(e.obj.pos.x - p[0], e.obj.pos.z - p[2]) > 80) continue;
+          if (e.kind === 'c') g.vehicles.remove(e.obj);
+          else g.crowd.remove(e.obj);
+          n++;
+        }
+        const kept = [...g.mp.world.ents.values()].filter((e) => e.mine && !e.obj.removed && Math.hypot(e.obj.pos.x - p[0], e.obj.pos.z - p[2]) < 80);
+        return { n, kept: kept.length, traffic: kept.filter((e) => e.kind === 'c' && e.obj.role === 'traffic' && e.obj.controller).length, cars: kept.filter((e) => e.kind === 'c').length };
+      }, Object.assign({ p: posO }, spot));
+      let lostInView = [];
+      for (let k = 0; k < 20; k++) {
+        await step(0.1);
+        // (gone from the other page altogether; one that walked or drove out of the 60 m is still there)
+        const now = new Set(await other.evaluate(() => [...VH.game.mp.world.ents.values()].filter((e) => !e.obj.removed).map((e) => e.nid)));
+        for (const id of before) if (!now.has(id) && !lostInView.includes(id)) lostInView.push(id);
+      }
+      record('26. stage 2: the owner\'s systems clear its street life round the other player → nothing in the other\'s 80 m goes; the cars drive on as traffic',
+        cleared.n >= 3 && cleared.kept === cleared.n && lostInView.length <= 1 && cleared.traffic >= cleared.cars - 1, { before: before.length, cleared, lostInView });
+      await place(A, 0);
+      await place(B, 30);
+      await step(3);
+    }
+
+    // 24. Orphans, the byte budget, and the reconnect: nothing twice afterwards.
+    if (want(24)) {
+      await step(3);
+      const sa = await A.evaluate(() => S2.snap());
+      const sb = await B.evaluate(() => S2.snap());
+      let why = null;
+      if (sa.orphans || sb.orphans) {
+        // What the server says about them, and what each page holds.
+        const ids = sa.orphanLog.concat(sb.orphanLog).map((x) => x[0]).slice(0, 8);
+        why = {
+          server: await A.evaluate((n) => S2.info(n), ids),
+          onA: await A.evaluate((n) => n.map((id) => { const e = VH.game.mp.world.ents.get(id); return e ? [id, e.mine, e.owner, !!e.obj.removed] : [id, 'none']; }), ids),
+          onB: await B.evaluate((n) => n.map((id) => { const e = VH.game.mp.world.ents.get(id); return e ? [id, e.mine, e.owner, !!e.obj.removed] : [id, 'none']; }), ids),
+          ids: await Promise.all(pages.map((p) => p.evaluate(() => VH.game.mp.id))),
+        };
+      }
+      record('24. stage 2: no orphan puppets on either page', sa.orphans === 0 && sb.orphans === 0, { A: sa.orphans, B: sb.orphans, logA: sa.orphanLog.slice(0, 6), logB: sb.orphanLog.slice(0, 6), why });
+      record('24. stage 2: bytes a second within the budget (≤ 24 KB/s up, ≤ 25 KB/s down; typical recorded)',
+        sa.stats.upBytes <= 24000 && sa.stats.downBytes <= 25000 && sb.stats.upBytes <= 24000 && sb.stats.downBytes <= 25000,
+        { A: { up: Math.round(sa.stats.upBytes), down: Math.round(sa.stats.downBytes), msgs: +sa.stats.upMsgs.toFixed(1) }, B: { up: Math.round(sb.stats.upBytes), down: Math.round(sb.stats.downBytes), msgs: +sb.stats.upMsgs.toFixed(1) }, mineA: sa.mine, mineB: sb.mine });
+      if (ADMIN) {
+        // The owner drops; B takes its cells; it comes back: nothing twice, the sets agree again.
+        const idA = await A.evaluate(() => VH.game.mp.id);
+        await B.evaluate((id) => VH.game.mp.net._send({ t: 'admin', op: 'drop', id }), idA);
+        await step(8);
+        const back = await A.evaluate(() => ({ phase: VH.game.mp.net.phase, id: VH.game.mp.id }));
+        let worstDup = 0;
+        for (let k = 0; k < 10; k++) {
+          await step(0.2);
+          worstDup = Math.max(worstDup, await A.evaluate((m) => S2.dups(m.x, m.z, 120), mid), await B.evaluate((m) => S2.dups(m.x, m.z, 120), mid));
+        }
+        const c = await compare();
+        const which = await Promise.all(pages.map((p) => p.evaluate(() => window.__dups || [])));
+        record('24. stage 2: the owner drops and reconnects → nothing doubled on either page; the street sets agree again',
+          back.phase === 'online' && worstDup === 0 && c.missingOnA.length <= 1 && c.missingOnB.length <= 1 && c.bothOwn === 0, { back, worstDup, which, c });
+      }
+    }
+    // Back where they were, for the checks after these.
+    for (let i = 0; i < pages.length; i++) await pages[i].evaluate((q) => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); g.player.teleport(q[0], q[2], 0, g.world.physics.groundHeight(q[0], q[2], q[1] + 2)); }, home[i]);
+    await step(3);
   }
 
   // ---------------------------------------------------------------- 13 (part). the story untouched

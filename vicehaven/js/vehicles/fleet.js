@@ -1605,6 +1605,7 @@
       for (const st of this.stops()) {
         const d = Math.hypot(st.x - at.x, st.z - at.z);
         if (d > 120) continue;
+        if (g.mp && g.mp.active && !g.mp.world.owns(st.x, st.z)) continue; // (Multiplayer: the stop's cell owner fills its queue)
         const q = st.q || (st.q = []);
         for (let i = q.length - 1; i >= 0; i--) {
           const a = q[i];

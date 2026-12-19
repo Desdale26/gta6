@@ -723,13 +723,15 @@
       const list = this.vehicles.list;
       let count = 0;
       const last = this.vehicles.lastPlayerCar;
+      // (Multiplayer sets distFn/seenFn/focusFn: the nearest player, anyone's view, the player most short of traffic.)
+      const distFn = this.distFn;
       for (let i = list.length - 1; i >= 0; i--) {
         const v = list[i];
         if (v.persistent || v === last || v.driver === 'player') continue;
         const traffic = v.role === 'traffic' || v.role === 'abandoned' || v.role === 'wreck';
         if (!traffic) continue;
-        const d = Math.hypot(v.pos.x - focus.x, v.pos.z - focus.z);
-        const seen = this.game.isVisible(v.pos.x, v.pos.y + 1, v.pos.z, 3);
+        const d = distFn ? distFn(v.pos.x, v.pos.z) : Math.hypot(v.pos.x - focus.x, v.pos.z - focus.z);
+        const seen = this.seenFn ? this.seenFn(v.pos.x, v.pos.y + 1, v.pos.z, 3) : this.game.isVisible(v.pos.x, v.pos.y + 1, v.pos.z, 3);
         const tooFar = d > 270 || (d > 170 && !seen);
         const dead = (v.wrecked && d > 60 && !seen) || (v.controller && v.controller.atEnd && !seen && d > 40);
         if (tooFar || dead) {
@@ -741,11 +743,14 @@
       if (!this.enabled) return;
       const want = this.targetCount;
       let spawned = 0;
+      const f = this.focusFn ? this.focusFn('traffic', count) : focus;
+      if (!f) return;
+      if (f !== focus) count = f.count;
       while (count < want && spawned < 3) {
-        const lp = this.net.randomLanePoint(this._rng, focus.x, focus.z, 70, 200);
+        const lp = this.net.randomLanePoint(this._rng, f.x, f.z, 70, 200);
         spawned++;
         if (!lp) continue;
-        if (this.game.isVisible(lp.x, 1, lp.z, 4) && Math.hypot(lp.x - focus.x, lp.z - focus.z) < 150) continue;
+        if ((this.seenFn ? this.seenFn(lp.x, 1, lp.z, 4) : this.game.isVisible(lp.x, 1, lp.z, 4)) && Math.hypot(lp.x - f.x, lp.z - f.z) < 150) continue;
         let clear = true;
         for (const v of list) {
           if (Math.hypot(v.pos.x - lp.x, v.pos.z - lp.z) < 14) {

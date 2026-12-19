@@ -95,6 +95,7 @@
       const v = new Cls(this, type, opts);
       v.place(x, z, heading, opts && opts.y);
       this.list.push(v);
+      if (this.onSpawn) this.onSpawn(v, opts); // (Multiplayer: mp-world.js registers what our game made; null in single player)
       return v;
     }
 
@@ -142,7 +143,7 @@
     fixedUpdate(dt) {
       this.time += dt;
       const pv = this.playerVehicle;
-      if (pv) this._playerControls(pv, dt);
+      if (pv && !pv.puppet) this._playerControls(pv, dt); // (a passenger in another player's car doesn't drive it)
       if (this.entering) this._enterStep(dt);
       for (const v of this.list) {
         if (v.controller && v.driver === 'ai' && !v.wrecked) v.controller.update(v, dt);
@@ -152,7 +153,7 @@
         else v.fixedUpdate(dt);
       }
       this._collidePairs();
-      if (pv) this._playerExtras(pv, dt);
+      if (pv && !pv.puppet) this._playerExtras(pv, dt);
       else this._nitroRegen(dt, 0.06); // tops up on foot too
     }
 
@@ -401,7 +402,7 @@
         for (let k = i + 1; k < L.length; k++) {
           const b = L[k];
           if (a.sleeping && b.sleeping) continue; // (first: most pairs are two parked cars)
-          if (a.puppet && b.puppet) continue; // two other players' cars: their own games settle that
+          if ((a.puppet || a.netStatic) && (b.puppet || b.netStatic)) continue; // two other games' cars: their own games settle that
           const reach = a.hz + b.hz + 0.3;
           const dx = a.pos.x - b.pos.x;
           const dz = a.pos.z - b.pos.z;
@@ -433,8 +434,11 @@
       const total = ma + mb;
       // Another player's car (a puppet) is kinematic here: it can't be moved, only shoved against.
       // The impulse still uses both real masses, so a bus puppet shoves a scooter and not the other way round.
-      const ka = b.puppet ? 1 : a.puppet ? 0 : mb / total;
-      const kb = a.puppet ? 1 : b.puppet ? 0 : ma / total;
+      // (So is a parked car here that another game looks after: netStatic, until its owner claims it, mp-world.js.)
+      const sa = a.puppet || a.netStatic;
+      const sb = b.puppet || b.netStatic;
+      const ka = sb ? 1 : sa ? 0 : mb / total;
+      const kb = sa ? 1 : sb ? 0 : ma / total;
       a.pos.x += r.nx * r.depth * ka;
       a.pos.z += r.nz * r.depth * ka;
       b.pos.x -= r.nx * r.depth * kb;
@@ -451,8 +455,8 @@
       const rvz = vaz - vbz;
       const vn = rvx * r.nx + rvz * r.nz;
       if (vn >= 0) return;
-      const pa = a.puppet ? 0 : 1;
-      const pb = b.puppet ? 0 : 1;
+      const pa = sa ? 0 : 1;
+      const pb = sb ? 0 : 1;
       if (pa) a.wake();
       if (pb) b.wake();
       const rna = raz * r.nx - rax * r.nz;
@@ -505,7 +509,7 @@
       if (a.controller && a.controller.onBump) a.controller.onBump(a, b, speed);
       if (b.controller && b.controller.onBump) b.controller.onBump(b, a, speed);
       this._impact(a, b, speed, r.px, a.pos.y + 0.6, r.pz, r.nx, r.nz, Math.abs(vt));
-      if (speed > 5.5 && !b.puppet) {
+      if (speed > 5.5 && !sb) {
         const shoved = this._ploughs(a) && b.driver !== 'player' && !this._ploughs(b) ? 0.3 : 1;
         const mul = (b.driver === 'player' ? 0.6 : b.isPolice ? 0.75 : 1) * (this._ploughs(b) && a.driver !== 'player' ? 0.15 : 1) * shoved;
         b.damage(Math.min(650, Math.pow(speed - 5.5, 1.6) * 14 * mul), a.driver === 'player' ? 'player' : a, 'crash');
@@ -723,6 +727,7 @@
     /** Get out (F). Bails out when moving fast. */
     exitVehicle() {
       const p = this.player;
+      if (p.passengerOf) return this.game.mp.world.exitPassenger(); // (Multiplayer: out of someone else's car, without touching it)
       const v = p.vehicle;
       if (!v) return false;
       const ph = this.physics;

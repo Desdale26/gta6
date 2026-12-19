@@ -274,7 +274,7 @@
 
     _checkTakeoff() {
       const v = this.game.player.vehicle;
-      if (!v || this._jump) return;
+      if (!v || this._jump || v.puppet) return; // (a passenger's jump is the driver's: Multiplayer)
       if (v.grounded || v.speed < 16 || v.kind !== 'car') return;
       for (const r of this.ramps) {
         if (Math.hypot(v.pos.x - r.top.x, v.pos.z - r.top.z) < 6 && v.pos.y > r.y - 1.2) {
@@ -382,7 +382,7 @@
     _taxiUpdate(dt) {
       const g = this.game;
       const p = g.player;
-      const v = p.vehicle;
+      const v = p.vehicle && !p.vehicle.puppet ? p.vehicle : null; // (a passenger in someone else's cab isn't on duty: Multiplayer)
       const T = this.taxi;
       const inCab = v && (v.type === 'cab');
       const taxiOpen = !this.data.taxiRequires || g.missions.completed[this.data.taxiRequires];

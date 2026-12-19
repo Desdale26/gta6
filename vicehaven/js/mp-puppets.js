@@ -158,6 +158,7 @@
     setLook(look) {
       this.lookArr = VH.MPProfile.cleanLook(look);
       this.look = VH.MPProfile.crowdLook(this.lookArr);
+      this.lookObj = this.look; // (a pillion rider's colours on a bike: mp-world.js)
       this.color = '#' + this.lookArr[2].toString(16).padStart(6, '0');
       this._paletteDirty = true;
     }
@@ -257,9 +258,12 @@
       if (!r) return;
       const a = r.a;
       const b = r.b;
-      const big = v.kind === 'car' || v.kind === 'bike' ? 10 : 25;
+      const big = v.kind === 'car' || v.isBike ? 10 : 25;
       let x, y, z, yaw, pitch, roll;
       const n = b || a;
+      let vx = n[7];
+      let vy = n[9];
+      let vz = n[8];
       if (b && b[0] - a[0] < GAP * 1000 && Math.hypot(b[1] - a[1], b[3] - a[3]) < big + Math.hypot(a[7], a[8]) * (b[0] - a[0]) / 1000) {
         const h = (b[0] - a[0]) / 1000;
         const u = r.u;
@@ -269,6 +273,11 @@
         yaw = lerpAng(a[4], b[4], u);
         pitch = lerpAng(a[5], b[5], u);
         roll = lerpAng(a[6], b[6], u);
+        // (the speed between the two records, too: a car that stopped dead against something was still
+        // moving on its way there, and the people it reaches on the way are hit: stage 2, crowd._carCheck)
+        vx = a[7] + (b[7] - a[7]) * u;
+        vy = a[9] + (b[9] - a[9]) * u;
+        vz = a[8] + (b[8] - a[8]) * u;
       } else if (b) {
         const s = r.u < 0.5 ? a : b;
         x = s[1];
@@ -291,14 +300,14 @@
       v.yaw = yaw;
       v.pitch = pitch;
       v.roll = roll;
-      v.vel.set(n[7], n[9], n[8]);
+      v.vel.set(vx, vy, vz);
       v.steer = n[10];
       v.sleeping = false;
       const fl = n[12];
       const sn = Math.sin(yaw);
       const cs = Math.cos(yaw);
-      const vF = n[7] * sn + n[8] * cs;
-      v.vL = n[7] * cs - n[8] * sn;
+      const vF = vx * sn + vz * cs;
+      v.vL = vx * cs - vz * sn;
       v.ax = clamp((vF - this._vF) / Math.max(dt, 1e-3), -30, 30);
       this._vF = vF;
       v.vF = vF;
@@ -342,7 +351,7 @@
       if (v.kind === 'tank') {
         v.turretYaw = n[14] / 1000;
         v.gunPitch = n[15] / 1000;
-      } else if (v.kind === 'bike') {
+      } else if (v.isBike) {
         v.lean = n[14] / 1000;
         v.wheelie = n[15] / 1000;
         v.stoppie = n[16] / 1000;
@@ -360,8 +369,12 @@
       v._visRoll += v._visRollV * dt;
     }
 
-    /** Stage 1: hits on someone else's vehicle do nothing (stage 2 forwards them to the owner). */
-    onDamage() {}
+    /** A direct hit from us (a bullet, a bat) goes to its owner (stage 2, mp-world.js); crashes and blasts are the owner's own physics. */
+    onDamage(v, amount, source, kind) {
+      const W = this.puppets.session.world;
+      if (!W || source !== 'player' || kind === 'blast' || kind === 'crash' || kind === 'fire' || v.wrecked) return;
+      W.sendHit(this.nid, kind, amount, null, v.pos);
+    }
   }
 
   // ------------------------------------------------------------ the lot
@@ -624,6 +637,13 @@
         const v = r.vnid ? this.vehicles.get(r.vnid) : null;
         if (v) v.puppet.driven = r.mode === 5;
         this._dropCanopy(r);
+        if (r.mode === 6) {
+          // Riding along (stage 2): inside a car, on the back of a bike as its pillion.
+          if (v && v.isBike) v.mpPillion = r.look || true;
+          r.visible = false;
+          this._hideExtras(r);
+          return;
+        }
         if (!v || !v.poseRider || v.removed) {
           r.visible = false;
           this._hideExtras(r);

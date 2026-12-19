@@ -407,7 +407,7 @@
       }
       const g = this.game;
       const p = g.player;
-      const v = p.inVehicle ? p.vehicle : null;
+      const v = p.inVehicle && !p.vehicle.puppet ? p.vehicle : null; // (a passenger can't respray someone else's car: Multiplayer)
       const s = v && !v.wrecked && v.driver === 'player' ? this.shopAt(v) : null;
       if (s !== this.here) {
         this.here = s;
