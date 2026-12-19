@@ -416,7 +416,9 @@
         return { x: sp.x, z: sp.z, yaw: sp.yaw || 0, name: 'Civic Plaza' };
       }
       const k = (best.kerb || 4) - 1.2;
-      const q = g.safeSpotNear(best.x + best.nx * k, best.z + best.nz * k);
+      // Spread along the kerb by our id, so two joining together don't stand inside each other.
+      const t = ((this.id % 8) - 3.5) * 1.3;
+      const q = g.safeSpotNear(best.x + best.nx * k - best.nz * t, best.z + best.nz * k + best.nx * t);
       return { x: q.x, y: q.y, z: q.z, yaw: q.yaw, name: best.name };
     }
 
@@ -424,8 +426,26 @@
     /** The world as the welcome describes it (first time, and after a reconnect). */
     _rewelcome(w, first) {
       const P = this.puppets;
+      const oldId = this.id;
+      const fresh = !first && (w.world !== this.worldId || (w.id | 0) !== oldId); // a new world (a server restart) or a new id
       this.id = w.id | 0;
       this.worldId = w.world;
+      if (fresh) {
+        // Nothing of the old world carries over: its players' cars go (their nids mean other cars here),
+        // the spot generations start again, and our own cars get nids under our new id.
+        for (const nid of Array.from(P.vehicles.keys())) P.removeVehicle(nid);
+        this.spotGen.clear();
+        this.claim = null;
+        const mine = Array.from(this.owned.values());
+        this.owned.clear();
+        this.pendingD.clear();
+        for (const v of mine) {
+          this.descriptors.delete(v.netId);
+          v.netId = undefined;
+          v._mpSpot = null;
+          this._network(v);
+        }
+      }
       this.label = String(w.label || this.label);
       if (w.clock) this.clockInfo = { h0: +w.clock.h0 || 9, t0: +w.clock.t0 || 0, rate: +w.clock.rate || 1 };
       if (w.weather) this.wx = { s: w.weather.s, from: w.weather.from, at: +w.weather.at || 0 };
@@ -573,6 +593,7 @@
       const g = this.game;
       const me = g.player.pos;
       const driving = g.player.vehicle;
+      let gone = 0;
       for (const [nid, v] of this.owned) {
         if (v === driving) {
           const D = this.descriptors.get(nid);
@@ -587,7 +608,11 @@
         const near = this._nearestOther(v.pos.x, v.pos.z);
         const old = v !== this._lastCar && near > 150 && dMe > 150;
         const far = dMe > 300 && near > 150;
-        if ((old || far) && !this.seenByAnyone(v.pos.x, v.pos.y + 1, v.pos.z, 4)) g.vehicles.remove(v); // onRemove sends vg
+        // (At most 2 a second: the server's rate for vg. The rest go on the next ticks.)
+        if ((old || far) && !this.seenByAnyone(v.pos.x, v.pos.y + 1, v.pos.z, 4)) {
+          g.vehicles.remove(v); // onRemove sends vg
+          if (++gone >= 2) break;
+        }
       }
     }
 

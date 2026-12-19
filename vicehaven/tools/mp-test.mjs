@@ -1,0 +1,958 @@
+/*
+ * tools/mp-test.mjs — the Multiplayer play-test (docs/dev/MP_DESIGN.md §10.3; docs/MULTIPLAYER.md).
+ *
+ *   cd /home/user/gta6 && timeout 1500 nice -n -10 node vicehaven/tools/mp-test.mjs
+ *   node vicehaven/tools/mp-test.mjs --only 1,3,8      some checks only (1–3 always run: they set up the pages)
+ *   node vicehaven/tools/mp-test.mjs --server ws://127.0.0.1:8799 [--admin]   an already running server, e.g.
+ *                       `npx wrangler dev --var TEST:1 --port 8799 --ip 127.0.0.1` in server/ (--admin: it has TEST on,
+ *                       so the weather, drop, restart and overflow checks run too; without it they are skipped)
+ *   node vicehaven/tools/mp-test.mjs --file dist/vicehaven.html     the single-file build instead of index.html
+ *
+ * Starts `node server/local.mjs` (TEST=1, a free port), opens ONE browser with two pages (A at
+ * 1280x720, B at 800x450, both on the Low preset), each in its own browser context so each has its
+ * own online profile. The pages are frozen like tools/headless.mjs does; time moves with
+ * VH.game.advance() in 0.1 s slices with real time between them (the socket, the clock and the
+ * interpolation run on real time), or with VH.game._update(1/60) where menus matter (the pause rule).
+ * Keys are real key bindings (T.hold / T.press as in headless.mjs; the chat is typed with page.keyboard).
+ * Other players for the overflow and cost checks are protocol bots made here (plain WebSockets).
+ *
+ * Checks (numbered as in MP_DESIGN.md §10.3): 1 inert, 2 no server, 3 join, 4 moves, 5 vehicles,
+ * 6 collisions, 7 clock and weather, 8 chat, 9 the list, 10 the pause rule, 11 disconnects,
+ * 12 overflow, 13 story off and the profile, 14 cost. Pictures go to SHOTS_DIR (default
+ * <os tmp>/vicehaven-shots/mp-*.png): look at them. Prints PASS/FAIL per assertion; exit code 1 on a FAIL.
+ */
+import { createRequire } from 'node:module';
+import { execSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
+const pw = require(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
+const WS = createRequire(path.join(ROOT, 'server', 'package.json'))('ws');
+const OUT = (process.env.SHOTS_DIR || path.join(os.tmpdir(), 'vicehaven-shots')).replace(/\/?$/, '/');
+fs.mkdirSync(OUT, { recursive: true });
+
+const arg = (k) => {
+  const i = process.argv.indexOf(k);
+  return i >= 0 ? process.argv[i + 1] : null;
+};
+const ONLY = arg('--only') ? new Set(arg('--only').split(',').map(Number)) : null;
+const want = (n) => !ONLY || ONLY.has(n);
+const EXTERNAL = arg('--server');
+// --admin: that server runs with TEST on (`npx wrangler dev --var TEST:1`), so the admin checks run there too.
+const ADMIN = !EXTERNAL || process.argv.includes('--admin');
+const FILE = path.resolve(ROOT, arg('--file') || 'index.html');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ------------------------------------------------------------------ results
+const results = [];
+function record(name, ok, detail) {
+  results.push({ name, ok: !!ok, detail });
+  console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined ? '  — ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)) : ''));
+}
+
+// ------------------------------------------------------------------ the server
+async function freePort() {
+  return new Promise((res) => {
+    const s = net.createServer();
+    s.listen(0, '127.0.0.1', () => {
+      const p = s.address().port;
+      s.close(() => res(p));
+    });
+  });
+}
+let srv = null;
+let URL_WS = EXTERNAL;
+let HTTP = EXTERNAL ? EXTERNAL.replace(/^ws/i, 'http').replace(/\/+$/, '') : null;
+async function startServer() {
+  const port = await freePort();
+  srv = spawn(process.execPath, [path.join(ROOT, 'server', 'local.mjs')], {
+    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', TEST: '1', QUIET: process.env.MP_DEBUG ? '0' : '1', DEBUG: process.env.MP_DEBUG ? '1' : '0' },
+    stdio: ['ignore', 'inherit', 'inherit'],
+  });
+  URL_WS = 'ws://127.0.0.1:' + port;
+  HTTP = 'http://127.0.0.1:' + port;
+  for (let i = 0; i < 50; i++) {
+    try {
+      const r = await fetch(HTTP + '/');
+      if (r.ok) return;
+    } catch (e) {}
+    await sleep(100);
+  }
+  throw new Error('mp-test: server/local.mjs did not start');
+}
+
+// ------------------------------------------------------------------ pages
+let browser = null;
+async function bootPage(label, w, h, quality, extraInit) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+  const p = await ctx.newPage();
+  p.label = label;
+  p.errs = [];
+  p.on('pageerror', (e) => {
+    const m = label + ' PAGE ' + e.message + ' ' + (e.stack || '').split('\n').slice(0, 4).join(' | ');
+    p.errs.push(m);
+    console.log(m);
+  });
+  p.on('console', (m) => {
+    if (m.type() === 'error' && !/GL Driver|WebGL/.test(m.text())) {
+      p.errs.push(label + ' error: ' + m.text());
+      console.log(label, 'ERR', m.text());
+    }
+  });
+  await p.addInitScript((q) => {
+    try {
+      if (!sessionStorage.getItem('mpTestBooted')) {
+        localStorage.clear();
+        localStorage.setItem('vicehaven.settings.v1', JSON.stringify({ version: 1, graphics: { quality: q } }));
+        sessionStorage.setItem('mpTestBooted', '1');
+      }
+    } catch (e) {}
+    // Check 1: count every WebSocket the page makes.
+    window.__ws = 0;
+    const W = window.WebSocket;
+    window.WebSocket = function (...a) {
+      window.__ws++;
+      return new W(...a);
+    };
+    window.WebSocket.prototype = W.prototype;
+    Object.assign(window.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
+  }, quality);
+  if (extraInit) await p.addInitScript(extraInit);
+  await p.goto('file://' + FILE);
+  await p.waitForFunction(() => (window.VH && VH.game && VH.game.state === 'title') || (window.VHBoot && VHBoot.fatalShown), null, { timeout: 400000 });
+  await p.evaluate(async () => {
+    const g = VH.game;
+    g.input.requestLock = () => Promise.resolve(false);
+    const a = g.audio;
+    if (a && a.ctx) await a.ctx.suspend();
+    if (a) {
+      a.setPaused = () => {};
+      a.unlock = () => {};
+    }
+    window.T = {
+      hold(actions) { const i = g.input; i.enabled = true; for (const a of [].concat(actions)) i.codesDown.add(i.bindings[a][0]); },
+      release(actions) { const i = g.input; for (const a of [].concat(actions || Object.keys(i.bindings))) i.codesDown.delete(i.bindings[a][0]); },
+      press(a) { g.input.enabled = true; g.input._queuePress(a); },
+      pos() { const P = g.player.pos; return [+P.x.toFixed(2), +P.y.toFixed(2), +P.z.toFixed(2)]; },
+    };
+  });
+  return p;
+}
+
+/** Title → Multiplayer → name → Play; waits for the world. */
+async function join(p, name, url) {
+  await p.evaluate((u) => VH.MPProfile.setServer(u), url);
+  await p.getByRole('button', { name: 'Multiplayer' }).first().click();
+  if (await p.locator('.mp-editor .mp-input').isVisible()) await p.fill('.mp-editor .mp-input', name);
+  await p.getByRole('button', { name: /Play|Try again/ }).click();
+  await p.waitForFunction(() => VH.game.mp.active, null, { timeout: 30000 });
+  await p.evaluate(() => {
+    const g = VH.game;
+    g.freeze(true);
+    // Every feed line, for the assertions (the feed itself keeps only the last 8), and how the link closed.
+    window.__feed = [];
+    window.__net = [];
+    const n = g.mp.net;
+    const closed = n._closed.bind(n);
+    // (and any gap of over 2 s between the socket's 100 ms ticks: the page was busy that long)
+    const tick = n._tick.bind(n);
+    let last = Date.now();
+    n._tick = () => {
+      const t = Date.now();
+      if (t - last > 2000) window.__net.push(['busy', t - last, (t / 1000) % 1000 | 0]);
+      last = t;
+      tick();
+    };
+    clearInterval(n._timer);
+    n._timer = setInterval(() => n._tick(), 100);
+    n._closed = (code, why) => {
+      window.__net.push([code, why, n.phase, (Date.now() / 1000) % 1000 | 0]);
+      closed(code, why);
+    };
+    const ui = g.mp.ui;
+    const line = ui._line.bind(ui);
+    ui._line = (l) => {
+      window.__feed.push((l.who ? l.who + ': ' : '') + l.text);
+      line(l);
+    };
+  });
+}
+
+let pages = [];
+/** Real time passes: every page advances `s` seconds in 0.1 s slices, about 0.1 s apart. */
+async function step(s, ps) {
+  ps = ps || pages;
+  const n = Math.max(1, Math.round(s / 0.1));
+  for (let k = 0; k < n; k++) {
+    const t0 = Date.now();
+    for (const p of ps) await p.evaluate(() => VH.game.advance(0.1));
+    const left = 100 - (Date.now() - t0);
+    if (left > 0) await sleep(left);
+  }
+}
+/** Like step(), through the real frame body (menus, the map, the phone, photo mode). */
+async function frames(s, ps) {
+  ps = ps || pages;
+  const n = Math.max(1, Math.round(s / 0.1));
+  for (let k = 0; k < n; k++) {
+    const t0 = Date.now();
+    for (const p of ps) await p.evaluate(() => { VH.game._update(0.1); });
+    const left = 100 - (Date.now() - t0);
+    if (left > 0) await sleep(left);
+  }
+}
+async function shot(p, name) {
+  await p.evaluate(() => VH.game.renderOnce());
+  const file = OUT + 'mp-' + name + '.png';
+  await p.screenshot({ path: file });
+  console.log('  picture: ' + file);
+  return file;
+}
+const remote = (p, name) => p.evaluate((n) => {
+  for (const r of VH.game.mp.puppets.players.values()) if (r.name === n) return { id: r.id, x: r.pos.x, y: r.pos.y, z: r.pos.z, mode: r.mode, flags: r.flags, vnid: r.vnid, visible: r.visible, look: r.lookArr, n: r.ring.n };
+  return null;
+}, name);
+
+// ------------------------------------------------------------------ protocol bots
+/** A bot: hello, then one 'u' a tick along a circle round (cx, cz), on foot or in a `type`. */
+class Bot {
+  constructor(i, url, opts) {
+    this.i = i;
+    this.o = opts || {};
+    this.ws = new WS(url.replace(/\/+$/, '') + '/play', { headers: { Origin: 'null' } });
+    this.welcome = null;
+    this.closed = null;
+    this.n = 0;
+    this.ws.on('message', (d) => {
+      let m;
+      try {
+        m = JSON.parse(String(d));
+      } catch (e) {
+        return;
+      }
+      if (m.t === 'welcome') this.welcome = m;
+    });
+    this.ws.on('close', (c) => (this.closed = c));
+    this.ws.on('error', () => {});
+    this.ws.on('open', () => {
+      this.ws.send(JSON.stringify({ t: 'hello', v: this.o.v || 1, name: 'Bot ' + i, look: this.o.look, build: this.o.build }));
+      this.timer = setInterval(() => this.tick(), 100);
+    });
+  }
+  tick() {
+    if (!this.welcome || this.ws.readyState !== 1) return;
+    const o = this.o;
+    const a = Date.now() / 1000 * (o.speed || 0.15) + this.i * 0.9;
+    const r = o.r || 25;
+    const x = (o.cx || 0) + Math.cos(a) * r;
+    const z = (o.cz || 0) + Math.sin(a) * r;
+    const y = o.y || 0;
+    const nid = this.welcome.id * 65536 + 1;
+    const yaw = Math.round(Math.atan2(-Math.sin(a), Math.cos(a)) * 1000); // (along the circle, in mrad)
+    const P = [Math.round(x * 100), Math.round(y * 100), Math.round(z * 100), yaw, 0, 0, 0, o.type ? 5 : 0, 0, 0, 0, 'fists', 100, 0, o.type ? nid : 0, 0, 0, 0];
+    const u = { t: 'u', n: ++this.n, at: Date.now(), p: P, ev: [] };
+    if (o.type) {
+      u.v = [nid, P[0], P[1], P[2], yaw, 0, 0, 0, 0, 0, 0, 50, 1, 100];
+      if (this.n < 30) u.d = { [nid]: [nid, o.type, (0x3060c0 + this.i * 0x0a0806) & 0xffffff, this.i + 1, 0, 0, 0] };
+    }
+    this.ws.send(JSON.stringify(u));
+  }
+  close() {
+    clearInterval(this.timer);
+    try {
+      this.ws.close(1000);
+    } catch (e) {}
+  }
+}
+async function bots(n, url, opts, from) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    out.push(new Bot((from || 1) + i, url, opts));
+    await sleep(60);
+  }
+  for (let k = 0; k < 50 && out.some((b) => !b.welcome && b.closed === null); k++) await sleep(100);
+  return out;
+}
+
+// ======================================================================== the run
+const t0 = Date.now();
+try {
+  if (!EXTERNAL) await startServer();
+  console.log('server: ' + URL_WS + (EXTERNAL ? ' (external)' : ' (server/local.mjs, TEST=1)'));
+  browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
+
+  // A known story save, achievements and records (check 13): byte-identical afterwards.
+  const story = () => {
+    if (sessionStorage.getItem('mpStory')) return;
+    sessionStorage.setItem('mpStory', '1');
+    localStorage.setItem('vicehaven.achievements.v1', JSON.stringify({ unlocked: { first_wheels: 1 }, counters: { cars: 3 } }));
+    localStorage.setItem('vicehaven.records.v1', JSON.stringify({ test: { best: 12.5 } }));
+  };
+  const A = await bootPage('A', 1280, 720, 'low', story);
+  const B = await bootPage('B', 800, 450, 'low');
+  pages = [A, B];
+  // A real story save on A: a short new game, money, a save, back to the title.
+  await A.evaluate(() => {
+    const g = VH.game;
+    g.freeze(true);
+    g.noAutoStory = true;
+    g.newGame();
+    g.advance(3);
+    g.player.money = 4321;
+    g.missions.save();
+    g.quitToTitle();
+  });
+  const before = await A.evaluate(() => ({ save: localStorage.getItem('vicehaven.save.v1'), ach: localStorage.getItem('vicehaven.achievements.v1'), rec: localStorage.getItem('vicehaven.records.v1') }));
+
+  // ---------------------------------------------------------------- 1. inert
+  {
+    const s = await A.evaluate(() => ({ ws: window.__ws, mp: !!VH.game.mp, active: VH.game.mp.active, dom: document.querySelectorAll('.mp-hud, .mp-tags, #screen-mp').length, net: !!VH.game.mp.net, puppets: !!VH.game.mp.puppets }));
+    record('1. inert before Multiplayer: no socket, not active, no mp DOM, no net or puppets', s.ws === 0 && s.mp && !s.active && s.dom === 0 && !s.net && !s.puppets, s);
+    record('1. a story save was written in single player', !!before.save && before.save.length > 100);
+  }
+
+  // ---------------------------------------------------------------- 2. no server
+  {
+    await B.getByRole('button', { name: 'Multiplayer' }).first().click();
+    await B.fill('.mp-editor .mp-input', 'Bea');
+    const s = await B.evaluate(() => {
+      const u = VH.game.mp.ui;
+      return { warn: getComputedStyle(u.noServer).display !== 'none' && u.noServer.textContent, play: u.playBtn.disabled, ws: window.__ws, url: VH.MPProfile.serverUrl() };
+    });
+    record('2. no server: the screen says so, Play disabled, no socket', !!s.warn && s.play && s.ws === 0 && !s.url, s);
+    await B.evaluate(() => VH.game.mp.ui._back());
+  }
+
+  // ---------------------------------------------------------------- 3. join
+  {
+    await join(A, 'Ava', URL_WS);
+    await A.evaluate(() => VH.game.advance(2.5)); // the intro card
+    await join(B, 'Bea', URL_WS);
+    const t = Date.now();
+    await B.evaluate(() => VH.game.advance(2.5));
+    let sa = null;
+    let sb = null;
+    for (let k = 0; k < 20 && !(sa && sb && sa.n && sb.n); k++) {
+      await step(0.1);
+      sa = await remote(A, 'Bea');
+      sb = await remote(B, 'Ava');
+    }
+    const w = await Promise.all(pages.map((p) => p.evaluate(() => ({ world: VH.game.mp.worldId, name: VH.game.mp.name, state: VH.game.state, ws: window.__ws }))));
+    record('3. both pages in one world, playing, one socket each', w[0].world === w[1].world && w[0].state === 'playing' && w[1].state === 'playing' && w[0].ws === 1 && w[1].ws === 1, w);
+    record('3. each page has a puppet of the other within 1 s of the second join', !!(sa && sb && sa.n && sb.n), { ms: Date.now() - t });
+    await step(1.2);
+    const a = await A.evaluate(() => T.pos());
+    sb = await remote(B, 'Ava');
+    const d = sb ? Math.hypot(sb.x - a[0], sb.z - a[2]) : 99;
+    record('3. standing still: A on B within 0.3 m of A on A', d < 0.3, { d: +d.toFixed(3) });
+    const look = await A.evaluate(() => VH.MPProfile.load().look);
+    record("3. A's outfit on B is A's chosen look", sb && JSON.stringify(sb.look) === JSON.stringify(look), { look, seen: sb && sb.look });
+    const lines = await A.evaluate(() => window.__feed.join(' | '));
+    record('3. A sees "Bea joined"', /Bea joined/.test(lines), lines);
+    const sp = await Promise.all(pages.map((p) => p.evaluate(() => T.pos())));
+    record('3. joiners do not stand inside each other', Math.hypot(sp[0][0] - sp[1][0], sp[0][2] - sp[1][2]) > 0.8, sp);
+    // Face each other for the pictures.
+    await A.evaluate(() => { const g = VH.game; const r = [...g.mp.puppets.players.values()][0]; g.cameraRig.yaw = Math.atan2(r.pos.x - g.player.pos.x, r.pos.z - g.player.pos.z) ; });
+    await B.evaluate(() => { const g = VH.game; g.player.teleport(g.player.pos.x + 4, g.player.pos.z + 5, 0, g.world.physics.groundHeight(g.player.pos.x + 4, g.player.pos.z + 5, g.player.pos.y + 1.2)); });
+    await step(1);
+    await B.evaluate(() => { const g = VH.game; const r = [...g.mp.puppets.players.values()][0]; g.cameraRig.yaw = Math.atan2(r.pos.x - g.player.pos.x, r.pos.z - g.player.pos.z) ; });
+    await A.evaluate(() => { const g = VH.game; const r = [...g.mp.puppets.players.values()][0]; g.cameraRig.yaw = Math.atan2(r.pos.x - g.player.pos.x, r.pos.z - g.player.pos.z) ; });
+    await step(0.3);
+    await shot(A, '3-join-A-1280');
+    await shot(B, '3-join-B-800');
+  }
+
+  // ---------------------------------------------------------------- 4. moves
+  if (want(4)) {
+    const seen = { sprint: 0, crouch: 0, air: 0, walk: 0 };
+    const watch = async (s) => {
+      for (let k = 0; k < Math.round(s / 0.1); k++) {
+        await step(0.1);
+        const r = await remote(B, 'Ava');
+        if (!r) continue;
+        if (r.flags & 2) seen.sprint++;
+        if (r.flags & 1) seen.crouch++;
+        if (r.mode === 1) seen.air++;
+        if (r.mode === 0 && !(r.flags & 2)) seen.walk++;
+      }
+    };
+    await A.evaluate(() => T.hold(['moveForward', 'sprint']));
+    await watch(1.5);
+    await A.evaluate(() => T.release());
+    await A.evaluate(() => T.press('crouch'));
+    await watch(1);
+    await A.evaluate(() => { T.press('crouch'); });
+    await watch(0.5);
+    await A.evaluate(() => T.press('jump'));
+    await watch(1.2);
+    record('4. B sees A sprint (Shift), crouch (C) and jump (Space)', seen.sprint > 2 && seen.crouch > 2 && seen.air > 0, seen);
+    const a = await A.evaluate(() => T.pos());
+    await step(0.6);
+    const r = await remote(B, 'Ava');
+    record('4. after the moves A on B within 0.3 m', r && Math.hypot(r.x - a[0], r.z - a[2]) < 0.3, { a, r: r && [r.x, r.y, r.z] });
+  }
+
+  // ---------------------------------------------------------------- 5. vehicles
+  let carNid = 0;
+  if (want(5) || want(6) || want(10)) {
+    // The nearest parked car to A, on both pages: A walks to its door and presses F.
+    const car = await A.evaluate(() => {
+      const g = VH.game;
+      const P = g.player.pos;
+      let best = null;
+      let bd = 1e9;
+      for (const v of g.vehicles.list) {
+        if (v.role !== 'parked' || v.kind !== 'car' || v.puppet) continue;
+        const d = Math.hypot(v.pos.x - P.x, v.pos.z - P.z);
+        if (d < bd) {
+          bd = d;
+          best = v;
+        }
+      }
+      if (!best) return null;
+      const v = best;
+      const sx = Math.cos(v.yaw);
+      const sz = -Math.sin(v.yaw);
+      const side = (v.hx || 1) + 0.9;
+      const x = v.pos.x - sx * side;
+      const z = v.pos.z - sz * side;
+      g.player.teleport(x, z, v.yaw, g.world.physics.groundHeight(x, z, v.pos.y + 1.5));
+      return { x: v.pos.x, z: v.pos.z, type: v.type, d: bd };
+    });
+    if (!car) record('5. a parked car near A', false);
+    else {
+      await step(1);
+      // B is there too (so its own copy of the parked car exists).
+      await B.evaluate((c) => { const g = VH.game; const x = c.x + 6, z = c.z + 6; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 30)); }, car);
+      await step(1.5);
+      const copiesBefore = await B.evaluate((c) => VH.game.vehicles.list.filter((v) => Math.hypot(v.pos.x - c.x, v.pos.z - c.z) < 6).length, car);
+      await A.evaluate(() => T.press('vehicle'));
+      for (let k = 0; k < 40; k++) {
+        await step(0.1);
+        if (await A.evaluate(() => VH.game.player.inVehicle)) break;
+      }
+      const inA = await A.evaluate(() => { const v = VH.game.player.vehicle; return v ? { nid: v.netId, type: v.type, color: v.model.color } : null; });
+      record('5. A gets into the parked car with F', !!(inA && inA.nid), inA);
+      carNid = inA && inA.nid;
+      await step(0.8);
+      const onB = await B.evaluate((c) => {
+        const near = VH.game.vehicles.list.filter((v) => Math.hypot(v.pos.x - c.x, v.pos.z - c.z) < 6);
+        return { n: near.length, puppet: near.map((v) => !!v.puppet), type: near.map((v) => v.type), color: near.map((v) => v.model.color) };
+      }, car);
+      record("5. B's copy of that car became the puppet (one car there, the same type and colour)", copiesBefore === 1 && onB.n === 1 && onB.puppet[0] && onB.type[0] === inA.type && onB.color[0] === inA.color, { copiesBefore, onB });
+      await A.evaluate(() => T.hold('moveForward'));
+      await step(4);
+      await A.evaluate(() => T.release());
+      await A.evaluate(() => T.hold('jump')); // the handbrake
+      await step(2.5);
+      await A.evaluate(() => T.release());
+      await step(0.5);
+      const a = await A.evaluate(() => { const v = VH.game.player.vehicle; return [v.pos.x, v.pos.z, v.speed]; });
+      const b = await B.evaluate((nid) => { const v = VH.game.mp.puppets.vehicles.get(nid); return v ? [v.pos.x, v.pos.z, v.puppet.driven] : null; }, carNid);
+      const moved = Math.hypot(a[0] - car.x, a[1] - car.z);
+      record("5. A drove; B's puppet of A's car within 2 m of A's own (stopped)", b && moved > 8 && Math.hypot(a[0] - b[0], a[1] - b[1]) < 2, { moved: +moved.toFixed(1), a, b });
+      await A.evaluate(() => T.press('lights'));
+      await A.evaluate(() => T.hold('horn'));
+      await step(0.6);
+      const fl = await B.evaluate((nid) => { const v = VH.game.mp.puppets.vehicles.get(nid); return v ? { lights: v.lightsOn, horn: v.horn } : null; }, carNid);
+      await A.evaluate(() => T.release());
+      await step(0.4);
+      const fl2 = await B.evaluate((nid) => { const v = VH.game.mp.puppets.vehicles.get(nid); return v ? { lights: v.lightsOn, horn: v.horn } : null; }, carNid);
+      record('5. headlights (G) and horn (H) on B', fl && fl.lights && fl.horn && fl2 && !fl2.horn, { held: fl, after: fl2 });
+      await B.evaluate(() => { const g = VH.game; const r = [...g.mp.puppets.players.values()][0]; const v = g.mp.puppets.vehicles.values().next().value; if (v) { const x = v.pos.x + 7, z = v.pos.z + 7; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, v.pos.y + 3)); g.cameraRig.yaw = Math.atan2(v.pos.x - x, v.pos.z - z) ; } });
+      await step(0.5);
+      await shot(B, '5-car-B-800');
+      // B presses F at A's car: a puppet, so no getting in (stage 1).
+      await B.evaluate(() => { const g = VH.game; const v = g.mp.puppets.vehicles.values().next().value; const x = v.pos.x - Math.cos(v.yaw) * 2.2, z = v.pos.z + Math.sin(v.yaw) * 2.2; g.player.teleport(x, z, v.yaw, g.world.physics.groundHeight(x, z, v.pos.y + 1.5)); T.press('vehicle'); });
+      await step(1.5);
+      const bIn = await B.evaluate(() => VH.game.player.inVehicle);
+      record("5. B can't take A's car while A is in it", !bIn);
+      await A.evaluate(() => T.press('vehicle'));
+      await step(2);
+    }
+    // Every other kind: a motorbike, a bus, a boat, a plane, a helicopter and the tank, spawned by A's side; A gets in with F.
+    const kinds = await A.evaluate(() => {
+      const T = VH.CarModels.TYPES;
+      const list = Array.isArray(T) ? T : Object.values(T);
+      const out = {};
+      for (const t of list) if (t && !out[t.kind || 'car']) out[t.kind || 'car'] = t.id;
+      const bus = list.find((t) => /bus/i.test(t.id) || /bus/i.test(t.cls || ''));
+      if (bus) out.bus = bus.id;
+      return out;
+    });
+    console.log('  kinds: ' + JSON.stringify(kinds));
+    for (const kind of ['bike', 'bus', 'fleet', 'heli', 'plane', 'tank', 'boat']) {
+      const type = kinds[kind];
+      if (!type || !want(5)) continue;
+      const got = await A.evaluate(({ type, kind }) => {
+        const g = VH.game;
+        // Somewhere open, away from the last vehicle: the airfield for aircraft, the fort for the tank, a boat's own spot,
+        // Civic Plaza for the rest.
+        const sp = g.layout.spawn;
+        const q = g.safeSpotNear(sp.x + 10, sp.z + 10);
+        let x = q.x;
+        let z = q.z;
+        if (kind === 'plane' || kind === 'heli' || kind === 'tank') {
+          const s = g.vehicles.fixedSpots.find((f) => VH.Vehicle.typeSpec(f.type) && VH.Vehicle.typeSpec(f.type).kind === kind);
+          if (s) {
+            x = s.x + 30;
+            z = s.z;
+          }
+        } else if (kind === 'boat') {
+          const s = g.vehicles.fixedSpots.find((f) => VH.Vehicle.typeSpec(f.type) && VH.Vehicle.typeSpec(f.type).kind === 'boat');
+          if (!s) return null;
+          x = s.x;
+          z = s.z;
+        }
+        const y = g.world.physics.groundHeight(x, z, 60);
+        const v = g.vehicles.spawn(type, x, z, kind === 'plane' || kind === 'heli' || kind === 'tank' ? 0 : q.yaw || 0, { y: kind === 'boat' ? undefined : y });
+        const side = (v.hx || 1) + (v.doorX ? Math.abs(v.doorX) : 0.9);
+        const px = x - side;
+        g.player.teleport(px, z, 0, g.world.physics.groundHeight(px, z, y + 2));
+        return { x, z, id: v.id };
+      }, { type, kind });
+      if (!got) continue;
+      await step(0.5);
+      await B.evaluate((c) => { const g = VH.game; const x = c.x + 18, z = c.z + 18; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 80)); g.cameraRig.yaw = Math.atan2(c.x - x, c.z - z) ; }, got);
+      await step(1);
+      // (On their feet first: a knock from passing traffic waits out.)
+      const st0 = await A.evaluate(() => VH.game.player.state);
+      for (let k = 0; k < 50 && (await A.evaluate(() => VH.game.player.state)) !== 'ground'; k++) await step(0.1);
+      await A.evaluate(() => T.press('vehicle'));
+      for (let k = 0; k < 40; k++) {
+        await step(0.1);
+        if (await A.evaluate(() => VH.game.player.inVehicle)) break;
+      }
+      if (st0 !== 'ground') console.log('  (A was ' + st0 + ' before getting on the ' + kind + ')');
+      await A.evaluate(() => T.hold('moveForward'));
+      await step(kind === 'plane' || kind === 'bike' ? 0.6 : 1.5); // (gently: a bike throws its rider at a wall)
+      await A.evaluate(() => T.release());
+      await step(1);
+      const a = await A.evaluate(() => { const v = VH.game.player.vehicle; return v ? { nid: v.netId, type: v.type, color: v.model.color, x: v.pos.x, z: v.pos.z } : null; });
+      const b = a ? await B.evaluate((nid) => { const v = VH.game.mp.puppets.vehicles.get(nid); return v ? { type: v.type, color: v.model.color, x: v.pos.x, z: v.pos.z, kind: v.kind, vis: v.model.root.visible } : null; }, a.nid) : null;
+      const rider = await remote(B, 'Ava');
+      record(`5. ${kind} (${type}): A in it with F; B's puppet the right type and colour, in place, A shown as in it`, !!(a && b && a.type === type && a.type === b.type && a.color === b.color && Math.hypot(a.x - b.x, a.z - b.z) < 3 && b.vis && rider && rider.mode === 5 && rider.vnid === a.nid), { a, b, rider: rider && [rider.mode, rider.vnid] });
+      if (kind === 'bike' || kind === 'heli' || kind === 'tank') await shot(B, '5-' + kind + '-B-800');
+      await A.evaluate(() => T.press('vehicle'));
+      await step(2.5);
+      await A.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
+      await step(0.5);
+    }
+    // Two pages pressing F on the same parked car: one gets in.
+    if (want(5)) {
+      const c = await A.evaluate(() => {
+        const g = VH.game;
+        if (g.player.inVehicle) g.vehicles.exitVehicle();
+        const P = g.player.pos;
+        const v = g.vehicles.list.filter((v) => v.role === 'parked' && v.kind === 'car' && !v.puppet).sort((a, b) => Math.hypot(a.pos.x - P.x, a.pos.z - P.z) - Math.hypot(b.pos.x - P.x, b.pos.z - P.z))[0];
+        return v ? { x: v.pos.x, z: v.pos.z, yaw: v.yaw, hx: v.hx } : null;
+      });
+      if (c) {
+        for (const [p, sgn] of [[A, -1], [B, 1]]) {
+          await p.evaluate(({ c, sgn }) => {
+            const g = VH.game;
+            const x = c.x + Math.cos(c.yaw) * sgn * (c.hx + 0.9);
+            const z = c.z - Math.sin(c.yaw) * sgn * (c.hx + 0.9);
+            g.player.teleport(x, z, c.yaw, g.world.physics.groundHeight(x, z, 40));
+          }, { c, sgn });
+        }
+        await step(1.5);
+        await A.evaluate(() => T.press('vehicle'));
+        await B.evaluate(() => T.press('vehicle'));
+        await step(3);
+        const ins = await Promise.all(pages.map((p) => p.evaluate(() => ({ inV: VH.game.player.inVehicle, nid: VH.game.player.vehicle && VH.game.player.vehicle.netId }))));
+        const feedB = await B.evaluate(() => window.__feed.slice(-3).join(' | ') + ' / ' + (document.querySelector('.toast, .hud-toast') || {}).textContent);
+        record('5. both press F on one car: exactly one gets in', ins.filter((i) => i.inV).length === 1, { ins, feedB });
+        for (const p of pages) await p.evaluate(() => { if (VH.game.player.inVehicle) T.press('vehicle'); });
+        await step(2);
+      }
+    }
+  }
+
+  // Back to Civic Plaza for the rest, out of any car, wanted level and wounds cleared (the fort's soldiers shoot).
+  if (want(5) || want(6) || want(10)) {
+    for (const [p, k] of [[A, 0], [B, 1]]) {
+      await p.evaluate((k) => {
+        const g = VH.game;
+        if (g.player.inVehicle) g.vehicles.exitVehicle();
+        const sp = g.layout.spawn;
+        const q = g.safeSpotNear(sp.x + 6 + k * 3, sp.z + 4);
+        g.player.teleport(q.x, q.z, 0, q.y);
+        g.police.reset();
+        g.player.health = 100;
+      }, k);
+    }
+    await step(2);
+  }
+
+  // ---------------------------------------------------------------- 6. collisions
+  if (want(6)) {
+    // B parks a car; A drives into it: A bounces off, B's car doesn't move on A (a puppet is kinematic).
+    const setup = await B.evaluate(() => {
+      const g = VH.game;
+      if (g.player.inVehicle) g.vehicles.exitVehicle();
+      const x = g.player.pos.x;
+      const z = g.player.pos.z;
+      const T = VH.CarModels.TYPES;
+      const list = Array.isArray(T) ? T : Object.values(T);
+      const type = list.find((t) => !t.kind || t.kind === 'car').id;
+      const v = g.vehicles.spawn(type, x + 4, z, Math.PI / 2, { y: g.world.physics.groundHeight(x + 4, z, g.player.pos.y + 2) });
+      g.player.teleport(x + 4, z - 2.5, 0, g.player.pos.y);
+      return { type, x: x + 4, z };
+    });
+    await step(0.5);
+    await B.evaluate(() => T.press('vehicle'));
+    await step(3);
+    const bnid = await B.evaluate(() => VH.game.player.vehicle && VH.game.player.vehicle.netId);
+    await A.evaluate(({ s }) => {
+      const g = VH.game;
+      if (g.player.inVehicle) g.vehicles.exitVehicle();
+      const x = s.x;
+      const z = s.z - 14;
+      const T = VH.CarModels.TYPES;
+      const list = Array.isArray(T) ? T : Object.values(T);
+      const v = g.vehicles.spawn(s.type, x, z, 0, { y: g.world.physics.groundHeight(x, z, 40) });
+      g.player.teleport(x - 2.4, z, 0, g.world.physics.groundHeight(x - 2.4, z, 40));
+    }, { s: setup });
+    await step(0.5);
+    await A.evaluate(() => T.press('vehicle'));
+    await step(3);
+    const pre = await A.evaluate((nid) => { const v = VH.game.mp.puppets.vehicles.get(nid); return v ? [v.pos.x, v.pos.z, v.health] : null; }, bnid);
+    await A.evaluate(() => T.hold('moveForward'));
+    let minGap = 99;
+    for (let k = 0; k < 30; k++) {
+      await step(0.1);
+      const g = await A.evaluate((nid) => { const a = VH.game.player.vehicle; const b = VH.game.mp.puppets.vehicles.get(nid); return a && b ? Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) : 99; }, bnid);
+      minGap = Math.min(minGap, g);
+    }
+    await A.evaluate(() => T.release());
+    await step(1);
+    const post = await A.evaluate((nid) => { const v = VH.game.mp.puppets.vehicles.get(nid); return v ? [v.pos.x, v.pos.z, v.health] : null; }, bnid);
+    const own = await B.evaluate(() => { const v = VH.game.player.vehicle; return v ? [v.pos.x, v.pos.z, v.health] : null; });
+    record("6. A's car can't pass through B's car (closest centres apart ≥ 1.5 m)", minGap >= 1.5, { minGap: +minGap.toFixed(2) });
+    // B's own game moves and damages its own car (the owner applies the hit); on A the puppet just follows B's stream.
+    record("6. on A, B's car (a puppet) is where B's game has it, with B's health", post && own && Math.hypot(own[0] - post[0], own[1] - post[1]) < 0.5 && Math.abs(post[2] - own[2]) <= 10, { pre, post, onB: own });
+    await shot(A, '6-ram-A-1280');
+    for (const p of pages) await p.evaluate(() => { if (VH.game.player.inVehicle) T.press('vehicle'); });
+    await step(2);
+  }
+
+  // ---------------------------------------------------------------- 7. clock and weather
+  if (want(7)) {
+    const h = await Promise.all(pages.map((p) => p.evaluate(() => VH.game.environment.hours)));
+    const dh = Math.min(Math.abs(h[0] - h[1]), 24 - Math.abs(h[0] - h[1]));
+    record('7. the hours agree across pages (within 0.02 h)', dh < 0.02, { h });
+    // A pauses: its clock still runs (real frames through _update).
+    await A.evaluate(() => VH.game.pause());
+    const h0 = await A.evaluate(() => VH.game.environment.hours);
+    await frames(2, [A]);
+    const h1 = await A.evaluate(() => VH.game.environment.hours);
+    record('7. paused on A, the hours keep rising', h1 > h0 || h1 < h0 - 20, { h0, h1, state: await A.evaluate(() => VH.game.state) });
+    await A.evaluate(() => VH.game.resume());
+    if (ADMIN) {
+      await A.evaluate(() => VH.game.mp.net._send({ t: 'admin', op: 'weather', s: 'rain', blend: 0 }));
+      await step(1.2);
+      const w = await Promise.all(pages.map((p) => p.evaluate(() => VH.game.weather.state)));
+      record("7. the server's rain on both pages within 1 s", w.every((s) => s === 'rain'), w);
+      // Photo mode: a storm while A has the panel open; closing it brings the server's weather back.
+      const ph = await A.evaluate(() => { const g = VH.game; if (!g.openPhoto && !g.photo) return false; g.pause(); g.openPhoto(); return g.state; });
+      await A.evaluate(() => VH.game.mp.net._send({ t: 'admin', op: 'weather', s: 'storm', blend: 0 }));
+      await frames(0.6, [A]);
+      await A.evaluate(() => { const g = VH.game; if (g.closePhoto) g.closePhoto(); g.resume(); });
+      await step(1);
+      const w2 = await A.evaluate(() => VH.game.weather.state);
+      record('7. photo mode → storm → closed: A shows the storm', w2 === 'storm', { photo: ph, w2 });
+    }
+    const ad = await A.evaluate(() => { const g = VH.game; const t0 = g.environment.hours; g.settings.set('gameplay.alwaysDay', true); if (g.applySettings) g.applySettings(); g.toggleDaytime(); g.advance(0.2); const t1 = g.environment.hours; g.settings.set('gameplay.alwaysDay', false); return { t0, t1, running: g.environment.clockRunning }; });
+    record('7. Always daytime and the daytime toggle change nothing online', Math.abs(ad.t1 - ad.t0) < 0.05 && !ad.running, ad);
+  }
+
+  // ---------------------------------------------------------------- 8. chat
+  const say = async (p, text) => {
+    await p.evaluate(() => T.press('daytime'));
+    await p.evaluate(() => VH.game.advance(0.05));
+    await p.keyboard.type(text, { delay: 5 });
+    await p.keyboard.press('Enter');
+    await step(0.3);
+  };
+  if (want(8)) {
+    await say(A, 'hello from Ava');
+    await step(0.5);
+    let fb = await B.evaluate(() => window.__feed.join(' | '));
+    record('8. A presses T, types, Enter → "Ava: hello from Ava" on B', /Ava: hello from Ava/.test(fb), fb.slice(-200));
+    await step(1.2);
+    await say(A, 'that is sh1t');
+    await step(1.2);
+    await say(A, 'visit www.example.com or call 07700 900123');
+    await step(0.6);
+    fb = await B.evaluate(() => window.__feed.slice(-2).join(' | '));
+    record('8. a disguised swear, a link and a phone number are starred', /s\*\*\*/.test(fb) && !/example\.com/.test(fb) && !/900123/.test(fb) && !/sh1t/.test(fb), fb);
+    await step(1.5);
+    for (const t of ['one', 'two', 'three', 'four', 'five']) await say(A, 'flood ' + t);
+    await step(0.8);
+    const fa = await A.evaluate(() => window.__feed.slice(-4).join(' | '));
+    fb = await B.evaluate(() => window.__feed.slice(-6).join(' | '));
+    record('8. 5 lines in about a second: not all get through, and A is told to slow down', !/flood five/.test(fb) && /slow|wait|fast/i.test(fa), { A: fa, B: fb });
+    // Esc in the chat box closes the box, not into the pause menu.
+    await A.evaluate(() => T.press('daytime'));
+    await A.evaluate(() => VH.game.advance(0.05));
+    const open = await A.evaluate(() => VH.game.mp.chatOpen);
+    await A.keyboard.press('Escape');
+    await frames(0.2, [A]);
+    const st = await A.evaluate(() => ({ chat: VH.game.mp.chatOpen, state: VH.game.state }));
+    record('8. Esc in the chat box closes it and does not pause', open && !st.chat && st.state === 'playing', st);
+    // B mutes A: A's next line is not shown on B.
+    await B.evaluate(() => { const g = VH.game; const r = [...g.mp.puppets.players.values()].find((r) => r.name === 'Ava'); g.mp.muted.add(r.id); });
+    await step(3);
+    await say(A, 'can you hear me');
+    await step(0.6);
+    fb = await B.evaluate(() => window.__feed.slice(-3).join(' | '));
+    record("8. muted on B: A's next line absent on B", !/can you hear me/.test(fb), fb);
+    await B.evaluate(() => VH.game.mp.muted.clear());
+    // B turns Chat off: no player lines.
+    await B.evaluate(() => { const s = VH.game.mp; s.prefs.chat = false; VH.MPProfile.setPrefs ? VH.MPProfile.setPrefs(s.prefs) : null; });
+    await step(1.5);
+    await say(A, 'chat off test');
+    await step(0.6);
+    fb = await B.evaluate(() => window.__feed.slice(-3).join(' | '));
+    record('8. Chat off on B: no player lines', !/chat off test/.test(fb), fb);
+    await B.evaluate(() => { const s = VH.game.mp; s.prefs.chat = true; });
+    await shot(B, '8-chat-B-800');
+  }
+
+  // ---------------------------------------------------------------- 9. the list
+  if (want(9)) {
+    await B.keyboard.down('KeyL');
+    await step(0.5, [B]);
+    const txt = await B.evaluate(() => { const l = document.querySelector('.mp-list'); return l && l.classList.contains('show') ? l.innerText : ''; });
+    await shot(B, '9-list-B-800');
+    await B.keyboard.up('KeyL');
+    await step(0.3, [B]);
+    record('9. holding L on B lists Ava and Bea (you)', /Ava/.test(txt) && /Bea \(you\)/.test(txt), txt.replace(/\n/g, ' / '));
+  }
+
+  // ---------------------------------------------------------------- 10. the pause rule
+  if (want(10)) {
+    await A.evaluate(() => VH.game.pause());
+    const bBefore = await remote(A, 'Bea');
+    await B.evaluate(() => T.hold('moveForward'));
+    for (let k = 0; k < 15; k++) {
+      const t0 = Date.now();
+      await A.evaluate(() => { VH.game._update(0.1); });
+      await B.evaluate(() => VH.game.advance(0.1));
+      const left = 100 - (Date.now() - t0);
+      if (left > 0) await sleep(left);
+    }
+    await B.evaluate(() => T.release());
+    const bAfter = await remote(A, 'Bea');
+    const aOnB = await remote(B, 'Ava');
+    record("10. behind A's pause menu, B keeps moving on A", bBefore && bAfter && Math.hypot(bAfter.x - bBefore.x, bAfter.z - bBefore.z) > 2, { before: bBefore && [bBefore.x, bBefore.z], after: bAfter && [bAfter.x, bAfter.z] });
+    record('10. B sees A as away (paused)', aOnB && !!(aOnB.flags & 64), aOnB && aOnB.flags);
+    // Held hands: W held behind the pause menu moves nothing.
+    const p0 = await A.evaluate(() => T.pos());
+    await A.evaluate(() => T.hold('moveForward'));
+    await frames(1, [A]);
+    await A.evaluate(() => T.release());
+    const p1 = await A.evaluate(() => T.pos());
+    record('10. paused, W held for 1 s: A stays put', Math.hypot(p1[0] - p0[0], p1[2] - p0[2]) < 0.05, { p0, p1 });
+    await A.evaluate(() => VH.game.resume());
+    await frames(0.3, [A]);
+    // The map open: the world carries on too.
+    await A.evaluate(() => T.press('map'));
+    await frames(0.3, [A]);
+    const mapOpen = await A.evaluate(() => !!(VH.game.minimap && VH.game.minimap.isFullOpen));
+    const m0 = await remote(A, 'Bea');
+    await B.evaluate(() => T.hold('moveBack'));
+    for (let k = 0; k < 12; k++) {
+      const t0 = Date.now();
+      await A.evaluate(() => { VH.game._update(0.1); });
+      await B.evaluate(() => VH.game.advance(0.1));
+      const left = 100 - (Date.now() - t0);
+      if (left > 0) await sleep(left);
+    }
+    await B.evaluate(() => T.release());
+    const m1 = await remote(A, 'Bea');
+    record('10. with the map open on A, B keeps moving on A', mapOpen && m0 && m1 && Math.hypot(m1.x - m0.x, m1.z - m0.z) > 2, { mapOpen, m0: m0 && [m0.x, m0.z], m1: m1 && [m1.x, m1.z] });
+    await A.evaluate(() => T.press('map'));
+    await frames(0.3, [A]);
+    await A.evaluate(() => { const g = VH.game; if (g.minimap && g.minimap.isFullOpen && g.minimap.closeFull) g.minimap.closeFull(); });
+  }
+
+  // ---------------------------------------------------------------- 13 (part). the story untouched
+  {
+    const s = await A.evaluate(() => {
+      const g = VH.game;
+      const m = g.missions;
+      try {
+        m.save();
+        m.autoSave && m.autoSave();
+      } catch (e) {}
+      g.player.money += 250;
+      g._autoSave();
+      return { run: !!m.run, avail: (m.available ? m.available() : []).length, money: g.player.money, maxH: g.player.maxHealth, apps: g.phone && g.phone.hiddenApps ? Object.keys(g.phone.hiddenApps) : null };
+    });
+    const after = await A.evaluate(() => ({ save: localStorage.getItem('vicehaven.save.v1'), ach: localStorage.getItem('vicehaven.achievements.v1'), rec: localStorage.getItem('vicehaven.records.v1'), prof: JSON.parse(localStorage.getItem('vicehaven.mp.profile.v1') || 'null') }));
+    record('13. online: no mission running, none available, max health 100', !s.run && s.avail === 0 && s.maxH === 100, s);
+    record('13. the story save, achievements and records are byte-identical after saving online', after.save === before.save && after.ach === before.ach && after.rec === before.rec, { save: after.save === before.save, ach: after.ach === before.ach, rec: after.rec === before.rec });
+    record('13. the online profile holds the online money', after.prof && after.prof.money === s.money, { prof: after.prof && after.prof.money, money: s.money });
+  }
+
+  // ---------------------------------------------------------------- 11. disconnects (local server only)
+  if (want(11) && ADMIN) {
+    const idB = await B.evaluate(() => VH.game.mp.id);
+    await B.evaluate(() => VH.game.mp.net._send({ t: 'admin', op: 'drop' }));
+    let back = null;
+    const t = Date.now();
+    for (let k = 0; k < 120 && !back; k++) {
+      await step(0.1);
+      back = await B.evaluate(() => (VH.game.mp.net.phase === 'online' && VH.game.mp.net._welcomed ? VH.game.mp.id : null));
+      if (back && Date.now() - t < 300) back = null; // (still the old socket)
+    }
+    const fb = await B.evaluate(() => window.__feed.slice(-3).join(' | '));
+    record('11. a dropped link: B reconnects with the same id', back === idB, { back, idB, s: ((Date.now() - t) / 1000).toFixed(1), fb });
+    // The server restarts: both find their way into one new world.
+    await fetch(HTTP + '/admin/reset');
+    let w = null;
+    const t2 = Date.now();
+    for (let k = 0; k < 250; k++) {
+      await step(0.1);
+      w = await Promise.all(pages.map((p) => p.evaluate(() => ({ phase: VH.game.mp.net && VH.game.mp.net.phase, world: VH.game.mp.worldId, active: VH.game.mp.active }))));
+      if (w.every((x) => x.phase === 'online' && x.active) && w[0].world === w[1].world && Date.now() - t2 > 1500) break;
+    }
+    let seen = null;
+    for (let k = 0; k < 30 && !seen; k++) {
+      await step(0.1);
+      seen = await remote(A, 'Bea');
+      if (seen && !seen.n) seen = null;
+    }
+    record('11. server restarted: both back online in one world, still seeing each other', w.every((x) => x.phase === 'online' && x.active) && w[0].world === w[1].world && !!seen, { w, s: ((Date.now() - t2) / 1000).toFixed(1) });
+  }
+
+  // ---------------------------------------------------------------- 12. overflow (local server only)
+  if (want(12) && ADMIN) {
+    const info = await A.evaluate(() => ({ look: VH.MPProfile.load().look, build: VH.VERSION }));
+    const pos = await A.evaluate(() => T.pos());
+    const bs = await bots(6, URL_WS, { look: info.look, build: info.build, cx: pos[0], cz: pos[2], r: 30 });
+    const worlds = bs.map((b) => b.welcome && b.welcome.world);
+    const w0 = await A.evaluate(() => VH.game.mp.worldId);
+    record('12. six bots join A and B in their world (8 in it)', worlds.every((w) => w === w0), { worlds, w0 });
+    const nine = await bots(1, URL_WS, { look: info.look, build: info.build }, 7);
+    record('12. a 9th player overflows into a new world', nine[0].welcome && nine[0].welcome.world !== w0, nine[0].welcome && { world: nine[0].welcome.world, label: nine[0].welcome.label });
+    await step(1.5);
+    const n = await A.evaluate(() => VH.game.mp.puppets.players.size);
+    record('12. A sees the 7 others of its world', n === 7, { n });
+    // ---------------------------------------------------------------- 14. cost (the bots driving round A)
+    if (want(14)) {
+      for (const b of bs) b.close();
+      nine[0].close();
+      await step(1);
+      const type = await A.evaluate(() => { const T = VH.CarModels.TYPES; const l = Array.isArray(T) ? T : Object.values(T); return l.find((t) => !t.kind || t.kind === 'car').id; });
+      await A.evaluate(() => { const g = VH.game; g.settings.set('graphics.quality', 'medium'); if (g.applySettings) g.applySettings(); });
+      // B stands in view too: 6 bot cars and B are the 7 others (a world holds 8).
+      await B.evaluate((p) => { const g = VH.game; const x = p[0] + 4, z = p[2] + 12; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, p[1] + 2)); }, pos);
+      // (In short runs with real time between them: a page busy for 10 s is timed out by the server.)
+      const cpu = async () => {
+        let ms = 0;
+        let n = 0;
+        let calls = 0;
+        for (let k = 0; k < 30; k++) {
+          const r = await A.evaluate((warm) => {
+            const g = VH.game;
+            const t = performance.now();
+            for (let i = 0; i < 4; i++) g._update(1 / 60);
+            const R = g.renderer.renderer || g.renderer;
+            return { ms: performance.now() - t, calls: R.info ? R.info.render.calls : 0, warm };
+          }, k < 10);
+          if (!r.warm) {
+            ms += r.ms;
+            n += 4;
+            calls = Math.max(calls, r.calls);
+          }
+          await sleep(60);
+        }
+        return { ms: ms / n, calls };
+      };
+      await step(1);
+      const base = await cpu();
+      // The real protocol bots (tools/mp-bots.mjs), six cars on a 40 m circle beside A.
+      const drivers = spawn(process.execPath, [path.join(ROOT, 'tools', 'mp-bots.mjs'), '--server', URL_WS, '--n', '6', '--kinds', 'car', '--route', 'circle', '--at', pos[0] + ',' + (pos[2] + 45), '--y', String(pos[1]), '--seconds', '90', '--quiet'], { stdio: ['ignore', 'pipe', 'inherit'] });
+      let botOut = '';
+      drivers.stdout.on('data', (d) => (botOut += d));
+      await step(3);
+      const seen = await A.evaluate(() => ({ players: VH.game.mp.puppets.players.size, cars: VH.game.mp.puppets.vehicles.size }));
+      await A.evaluate(() => { const g = VH.game; g.cameraRig.yaw = 0; });
+      const busy = await cpu();
+      await step(2);
+      const st = await A.evaluate(() => VH.game.mp.net.stats); // (per second, over the last second of ordinary steps)
+      await shot(A, '14-seven-cars-A-1280');
+      record('14. 6 bot cars and B round A on Medium: draw calls under 1,000', busy.calls < 1000 && seen.cars >= 6 && seen.players === 7, { base, busy, seen });
+      record('14. CPU: the frame body costs ≤ 1.5 ms more with them (a busy machine noted)', busy.ms - base.ms <= 1.5, { base: +base.ms.toFixed(2), busy: +busy.ms.toFixed(2) });
+      record('14. A sends at most 10 messages a second', st.upMsgs <= 10.5, st);
+      drivers.kill('SIGINT');
+      await sleep(500);
+      console.log('  mp-bots: ' + botOut.trim().split('\n').slice(-4).join(' / '));
+      await A.evaluate(() => { const g = VH.game; g.settings.set('graphics.quality', 'low'); if (g.applySettings) g.applySettings(); });
+    } else {
+      for (const b of bs) b.close();
+      nine[0].close();
+    }
+  }
+
+  // ---------------------------------------------------------------- 11b. a closed tab
+  if (want(11)) {
+    await B.close();
+    pages = [A];
+    let gone = false;
+    const t = Date.now();
+    for (let k = 0; k < 120 && !gone; k++) {
+      await step(0.1);
+      gone = !(await remote(A, 'Bea'));
+    }
+    const fa = await A.evaluate(() => window.__feed.slice(-3).join(' | '));
+    record('11. B closes its tab: A drops B within 11 s with a line', gone && Date.now() - t < 11000 && /Bea (left|lost connection)/.test(fa), { s: ((Date.now() - t) / 1000).toFixed(1), fa });
+  }
+
+  // ---------------------------------------------------------------- 13. after the session
+  {
+    await A.evaluate(() => VH.game.pause());
+    await A.evaluate(() => VH.game.quitToTitle());
+    await A.evaluate(() => VH.game.advance(0.2));
+    const s = await A.evaluate(() => ({ state: VH.game.state, active: VH.game.mp.active, held: VH.game.input.held, mpOff: VH.game.systems.filter((x) => x.mpOff).length, ws: VH.game.mp.net, body: document.body.classList.contains('mp-online') }));
+    record('13. Leave Multiplayer: the title, nothing online left', s.state === 'title' && !s.active && !s.held && s.mpOff === 0 && !s.ws && !s.body, s);
+    const after = await A.evaluate(() => ({ save: localStorage.getItem('vicehaven.save.v1'), ach: localStorage.getItem('vicehaven.achievements.v1'), rec: localStorage.getItem('vicehaven.records.v1') }));
+    record('13. after leaving: the story save, achievements and records still byte-identical', after.save === before.save && after.ach === before.ach && after.rec === before.rec);
+    const c = await A.evaluate(() => {
+      const g = VH.game;
+      g.continueGame();
+      g.advance(3);
+      // The first gun he has, out: it must sit in Jay's own hand.
+      const inv = Object.keys(g.combat.inventory || {}).filter((id) => id !== 'fists');
+      if (inv.length) g.combat.select(inv[0]);
+      let o = g.combat._model;
+      while (o && o !== g.player.model.root) o = o.parent;
+      return { state: g.state, money: g.player.money, name: g.player.name, weapon: g.combat.weapon.id, gun: !inv.length || !!o, clock: g.environment.clockRunning, held: g.input.held };
+    });
+    record('13. Continue loads the story save (its money, Jay with the gun in his hand)', c.money === 4321 && c.gun && !c.held && /Jay/.test(c.name), c);
+  }
+} catch (e) {
+  record('mp-test ran to the end', false, String(e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e));
+} finally {
+  for (const p of pages) {
+    try {
+      const n = await p.evaluate(() => window.__net || []);
+      if (n.length) console.log('  ' + p.label + ' link closes: ' + JSON.stringify(n));
+    } catch (e) {}
+  }
+  const errs = pages.flatMap((p) => p.errs || []);
+  record('no page errors', errs.length === 0, errs.slice(0, 5));
+  if (browser) await browser.close();
+  if (srv) srv.kill();
+  const bad = results.filter((r) => !r.ok);
+  console.log(`\nmp-test: ${results.length - bad.length}/${results.length} passed in ${((Date.now() - t0) / 1000).toFixed(0)} s` + (bad.length ? '\nFAILED:\n  ' + bad.map((r) => r.name).join('\n  ') : ''));
+  process.exit(bad.length ? 1 : 0);
+}

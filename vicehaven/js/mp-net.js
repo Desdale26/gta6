@@ -158,7 +158,8 @@
         this._retryT = setTimeout(() => this._open(), 500);
         return;
       }
-      if (wasOnline && code !== CODES.flood && code !== CODES.version && code !== CODES.hello) {
+      // (A 4004 while reconnecting is our hello arriving late from a busy page: the same hello got us in before.)
+      if (wasOnline && code !== CODES.flood && code !== CODES.version) {
         this._lose(code);
         return;
       }
@@ -294,6 +295,11 @@
         a.upMsgs = a.upBytes = a.downMsgs = a.downBytes = 0;
         this._accT = now;
       }
+      // A page that was busy (a long frame, a shader compile) runs its timers before the messages that came
+      // in meanwhile: give those a moment before calling the link silent.
+      const late = now - (this._tickAt || now) > 1000;
+      this._tickAt = now;
+      if (late) this._lastHeard = Math.max(this._lastHeard, now - SILENT_MS + 2000);
       if (this.phase !== 'online' || !this.ws) return;
       if (now - this._lastHeard > SILENT_MS) {
         this._lose(CODES.timeout);

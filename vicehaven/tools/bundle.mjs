@@ -2,6 +2,8 @@
  * bundle.mjs — builds dist/vicehaven.html, the whole game in one file.
  *
  *   node tools/bundle.mjs
+ *   node tools/bundle.mjs --server wss://vicehaven-online.<you>.workers.dev
+ *                         (the Multiplayer server built in: js/mp-config.js, server/README.md)
  *
  * Plain Node 18+, no packages. It reads index.html and replaces every local
  * stylesheet <link> with a <style> block and every local <script src> with
@@ -59,6 +61,22 @@ html = html.replace(/<script\s+src="([^"]+)"[^>]*>\s*<\/script>/g, (tag, src) =>
   return '<script data-src="' + src + '">\n' + code.trimEnd() + '\n//# sourceURL=' + src + '\n</script>';
 });
 
+// --server ws(s)://…: the Multiplayer server address, written into the inlined js/mp-config.js.
+const si = process.argv.indexOf('--server');
+let server = '';
+if (si >= 0) {
+  server = String(process.argv[si + 1] || '').trim();
+  let ok = false;
+  try {
+    const u = new URL(server);
+    ok = (u.protocol === 'ws:' || u.protocol === 'wss:') && !!u.host;
+  } catch (e) {}
+  if (!ok) throw new Error('bundle: --server needs a ws:// or wss:// address, e.g. --server wss://vicehaven-online.example.workers.dev');
+  const marker = "VH.MP_SERVER_URL = '';";
+  if (html.split(marker).length !== 2) throw new Error('bundle: --server: the line ' + marker + ' was not found once in js/mp-config.js');
+  html = html.replace(marker, () => 'VH.MP_SERVER_URL = ' + JSON.stringify(server) + ';');
+}
+
 const leftovers = html.match(/<(?:script|link)[^>]*\s(?:src|href)="(?![a-z]+:)[^"]+"/gi);
 if (leftovers) throw new Error('bundle: some local files were not inlined:\n  ' + leftovers.join('\n  '));
 
@@ -70,4 +88,4 @@ html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <!-- Vi
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(outFile, html);
 const size = fs.statSync(outFile).size;
-console.log('[bundle] ' + path.relative(root, outFile) + ': ' + counts.js + ' scripts, ' + counts.css + ' stylesheets, ' + (size / 1048576).toFixed(2) + ' MB');
+console.log('[bundle] ' + path.relative(root, outFile) + ': ' + counts.js + ' scripts, ' + counts.css + ' stylesheets, ' + (size / 1048576).toFixed(2) + ' MB' + (server ? ', server ' + server : ''));

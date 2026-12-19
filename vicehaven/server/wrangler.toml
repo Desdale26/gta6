@@ -1,0 +1,21 @@
+# VICEHAVEN Online on Cloudflare (see README.md). `npx wrangler deploy` from this folder.
+name = "vicehaven-online"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# Durable Objects: one matchmaker ("main") and one object per world. The free plan needs
+# SQLite-backed classes, hence new_sqlite_classes in the migration.
+[[durable_objects.bindings]]
+name = "MATCHMAKER"
+class_name = "MatchmakerDO"
+
+[[durable_objects.bindings]]
+name = "WORLD"
+class_name = "WorldDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MatchmakerDO", "WorldDO"]
+
+# TEST = "1" turns on test-only admin routes. Never set it on a real deployment; the tests pass it
+# to the local runtime only: npx wrangler dev --var TEST:1

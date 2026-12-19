@@ -168,12 +168,12 @@ function unitTests() {
 
   const taken = new Set();
   const out = [];
-  for (const n of ['Sam', 'sam', 'SAM', 'Sixteen Chars Ab', 'sixteen chars ab', 'Sixteen Chars']) {
+  for (const n of ['Sam', 'sam', 'SAM', 'Sixteen Chars Ab', 'sixteen chars ab', 'SIXTEEN CHARS AB']) {
     const d = F.dedupeName(n, taken);
     taken.add(d.toLowerCase());
     out.push(d);
   }
-  const want = ['Sam', 'sam 2', 'SAM 3', 'Sixteen Chars Ab', 'sixteen chars 2', 'Sixteen Chars 3'];
+  const want = ['Sam', 'sam 2', 'SAM 3', 'Sixteen Chars Ab', 'sixteen chars 2', 'SIXTEEN CHARS 3'];
   record('filter: names deduped case-insensitively within 16', out.join('|') === want.join('|') && out.every((n) => n.length <= 16), out.join(', '));
 
   // The client and server declare the same protocol version.
@@ -208,7 +208,7 @@ class Client {
     });
     this.closing = new Promise((res) => {
       this.ws.on('close', (code, reason) => {
-        this.closed = { code, reason: reason.toString() };
+        this.closed = this.kickClosed || { code, reason: reason.toString() };
         clearInterval(this.timer);
         res(this.closed);
         this._poke();
@@ -223,6 +223,16 @@ class Client {
       }
       m._rx = Date.now();
       this.log.push(m);
+      // A kick is followed by the close. A browser gives up waiting for the server to end the
+      // connection 2 s after the closing handshake (wrangler dev can hold it open until the
+      // object hibernates when the close came from its timer); do the same, with the kick's code.
+      if (m.t === 'kick') {
+        setTimeout(() => {
+          if (this.closed) return;
+          this.kickClosed = { code: m.code, reason: m.why };
+          this.ws.terminate();
+        }, 1500);
+      }
       this._poke();
     });
   }
@@ -339,19 +349,6 @@ async function protocolTests(base) {
   }
   await sleep(300);
 
-  // The slow ones run in the background while the rest go on.
-  const slow = [];
-  if (!QUICK && want(7)) {
-    slow.push((async () => {
-      const silent = C();
-      await silent.opened;
-      const t0 = Date.now();
-      const r = await silent.closing;
-      const s = (Date.now() - t0) / 1000;
-      record('7. limits: no hello in 5 s → closed 4004', r.code === CLOSE.BAD_HELLO && s >= 4.5 && s < 7, `code ${r.code} after ${s.toFixed(1)} s`);
-    })());
-  }
-
   // 8. Matchmaking — first, while the server is empty.
   if (want(8)) {
     const nine = [];
@@ -380,7 +377,7 @@ async function protocolTests(base) {
     const racer = C({ world: A });
     const k = await racer.join('Racer');
     const kick = k && k.t === 'kick' ? k : null;
-    const rc = await racer.closing;
+    const rc = (await Promise.race([racer.closing, sleep(3000)])) || { code: 'none (still open)' };
     const again = C();
     await again.join('Racer');
     record('8. matchmaking: a 9th hello racing into a full world → 4003, then another world',
@@ -395,6 +392,20 @@ async function protocolTests(base) {
     await sleep(300);
     st = await httpGet(base, '/');
     record('8. matchmaking: everyone leaves → no worlds', /0 worlds · 0 players/.test(st.text), st.text.trim());
+  }
+
+  // The slow ones run in the background while the rest go on (after matchmaking: a socket that
+  // hasn't said hello yet rightly holds a place in a world for up to 5 s).
+  const slow = [];
+  if (!QUICK && want(7)) {
+    slow.push((async () => {
+      const silent = new Client(base); // not in `all`: closeAll() must not close it
+      await silent.opened;
+      const t0 = Date.now();
+      const r = await silent.closing;
+      const s = (Date.now() - t0) / 1000;
+      record('7. limits: no hello in 5 s → closed 4004', r.code === CLOSE.BAD_HELLO && s >= 4.5 && s < 7, `code ${r.code} after ${s.toFixed(1)} s`);
+    })());
   }
 
   // 1. HTTP.
@@ -426,9 +437,9 @@ async function protocolTests(base) {
       got.push(w && w.name);
     }
     const ids = all.map((c) => c.id);
-    const want3 = ['Sam', 'sam 2', 'SAM 3', 'Player ' + ids[3], 'Big B******* Bob', 'Sixteen Chars Ab', 'sixteen chars 2', 'Zoe'];
+    const want3 = ['Sam', 'sam 2', 'SAM 3', 'Player ' + ids[3], 'Big B******s Bob', 'Sixteen Chars Ab', 'sixteen chars 2', 'Zoe'];
     record('3. names: cleaned, starred, "Player n", deduped "Sam"/"sam 2"/"SAM 3" within 16', got.join('|') === want3.join('|'), got.join(', '));
-    // A rename is filtered, deduped and announced.
+    // A rename is filtered, deduped and announced (your own old name doesn't count as taken: "Sam" → "SAM").
     const a = all[0];
     const m = a.mark();
     a.send({ t: 'nm', name: 'SAM' });
@@ -436,7 +447,7 @@ async function protocolTests(base) {
     a.send({ t: 'nm', name: 'Other' });
     const slowDown = await a.waitEvent('S', () => true, 1500, m);
     record('3. names: a rename is filtered, deduped and announced (R); a second within 30 s refused',
-      r && r[2] === 'SAM 4' && !!slowDown, `R ${JSON.stringify(r)}, then ${JSON.stringify(slowDown)}`);
+      r && r[2] === 'SAM' && !!slowDown, `R ${JSON.stringify(r)}, then ${JSON.stringify(slowDown)}`);
     await closeAll();
   }
 

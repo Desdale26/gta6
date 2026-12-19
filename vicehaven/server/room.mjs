@@ -266,6 +266,8 @@ export class WorldRoom {
     if (conn.state === 'hello') {
       conn.state = 'closed';
       this.conns.delete(conn);
+      this._release(conn, this.now());
+      this._maybeEnd(this.now());
       return;
     }
     this._leave(conn, code === 1000 || code === 1001 ? 'quit' : 'timeout');
@@ -323,9 +325,8 @@ export class WorldRoom {
       if (!back) for (const p of this.players.values()) if (p.token === msg.rejoin) takeover = p;
     }
     if (!takeover && this.players.size >= LIMITS.maxPlayers) {
-      this._close(conn, CLOSE.FULL, LINES.full);
-      this._report(now); // so the matchmaker stops sending players here
-      return;
+      // _close reports (count 8, a reservation released), so the matchmaker stops sending players here.
+      return this._close(conn, CLOSE.FULL, LINES.full);
     }
 
     let id;
@@ -370,7 +371,7 @@ export class WorldRoom {
     }
     this._welcome(conn, now);
     this._toAll(['J', id, name, look, build, back || takeover ? 1 : 0], conn);
-    this._report(now);
+    this._release(conn, now);
   }
 
   _enter(conn, id, name, look, build, token, joinOrder, prior) {
@@ -511,9 +512,19 @@ export class WorldRoom {
     this.onEnd();
   }
 
-  _report(now) {
+  _report(now, release = 0) {
     this.lastReport = now;
-    this.onReport({ count: this.players.size, hold: this._holding(now), label: this.label });
+    this.onReport({ count: this.players.size, hold: this._holding(now), label: this.label, release });
+  }
+
+  /**
+   * A socket has finished saying hello (in the world, or turned away): the matchmaker's reservation
+   * for it is released, once, so a socket that never joins doesn't keep a place for 10 seconds.
+   */
+  _release(conn, now) {
+    if (conn.released) return;
+    conn.released = true;
+    this._report(now, 1);
   }
 
   _takenNames(exceptId) {
@@ -1086,6 +1097,8 @@ export class WorldRoom {
     if (conn.state === 'hello') {
       conn.state = 'closed';
       this.conns.delete(conn);
+      this._release(conn, this.now());
+      this._maybeEnd(this.now());
     }
     this._sendRaw(conn, { t: 'kick', code, why });
     try {

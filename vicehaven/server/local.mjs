@@ -42,10 +42,12 @@ function roomFor(world, label) {
     label,
     test: TEST,
     debug: DEBUG ? log : null,
-    onReport: ({ count, hold }) => {
+    onReport: ({ count, hold, release }) => {
       if (rooms.get(world) !== room) return;
-      mm.report(world, count, hold, label);
-      log(`world ${world}: ${count} player${count === 1 ? '' : 's'}` + (hold ? ` (waiting for ${hold} to come back)` : ''));
+      const was = mm.state.worlds[world];
+      const same = was && was.count === count && was.hold === hold;
+      mm.report(world, count, hold, label, release);
+      if (!same) log(`world ${world}: ${count} player${count === 1 ? '' : 's'}` + (hold ? ` (waiting for ${hold} to come back)` : ''));
     },
     onEnd: () => {
       if (rooms.get(world) === room) rooms.delete(world);
@@ -81,6 +83,18 @@ const server = http.createServer((req, res) => {
     restartAll();
     res.writeHead(200, { 'content-type': 'text/plain' });
     res.end('reset\n');
+    return;
+  }
+  if (TEST && url.pathname === '/admin/stale') {
+    // The matchmaker believes this world is empty (as if its reports were late), so the next
+    // player is sent there and the world itself must turn them away (4003).
+    const w = mm.state.worlds[url.searchParams.get('world')];
+    if (w) {
+      w.count = 0;
+      mm.reserved.delete(url.searchParams.get('world'));
+    }
+    res.writeHead(w ? 200 : 404, { 'content-type': 'text/plain' });
+    res.end(w ? 'stale\n' : 'no such world\n');
     return;
   }
   if (url.pathname === '/play') {

@@ -88,10 +88,11 @@ export class Matchmaker {
   }
 
   /**
-   * A world's count of players in it, and of dropped players it is holding a place for. A world
+   * A world's count of players in it, and of dropped players it is holding a place for, and how many
+   * of the players the matchmaker sent it have arrived or been turned away (`release`). A world
    * with neither is deleted. A world the table has lost (a restart) is put back.
    */
-  report(world, count, hold = 0, label) {
+  report(world, count, hold = 0, label, release) {
     const now = this.now();
     let changed = this._prune(now);
     const worlds = this.state.worlds;
@@ -109,13 +110,13 @@ export class Matchmaker {
       if (num && Number(num[1]) >= this.state.next) this.state.next = Number(num[1]) + 1;
       changed = true;
     }
-    const before = w.count;
-    if (count > before) {
-      const list = this.reserved.get(world);
-      if (list) {
-        list.splice(0, count - before);
-        if (!list.length) this.reserved.delete(world);
-      }
+    // The world says how many sockets finished saying hello since its last report (joined or
+    // turned away); without that, a rise in its count is taken as that many arrivals.
+    const done = Number.isInteger(release) ? release : Math.max(0, count - w.count);
+    const list = this.reserved.get(world);
+    if (list && done > 0) {
+      list.splice(0, done);
+      if (!list.length) this.reserved.delete(world);
     }
     if (w.count !== count || w.hold !== hold) changed = true;
     w.count = count;
