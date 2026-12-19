@@ -84,6 +84,7 @@
       // an optional col.onHit(v, contact).
       this.movers = [];
       this._buildParkingSpots();
+      this._specialSpots();
     }
 
     // ---------------------------------------------------------- lifecycle
@@ -805,6 +806,25 @@
       }
     }
 
+    /** Kerbside spots that always hold the same car (after fleet.js and bikes.js have picked theirs). */
+    _specialSpots() {
+      // By Mercy General on Cypress Parkway: always a white Peregrine, the fastest road car in the bay.
+      let best = null;
+      let bd = 12;
+      for (const s of this.spots) {
+        if (!s.road) continue;
+        const d = Math.hypot(s.x + 378.6, s.z - 118);
+        if (d < bd) {
+          bd = d;
+          best = s;
+        }
+      }
+      if (best) {
+        best.type = 'peregrine';
+        best.color = 0xf2f2ee;
+      }
+    }
+
     _streamParked(focusX, focusZ) {
       let active = 0;
       for (const v of this.list) if (v.role === 'parked' && !v.persistent) active++;
@@ -829,7 +849,7 @@
       for (const [d, s] of cand) {
         if (active >= 18) break;
         if (d < 30 && this.game.isVisible && this.game.isVisible(s.x, 1, s.z, 3)) continue; // don't pop in under Jay's nose
-        const v = this.spawn(s.type, s.x, s.z, s.heading, { seed: s.seed, sleeping: true, role: 'parked' });
+        const v = this.spawn(s.type, s.x, s.z, s.heading, { seed: s.seed, color: s.color, sleeping: true, role: 'parked' });
         v.role = 'parked';
         v.spot = s;
         s.vehicle = v;
