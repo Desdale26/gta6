@@ -48,8 +48,8 @@
       this.lastAttacker = null; // { id, weapon, t }
       this.rates = new Map(); // attacker id → [times] (pv in the last second)
       this._crimeT = -99;
-      this._hp = 100;
-      this._ap = 0;
+      this._v = null; //   the car we drove last frame, and its health then (a ram by another player: frame)
+      this._vhp = 0;
       this._proxies = new Map(); // remote id → a stand-in an NPC brain can aim at
       this._jacked = null; //    { nid, from, t }: our car is being taken
       this._out = { t: 0, type: 'remote', pl: null, head: false };
@@ -76,7 +76,10 @@
       return this.game.time < this.protectUntil;
     }
 
-    /** Firing, swinging, aiming or getting into a vehicle ends spawn protection early. */
+    /**
+     * Firing, swinging, aiming, throwing or launching (MPSession._watchThrown), a blast of ours
+     * (_onExplosion) or getting into a vehicle ends spawn protection early.
+     */
     endProtection() {
       if (this.protectUntil > this.game.time) this.protectUntil = 0;
     }
@@ -96,11 +99,21 @@
       const p = g.player;
       if (this.protectUntil > g.time && p.aiming && !this.held()) this.endProtection();
       // (A protected player is pushed by a car like anyone, but it costs no health: _hitByCar.)
-      if (!p.isDead) {
-        this._hp = p.health;
-        this._ap = p.armor;
-      }
       if (this._jacked && g.time - this._jacked.t > 3) this._jacked = null;
+      // Rammed: our car's dents are its own physics (vehicles.js _collidePairs), the ram is their doing.
+      const v = p.inVehicle && !p.passengerOf ? p.vehicle : null;
+      if (v && v === this._v && v.health < this._vhp - 1) this._rammed(v);
+      this._v = v;
+      this._vhp = v ? v.health : 0;
+    }
+
+    /** Our car's last dent was a crash into another player's car they were driving: theirs, then. */
+    _rammed(v) {
+      const by = v.lastHitBy;
+      const pp = by && by.puppet;
+      if (!pp || !pp.owner || !pp.driven || v.lastHitKind !== 'crash' || Math.hypot(by.pos.x - v.pos.x, by.pos.z - v.pos.z) > 12) return false;
+      this.lastAttacker = { id: pp.owner, weapon: 'car', t: this.game.time };
+      return true;
     }
 
     // ------------------------------------------------ the attacker's side
@@ -358,12 +371,21 @@
       return l - f.t - b.t > 1;
     }
 
-    /** A blast from another player's game (the `fx` x event, `by` its sender): our own body takes it. */
+    /**
+     * A blast from another player's game (the `fx` x event, `by` its sender): our own body takes it. In a
+     * car the car takes it, as in single player (mp-world.js remoteBlast); if that wrecks it with us
+     * inside, the knock-out is the sender's doing.
+     */
     remoteBlast(x, y, z, scale, by) {
       const g = this.game;
       const p = g.player;
-      if (p.isDead || p.inVehicle) return; // (in a car: the car takes it, and its explosion is ours)
+      if (p.isDead) return;
       const radius = 6 * clamp(scale, 0.3, 2) + 1.5;
+      if (p.inVehicle) {
+        const v = p.vehicle;
+        if (by && by !== this.s.id && !p.passengerOf && v && Math.hypot(v.pos.x - x, v.pos.y + 0.8 - y, v.pos.z - z) < radius + (v.hz || 2)) this.lastAttacker = { id: by, weapon: 'blast', t: g.time };
+        return;
+      }
       const d = Math.hypot(p.pos.x - x, p.pos.y + 0.9 - y, p.pos.z - z);
       if (d >= radius) return;
       if (this.protectedNow || this.held()) return;
@@ -371,18 +393,23 @@
       g.combat.blastDamage(x, y, z, radius, 200 * clamp(scale, 0.3, 2), 'remote');
     }
 
-    /** Run over (player.js): another player's car moving fast is their doing (§8.3). */
+    /** A player's hit on the car we are driving (mp-world.js `hi`): if it wrecks with us in it, that's their doing. */
+    carHit(from, weapon) {
+      const p = this.game.player;
+      if (!from || from === this.s.id || !p.inVehicle || p.passengerOf) return;
+      this.lastAttacker = { id: from, weapon: /^[\w-]{1,24}$/.test(weapon) ? weapon : 'blast', t: this.game.time };
+    }
+
+    /**
+     * Run over (player.js tells us just before the knock): another player's car moving fast is their
+     * doing (§8.3). Protected (or held), we're knocked down all the same, but it costs no health.
+     */
     _hitByCar(e) {
       const g = this.game;
-      const p = g.player;
       const v = e && e.v;
       if (!v || !v.puppet) return;
       if (this.protectedNow || this.held()) {
-        // Pushed, but protected: no harm done.
-        if (!p.isDead) {
-          p.health = Math.max(p.health, this._hp);
-          p.armor = Math.max(p.armor, this._ap);
-        }
+        e.damage = 0;
         return;
       }
       if ((e.speed || 0) > 6 && v.puppet.owner && v.puppet.driven) this.lastAttacker = { id: v.puppet.owner, weapon: 'car', t: g.time };
@@ -392,6 +419,8 @@
     /** main.js player:died online. Returns true when another player did it (our own words for it). */
     onDied(e) {
       const g = this.game;
+      // Rammed until our car went up with us in it, all inside one physics step (frame() hadn't seen it).
+      if (!(this.lastAttacker && this.lastAttacker.id && g.time - this.lastAttacker.t < CREDIT) && this._v && this._v.wrecked) this._rammed(this._v);
       const L = this.lastAttacker;
       const by = L && L.id && g.time - L.t < CREDIT ? L.id : 0;
       const how = typeof (e && e.source) === 'string' ? e.source : 'crash';

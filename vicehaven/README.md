@@ -29,6 +29,13 @@ buying the city block by block with money Jay once helped steal.
 - **28 road vehicles and five motorbikes, 23 weapons, police with five heat
   levels and a helicopter, traffic that obeys the lights, crowds that run,
   three radio stations.**
+- **New in v3.1 (Online):** Multiplayer on the title screen. Up to 8
+  players share one free-roam world (a second opens when it is full): the
+  same traffic and people on every screen, rides in each other's cars,
+  shop hold-ups as a crew, fights with a kill feed and spawn protection,
+  and a filtered chat with mute. The story save is never touched. It needs
+  a server: `server/` runs on your own computer or on Cloudflare (see
+  `server/README.md` and `docs/MULTIPLAYER.md`).
 - **v3.0.1:** a speed update. 3.0 runs about as fast as v2.3 again, and
   the new Auto quality setting (on by default) steps the resolution, effects
   and shadows down when the frame rate drops.

@@ -1165,10 +1165,40 @@ async function protocolTests(base) {
     mc = c.mark();
     a.u({ ev: [['hu', 'shop_1', 'end']] });
     const end = await c.waitEvent('H', (e) => e[1] === 'shop_1' && e[3] === 'end', 1500, mc);
+    const shut = await c.waitEvent('H', (e) => e[1] === 'shop_1' && e[3] === 'shut', 1500, mc);
     mb = b.mark();
     b.u({ ev: [['hu', 'shop_1', 'lock']] });
-    const st2 = await c.waitEvent('H', (e) => e[1] === 'shop_1' && e[3] === 'start' && e[2] === b.id, 1500, mc);
-    record('14. stage 3: the end releases the lock for the next robber', !!end && !!st2, `end ${!!end}; next start ${!!st2}`);
+    const shutB = await b.waitEvent('H', (e) => e[1] === 'shop_1' && e[3] === 'shut', 1500, mb);
+    const st1 = b.events('H', mb).some((e) => e[1] === 'shop_1' && e[3] === 'start');
+    const e2 = C();
+    const we = await e2.join('Latecomer');
+    const welE = !!we && Array.isArray(we.hu) && we.hu.some((h) => h[0] === 'E' && h[1] === 'shop_1' && h[2] > 470);
+    await e2.close();
+    record('14. stage 3: a robbed shop\'s till is empty for everyone (shut 480 s to all, in a welcome, and a new lock is refused with shut)',
+      !!end && !!shut && shut[4] === 480 && !!shutB && !st1 && welE, `end ${!!end}; shut ${JSON.stringify(shut)}; B's lock ${JSON.stringify(shutB)} start ${st1}; welcome E ${welE}`);
+    mc = c.mark();
+    b.u({ ev: [['hu', 'shop_2', 'lock']] });
+    const st2 = await c.waitEvent('H', (e) => e[1] === 'shop_2' && e[3] === 'start' && e[2] === b.id, 1500, mc);
+    b.u({ ev: [['hu', 'shop_2', 'bag', 5, 400, 0, 150, 0]] });
+    await sleep(150);
+    b.u({ ev: [['hu', 'shop_2', 'bag', 5, 900, 2000, 150, 2000]] });
+    await sleep(300);
+    const bags5 = c.events('H', mc).filter((e) => e[1] === 'shop_2' && e[3] === 'bag' && e[4] === 5);
+    mc = c.mark();
+    a.u({ ev: [['hu', 'shop_2', 'unbag', 5]] }); // (not A's bag: ignored)
+    await sleep(250);
+    const wrongUnbag = c.events('H', mc).some((e) => e[3] === 'took' && e[4] === 5);
+    b.u({ ev: [['hu', 'shop_2', 'unbag', 5]] });
+    const unbag = await c.waitEvent('H', (e) => e[1] === 'shop_2' && e[3] === 'took' && e[4] === 5 && e[5] === 0, 1500, mc);
+    mc = c.mark();
+    a.u({ ev: [['hu', 'shop_3', 'lock']] });
+    await c.waitEvent('H', (e) => e[1] === 'shop_3' && e[3] === 'start', 1500, mc);
+    a.u({ ev: [['hu', 'shop_3', 'end']] });
+    await c.waitEvent('H', (e) => e[1] === 'shop_3' && e[3] === 'end', 1500, mc);
+    await sleep(200);
+    const shut3 = c.events('H', mc).some((e) => e[1] === 'shop_3' && e[3] === 'shut');
+    record('14. stage 3: another shop is free; a bag key is never reused (no overwrite); only its robber takes a bag back (unbag → took 0); a hold-up that took nothing leaves the till full',
+      !!st2 && bags5.length === 1 && bags5[0][5] === 400 && !wrongUnbag && !!unbag && !shut3, `start ${!!st2}; bag 5 sent ${JSON.stringify(bags5)}; A's unbag ${wrongUnbag}; B's ${JSON.stringify(unbag)}; shop_3 shut ${shut3}`);
     await closeAll();
   }
 

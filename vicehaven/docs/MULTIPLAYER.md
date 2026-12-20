@@ -305,7 +305,12 @@ server's `_pv`, `_ko`, `_holdup` and `_bagClaim` in `room.mjs`):
   down; the stun gun knocks you over.
 - **Blasts, cars, the police's rounds.** A remote `fx x` (a rocket, a grenade, a car blowing up) hurts
   our own body (`combat.blastDamage`) and is credited to its sender; a car another player drives that
-  hits us above 6 m/s is their doing. Our NPCs' rounds that reach another player (stray, or aimed at
+  hits us above 6 m/s is their doing (player.js emits `player:hitByCar {v, speed, damage}` *before* the
+  knock, so the credit is in place if it kills; protected, `damage` is set to 0). In a car we drive, as
+  in single player, the car takes bullets and blasts, not our body: a player's `hi` on it
+  (`MPCombat.carHit`, and the server counts it as a hit on us for `_ko`), a blast near it, or a ram by
+  a car they drive (`_rammed`: our car's `lastHitBy` is their puppet) makes them the one who knocked us
+  out if it wrecks with us inside. Our NPCs' rounds that reach another player (stray, or aimed at
   them) go to that player as `pv` kind `'n'` and do what `npcFire` would have done.
 - **NPCs and other players.** Our police keep to us. Any other fighter of ours that another player
   hurt last (stage 2's `hi` sets `a._mpBy`, `a._mpByT`) goes after that player for 40 s
@@ -313,8 +318,8 @@ server's `_pv`, `_ko`, `_holdup` and `_bagClaim` in `room.mjs`):
 - **Knocked out.** `ko [by, weapon, how]` → the server's `K` → the kill feed (top right, `MPUI.kill`):
   "Sam took out Alex (Kestrel 9)". The killer's own police take it as `killPed`; hurting a player is
   `hitPed`. After 5 s, the nearest hospital not within 120 m of the player who did it, $50, then 5 s
-  of spawn protection (P flag 256: a shield on the tag; firing, aiming or getting into a vehicle ends
-  it). The third knock-out by the same player in 3 minutes: 20 s of protection and the hospital
+  of spawn protection (P flag 256: a shield on the tag; firing, aiming, throwing or launching anything
+  (`MPSession._watchThrown`), a blast of ours (`_onExplosion`) or getting into a vehicle ends it). The third knock-out by the same player in 3 minutes: 20 s of protection and the hospital
   furthest from them. Nothing is paid to the killer. Joining starts with 5 s of protection too.
 - **Car-jacking a player.** F at a car another player drives, **with a gun in hand**: `jk` to them; their
   game gives it up if it's slow (< 5 m/s), on the ground, not a tank or boat and they're not protected:
@@ -330,13 +335,19 @@ server's `_pv`, `_ko`, `_holdup` and `_bagClaim` in `room.mjs`):
   `stores._covering` test) keeps him working for the robber and puts you in the crew. Bags and the
   opened safe are announced (`hu bag`, drawn on every screen at the same place); whoever walks over one
   first claims it (`bc`), and the server pays (`$`): split equally by the crew within 60 m if a crew
-  member got it, all theirs otherwise. The robber's alarm and witnesses give the crew the same heat
+  member got it, all theirs otherwise. Bag ids are the robber's own (player id × 4096 + a count, + 2048
+  for a safe), and the server never reuses a key. A hold-up that announced a bag (or whose clerk was
+  killed or fought back: `end` why 1 or 2) leaves the shop `shut` for everyone for 480 s (`H … shut s`,
+  `E` in `welcome.hu`; a `lock` meanwhile gets `shut`): every game sets its own `stores.until`, so the
+  till is empty and the blip goes for all, not just the robber. The robber's alarm and witnesses give the crew the same heat
   (`hu heat`). Hooks in holdup.js: `busy`, `_start` (`mayStart`), `_run` (`crewCovering`, `runTick`),
   `_phase('safeOpen')`, `_addDrop` (a place, `dropped`), `_updateDrops` (`d.at`), `_takeDrop`/`_takeSafe`
   (claims), `_report` (heat), `_end` (the lock), `_animateProps` (another player's till and safe), and
   `mpAddDrop`.
 - **Wanted levels.** Each game's police are its player's, as in single player; stage 2 already streams
-  them, so everyone near sees the same cars chasing the same player. Tags show the stars (P[17]) and
+  them, so everyone near sees the same cars chasing the same player. Officers stepping out of a chase
+  car are sent from inside the vehicles' fixed step (police.js `PursuitDriver`), outside every wrapped
+  `update`, so `police.deployOfficers` is wrapped too (player-owned). Tags show the stars (P[17]) and
   "busy" for a held player; an arrested player shows hands up (P flag 2048). `police.crime` is let
   through online while the menu is open (the world doesn't stop).
 - **Left as each game's own:** Fort Breakwater's soldiers (each player fights their own copy; their

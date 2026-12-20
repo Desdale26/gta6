@@ -807,6 +807,8 @@
 
     _onExplosion(e) {
       if (!this.active || e.mpRemote || !this._ours(e.source)) return;
+      // (Ours, not a street car of ours going up by itself: a charge we set before, a rocket, a grenade, §8.4.)
+      if (this.combat && (e.source === 'player' || e.source.driver === 'player')) this.combat.endProtection();
       this._ev(['fx', 'x', cm(e.x), cm(e.y), cm(e.z), Math.round((e.power || 1) * 100), this.id]);
     }
 
@@ -826,6 +828,7 @@
         this._seenThrown.add(t);
         if (t.pos && t.vel && t.w) {
           if (t.owner !== 'player') continue;
+          if (this.combat) this.combat.endProtection(); // (a rocket, a grenade: firing ends spawn protection)
           const kind = t.w.projectile && t.w.projectile.model ? t.w.projectile.model : t.w.id;
           this._ev(['pj', kind, cm(t.pos.x), cm(t.pos.y), cm(t.pos.z), dm(t.vel.x), dm(t.vel.y), dm(t.vel.z)]);
         } else if (t.p && t.d) {

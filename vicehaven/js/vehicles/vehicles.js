@@ -18,7 +18,7 @@
  *   vehicle:enter { v, jacked }   vehicle:exit { v }
  *   vehicle:impact { v, other, speed, x, y, z }   vehicle:smash { v, type }
  *   vehicle:land { v, impact, airTime }   vehicle:explode { v }
- *   vehicle:nearMiss { v, other }   player:hitByCar { v, speed }
+ *   vehicle:nearMiss { v, other }   player:hitByCar { v, speed, damage } (damage may be changed: player.js)
  *   vehicle:hitStatic { v, col, nx, nz, x, z }   (a collider with col.brk: the
  *   listener may disable it, and then the car goes on through)
  */
@@ -561,8 +561,10 @@
           out.z += nz;
           out.hit = true;
         }
-        // Speed of the car towards Jay.
-        const toward = -(v.vel.x * nx + v.vel.z * nz);
+        // Speed of the car towards Jay: along n (which points from the car to him), or along the line
+        // from its centre to him (a car that sank deep into him in one step pushes him out sideways).
+        const dl = Math.hypot(dx, dz) || 1;
+        const toward = Math.max(v.vel.x * nx + v.vel.z * nz, (v.vel.x * dx + v.vel.z * dz) / dl);
         if (toward > 3.5 && !hitBy) hitBy = { v, speed: toward, nx, nz };
       }
       return hitBy;

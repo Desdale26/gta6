@@ -213,14 +213,17 @@ messages and bytes a second per bot and in all, and the requests an hour they co
     checked against the game's own table by `test.mjs`), a tank or jet gun without that vehicle, an
     NPC's round from an NPC the sender doesn't own. Every tenth dropped hit is a strike.
   - Knocked out (`ko`): the world tells everyone (`K`, the kill feed). The credit goes only to a
-    player who hit the victim in the last 10 s or was within 150 m (a car, a blast); the third
+    player who hit the victim (or the car they were driving) in the last 10 s or was within 150 m (a car, a blast); the third
     knock-out of the same player by the same player within 3 minutes is marked, and that player gets
     20 s of protection when they're back up.
   - Hold-ups: one robber a shop (`hu` lock → `H` start, or busy); players covering the clerk join the
     crew; the robber's bags (and the opened safe) are announced to everyone; the first player to reach
     a bag from within 4 m gets it (`bc`): a crew member's bag is shared equally by the crew within
     60 m of it, anyone else's is all theirs (`$` to each). Locks end with the robber, after 3 minutes,
-    or when they leave; bags nobody picks up go after 3 minutes. The world keeps no money: `$` is
+    or when they leave; bags nobody picks up go after 3 minutes, and a bag the robber's clerk takes
+    back (they walked out leaving it) goes at once (`unbag`). Once cash has left a shop (a bag picked
+    up) or its clerk was killed or fought back, its till is empty for everyone for 8 minutes (`shut`,
+    also in the welcome); a lock meanwhile is answered with `shut`. The world keeps no money: `$` is
     paid into each player's own profile by their game.
   - **Accepted risk, in plain words:** this stops honest lag from doing harm and stops a forged
     message typed into a browser console from doing much. It does **not** stop someone who edits their

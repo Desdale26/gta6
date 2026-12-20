@@ -363,6 +363,9 @@
       // What a player's own systems spawn for them is theirs (player-owned): their police, a chase …
       for (const k of ['police', 'ambient', 'encounters', 'oddJobs', 'activities']) if (g[k]) wrap(g[k], 'update', inCtx('player'));
       wrap(V, 'update', inCtx('player')); // (the driver Jay pulls out of a car)
+      // Officers stepping out of our police car: the chase car's driver sends them from inside the
+      // vehicles' fixed step (police.js PursuitDriver), a jacked police car from crowd.js: ours either way.
+      if (g.police) wrap(g.police, 'deployOfficers', inCtx('player'));
       // Our own people's shots (police, a street encounter) are drawn on every screen too (sh).
       if (g.combat) {
         wrap(g.combat, 'npcFire', (orig) => (a, target, weaponId, accuracy) => {
@@ -1263,7 +1266,11 @@
           obj._mpByT = g.time; // (stage 3: a fighter goes after whoever hurt them last: MPCombat.npcTarget)
           obj.damage(amount, 'remote', e[3] === 'melee' ? 'melee' : 'bullet', hit);
           if (!was && obj.dead) this._crimeBy(from, obj);
-        } else obj.damage(amount, 'remote', e[3] === 'melee' ? 'melee' : 'bullet');
+        } else {
+          // Our car, with us at the wheel: if it goes up, whoever shot it gets the credit (stage 3).
+          if (obj === g.player.vehicle && this.session.combat) this.session.combat.carHit(from, String(e[12] || ''));
+          obj.damage(amount, 'remote', e[3] === 'melee' ? 'melee' : 'bullet');
+        }
         return;
       }
       if (code === 'kn') {

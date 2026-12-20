@@ -260,6 +260,7 @@ export class WorldRoom {
     this.cells = new Map(); //       stage 2: cell → { owner, since }
     this.locks = new Map(); //       stage 3: storeId → hold-up lock { owner, at, crew: Set }
     this.bags = new Map(); //        stage 3: 'storeId|bagId' → { storeId, bagId, amount, x, y, z, at, owner, crew }
+    this.shut = new Map(); //        stage 3: storeId → when its till is full again (ms): robbed, or its clerk killed
     this.kos = new Map(); //         stage 3: killer * 256 + victim → knock-out times (anti-farming)
     this.events = { route: (code) => (EVENTS[code] ? EVENTS[code].route : null) };
     this.tickNo = 0;
@@ -554,7 +555,7 @@ export class WorldRoom {
       players,
       spots,
       snap: this.snapshot(conn, now),
-      hu: this._holdupSnapshot(),
+      hu: this._holdupSnapshot(now),
     });
   }
 
@@ -602,7 +603,7 @@ export class WorldRoom {
     this._toAll(['L', conn.id, why], null);
     this.leftOwnership(conn.id, now);
     // A hold-up they were running ends with them (its bags stay for anyone to pick up).
-    for (const [storeId, L] of this.locks) if (L.owner === conn.id) this._endHoldup(storeId, L);
+    for (const [storeId, L] of this.locks) if (L.owner === conn.id) this._endHoldup(storeId, L, now);
     if (this.debug) this.debug(`world ${this.id}: player ${conn.id} left (${why})`);
     this._report(now);
     this._maybeEnd(now);
@@ -627,7 +628,8 @@ export class WorldRoom {
     for (const [nid, v] of this.vehicles) {
       if (v.leftAt && now - v.leftAt >= (v.keepMs || LIMITS.claimKeepMs)) this._vehicleGone(nid);
     }
-    for (const [storeId, L] of this.locks) if (now - L.at >= LIMITS.holdupMs) this._endHoldup(storeId, L);
+    for (const [storeId, L] of this.locks) if (now - L.at >= LIMITS.holdupMs) this._endHoldup(storeId, L, now);
+    for (const [storeId, until] of this.shut) if (now >= until) this.shut.delete(storeId);
     for (const [key, b] of this.bags) {
       if (now - b.at < LIMITS.bagMs) continue;
       this.bags.delete(key);
@@ -1350,6 +1352,8 @@ export class WorldRoom {
     const to = ownerId !== undefined ? this.players.get(ownerId) : null;
     if (!to || to === conn) return undefined;
     to.evOut.push([code, conn.id, ...args]);
+    // A hit on the car a player is driving counts as a hit on them, for the kill feed (§8.4: _ko).
+    if (code === 'hi' && to.P && to.P[P.mode] === MODE.driving && to.P[P.vnid] === nid) (to.hitBy || (to.hitBy = new Map())).set(conn.id, now);
     // A hit or a knock may make a crime the owner reports back with `cr` (§7.6): one report each.
     if (code === 'hi' || code === 'kn') {
       const owed = to.crimesOwed || (to.crimesOwed = new Map());
@@ -1477,7 +1481,7 @@ export class WorldRoom {
   /**
    * hu [storeId, op, …] (§8.6). The robber: 'lock' (may I?), 'st' phase till bag safe bits (the shop's
    * state, to players near), 'bag' bagId amount x y z (a bag of cash landed: cm), 'heat' level delay
-   * (to the crew), 'end' why (1: the clerk was killed). Anyone else: 'crew' (covering the clerk of someone's hold-up: to the robber
+   * (to the crew), 'end' why (1: the clerk was killed, 2: he fought back), 'unbag' bagId (his clerk took a bag back). Anyone else: 'crew' (covering the clerk of someone's hold-up: to the robber
    * as 'cover', and into the crew once), 'hit' damage (they hurt the clerk on their screen, 0: a
    * warning shot: to the robber, whose clerk it is).
    */
@@ -1488,9 +1492,21 @@ export class WorldRoom {
     const L = this.locks.get(storeId);
     if (op === 'lock') {
       if (L && L.owner !== id) return conn.evOut.push(['H', storeId, L.owner, 'busy']);
+      const shut = this.shut.get(storeId);
+      if (!L && shut > now) return conn.evOut.push(['H', storeId, 0, 'shut', Math.ceil((shut - now) / 1000)]);
       if (!L && this.locks.size >= 32) return undefined;
       this.locks.set(storeId, { owner: id, at: now, crew: new Set([id]) });
       this._toAll(['H', storeId, id, 'start'], null);
+      return undefined;
+    }
+    if (op === 'unbag') {
+      // The robber's clerk took a bag back (their hold-up ended with it on the counter): gone for all.
+      const key = storeId + '|' + (typeof args[2] === 'number' ? Math.round(args[2]) : args[2]);
+      const b = this.bags.get(key);
+      if (b && b.owner === id) {
+        this.bags.delete(key);
+        this._toAll(['H', b.storeId, b.owner, 'took', b.bagId, 0], null);
+      }
       return undefined;
     }
     if (op === 'crew' || op === 'hit') {
@@ -1515,7 +1531,8 @@ export class WorldRoom {
       case 'bag': {
         const bagId = n(2);
         const amount = Math.max(0, Math.min(LIMITS.bagMax, n(3)));
-        if (!amount || this.bags.size >= 64) break;
+        const key = storeId + '|' + bagId;
+        if (!amount || this.bags.size >= 64 || this.bags.has(key)) break; // (never another's bag under the same key)
         this.bags.set(storeId + '|' + bagId, { storeId, bagId, amount, x: n(4) / 100, y: n(5) / 100, z: n(6) / 100, at: now, owner: id, crew: L.crew });
         this._toAll(['H', storeId, id, 'bag', bagId, amount, n(4), n(5), n(6)], null);
         break;
@@ -1527,8 +1544,8 @@ export class WorldRoom {
         }
         break;
       case 'end':
-        L.why = n(2); // 1: the clerk was killed (every game's clerk goes down)
-        this._endHoldup(storeId, L);
+        L.why = n(2); // 1: the clerk was killed (every game's clerk goes down), 2: he fought back (shut too)
+        this._endHoldup(storeId, L, now);
         break;
       default:
         return this._strike(conn, 'a hold-up op ' + String(op).slice(0, 8), true);
@@ -1536,9 +1553,18 @@ export class WorldRoom {
     return undefined;
   }
 
-  _endHoldup(storeId, L) {
+  _endHoldup(storeId, L, now) {
     this.locks.delete(storeId);
     this._toAll(['H', storeId, L.owner, 'end', L.why || 0], null);
+    // Robbed (someone has a bag of its cash), its clerk killed or he fought back: the till is empty for everyone.
+    if (L.robbed || L.why === 1 || L.why === 2) this._shutShop(storeId, L.owner, now);
+  }
+
+  /** A shop's till is empty for everyone until it refills (each game sets its own stores.until from `shut`). */
+  _shutShop(storeId, owner, now) {
+    if (this.shut.get(storeId) > now || this.shut.size >= 256) return;
+    this.shut.set(storeId, now + LIMITS.refillS * 1000);
+    this._toAll(['H', storeId, owner, 'shut', LIMITS.refillS], null);
   }
 
   /**
@@ -1553,8 +1579,10 @@ export class WorldRoom {
     const mode = conn.P[P.mode];
     if (mode === MODE.knocked || mode === MODE.dead) return undefined;
     const speed = Math.hypot(conn.P[P.vx], conn.P[P.vz]) / 10;
-    if (Math.hypot(pos.x - b.x, pos.z - b.z) > LIMITS.bagReachM + speed * 0.3 || Math.abs(pos.y - b.y) > 3) {
-      return this._strike(conn, 'a bag claimed from too far away', true);
+    const d = Math.hypot(pos.x - b.x, pos.z - b.z);
+    if (d > LIMITS.bagReachM + speed * 0.3 || Math.abs(pos.y - b.y) > 3) {
+      // (Their game asks again while they stand on it: only a claim from well away is a strike, not lag.)
+      return d > LIMITS.bagReachM * 6 ? this._strike(conn, 'a bag claimed from too far away', true) : undefined;
     }
     this.bags.delete(key);
     let paid = [conn.id];
@@ -1570,13 +1598,18 @@ export class WorldRoom {
       if (c) c.evOut.push(['$', cid === conn.id ? b.amount - each * (paid.length - 1) : each, paid.length > 1 ? 'share' : 'bag', conn.id, b.storeId]);
     }
     this._toAll(['H', b.storeId, b.owner, 'took', b.bagId, conn.id], null);
+    // Money out of the shop: robbed (now, or when the hold-up ends if it's still going).
+    const L = this.locks.get(b.storeId);
+    if (L && L.owner === b.owner) L.robbed = true;
+    else this._shutShop(b.storeId, b.owner, now);
     return undefined;
   }
 
   /** For a welcome: the hold-ups under way and the bags lying about. */
-  _holdupSnapshot() {
+  _holdupSnapshot(now) {
     const out = [];
     for (const [storeId, L] of this.locks) out.push(['L', storeId, L.owner, [...L.crew]]);
+    for (const [storeId, until] of this.shut) if (until > now) out.push(['E', storeId, Math.ceil((until - now) / 1000)]);
     for (const b of this.bags.values()) out.push(['B', b.storeId, b.owner, b.bagId, b.amount, Math.round(b.x * 100), Math.round(b.y * 100), Math.round(b.z * 100)]);
     return out;
   }

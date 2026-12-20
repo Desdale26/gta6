@@ -23,7 +23,9 @@
  * 20 hand-over, 21 arriving together, 22 a lift on a bike, 23 map vs hidden tab, 24 orphans, bytes and a
  * reconnect, 25 a run-over and a car-jack, 26 local removals; stage 3 (trouble together, §8): 27 PvP with a
  * pistol, the kill feed, the hospital and spawn protection, 28 a punch, 29 car-jacking a player, 30 a shop
- * hold-up with a crew, 31 its bag shared and a second robber refused, 32 a rocket's blast. Pictures go to SHOTS_DIR (default
+ * hold-up with a crew, 31 its bag shared and a second robber refused (and the shop then shut for both), 32 a rocket's
+ * blast (fired by a protected player: that ends their protection), 33 a run-over credited, 34 a wanted player's officers
+ * on foot seen by the other. Pictures go to SHOTS_DIR (default
  * <os tmp>/vicehaven-shots/mp-*.png): look at them. Prints PASS/FAIL per assertion; exit code 1 on a FAIL.
  */
 import { createRequire } from 'node:module';
@@ -1457,7 +1459,7 @@ try {
   }
 
   // ---------------------------------------------------------------- stage 3: trouble together (27–31)
-  if ([27, 28, 29, 30, 31, 32].some(want)) {
+  if ([27, 28, 29, 30, 31, 32, 33, 34].some(want)) {
     const helpers3 = () => {
       window.S3 = {
         // Point the camera (and so the shot) at a point: a few rounds of measuring the camera's own forward ray.
@@ -1653,6 +1655,8 @@ try {
       for (const p of pages) await p.evaluate(() => { const g = VH.game; g.mp.combat.protectUntil = 0; g.player.health = 100; g.player.armor = 0; });
       await A.evaluate(() => S3.arm('rpg', 4));
       await step(1);
+      // (A has just come back from the hospital: firing a rocket ends A's own spawn protection.)
+      await A.evaluate(() => VH.game.mp.combat.protect(30));
       const b0 = await B.evaluate(() => S3.me());
       const r = await remote(A, 'Bea');
       await A.evaluate(() => T.hold('aim'));
@@ -1665,6 +1669,9 @@ try {
       const by = await B.evaluate(() => { const L = VH.game.mp.combat.lastAttacker; return L ? [L.id, L.weapon] : null; });
       record('32. stage 3: A\'s rocket at B\'s feet → B\'s own game takes the blast (hurt or knocked out), credited to A',
         b1.hp < b0.hp && (b1.dead || (by && by[1] === 'blast')) && (!b1.dead || b1.kills.some((t) => /Ava took out Bea/.test(t))), { b0: b0.hp, b1: b1.hp, dead: b1.dead, by, kills: b1.kills.slice(-2) });
+      const protA = await A.evaluate(() => S3.me().prot);
+      const shieldOnB = await B.evaluate(() => { for (const r of VH.game.mp.puppets.players.values()) if (r.name === 'Ava') return !!(r.flags & 256); return null; });
+      record('32. stage 3: firing the rocket ended A\'s own spawn protection (A and B both see it gone)', protA === false && shieldOnB === false, { protA, shieldOnB });
       for (let k = 0; k < 70 && (await B.evaluate(() => VH.game.player.isDead)); k++) await step(0.1);
       await step(1);
     }
@@ -1719,7 +1726,12 @@ try {
         if (lockB) break;
       }
       const ida = await A.evaluate(() => VH.game.mp.id);
-      const runA = await A.evaluate(() => { const h = VH.game.stores.holdup.active; return h ? h.phase : null; });
+      // (A's game starts its hold-up on its next frame after the server's start: give it a moment.)
+      let runA = null;
+      for (let k = 0; k < 10 && !runA; k++) {
+        runA = await A.evaluate(() => { const h = VH.game.stores.holdup.active; return h ? h.phase : null; });
+        if (!runA) await step(0.1);
+      }
       // B, in the shop with its gun up at its own copy of the clerk: into the crew.
       const cB = await clerkAt(B);
       await B.evaluate(() => T.hold('aim'));
@@ -1765,6 +1777,67 @@ try {
           !!drop && gA > 0 && gB > 0 && Math.abs(gA - gB) <= 1 + drop.amount * 0.3 && left[0] === 0 && left[1] === 0, { amount: drop && drop.amount, gA, gB, left, why });
       }
       await A.evaluate(() => { const h = VH.game.stores.holdup; if (h.active) h._end('left'); });
+      await step(1);
+      if (want(31)) {
+        // Cash left the shop: its till is empty on every page, not just the robber's (the server's `shut`).
+        const open = await Promise.all(pages.map((p) => p.evaluate((id) => VH.game.stores.isOpen(VH.game.stores.byId.get(id)), shop.id)));
+        record('31. stage 3: after the hold-up the shop is shut on both pages (the till is empty for everyone)', open.every((o) => o === false), { open });
+      }
+    }
+
+    // 33. A run-over: A drives (W held) through B standing in the lane: B is knocked out, credited to A.
+    if (want(33)) {
+      for (const p of pages) await p.evaluate(() => { const g = VH.game; g.police.reset(); g.mp.combat.protectUntil = 0; g.player.health = 100; g.player.armor = 0; });
+      const ln = await A.evaluate(() => { const lp = VH.game.vehicles.net.nearestLane(-60, 140, 0, 300); return { x: lp.x, z: lp.z, h: lp.heading, s: Math.sin(lp.heading), c: Math.cos(lp.heading) }; });
+      await A.evaluate((q) => { const g = VH.game; const x = q.x - q.s * 45 + q.c * 3, z = q.z - q.c * 45 - q.s * 3; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 3)); S3.arm('fists'); g.vehicles.spawn('halcyon', q.x - q.s * 45, q.z - q.c * 45, q.h, {}); }, ln);
+      await A.evaluate(() => T.press('vehicle'));
+      for (let k = 0; k < 40 && !(await A.evaluate(() => VH.game.player.inVehicle)); k++) await step(0.1);
+      await A.evaluate((h) => { const v = VH.game.player.vehicle; if (v) { v.yaw = h; v.prevYaw = h; } }, ln.h);
+      const vx = await A.evaluate(() => { const v = VH.game.player.vehicle; return v ? [v.pos.x, v.pos.z] : null; });
+      await B.evaluate((q) => { const g = VH.game; const x = q.v[0] + q.s * 45, z = q.v[1] + q.c * 45; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 3)); g.mp.combat.protectUntil = 0; }, Object.assign({ v: vx || [0, 0] }, ln));
+      await step(1.5);
+      await B.evaluate(() => { VH.game.player.health = 12; });
+      await A.evaluate(() => T.hold('moveForward'));
+      let b = null;
+      for (let k = 0; k < 70; k++) {
+        await step(0.1);
+        b = await B.evaluate(() => S3.me());
+        if (b.dead || b.state === 'knocked') break;
+      }
+      await A.evaluate(() => T.release('moveForward'));
+      await step(2);
+      const kills = await Promise.all(pages.map((p) => p.evaluate(() => (window.__kills || []).slice(-1)[0] || '')));
+      const aEnd = await A.evaluate(() => { const g = VH.game; const v = g.player.vehicle; return { hp: Math.round(g.player.health), state: g.player.state, car: v ? [Math.round(v.health), +v.pos.x.toFixed(1), +v.pos.z.toFixed(1), +v.speed.toFixed(1)] : null }; });
+      record('33. stage 3: A drives through B (real keys) → B is knocked out, and both kill feeds credit A ("a car")',
+        !!vx && !!b && b.dead && kills.every((t) => /Ava took out Bea \(a car\)/.test(t)), { car: vx, lane: ln, b: b && [b.hp, b.state, b.dead, b.x, b.z], aEnd, kills });
+      for (let k = 0; k < 90 && (await B.evaluate(() => VH.game.player.isDead)); k++) await step(0.1);
+      await A.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
+      await step(1);
+    }
+
+    // 34. Wanted: A at 2 stars, B nearby: the officers stepping out of A's patrol cars are on B's page too.
+    if (want(34)) {
+      for (const p of pages) await p.evaluate(() => { const g = VH.game; g.police.reset(); g.mp.combat.protectUntil = 0; g.player.health = 100; });
+      await put(A, 0);
+      await put(B, 20);
+      await step(1);
+      await A.evaluate(() => { const g = VH.game; g.player.health = 100000; g.player.maxHealth = 100000; g.police.setLevel(2, 'test'); });
+      let a = null;
+      let seen = [];
+      for (let k = 0; k < 25; k++) {
+        await step(1);
+        a = await A.evaluate(() => { const g = VH.game; const W = g.mp.world; return g.police.officers.filter((o) => !o.removed && !o.dead).map((o) => [o.netId || 0, W.ents.has(o.netId), +o.pos.x.toFixed(1), +o.pos.z.toFixed(1)]); });
+        if (a.length) {
+          await step(1.5);
+          a = await A.evaluate(() => { const g = VH.game; const W = g.mp.world; return g.police.officers.filter((o) => !o.removed && !o.dead).map((o) => [o.netId || 0, W.ents.has(o.netId), +o.pos.x.toFixed(1), +o.pos.z.toFixed(1)]); });
+          seen = await B.evaluate(() => { const out = []; for (const e of VH.game.mp.world.ents.values()) if (!e.mine && e.kind === 'a' && e.obj && e.obj.faction === 'police') out.push([e.nid, +e.obj.pos.x.toFixed(1), +e.obj.pos.z.toFixed(1)]); return out; });
+          break;
+        }
+      }
+      const match = (a || []).every((o) => o[0] && o[1] && seen.some((q) => q[0] === o[0] && Math.hypot(q[1] - o[2], q[2] - o[3]) < 4));
+      record('34. stage 3: A wanted (2 stars): the officers out of A\'s patrol cars are networked, and B sees each of them where A has them',
+        !!a && a.length > 0 && match, { officersA: a, onB: seen });
+      await A.evaluate(() => { const g = VH.game; g.police.reset(); g.player.maxHealth = 100; g.player.health = 100; });
       await step(1);
     }
     for (let i = 0; i < pages.length; i++) await pages[i].evaluate((q) => { const g = VH.game; T.release(); if (g.player.inVehicle) g.vehicles.exitVehicle(); g.police.reset(); g.player.teleport(q[0], q[2], 0, g.world.physics.groundHeight(q[0], q[2], q[1] + 2)); }, home3[i]);

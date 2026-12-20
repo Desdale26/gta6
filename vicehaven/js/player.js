@@ -362,8 +362,10 @@
           this.vel.y = 2 + hit.speed * 0.25;
           this.pos.x = next.x;
           this.pos.z = next.z;
-          this.knock(8 + hit.speed * 3.2, 'car');
-          VH.events.emit('player:hitByCar', { v: hit.v, speed: hit.speed });
+          // (Told first: online, whose car it was and spawn protection decide the knock-out, mp-combat.js.)
+          const hitE = { v: hit.v, speed: hit.speed, damage: 8 + hit.speed * 3.2 };
+          VH.events.emit('player:hitByCar', hitE);
+          this.knock(hitE.damage, 'car');
           return;
         }
       }

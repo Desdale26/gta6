@@ -1708,8 +1708,12 @@
       for (const d of this.drops.slice()) {
         if (d.h !== h) continue;
         if (why === 'clerk' && h.a.dead) d.h = null;
-        else this._removeDrop(d);
+        else {
+          this._removeDrop(d);
+          if (mh) mh.withdraw(d.mpKey); // online: gone from every screen too
+        }
       }
+      if (mh && h.mpSafeKey && !h.mpSafePaid && !(why === 'clerk' && h.a.dead)) mh.withdraw(h.mpSafeKey);
       if (b instanceof VH.Stores.ClerkBrain && h.a.brain === b && !h.a.dead) {
         b.busy = false;
         b.goal = null;

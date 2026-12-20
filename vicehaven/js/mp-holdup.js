@@ -28,7 +28,12 @@
   const CREW_PING = 450; // ms between "I'm covering him" while we do
   const COVER_MS = 700; //  a crew member's cover keeps the robber's clerk working this long
   const ST_GAP = 250; //    ms between shop states sent
-  const SAFE_BAG = 1000; // bag ids from here are safes
+  // Bag ids are ours alone (two robbers of one shop must not share a key): our player id × BAG_SPAN
+  // plus a count, with SAFE_BAG added for a safe's cash.
+  const BAG_SPAN = 4096;
+  const SAFE_BAG = 2048;
+  const isSafe = (bagId) => bagId % BAG_SPAN >= SAFE_BAG;
+  const BAG_REDRAW = 70; // m: a bag put away when we went further than holdup.js PROPS_FAR (80) is drawn again this near
 
   const cm = (m) => Math.round(m * 100);
 
@@ -43,6 +48,7 @@
       this._stAt = 0;
       this._stKey = '';
       this._bagN = 0;
+      this._bagScan = 0;
       this._claim = null; //     { key, at }: our claim waiting for its answer
       this._hitAt = 0;
       this._posed = new Map(); // storeId → the local clerk we are posing for someone else's hold-up
@@ -85,6 +91,7 @@
         if (!Array.isArray(e)) continue;
         if (e[0] === 'L') this.locks.set(e[1], { owner: e[2] | 0, crew: new Set(Array.isArray(e[3]) ? e[3] : [e[2]]), st: null, cover: new Map() });
         else if (e[0] === 'B') this._bag(e[1], e[2] | 0, e[3], e[4], e[5], e[6], e[7]);
+        else if (e[0] === 'E') this._shut(e[1], e[2]);
       }
     }
 
@@ -153,7 +160,7 @@
 
     /** holdup.js _addDrop for our hold-up's bag: announce it. */
     dropped(drop) {
-      const bagId = ++this._bagN;
+      const bagId = this._bagId(false);
       const key = drop.s.id + '|' + bagId;
       drop.mpKey = key;
       this.bags.set(key, { storeId: drop.s.id, bagId, amount: drop.amount, drop, safe: false });
@@ -162,12 +169,17 @@
 
     /** holdup.js _phase('safeOpen'): the safe's cash is a bag like any other (at the safe). */
     safeOpened(h) {
-      const bagId = SAFE_BAG + ++this._bagN;
+      const bagId = this._bagId(true);
       const key = h.s.id + '|' + bagId;
       h.mpSafeKey = key;
       const S = h.s.hold.safe;
       this.bags.set(key, { storeId: h.s.id, bagId, amount: h.safeAmount, drop: null, safe: true, h });
       this.s._ev(['hu', h.s.id, 'bag', bagId, Math.round(h.safeAmount), cm(S.x), cm(0.7), cm(S.z)]);
+    }
+
+    _bagId(safe) {
+      this._bagN = (this._bagN + 1) % SAFE_BAG;
+      return (this.s.id | 0) * BAG_SPAN + (safe ? SAFE_BAG : 0) + this._bagN;
     }
 
     /** holdup.js _takeDrop: claim it instead (true: wait for the server). */
@@ -193,6 +205,17 @@
       if (b) this.s._ev(['bc', b.storeId, b.bagId]);
     }
 
+    /**
+     * holdup.js _end: a bag (or the safe's cash) of ours that the clerk takes back, as in single player
+     * (the hold-up ended with it still on the counter, and he's alive): gone from every screen.
+     */
+    withdraw(key) {
+      const b = key && this.bags.get(key);
+      if (!b) return;
+      this.bags.delete(key);
+      this.s._ev(['hu', b.storeId, 'unbag', b.bagId]);
+    }
+
     /** holdup.js _report for our hold-up: the crew get the heat too. */
     heat(s, level, delay) {
       const L = this.locks.get(s.id);
@@ -206,14 +229,29 @@
       if (!L || L.owner !== this.s.id) return;
       this.locks.delete(h.s.id);
       this._stKey = '';
-      this.s._ev(['hu', h.s.id, 'end', why === 'clerk' && h.a.dead ? 1 : 0]);
+      this.s._ev(['hu', h.s.id, 'end', why === 'clerk' && h.a.dead ? 1 : why === 'hero' ? 2 : 0]);
     }
 
     // ------------------------------------------------------ the others
-    /** Every frame online: pose our copy of the clerk of a shop someone else is robbing. */
+    /**
+     * Every frame online: pose our copy of the clerk of a shop someone else is robbing, and draw again a
+     * bag that holdup.js put away when we went far from it (it's still anyone's: the server has it).
+     */
     frame() {
       const ho = this.ho;
       if (!ho) return;
+      if (this.bags.size && ++this._bagScan >= 15) {
+        this._bagScan = 0;
+        const p = this.game.player.pos;
+        for (const b of this.bags.values()) {
+          const d = b.drop;
+          if (!d || d.taken || d.mesh || !d.at || Math.hypot(d.at.x - p.x, d.at.z - p.z) > BAG_REDRAW) continue;
+          const s = this._store(b.storeId);
+          if (!s) continue;
+          b.drop = ho.mpAddDrop(s, b.amount, d.at);
+          b.drop.mpKey = d.mpKey;
+        }
+      }
       for (const [id, L] of this.locks) {
         if (L.owner === this.s.id) continue;
         const s = this._store(id);
@@ -315,7 +353,7 @@
       const ho = this.ho;
       const s = this._store(storeId);
       if (!ho || !s) return;
-      const b = { storeId, bagId, amount, drop: null, safe: bagId >= SAFE_BAG };
+      const b = { storeId, bagId, amount, drop: null, safe: isSafe(bagId) };
       if (owner !== this.s.id) {
         const at = { x: x / 100, y: y / 100, z: z / 100 };
         if (b.safe) at.y = 0.7;
@@ -385,8 +423,22 @@
           this.locks.delete(id);
           if (this._posed.has(id)) this._unpose(id, e[4] === 1);
           return;
+        case 'shut':
+          this._shut(id, e[4]);
+          return;
         default:
       }
+    }
+
+    /**
+     * A shop robbed by anyone (or whose clerk was killed) has an empty till for everyone, for as long as
+     * the server says: here that's stores.until in our own play time (its blip goes, "The till's empty").
+     */
+    _shut(id, seconds) {
+      const st = this.game.stores;
+      const sec = Math.max(0, Math.min(VH.Stores.REFILL, +seconds || 0));
+      if (!st || !st.until || !this._store(id) || !sec) return;
+      st.until[id] = Math.max(st.until[id] || 0, this.game.playTime + sec);
     }
 
     /** Someone else hurt our clerk (on their screen): he takes it here, where he really is. */

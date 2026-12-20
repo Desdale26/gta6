@@ -86,6 +86,7 @@ export const LIMITS = {
   crewM: 20, //            a player covering the clerk this near the robber joins the crew
   shareM: 60, //           a crew's bag is shared between the crew this near the shop
   bagMax: 3000, //         the most a bag (or a safe) can hold
+  refillS: 480, //         a robbed shop's till is empty this long, for everyone (js/stores.js REFILL)
 };
 
 /**
@@ -229,7 +230,7 @@ export const SERVER_EVENTS = {
   S: 'a line for this client only [text]',
   C: 'claimed [spotId, gen, ownerId, nid]; [0, 0, ownerId, nid] a networked vehicle changed hands',
   O: 'ownership (stage 2): rides in `s.o`, not in `ev` (see the Stage-2 records note below)',
-  H: "hold-up [storeId, ownerId, op, …]: 'start', 'busy', 'crew' id, 'cover' id, 'st' phase till bag safe bits, 'bag' bagId amount x y z, 'took' bagId id, 'heat' level delay, 'hit' id damage, 'end' why (stage 3)",
+  H: "hold-up [storeId, ownerId, op, …]: 'start', 'busy', 'crew' id, 'cover' id, 'st' phase till bag safe bits, 'bag' bagId amount x y z, 'took' bagId id, 'heat' level delay, 'hit' id damage, 'end' why, 'shut' seconds (its till is empty for everyone this long) (stage 3)",
   $: 'cash grant [amount, reason] (stage 3)',
 };
 
