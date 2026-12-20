@@ -487,7 +487,7 @@
         pl.vel.x = Math.min(0, pl.vel.x);
         if (this._toastT <= 0) {
           this._toastT = 4;
-          g.hud.showToast('Tuli: Not with the cops on you, Jay. Lose them and come back.');
+          g.hud.showToast('Tuli: Not with the cops on you, ' + VH.heroName() + '. Lose them and come back.');
         }
       }
 

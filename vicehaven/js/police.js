@@ -368,7 +368,8 @@
     }
 
     crime(kind, x, z) {
-      if (!this.enabled || this.game.state !== 'playing' && this.game.state !== 'dialog') return;
+      const online = this.game.mp && this.game.mp.active; // (online the world goes on behind a menu: so do crimes)
+      if (!this.enabled || this.game.state !== 'playing' && this.game.state !== 'dialog' && !online) return;
       if (this.game.missions && this.game.missions.suppressHeat) return;
       const info = Police.crimeInfo(kind);
       const witnessed = this._copWitness(x, z);

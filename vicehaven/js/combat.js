@@ -505,8 +505,13 @@
       return a.dead && a.deadTime > 40;
     }
 
-    _target() {
-      const p = this.combat.game.player;
+    _target(a) {
+      const g = this.combat.game;
+      if (g.mp && g.mp.active && g.mp.combat) {
+        const t = g.mp.combat.npcTarget(this, a); // another player who provoked them (Multiplayer)
+        if (t) return t;
+      }
+      const p = g.player;
       return p.inVehicle ? p.vehicle : p;
     }
 
@@ -514,7 +519,7 @@
       if (a.dead) return;
       const c = this.combat;
       const game = c.game;
-      const t = this._target();
+      const t = this._target(a);
       const dx = t.pos.x - a.pos.x;
       const dz = t.pos.z - a.pos.z;
       const d = Math.hypot(dx, dz);
@@ -534,7 +539,7 @@
       this._think -= dt;
       if (this._think <= 0) {
         this._think = 0.4 + Math.random() * 0.4;
-        this._los = c.game.police.canSee(a.pos.x, a.pos.y + 1.5, a.pos.z);
+        this._los = t.remote || t.puppet ? game.mp.combat.los(a, t) : c.game.police.canSee(a.pos.x, a.pos.y + 1.5, a.pos.z);
         this._chooseMove(a, d, w);
       }
       // Hit: a moment to recover before the next shot.
@@ -615,7 +620,7 @@
     /** Pick where to be: cover near a good range, or a flank. */
     _chooseMove(a, d, w) {
       const c = this.combat;
-      const t = this._target();
+      const t = this._target(a);
       const want = w.slot === 'shotgun' ? 7 : w.slot === 'sniper' ? 40 : w.slot === 'smg' ? 12 : 16;
       if (this._goal && Math.random() < 0.7) return;
       if (this.guard && Math.hypot(a.pos.x - this.guard.x, a.pos.z - this.guard.z) > this.guard.r) {
@@ -1423,6 +1428,7 @@
         const t = Combat.rayCar(v, ox, oy, oz, dx, dy, dz, best.t);
         if (t >= 0 && t < best.t) best = { t, type: 'car', v };
       }
+      if (g.mp && g.mp.active && g.mp.combat) best = g.mp.combat.traceRemote(ox, oy, oz, dx, dy, dz, best); // other players (Multiplayer)
       return best;
     }
 
@@ -1584,6 +1590,7 @@
       // Damage is totalled per person, so a shotgun blast is one hit, not nine.
       const struck = new Map();
       const cars = new Map();
+      const remote = new Map(); // other players (Multiplayer): their games decide the damage
       for (let i = 0; i < pellets; i++) {
         const ray = this._aimRay(spread);
         // Skip past Jay himself: start the trace near him along the camera ray.
@@ -1606,6 +1613,11 @@
           let s = struck.get(a);
           if (!s) struck.set(a, (s = { dmg: 0, head: false, n: 0, x: hx, y: hy, z: hz, d: ray.d.clone(), t: hit.t }));
           s.dmg += dmgAt(hit.head);
+          s.head = s.head || hit.head;
+          s.n++;
+        } else if (hit.type === 'remote') {
+          let s = remote.get(hit.pl);
+          if (!s) remote.set(hit.pl, (s = { head: false, n: 0, x: hx, y: hy, z: hz, d: ray.d.clone(), t: hit.t }));
           s.head = s.head || hit.head;
           s.n++;
         } else if (hit.type === 'car') {
@@ -1633,6 +1645,7 @@
           this._hit(a.dead ? 'kill' : s.head ? 'head' : 'hit', s.head);
         }
       }
+      for (const [r, s] of remote) g.mp.combat.shoot(r, s, w);
       for (const [v, s] of cars) {
         v.damage(s.dmg, 'player', 'bullet');
         v.wake();
@@ -1765,6 +1778,7 @@
           target = a;
         }
       }
+      if (g.mp && g.mp.active && g.mp.combat) target = g.mp.combat.meleeTarget(range, fx, fz, best) || target; // other players
       if (!target) return;
       // Turn into the punch.
       p.heading = Math.atan2(target.pos.x - p.pos.x, target.pos.z - p.pos.z);
@@ -1777,6 +1791,7 @@
       const p = g.player;
       const { target, w, kind } = this._meleeHit;
       this._meleeHit = null;
+      if (target.remote) return g.mp && g.mp.active && g.mp.combat ? g.mp.combat.meleeLand(target, w, kind) : undefined; // another player
       if (target.dead || target.removed) return;
       const dmg = w.damage || 12;
       const heavy = w.slot === 'melee';
@@ -1922,8 +1937,12 @@
       const len = Math.hypot(dx, dy, dz) || 1;
       const tr = this.trace(mx, my, mz, dx / len, dy / len, dz / len, Math.min(len + 12, (w.range || 40) * 1.4), a, null);
       let endT = tr.t;
-      // Did the shot reach Jay (not a wall in between)?
-      if (hit && (tr.type === 'none' || tr.t >= len - 0.6 || (tr.type === 'car' && target.driver === 'player' && tr.v === target))) {
+      const mpc = g.mp && g.mp.active ? g.mp.combat : null;
+      if (mpc && (tr.type === 'remote' || (hit && target.remote && (tr.type === 'none' || tr.t >= len - 0.6)))) {
+        // Another player (Multiplayer): the one aimed at, or one in the way. Their game takes the hit.
+        if (tr.type !== 'remote') endT = len;
+        mpc.npcHit(a, tr.type === 'remote' ? tr.pl : target.remote, w, endT, tr.head);
+      } else if (hit && (tr.type === 'none' || tr.t >= len - 0.6 || (tr.type === 'car' && target.driver === 'player' && tr.v === target))) {
         endT = len;
         const base = VH.Data.weaponDamage ? VH.Data.weaponDamage(w, len, false) : w.damage || 20;
         // Enemies hit for about 0.3 of the weapon's damage (a shotgun up to four pellets' worth):
@@ -1967,6 +1986,12 @@
     npcMelee(a, target, w) {
       const g = this.game;
       const p = g.player;
+      if (target && target.remote && g.mp && g.mp.active && g.mp.combat) {
+        // Another player (Multiplayer): theirs to take.
+        const dr = Math.hypot(target.pos.x - a.pos.x, target.pos.z - a.pos.z);
+        if (dr <= (w.range || 1.5) + 0.4) g.mp.combat.npcHit(a, target.remote, w, dr, false);
+        return;
+      }
       if (target !== p || p.inVehicle) return;
       const d = Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z);
       if (d > (w.range || 1.5) + 0.4) return;

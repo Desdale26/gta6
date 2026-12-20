@@ -1040,7 +1040,12 @@
     ['voucher', '$50 cash voucher', 70, 'cash', 0x7dcf6a, 'Fifty dollars, cash, from the office. One a day.'],
     ['gold', 'Gold paint card', 150, 'paint', 0xd4a017, 'Wharf Gold at any Fresh Coat body shop.'],
     ['crab', 'GIANT plush crab', 600, 'giant', 0xff5a3c, 'As big as Jay. The top prize. Hardly anybody wins it.'],
-  ].map(([id, name, cost, kind, color, line]) => ({ id, name, cost, kind, color, line }));
+  ].map(([id, name, cost, kind, color, line]) => {
+    const P = { id, name, cost, kind, color, line };
+    // Online you aren't Jay (mp-profile.js VH.heroName).
+    if (line.includes('Jay')) Object.defineProperty(P, 'line', { get: () => line.replace(/Jay/g, VH.heroName()), enumerable: true });
+    return P;
+  });
 
   const Midway = {
     BOOTHS,

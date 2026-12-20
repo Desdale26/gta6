@@ -132,7 +132,7 @@
       g.fillText(full ? 'Fully upgraded' : tier ? 'Upgraded: ' + done.join(', ') : 'Under new management', W / 2, 152, W - 40);
       g.fillStyle = 'rgba(255, 255, 255, 0.75)';
       g.font = font('600', 24);
-      g.fillText('Owner: Jay Mercer  ·  pays ' + money(owned.takings) + ' a payday', W / 2, 194, W - 40);
+      g.fillText('Owner: ' + VH.heroName(true) + '  ·  pays ' + money(owned.takings) + ' a payday', W / 2, 194, W - 40);
       if (owned.next) {
         g.fillStyle = '#ffb347';
         g.font = font('700', 24);

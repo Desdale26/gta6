@@ -73,7 +73,38 @@ export const LIMITS = {
   entitiesMax: 1200, //    … and in the whole world
   crossM: 6, //            an entity moves to the next cell's owner this far past the border (no flapping)
   reportMs: 60000, //      a world reports its count to the matchmaker at least this often
+  // Stage 3 (trouble together, §8).
+  pvpHitMs: 10000, //      a knock-out credits a player who hit the victim (pv) this recently …
+  pvpNearM: 150, //        … or one this near (a car or a blast: the victim's own physics decides those)
+  weaponHoldMs: 300, //    a weapon must be in hand this long before its hits count …
+  weaponGoneMs: 500, //    … or put away no longer ago than this
+  farmMs: 180000, //       the third knock-out of the same player by the same player within this …
+  farmKos: 3, //           … gives the victim long spawn protection (§8.4)
+  holdupMs: 180000, //     a hold-up lock lasts at most this long
+  bagMs: 180000, //        a cash bag nobody picks up is gone after this
+  bagReachM: 4, //         a bag is claimed from this close (plus 0.3 s of the claimant's speed)
+  crewM: 20, //            a player covering the clerk this near the robber joins the crew
+  shareM: 60, //           a crew's bag is shared between the crew this near the shop
+  bagMax: 3000, //         the most a bag (or a safe) can hold
 };
+
+/**
+ * Stage 3: what the server knows of each weapon, to drop hits that can't be (§8.2): [range m, shots a
+ * second], from js/weapons-data.js (fists … minigun) and the vehicle guns ('tankmg' tank.js, 'airgun'
+ * aircraft.js: the Talon's and Warden's guns). Kind 'n' (an NPC's round) uses the NPC's weapon.
+ * server/test.mjs checks the hand-held ones against weapons-data.js.
+ */
+export const PVP_WEAPONS = {
+  fists: [1.3, 2.4], bat: [1.9, 1.3], knife: [1.5, 2], golfclub: [2, 1.4], crowbar: [1.6, 1.6],
+  pistol: [60, 4.5], revolver: [70, 1.5], taser: [11, 1.2], smg: [45, 14], pdw: [60, 12],
+  shotgun: [32, 1.1], sawnoff: [22, 3], autoshotgun: [30, 3.6], rifle: [150, 9], lmg: [140, 10],
+  sniper: [450, 0.8], dmr: [300, 3], minigun: [110, 30],
+  tankmg: [220, 11], airgun: [320, 18],
+};
+/** Vehicle types whose guns may fire 'tankmg' and 'airgun'. */
+export const ARMED = { tankmg: ['tank'], airgun: ['talon', 'warden'] };
+/** Hold-up shop phases on the wire ('st'), by number (js/holdup.js). */
+export const HOLDUP_PHASES = ['hands', 'till', 'throw', 'thrown', 'safeWalk', 'safeDial', 'safeOpen', 'safeTaken'];
 
 /** Speeds a record may show (m/s), by P[7] mode, before it is treated as a jump. */
 export const MAX_SPEED = {
@@ -171,7 +202,7 @@ export const EVENTS = {
   rd: { stage: 2, route: 'owner', args: 'ni?', rate: 1, burst: 3, pos: -1 }, // [vnid] ask for a lift; [vnid, 0] I got out
   cr: { stage: 2, route: 'victim', args: 'psii', rate: 5, burst: 5, pos: -1 },
   ry: { stage: 2, route: 'victim', args: 'pni', rate: 2, burst: 3, pos: -1 },
-  hu: { stage: 3, route: 'server', args: 'ks f?f?f?f?f?', rate: 5, burst: 5, pos: -1 },
+  hu: { stage: 3, route: 'server', args: 'ks f?f?f?f?f?', rate: 10, burst: 10, pos: -1 }, // [storeId, op, …] (room.mjs _holdup)
   bc: { stage: 3, route: 'server', args: 'kv', rate: 2, burst: 3, pos: -1 },
 };
 
@@ -194,11 +225,11 @@ export const SERVER_EVENTS = {
   L: "left [id, why] ('quit', 'timeout', 'kicked')",
   R: 'renamed [id, name]',
   W: 'weather [state, blendSeconds]',
-  K: 'kill feed [killerId|0, victimId, weapon, how] (stage 3)',
+  K: 'kill feed [killerId|0, victimId, weapon, how, farm] (stage 3; farm 1: the third knock-out of that player by that player in 3 minutes)',
   S: 'a line for this client only [text]',
   C: 'claimed [spotId, gen, ownerId, nid]; [0, 0, ownerId, nid] a networked vehicle changed hands',
   O: 'ownership (stage 2): rides in `s.o`, not in `ev` (see the Stage-2 records note below)',
-  H: 'hold-up (stage 3)',
+  H: "hold-up [storeId, ownerId, op, …]: 'start', 'busy', 'crew' id, 'cover' id, 'st' phase till bag safe bits, 'bag' bagId amount x y z, 'took' bagId id, 'heat' level delay, 'hit' id damage, 'end' why (stage 3)",
   $: 'cash grant [amount, reason] (stage 3)',
 };
 

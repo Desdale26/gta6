@@ -16,7 +16,7 @@
 
 import {
   PROTOCOL, CLOSE, LIMITS, MAX_SPEED, RANGE, P, P_MIN, P_LEN, MODE, FLAG, V_MIN, V_LEN, D_MIN, D_LEN,
-  LOOK_LEN, WEATHER, CLOCK, EVENTS, argShape, LINES, cellOf, CELL,
+  LOOK_LEN, WEATHER, CLOCK, EVENTS, argShape, LINES, cellOf, CELL, PVP_WEAPONS, ARMED,
 } from './protocol.mjs';
 import { cleanName, dedupeName, filterChat } from './filter.mjs';
 
@@ -258,7 +258,9 @@ export class WorldRoom {
     this.positions = new Map(); //   id → { x, y, z, at } last good position, metres (stage-3 range checks)
     this.entities = new Map(); //    stage 2: nid → { owner, cell, kind, d, e, at }
     this.cells = new Map(); //       stage 2: cell → { owner, since }
-    this.locks = new Map(); //       stage 3: storeId → hold-up lock
+    this.locks = new Map(); //       stage 3: storeId → hold-up lock { owner, at, crew: Set }
+    this.bags = new Map(); //        stage 3: 'storeId|bagId' → { storeId, bagId, amount, x, y, z, at, owner, crew }
+    this.kos = new Map(); //         stage 3: killer * 256 + victim → knock-out times (anti-farming)
     this.events = { route: (code) => (EVENTS[code] ? EVENTS[code].route : null) };
     this.tickNo = 0;
     this.joins = 0;
@@ -552,6 +554,7 @@ export class WorldRoom {
       players,
       spots,
       snap: this.snapshot(conn, now),
+      hu: this._holdupSnapshot(),
     });
   }
 
@@ -598,6 +601,8 @@ export class WorldRoom {
     }
     this._toAll(['L', conn.id, why], null);
     this.leftOwnership(conn.id, now);
+    // A hold-up they were running ends with them (its bags stay for anyone to pick up).
+    for (const [storeId, L] of this.locks) if (L.owner === conn.id) this._endHoldup(storeId, L);
     if (this.debug) this.debug(`world ${this.id}: player ${conn.id} left (${why})`);
     this._report(now);
     this._maybeEnd(now);
@@ -621,6 +626,12 @@ export class WorldRoom {
     }
     for (const [nid, v] of this.vehicles) {
       if (v.leftAt && now - v.leftAt >= (v.keepMs || LIMITS.claimKeepMs)) this._vehicleGone(nid);
+    }
+    for (const [storeId, L] of this.locks) if (now - L.at >= LIMITS.holdupMs) this._endHoldup(storeId, L);
+    for (const [key, b] of this.bags) {
+      if (now - b.at < LIMITS.bagMs) continue;
+      this.bags.delete(key);
+      this._toAll(['H', b.storeId, b.owner, 'took', b.bagId, 0], null);
     }
     if (changed) {
       this._report(now);
@@ -794,6 +805,7 @@ export class WorldRoom {
       while (w.length && now - w[0] >= 1000) w.shift();
       if (w.length >= LIMITS.weaponChanges) return this._recordFail(conn, 'weapon changed more than 5 times in a second', now);
       w.push(now);
+      conn.prevWeapon = conn.weapon;
       conn.weapon = weapon;
       conn.weaponSince = now;
     }
@@ -1349,6 +1361,7 @@ export class WorldRoom {
 
   /** An event for the player in args[0]: stage 2 relays cr and ry; stage 3 adds pv after its checks (§8.2). */
   victimEvent(conn, code, args, now) {
+    if (code === 'pv') return this._pv(conn, args, now);
     if (code !== 'cr' && code !== 'ry') return undefined;
     const to = this.players.get(args[0]);
     if (!to || to === conn) return undefined;
@@ -1364,8 +1377,209 @@ export class WorldRoom {
     return undefined;
   }
 
+  /**
+   * pv [victimId, kind, weapon, head, n, dist, npcNid?]: a hit on another player (§8.2). The server
+   * drops what is cheap to prove impossible (a gun not in hand, out of range, faster than the gun
+   * fires, a shooter who is down or away); the victim's game checks again with its true position and
+   * decides the damage. Dropped hits are counted: every 10th is a strike.
+   */
+  _pv(conn, args, now) {
+    const [victimId, kind, weapon] = args;
+    const to = this.players.get(victimId);
+    if (!to || to === conn || !conn.P) return undefined;
+    const bad = (why) => {
+      conn.pvBad = (conn.pvBad || 0) + 1;
+      if (conn.pvBad % 10 === 0) this._strike(conn, 'hits that could not be', true);
+      return this._say(conn, null, 'a hit dropped: ' + why);
+    };
+    const spec = PVP_WEAPONS[weapon];
+    if (!spec) return bad('an unknown weapon ' + weapon);
+    const mode = conn.P[P.mode];
+    const flags = conn.P[P.flags];
+    let x = conn.x;
+    let z = conn.z;
+    if (kind === 'n') {
+      // One of the sender's own NPCs (police, a guard …): checked from where that NPC is.
+      const ent = this.entities.get(args[6]);
+      if (!ent || ent.owner !== conn.id || typeof ent.x !== 'number') return bad('an NPC that is not theirs');
+      if (flags & FLAG.hidden) return bad('a hidden tab');
+      x = ent.x;
+      z = ent.z;
+    } else if (kind === 'b' || kind === 'm' || kind === 's') {
+      if (mode === MODE.knocked || mode === MODE.dead) return bad('a shooter who is down');
+      if (flags & (FLAG.away | FLAG.hidden)) return bad('a shooter who is away');
+      if (ARMED[weapon]) {
+        const v = kind === 'b' && mode === MODE.driving ? this.vehicles.get(conn.P[P.vnid]) : null;
+        if (!v || !v.D || !ARMED[weapon].includes(v.D[1])) return bad(weapon + ' without its vehicle');
+      } else {
+        const inHand = conn.weapon === weapon && now - conn.weaponSince >= LIMITS.weaponHoldMs;
+        const justAway = conn.prevWeapon === weapon && now - conn.weaponSince < LIMITS.weaponGoneMs;
+        if (!inHand && !justAway) return bad(weapon + ' not in hand');
+      }
+    } else return bad('a hit of kind ' + kind);
+    const vp = this.positions.get(victimId);
+    if (x === null || !vp) return bad('no position yet');
+    if (Math.hypot(vp.x - x, vp.z - z) > spec[0] * 1.25 + 6) return bad('out of range');
+    // At most fireRate × 1.25 + 1 a second, per weapon (an NPC: per NPC).
+    const rk = kind === 'n' ? 'n' + args[6] : weapon;
+    const rates = conn.pvRate || (conn.pvRate = new Map());
+    let list = rates.get(rk);
+    if (!list) rates.set(rk, (list = []));
+    while (list.length && now - list[0] >= 1000) list.shift();
+    if (list.length >= spec[1] * 1.25 + 1) return bad('faster than ' + weapon + ' fires');
+    list.push(now);
+    if (rates.size > 32) for (const [k, l] of rates) if (!l.length || now - l[l.length - 1] > 1000) rates.delete(k);
+    if (kind !== 'n') (to.hitBy || (to.hitBy = new Map())).set(conn.id, now);
+    to.evOut.push(['pv', conn.id, ...args.slice(1)]);
+    return undefined;
+  }
+
   /** Stage 3: ko → the kill feed `K`; hu and bc → hold-up locks and bags (§8.4, §8.6). */
-  serverEvent(conn, code, args, now) {}
+  serverEvent(conn, code, args, now) {
+    if (code === 'ko') return this._ko(conn, args, now);
+    if (code === 'hu') return this._holdup(conn, args, now);
+    if (code === 'bc') return this._bagClaim(conn, args, now);
+    return undefined;
+  }
+
+  /**
+   * ko [byId, weapon, how]: the sender was knocked out. The credit goes to `byId` only if they hit the
+   * sender lately (pv) or were near (a car, a blast). The third knock-out of the same player by the
+   * same player within 3 minutes is marked (farm 1): the victim gets long spawn protection (§8.4).
+   */
+  _ko(conn, args, now) {
+    const [by, weapon, how] = args;
+    if (conn.koAt && now - conn.koAt < 3000) return undefined; // (once a knock-out)
+    conn.koAt = now;
+    let killer = 0;
+    const k = by && by !== conn.id ? this.players.get(by) : null;
+    if (k) {
+      const t = conn.hitBy && conn.hitBy.get(by);
+      const near = k.x !== null && conn.x !== null && Math.hypot(k.x - conn.x, k.z - conn.z) <= LIMITS.pvpNearM;
+      if ((t && now - t <= LIMITS.pvpHitMs) || near) killer = by;
+    }
+    let farm = 0;
+    if (killer) {
+      const key = killer * 256 + conn.id;
+      const list = (this.kos.get(key) || []).filter((t) => now - t < LIMITS.farmMs);
+      list.push(now);
+      if (list.length >= LIMITS.farmKos) {
+        farm = 1;
+        list.length = 0;
+      }
+      this.kos.set(key, list);
+      if (this.kos.size > 512) for (const [key2, l] of this.kos) if (!l.length || now - l[l.length - 1] >= LIMITS.farmMs) this.kos.delete(key2);
+    }
+    this._toAll(['K', killer, conn.id, weapon, how, farm], null);
+    return undefined;
+  }
+
+  /**
+   * hu [storeId, op, …] (§8.6). The robber: 'lock' (may I?), 'st' phase till bag safe bits (the shop's
+   * state, to players near), 'bag' bagId amount x y z (a bag of cash landed: cm), 'heat' level delay
+   * (to the crew), 'end' why (1: the clerk was killed). Anyone else: 'crew' (covering the clerk of someone's hold-up: to the robber
+   * as 'cover', and into the crew once), 'hit' damage (they hurt the clerk on their screen, 0: a
+   * warning shot: to the robber, whose clerk it is).
+   */
+  _holdup(conn, args, now) {
+    const storeId = args[0];
+    const op = args[1];
+    const id = conn.id;
+    const L = this.locks.get(storeId);
+    if (op === 'lock') {
+      if (L && L.owner !== id) return conn.evOut.push(['H', storeId, L.owner, 'busy']);
+      if (!L && this.locks.size >= 32) return undefined;
+      this.locks.set(storeId, { owner: id, at: now, crew: new Set([id]) });
+      this._toAll(['H', storeId, id, 'start'], null);
+      return undefined;
+    }
+    if (op === 'crew' || op === 'hit') {
+      if (!L || L.owner === id) return undefined;
+      const o = this.players.get(L.owner);
+      if (!o) return undefined;
+      if (op === 'hit') return o.evOut.push(['H', storeId, L.owner, 'hit', id, Math.max(0, Math.min(500, Math.round(+args[2] || 0)))]);
+      if (conn.x === null || o.x === null || Math.hypot(conn.x - o.x, conn.z - o.z) > LIMITS.crewM) return undefined;
+      o.evOut.push(['H', storeId, L.owner, 'cover', id]);
+      if (!L.crew.has(id) && L.crew.size < LIMITS.maxPlayers) {
+        L.crew.add(id);
+        this._toAll(['H', storeId, L.owner, 'crew', id], null);
+      }
+      return undefined;
+    }
+    if (!L || L.owner !== id) return undefined;
+    const n = (i) => (typeof args[i] === 'number' ? Math.round(args[i]) : 0);
+    switch (op) {
+      case 'st':
+        this._near(conn, ['H', storeId, id, 'st', n(2), n(3), n(4), n(5), n(6)], conn.x, conn.z);
+        break;
+      case 'bag': {
+        const bagId = n(2);
+        const amount = Math.max(0, Math.min(LIMITS.bagMax, n(3)));
+        if (!amount || this.bags.size >= 64) break;
+        this.bags.set(storeId + '|' + bagId, { storeId, bagId, amount, x: n(4) / 100, y: n(5) / 100, z: n(6) / 100, at: now, owner: id, crew: L.crew });
+        this._toAll(['H', storeId, id, 'bag', bagId, amount, n(4), n(5), n(6)], null);
+        break;
+      }
+      case 'heat':
+        for (const cid of L.crew) {
+          const c = cid !== id && this.players.get(cid);
+          if (c) c.evOut.push(['H', storeId, id, 'heat', Math.max(0, Math.min(5, n(2))), Math.max(0, Math.min(60, n(3)))]);
+        }
+        break;
+      case 'end':
+        L.why = n(2); // 1: the clerk was killed (every game's clerk goes down)
+        this._endHoldup(storeId, L);
+        break;
+      default:
+        return this._strike(conn, 'a hold-up op ' + String(op).slice(0, 8), true);
+    }
+    return undefined;
+  }
+
+  _endHoldup(storeId, L) {
+    this.locks.delete(storeId);
+    this._toAll(['H', storeId, L.owner, 'end', L.why || 0], null);
+  }
+
+  /**
+   * bc [storeId, bagId]: the first player to walk over a bag gets it, from close enough and not down.
+   * A crew member's bag is shared equally by the crew still near the shop; anyone else's is all theirs.
+   */
+  _bagClaim(conn, args, now) {
+    const key = args[0] + '|' + (typeof args[1] === 'number' ? Math.round(args[1]) : args[1]);
+    const b = this.bags.get(key);
+    const pos = this.positions.get(conn.id);
+    if (!b || !pos || !conn.P) return undefined;
+    const mode = conn.P[P.mode];
+    if (mode === MODE.knocked || mode === MODE.dead) return undefined;
+    const speed = Math.hypot(conn.P[P.vx], conn.P[P.vz]) / 10;
+    if (Math.hypot(pos.x - b.x, pos.z - b.z) > LIMITS.bagReachM + speed * 0.3 || Math.abs(pos.y - b.y) > 3) {
+      return this._strike(conn, 'a bag claimed from too far away', true);
+    }
+    this.bags.delete(key);
+    let paid = [conn.id];
+    if (b.crew.has(conn.id)) {
+      paid = [...b.crew].filter((cid) => {
+        const p = this.positions.get(cid);
+        return cid === conn.id || (this.players.has(cid) && p && Math.hypot(p.x - b.x, p.z - b.z) <= LIMITS.shareM);
+      });
+    }
+    const each = Math.floor(b.amount / paid.length);
+    for (const cid of paid) {
+      const c = this.players.get(cid);
+      if (c) c.evOut.push(['$', cid === conn.id ? b.amount - each * (paid.length - 1) : each, paid.length > 1 ? 'share' : 'bag', conn.id, b.storeId]);
+    }
+    this._toAll(['H', b.storeId, b.owner, 'took', b.bagId, conn.id], null);
+    return undefined;
+  }
+
+  /** For a welcome: the hold-ups under way and the bags lying about. */
+  _holdupSnapshot() {
+    const out = [];
+    for (const [storeId, L] of this.locks) out.push(['L', storeId, L.owner, [...L.crew]]);
+    for (const b of this.bags.values()) out.push(['B', b.storeId, b.owner, b.bagId, b.amount, Math.round(b.x * 100), Math.round(b.y * 100), Math.round(b.z * 100)]);
+    return out;
+  }
 
   /** The stage-2 cell of a player (or -1 before their first record). */
   cellOfPlayer(conn) {

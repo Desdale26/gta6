@@ -1,6 +1,6 @@
 # VICEHAVEN Online — how Multiplayer works (for the next builder)
 
-Stages 1 ("together in the world") and 2 ("shared streets") are built. This page is the map of it: what each file owns, how a
+Stages 1 ("together in the world"), 2 ("shared streets") and 3 ("trouble together") are built. This page is the map of it: what each file owns, how a
 session starts and stops, how state moves, the hooks in the old code, and how to test. The full
 design, with every message and every stage-2 and stage-3 rule, is `docs/dev/MP_DESIGN.md`; the server
 and how to deploy it are in `server/README.md`.
@@ -25,6 +25,8 @@ save and its achievements are switched off and never touched.
 | `js/mp-net.js` | `VH.MPNet`: the socket, hello/welcome, the 100 ms flush and 1 s heartbeat (a `setInterval` on real time), the clock offset, the silence check (5 s), reconnecting (1, 2, 4, 8, 15 s), counters (`net.stats`: messages and bytes a second each way). |
 | `js/mp-puppets.js` | `VH.MPPuppets`: remote players (a rig each, drawn by one more instanced `Crowd.Renderer`, name tags, guns, riders, ragdolls, the parachute) and remote vehicles (ordinary `Vehicle`s with `v.puppet` set), the interpolation rings. |
 | `js/mp-world.js` | `VH.MPWorld` = `game.mp.world` (stage 2): the cells we own, every networked street thing (`ents`: ours and puppets), spawning only where we own, streaming ours, drawing others' (`AgentPuppet` for people; cars use `VehPuppet`), hand-overs, removal requests, hits/shoves/car-jacks/lifts to owners, parked cars someone touched, the orphan watchdog, reconciling after a drop. |
+| `js/mp-combat.js` | `VH.MPCombat` = `game.mp.combat` (stage 3): PvP from both sides (other players in `combat.trace`, hits sent as `pv`, the victim's checks and damage), blasts and run-overs credited, knocked out (`ko`, the kill feed `K`), spawn protection, the hospital away from your attacker, NPCs fighting the player who provoked them, car-jacking a player. |
+| `js/mp-holdup.js` | `VH.MPHoldups` = `game.mp.holdups` (stage 3): shop hold-ups together (the lock, the crew, posing your own copy of the clerk, bags and the safe claimed through the server, heat for the crew). |
 | `js/mp-session.js` | `VH.MPSession` = `game.mp`: start/quit, the story off, our character and profile, capturing our state and events, applying what the server sends, the clock and weather, the pause rule, respawning, our cars' lifetime, the parked-spot claims. |
 | `js/mp-ui.js` | `VH.MPUI`: the Multiplayer screen, the chat box and feed, the player list (hold **L**), the pause menu's Players pane (Mute, Chat on/off), connection banners and the "Lost the server" dialog. |
 | `css/mp.css` | the screen, chat, list, tags, banners. `body.mp-online` hides the story's pause buttons (`.sp-only`). |
@@ -286,10 +288,68 @@ together; a lift on a bike; map vs hidden tab; orphans, bytes and a reconnect; a
 car-jack; the owner's systems clearing its street life round the other player). `--only 16,…,26` runs
 them alone (about 4 minutes).
 
-## For stage 3
+## Trouble together (stage 3)
 
-The seams are in place: `mp-combat.js` (PvP, police, hold-ups) is a new file in MP_DESIGN.md §5.1; the
-server's room routes `pv` to `victimEvent` (stage 2 fills it for `cr` and `ry` only) and `ko`/`hu`/`bc`
-to `serverEvent`; player-owned police already stream to everyone (stage 2), and `cr` already brings a
-crime home to the player whose hit caused it; `mp.blockedKinds` takes the store counter during a
-hold-up.
+`docs/dev/MP_DESIGN.md` §8 is the design; what was built (`js/mp-combat.js`, `js/mp-holdup.js`, the
+server's `_pv`, `_ko`, `_holdup` and `_bagClaim` in `room.mjs`):
+
+- **PvP: the victim decides.** `combat.trace()` also tests other players (a 0.32 m capsule, 1.75 m
+  tall, lower when crouched or down; the top 0.28 m is the head; held players, mode 8/9, are let
+  through). A bullet, a stun dart, a punch (`_melee` also looks at other players) or a tank/jet gun
+  round that hits one sends `pv [victim, kind, weapon, head, pellets, dist(, npcNid)]` and shows the
+  impact and hit marker at once; the attacker never sends an amount. The server drops impossible hits
+  (README §6). The victim's game (`MPCombat.onPv`) checks again: not protected, not down, not held,
+  not in the same car; the range from where it really is; a lenient line of sight (dropped only if
+  both rays are blocked by over 1 m of solid); the rate. Then `PVP_SCALE` × the single-player damage
+  (headshots ×2 at most), through `player.damage`, so armour soaks it as usual. Heavy melee knocks you
+  down; the stun gun knocks you over.
+- **Blasts, cars, the police's rounds.** A remote `fx x` (a rocket, a grenade, a car blowing up) hurts
+  our own body (`combat.blastDamage`) and is credited to its sender; a car another player drives that
+  hits us above 6 m/s is their doing. Our NPCs' rounds that reach another player (stray, or aimed at
+  them) go to that player as `pv` kind `'n'` and do what `npcFire` would have done.
+- **NPCs and other players.** Our police keep to us. Any other fighter of ours that another player
+  hurt last (stage 2's `hi` sets `a._mpBy`, `a._mpByT`) goes after that player for 40 s
+  (`CombatBrain._target(a)` → `MPCombat.npcTarget`; its line of sight from `MPCombat.los`).
+- **Knocked out.** `ko [by, weapon, how]` → the server's `K` → the kill feed (top right, `MPUI.kill`):
+  "Sam took out Alex (Kestrel 9)". The killer's own police take it as `killPed`; hurting a player is
+  `hitPed`. After 5 s, the nearest hospital not within 120 m of the player who did it, $50, then 5 s
+  of spawn protection (P flag 256: a shield on the tag; firing, aiming or getting into a vehicle ends
+  it). The third knock-out by the same player in 3 minutes: 20 s of protection and the hospital
+  furthest from them. Nothing is paid to the killer. Joining starts with 5 s of protection too.
+- **Car-jacking a player.** F at a car another player drives, **with a gun in hand**: `jk` to them; their
+  game gives it up if it's slow (< 5 m/s), on the ground, not a tank or boat and they're not protected:
+  they're pulled out (`knock`), passengers are put out, and `tk [0, 0, nid, you]` moves it to you
+  (`C [0, 0, you, nid]`): the old owner's car becomes your puppet, your puppet becomes your car and the
+  normal entry runs (`MPCombat.onHandOver`). Without a gun, F still asks for a lift (stage 2).
+- **Hold-ups.** One robber a shop (`hu lock` → `H start`, or `busy`: "Sam's already robbing this
+  place"). **Where it differs from §8.6:** there is no networked clerk. Every game has the same clerk
+  at the same counter; while someone else robs the shop, your game poses its own copy from the robber's
+  `hu st` (phase, till, safe, alarm, camera), hides its "Buy snacks", and makes it unkillable on your
+  screen: your hits on it go to the robber's clerk (`hu hit`; 0 = a warning shot in the shop), and if
+  the robber's clerk dies, yours goes down too (`end` with why 1). Covering that clerk (the same
+  `stores._covering` test) keeps him working for the robber and puts you in the crew. Bags and the
+  opened safe are announced (`hu bag`, drawn on every screen at the same place); whoever walks over one
+  first claims it (`bc`), and the server pays (`$`): split equally by the crew within 60 m if a crew
+  member got it, all theirs otherwise. The robber's alarm and witnesses give the crew the same heat
+  (`hu heat`). Hooks in holdup.js: `busy`, `_start` (`mayStart`), `_run` (`crewCovering`, `runTick`),
+  `_phase('safeOpen')`, `_addDrop` (a place, `dropped`), `_updateDrops` (`d.at`), `_takeDrop`/`_takeSafe`
+  (claims), `_report` (heat), `_end` (the lock), `_animateProps` (another player's till and safe), and
+  `mpAddDrop`.
+- **Wanted levels.** Each game's police are its player's, as in single player; stage 2 already streams
+  them, so everyone near sees the same cars chasing the same player. Tags show the stars (P[17]) and
+  "busy" for a held player; an arrested player shows hands up (P flag 2048). `police.crime` is let
+  through online while the menu is open (the world doesn't stop).
+- **Left as each game's own:** Fort Breakwater's soldiers (each player fights their own copy; their
+  rounds carry no nid, so they never hurt another player), gun-shop clerks, fire (`fx f` is drawn but
+  does no damage to other players).
+- **Story text online:** `VH.heroName(full)` (mp-profile.js) is your name online and Jay offline; the
+  lines that can show in free roam use it (Gus's text, the mechanics, Tuli, the funfair, the map's
+  "you", the unstuck toast, encounters' fail reasons, the business sign), and lines spoken "as Jay"
+  carry your name (`_castName`).
+
+**Tests:** `server/test.mjs` check 14 (hits passed and dropped, the rate, the kill-feed credit,
+anti-farming, the lock, the crew, the late joiner's `welcome.hu`, a bag claimed and shared, heat, the
+end) and a unit check that `PVP_WEAPONS` matches `js/weapons-data.js`; `tools/mp-test.mjs` checks 27–32
+(a pistol fight to a knock-out with real keys, the kill feed on both pages, the hospital, protection; a
+punch; a car-jack; a hold-up with a crew and the posed clerk; the bag shared and a second robber
+refused; a rocket's blast credited). `--only 27,28,29,30,31,32` runs them alone (about 3 minutes).

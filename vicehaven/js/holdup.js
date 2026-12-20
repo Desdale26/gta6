@@ -432,7 +432,19 @@
     // ---------------------------------------------------------- queries
     /** Is this shop being held up right now? */
     busy(s) {
-      return !!this.active && this.active.s === s;
+      const mh = this._mp();
+      return (!!this.active && this.active.s === s) || !!(mh && mh.lockedByOther(s.id));
+    }
+
+    /** Multiplayer's hold-ups (mp-holdup.js), online only. */
+    _mp() {
+      const mp = this.game.mp;
+      return mp && mp.active && mp.holdups ? mp.holdups : null;
+    }
+
+    /** Multiplayer: the bag another player's hold-up left lying at `at` (mp-holdup.js). */
+    mpAddDrop(s, amount, at) {
+      return this._addDrop(s, this._addMesh(model('cashBag')), amount, null, false, at);
     }
 
     /** The clerk's voice: seeded per shop and game. */
@@ -559,6 +571,8 @@
     // ---------------------------------------------------------- starting
     _start(s, a) {
       const g = this.game;
+      const mh = this._mp();
+      if (mh && !mh.mayStart(s, a)) return; // online: one robber a shop (the server's lock)
       const ps = this._shop(s.id);
       const H = s.hold;
       // Who he is today: seeded by the shop, how often it's been robbed and
@@ -620,6 +634,11 @@
       h.t += dt;
       h.pt += dt;
       h.covered = this.stores._covering(h.a);
+      const mh = this._mp();
+      if (mh) {
+        if (!h.covered && mh.crewCovering(h.s)) h.covered = true; // another player keeps him covered
+        mh.runTick(h);
+      }
       if (h.covered) {
         h.grace = GRACE;
         h.idle = 0;
@@ -720,6 +739,8 @@
         this._say(b.voice, 'clerk', 'safeOpen', 2);
         const fx = Math.sin(H.safe.heading);
         const fz = Math.cos(H.safe.heading);
+        const mh = this._mp();
+        if (mh) mh.safeOpened(h);
         h.safeItem = this._register({ id: 'holdup_safe', kind: 'holdupSafe', x: H.safe.x + fx * 0.6, y: KERB + 0.6, z: H.safe.z + fz * 0.6, radius: 1.6, label: 'Take the cash (' + VH.util.formatMoney(h.safeAmount) + ')' });
         const pr = this.props.get(h.s.id);
         if (pr) pr.safeLeftOpen = true;
@@ -879,14 +900,16 @@
     }
 
     // ---------------------------------------------------------- the bag
-    _addDrop(s, mesh, amount, h, partial) {
-      const at = s.hold.bag;
+    _addDrop(s, mesh, amount, h, partial, where) {
+      const at = where || s.hold.bag;
       mesh.position.set(at.x, at.y, at.z);
       mesh.visible = true;
       call(mesh, 'setFill', Math.max(0.35, h ? (partial ? h.fill : 1) : 0.6));
-      const drop = { s, mesh, amount, h, partial: !!partial, item: null, taken: false };
+      const drop = { s, at, mesh, amount, h, partial: !!partial, item: null, taken: false };
       drop.item = this._register({ id: 'holdup_bag', kind: 'holdupBag', x: at.x, y: at.y + 0.1, z: at.z, radius: 1.7, label: 'Take the bag (' + VH.util.formatMoney(amount) + ')', drop });
       this.drops.push(drop);
+      const mh = h && this._mp();
+      if (mh) mh.dropped(drop); // online: everyone sees it, and the first to reach it gets it
       return drop;
     }
 
@@ -903,7 +926,7 @@
       const p = this.game.player;
       for (let i = this.drops.length - 1; i >= 0; i--) {
         const d = this.drops[i];
-        const H = d.s.hold.bag;
+        const H = d.at || d.s.hold.bag;
         const dist = Math.hypot(p.pos.x - H.x, p.pos.z - H.z);
         // Walking up to it is enough.
         if (dist < 1.1 && Math.abs(p.pos.y + 1 - H.y) < 1.6 && !p.inVehicle && !p.isDead && this.game.state === 'playing') this._takeDrop(d);
@@ -914,6 +937,8 @@
     /** Jay takes a bag off the counter: the money is his now. */
     _takeDrop(drop) {
       if (!drop || drop.taken) return;
+      const mh = this._mp();
+      if (mh && mh.claimDrop(drop)) return; // online: the server says who got it (and pays)
       const g = this.game;
       drop.taken = true;
       this._removeDrop(drop);
@@ -1025,6 +1050,8 @@
       const g = this.game;
       const h = this.active;
       if (!h || h.phase !== 'safeOpen') return;
+      const mh = this._mp();
+      if (mh && mh.claimSafe(h)) return; // online: like a bag
       const amount = h.safeAmount;
       h.safePaid = amount;
       h.safeDone = true;
@@ -1197,6 +1224,8 @@
       const pol = g.police;
       if (!pol || !pol._reports || (g.missions && g.missions.suppressHeat)) return false;
       pol._reports.push({ t: delay, heat, x: s.centre.x, z: s.centre.z, kind: 'robbery' });
+      const mh = this._mp();
+      if (mh) mh.heat(s, heat, delay); // online: the crew are in it too
       return true;
     }
 
@@ -1353,7 +1382,8 @@
 
     _animateProps(pr, dt) {
       const s = pr.s;
-      const h = this.active && this.active.s === s ? this.active : null;
+      const mh = this._mp();
+      const h = this.active && this.active.s === s ? this.active : mh ? mh.remoteState(s.id) : null; // (online: another player's hold-up here)
       const broken = this._camBroken(s);
       if (broken !== pr.broken) {
         pr.broken = broken;
@@ -1660,6 +1690,8 @@
       const h = this.active;
       if (!h) return;
       this.active = null;
+      const mh = this._mp();
+      if (mh) mh.ended(h, why);
       const s = h.s;
       const b = h.b;
       const amount = h.paid + h.safePaid;

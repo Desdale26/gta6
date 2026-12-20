@@ -22,6 +22,16 @@
 
   const VH = window.VH;
 
+  /**
+   * The name story text calls the player by: Jay in the story, your own name online
+   * (MP decision 11: online you aren't Jay). `full`: 'Jay Mercer'.
+   */
+  VH.heroName = function (full) {
+    const mp = VH.game && VH.game.mp;
+    if (mp && mp.active && mp.name) return mp.name;
+    return full ? 'Jay Mercer' : 'Jay';
+  };
+
   const KEY = 'vicehaven.mp.profile.v1';
   const PREFS_KEY = 'vicehaven.mp.prefs.v1';
   const SERVER_KEY = 'vicehaven.mp.server.v1';

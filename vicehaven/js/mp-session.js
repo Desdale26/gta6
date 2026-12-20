@@ -183,6 +183,7 @@
       // 3. Our character, before anything attaches to the model (the gun goes on its hand).
       this._wearOutfit(this.profile.look);
       p.name = this.name;
+      this._castName(this.name);
       // 4. The profile.
       this._loadProfile(this.profile);
       // 5. Puppets, the clock, the weather, the claimed spots.
@@ -191,6 +192,9 @@
       this._install();
       this.world = new VH.MPWorld(this); // stage 2: the shared streets
       this.world.start();
+      this.combat = new VH.MPCombat(this); // stage 3: PvP, knock-outs, car-jacking players
+      this.combat.protect(5);
+      this.holdups = new VH.MPHoldups(this); // stage 3: shop hold-ups together
       this._rewelcome(w, true);
       // 6. Somewhere to stand: the shuttle stop nearest the others (Civic Plaza if alone).
       const sp = this._spawnSpot();
@@ -223,6 +227,10 @@
       this._closeNet(1000);
       g._newsShown = this._newsWas;
       g._newsT = 0;
+      if (this.holdups) this.holdups.stop();
+      this.holdups = null;
+      if (this.combat) this.combat.dispose();
+      this.combat = null;
       if (this.world) this.world.stop();
       this.world = null;
       this._uninstall();
@@ -237,6 +245,7 @@
       // Jay again: his model, his name, the gun back in his hand.
       if (p.inVehicle) g.vehicles.exitVehicle();
       this._takeOffOutfit();
+      this._castName(null);
       g.combat._attachModel();
       g.missions.completed = {};
       g.missions.flags = {};
@@ -259,6 +268,19 @@
       g.toTitle();
       g.ui.setContinue(g._saveInfo());
       if (why && this.ui) this.ui.titleNote(why);
+    }
+
+    /** Lines spoken as Jay (a hold-up's "Open the till!") carry our name online; null puts his back. */
+    _castName(name) {
+      const c = this.game.dialogue && this.game.dialogue.cast && this.game.dialogue.cast.jay;
+      if (!c) return;
+      if (name) {
+        if (this._jayName === undefined) this._jayName = c.name;
+        c.name = name;
+      } else if (this._jayName !== undefined) {
+        c.name = this._jayName;
+        this._jayName = undefined;
+      }
     }
 
     // ------------------------------------------------------- the profile
@@ -442,6 +464,7 @@
       const fresh = !first && (w.world !== this.worldId || (w.id | 0) !== oldId); // a new world (a server restart) or a new id
       this.id = w.id | 0;
       this.worldId = w.world;
+      if (this.holdups) this.holdups.welcome(w.hu); // stage 3: hold-ups under way, bags lying about
       if (fresh) {
         // Nothing of the old world carries over: its players' cars go (their nids mean other cars here),
         // the spot generations start again, and our own cars get nids under our new id.
@@ -769,6 +792,7 @@
     /** The tank's machine gun and the aircraft guns trace by themselves (tank.js, aircraft.js). */
     vehicleShot(v, weapon, m, x, y, z, hit) {
       if (!this.active) return;
+      if (hit && hit.type === 'remote' && this.combat) this.combat.vehicleHit(weapon, hit, x, y, z, m.x, m.z);
       const now = performance.now();
       if (now - this._shT < SH_GAP) return;
       this._shT = now;
@@ -824,6 +848,8 @@
       this._apply();
       this._clock();
       this._visualsStep(dt);
+      if (this.combat) this.combat.frame(dt);
+      if (this.holdups) this.holdups.frame();
       this.puppets.update(dt, g.state !== 'photo' && !(g.minimap && g.minimap.isFullOpen) && !(g.phone && g.phone.isOpen));
       if (this.world) this.world.frame(dt);
       this._ownT -= dt;
@@ -904,6 +930,8 @@
       if (this.chatOpen) fl |= 128;
       if (p.state === 'knocked' && p._thrown) fl |= 512;
       if (p.dancing) fl |= 1024;
+      if (this.combat && this.combat.protectedNow) fl |= 256;
+      if (g._arresting) fl |= 2048; // hands up: the police have us (§8.7)
       P[8] = fl;
       P[9] = mrad(g.cameraRig.pitch || 0);
       P[10] = mrad(g.cameraRig.yaw || 0);
@@ -1045,6 +1073,7 @@
           if (e[1] === this.id) {
             this.name = String(e[2]);
             g.player.name = this.name;
+            this._castName(this.name);
             ui.system('You are now ' + this.name);
             return;
           }
@@ -1063,6 +1092,8 @@
           ui.system(String(e[1] || ''));
           return;
         case 'C':
+          // A player's own vehicle changing hands (a car-jack, §8.5).
+          if (!e[1] && this.combat && !(this.world && this.world.ents.has(e[4])) && this.combat.onHandOver(e[3] | 0, e[4])) return;
           if (this.world && this.world.onClaim(e[1], e[2] | 0, e[3] | 0, e[4])) return;
           this._onClaim(e[1], e[2] | 0, e[3] | 0, e[4]);
           return;
@@ -1095,6 +1126,16 @@
           return;
         case 'sh':
           this._remoteShot(e);
+          return;
+        case 'pv':
+          if (this.combat) this.combat.onPv(e);
+          return;
+        case 'K':
+          if (this.combat) this.combat.onK(e);
+          return;
+        case 'H':
+        case '$':
+          if (this.holdups) this.holdups.event(e);
           return;
         case 'pj':
           this._remoteProjectile(e);
@@ -1156,6 +1197,7 @@
         if (Math.hypot(x - cam.x, z - cam.z) > 400) return;
         // The blast as you'd see and hear it, and its push and damage to what this game owns (§7.6):
         // its people, its street cars, our own car (others' things are puppets and ignore it).
+        if (this.combat) this.combat.remoteBlast(x, y, z, scale, e[7] | 0);
         if (this.world) this.world.remoteBlast(x, y, z, scale);
         else {
           g.fx.explosion(x, y, z, scale);
@@ -1357,7 +1399,7 @@
       p.keepPresses = false;
       g.frozenControls = false;
       g.interaction.enabled = true;
-      const h = this._hospital(p.pos.x, p.pos.z);
+      const h = (this.combat && this.combat.hospital(p.pos.x, p.pos.z, this._hospitals())) || this._hospital(p.pos.x, p.pos.z);
       p.respawn();
       const s = g.safeSpotNear(h.x, h.z);
       p.teleport(s.x, s.z, s.yaw, s.y);
@@ -1370,21 +1412,11 @@
       g.cameraRig.snapBehind(p);
       g.hud.setFade(0, 900);
       g.hud.notify({ title: 'Patched up', text: 'Patched up at ' + h.name + '. ' + VH.util.formatMoney(fee) + ' for the paramedics.', icon: '✚', duration: 6000 });
+      if (this.combat) this.combat.respawned();
     }
 
     _hospital(x, z) {
-      const pl = this.game.places;
-      const out = [];
-      const seen = new Set();
-      const consider = (p) => {
-        if (!p || seen.has(p) || p.kind !== 'hospital_front') return;
-        seen.add(p);
-        out.push(p);
-      };
-      if (pl) {
-        for (const id of Object.keys(pl.defs || {})) if (pl.defs[id] && pl.defs[id].kind === 'hospital_front') consider(pl.get(id));
-        for (const p of pl.map.values()) consider(p);
-      }
+      const out = this._hospitals();
       let best = null;
       let bd = Infinity;
       for (const p of out) {
@@ -1397,6 +1429,23 @@
       if (best) return best;
       const sp = this.game.layout.spawn;
       return { x: sp.x, z: sp.z, name: 'Civic Plaza' };
+    }
+
+    /** Every hospital front (places.js). */
+    _hospitals() {
+      const pl = this.game.places;
+      const out = [];
+      const seen = new Set();
+      const consider = (p) => {
+        if (!p || seen.has(p) || p.kind !== 'hospital_front') return;
+        seen.add(p);
+        out.push(p);
+      };
+      if (pl) {
+        for (const id of Object.keys(pl.defs || {})) if (pl.defs[id] && pl.defs[id].kind === 'hospital_front') consider(pl.get(id));
+        for (const p of pl.map.values()) consider(p);
+      }
+      return out;
     }
 
     /** main.js resetCars() online: only what our game owns and nobody else can see; never puppets. */
@@ -1422,8 +1471,8 @@
       VH.events.emit('cars:reset', {});
     }
 
-    onDied() {
-      return false; // stage 1: the usual "Knocked out" note (stage 3 words the PvP case)
+    onDied(e) {
+      return this.combat ? this.combat.onDied(e) : false; // (another player's doing: our own words for it)
     }
 
     // ------------------------------------------------------- other hooks

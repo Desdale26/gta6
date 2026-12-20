@@ -21,7 +21,9 @@
  * 12 overflow, 13 story off and the profile, 14 cost; stage 2 (shared streets, §10.3 "Stage 2 adds"):
  * 16 the same street life on both pages, 17 hits and knock-downs, 18 a wreck, 19 a parked car shoved,
  * 20 hand-over, 21 arriving together, 22 a lift on a bike, 23 map vs hidden tab, 24 orphans, bytes and a
- * reconnect, 25 a run-over and a car-jack, 26 local removals. Pictures go to SHOTS_DIR (default
+ * reconnect, 25 a run-over and a car-jack, 26 local removals; stage 3 (trouble together, §8): 27 PvP with a
+ * pistol, the kill feed, the hospital and spawn protection, 28 a punch, 29 car-jacking a player, 30 a shop
+ * hold-up with a crew, 31 its bag shared and a second robber refused, 32 a rocket's blast. Pictures go to SHOTS_DIR (default
  * <os tmp>/vicehaven-shots/mp-*.png): look at them. Prints PASS/FAIL per assertion; exit code 1 on a FAIL.
  */
 import { createRequire } from 'node:module';
@@ -1094,6 +1096,7 @@ try {
       const bike = await A.evaluate(() => ({ nid: window.__bike.netId, x: window.__bike.pos.x, z: window.__bike.pos.z, yaw: window.__bike.yaw, inA: VH.game.player.vehicle === window.__bike, type: window.__bike.type }));
       await B.evaluate((q) => { const g = VH.game; const x = q.x - Math.cos(q.yaw) * 1.4; const z = q.z + Math.sin(q.yaw) * 1.4; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 60)); }, bike);
       await step(1);
+      await B.evaluate(() => VH.game.combat.select('fists')); // (asking for a lift: a gun in hand would take the bike instead, stage 3)
       await B.evaluate(() => T.press('vehicle'));
       await step(1.5);
       const rideB = await B.evaluate(() => ({ passenger: VH.game.player.passengerOf, inPuppet: !!(VH.game.player.vehicle && VH.game.player.vehicle.puppet), mode: VH.game.mp.P[7] }));
@@ -1450,6 +1453,321 @@ try {
     }
     // Back where they were, for the checks after these.
     for (let i = 0; i < pages.length; i++) await pages[i].evaluate((q) => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); g.player.teleport(q[0], q[2], 0, g.world.physics.groundHeight(q[0], q[2], q[1] + 2)); }, home[i]);
+    await step(3);
+  }
+
+  // ---------------------------------------------------------------- stage 3: trouble together (27–31)
+  if ([27, 28, 29, 30, 31, 32].some(want)) {
+    const helpers3 = () => {
+      window.S3 = {
+        // Point the camera (and so the shot) at a point: a few rounds of measuring the camera's own forward ray.
+        async aimAt(x, y, z) {
+          const g = VH.game;
+          const R = g.cameraRig;
+          const cam = g.renderer.camera;
+          const err = () => {
+            const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+            const d = new THREE.Vector3(x - cam.position.x, y - cam.position.y, z - cam.position.z).normalize();
+            let ey = Math.atan2(d.x, d.z) - Math.atan2(f.x, f.z);
+            ey = Math.atan2(Math.sin(ey), Math.cos(ey));
+            return [ey, Math.asin(d.y) - Math.asin(f.y)];
+          };
+          g.advance(0.02);
+          let sy = 1;
+          let sp = 1;
+          let e0 = err();
+          for (let i = 0; i < 12; i++) {
+            R.yaw += sy * e0[0];
+            R.pitch = (R.pitch || 0) + sp * e0[1];
+            g.advance(0.02);
+            const e1 = err();
+            if (Math.abs(e1[0]) > Math.abs(e0[0]) + 1e-4) sy = -sy;
+            if (Math.abs(e1[1]) > Math.abs(e0[1]) + 1e-4) sp = -sp;
+            e0 = e1;
+            if (Math.abs(e0[0]) < 0.004 && Math.abs(e0[1]) < 0.004) break;
+          }
+          return e0.map((v) => +v.toFixed(4));
+        },
+        me() {
+          const g = VH.game;
+          const p = g.player;
+          return { hp: +p.health.toFixed(1), ar: +p.armor.toFixed(1), state: p.state, dead: p.isDead, money: p.money, prot: g.mp.combat.protectedNow, x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), veh: p.vehicle ? p.vehicle.netId || -1 : 0, heat: g.police.level, kills: (window.__kills || []).slice() };
+        },
+        arm(id, n) {
+          const c = VH.game.combat;
+          c.giveWeapon(id, n || 120, true);
+          c.select(id);
+        },
+      };
+      const g = VH.game;
+      window.__kills = [];
+      const k = g.mp.ui.kill.bind(g.mp.ui);
+      g.mp.ui.kill = (t, m) => {
+        window.__kills.push(t);
+        k(t, m);
+      };
+    };
+    for (const p of pages) await p.evaluate(helpers3);
+    for (const p of pages) await p.evaluate(() => { const g = VH.game; if (g.state === 'paused') g.resume(); if (g.player.inVehicle) g.vehicles.exitVehicle(); g.police.reset(); g.mp.combat.protectUntil = 0; g.player.health = 100; g.player.armor = 0; });
+    const home3 = await Promise.all(pages.map((p) => p.evaluate(() => T.pos())));
+    // An open pavement: A, and B 9 m along it.
+    const lane = await A.evaluate(() => {
+      const g = VH.game;
+      const lp = g.vehicles.net.nearestLane(-60, 140, 0, 300);
+      const off = lp.road.width / 2 + 2.2;
+      const x = lp.road.axis === 'z' ? lp.road.coord + off : lp.x;
+      const z = lp.road.axis === 'z' ? lp.z : lp.road.coord + off;
+      return { x, z, s: Math.sin(lp.heading), c: Math.cos(lp.heading) };
+    });
+    const put = (p, d) => p.evaluate((q) => {
+      const g = VH.game;
+      const x = q.x + q.s * q.d;
+      const z = q.z + q.c * q.d;
+      g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 60));
+      g.player.vel.set(0, 0, 0);
+    }, Object.assign({ d }, lane));
+    const at = async (p, who) => {
+      const r = await remote(p, who);
+      return r;
+    };
+    const fireAt = async (S, who, n) => {
+      // Real keys: aim held, fire pressed, the camera pointed at their chest.
+      const r = await at(S, who);
+      if (!r) return 'no puppet';
+      await S.evaluate(() => T.hold('aim'));
+      await step(0.4, [S]);
+      const e = await S.evaluate((q) => S3.aimAt(q.x, q.y + 1.15, q.z), r);
+      for (let i = 0; i < n; i++) {
+        await S.evaluate(() => T.press('fire'));
+        await step(0.3);
+      }
+      await S.evaluate(() => T.release('aim'));
+      return e;
+    };
+
+    // 27. PvP: A shoots B with a pistol until B is knocked out; the kill feed; B wakes at a hospital, protected.
+    if (want(27)) {
+      await put(A, 0);
+      await put(B, 9);
+      await A.evaluate(() => S3.arm('pistol', 120));
+      await step(1.5);
+      const b0 = await B.evaluate(() => S3.me());
+      const aim = await fireAt(A, 'Bea', 2);
+      await step(0.5);
+      const b1 = await B.evaluate(() => S3.me());
+      const marker = await A.evaluate(() => VH.game.combat.hitEvent || null);
+      record('27. stage 3: A shoots B (pistol, real keys) → B\'s own game takes the damage', b1.hp < b0.hp, { aim, b0: b0.hp, b1: b1.hp, marker });
+      let b = b1;
+      for (let k = 0; k < 8 && !b.dead; k++) {
+        await fireAt(A, 'Bea', 3);
+        b = await B.evaluate(() => S3.me());
+      }
+      await step(0.6);
+      const fa = await A.evaluate(() => S3.me());
+      const fb = await B.evaluate(() => S3.me());
+      record('27. stage 3: B knocked out → "Ava took out Bea" in both kill feeds', b.dead && fa.kills.some((t) => /Ava took out Bea/.test(t)) && fb.kills.some((t) => /Ava took out Bea/.test(t)), { dead: b.dead, a: fa.kills, b: fb.kills });
+      await shot(A, '27-ko-A-1280');
+      let w = null;
+      for (let k = 0; k < 80; k++) {
+        await step(0.1);
+        w = await B.evaluate(() => S3.me());
+        if (!w.dead && w.state !== 'dead') break;
+      }
+      await step(0.6);
+      const ra = await remote(A, 'Bea');
+      record('27. stage 3: B is back on its feet after about 5 s, $50 poorer, spawn-protected (A sees the shield flag)', !w.dead && w.prot && w.money === b0.money - Math.min(50, b0.money) && ra && (ra.flags & 256) > 0, { w, flags: ra && ra.flags, before: b0.money });
+      // A shot at a protected player does nothing.
+      await put(B, 9);
+      await step(1);
+      const p0 = await B.evaluate(() => S3.me());
+      await fireAt(A, 'Bea', 2);
+      await step(0.4);
+      const p1 = await B.evaluate(() => S3.me());
+      record('27. stage 3: shots at a spawn-protected player do no harm', p1.hp >= p0.hp && p1.prot, { p0: p0.hp, p1: p1.hp, prot: p1.prot });
+      await shot(B, '27-protected-B-800');
+      await B.evaluate(() => { VH.game.mp.combat.protectUntil = 0; });
+    }
+
+    // 28. Melee: B punches A (fists, real key) → A's health drops; A's police hear it as an assault on B's side.
+    if (want(28)) {
+      await put(A, 0);
+      await put(B, 1.1);
+      await B.evaluate(() => VH.game.combat.select('fists'));
+      await A.evaluate(() => { VH.game.player.health = 100; VH.game.player.armor = 0; VH.game.mp.combat.protectUntil = 0; });
+      await step(0.8);
+      await B.evaluate(() => { const g = VH.game; const r = [...g.mp.puppets.players.values()][0]; g.player.heading = Math.atan2(r.pos.x - g.player.pos.x, r.pos.z - g.player.pos.z); g.cameraRig.yaw = g.player.heading; });
+      const a0 = await A.evaluate(() => S3.me());
+      for (let i = 0; i < 4; i++) {
+        await B.evaluate(() => T.press('fire'));
+        await step(0.5);
+      }
+      const a1 = await A.evaluate(() => S3.me());
+      record('28. stage 3: B punches A (fists, real key) → A\'s health drops', a1.hp < a0.hp, { a0: a0.hp, a1: a1.hp });
+    }
+
+    // 29. Car-jack: A sits in a car; B, gun in hand, presses F by it → B drives it, A is out (the same nid).
+    if (want(29)) {
+      await put(A, 0);
+      await put(B, 7);
+      await A.evaluate(() => { const g = VH.game; g.mp.combat.protectUntil = 0; g.player.health = 100; });
+      const nid = await A.evaluate(() => {
+        const g = VH.game;
+        const p = g.player;
+        const v = g.vehicles.spawn('halcyon', p.pos.x + 3, p.pos.z, 0, {});
+        return v ? 1 : 0;
+      });
+      await A.evaluate(() => T.press('vehicle'));
+      for (let k = 0; k < 40; k++) {
+        await step(0.1);
+        if ((await A.evaluate(() => S3.me())).veh) break;
+      }
+      await step(1);
+      const inA = await A.evaluate(() => S3.me());
+      await B.evaluate(() => S3.arm('pistol', 60));
+      await B.evaluate((q) => { const g = VH.game; const v = g.mp.puppets.vehicles.get(q); if (v) g.player.teleport(v.pos.x + Math.cos(v.yaw) * 2.2, v.pos.z - Math.sin(v.yaw) * 2.2, 0, g.world.physics.groundHeight(v.pos.x, v.pos.z, 60)); }, inA.veh);
+      await step(1);
+      await B.evaluate(() => T.press('vehicle'));
+      let bq = null;
+      for (let k = 0; k < 50; k++) {
+        await step(0.1);
+        bq = await B.evaluate(() => S3.me());
+        if (bq.veh) break;
+      }
+      await step(1);
+      const aq = await A.evaluate(() => S3.me());
+      const seen = await remote(A, 'Bea');
+      const carA = await A.evaluate((n) => { const v = VH.game.mp.puppets.vehicles.get(n); return v ? [+v.pos.x.toFixed(1), +v.pos.z.toFixed(1), +v.renderPos.x.toFixed(1), +v.renderPos.z.toFixed(1), !!v.puppet, v.puppet && v.puppet.owner] : null; }, inA.veh);
+      const carB = await B.evaluate(() => { const v = VH.game.player.vehicle; return v ? [+v.pos.x.toFixed(1), +v.pos.z.toFixed(1), !!v.puppet] : null; });
+      const gap = carA && carB ? Math.hypot(carA[0] - carB[0], carA[1] - carB[1]) : 99;
+      record('29. stage 3: B (gun in hand) presses F at A\'s car → B drives it under the same nid, A is out, A sees B in it (where B has it)',
+        inA.veh > 0 && bq.veh === inA.veh && !aq.veh && seen && seen.mode === 5 && seen.vnid === inA.veh && gap < 1.5, { nid, a: inA.veh, b: bq.veh, aAfter: aq.veh, seen: seen && [seen.mode, seen.vnid, +seen.x.toFixed(1), +seen.z.toFixed(1)], carA, carB });
+      await shot(A, '29-jacked-A-1280');
+      await B.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
+      await step(1);
+    }
+
+    // 32. A blast: A fires a rocket at B's feet (real keys) → B's own game takes the blast, credited to A.
+    if (want(32)) {
+      await put(A, 0);
+      await put(B, 16);
+      for (const p of pages) await p.evaluate(() => { const g = VH.game; g.mp.combat.protectUntil = 0; g.player.health = 100; g.player.armor = 0; });
+      await A.evaluate(() => S3.arm('rpg', 4));
+      await step(1);
+      const b0 = await B.evaluate(() => S3.me());
+      const r = await remote(A, 'Bea');
+      await A.evaluate(() => T.hold('aim'));
+      await step(0.5, [A]);
+      if (r) await A.evaluate((q) => S3.aimAt(q.x, q.y + 0.1, q.z), r);
+      await A.evaluate(() => T.press('fire'));
+      await step(2);
+      await A.evaluate(() => T.release('aim'));
+      const b1 = await B.evaluate(() => S3.me());
+      const by = await B.evaluate(() => { const L = VH.game.mp.combat.lastAttacker; return L ? [L.id, L.weapon] : null; });
+      record('32. stage 3: A\'s rocket at B\'s feet → B\'s own game takes the blast (hurt or knocked out), credited to A',
+        b1.hp < b0.hp && (b1.dead || (by && by[1] === 'blast')) && (!b1.dead || b1.kills.some((t) => /Ava took out Bea/.test(t))), { b0: b0.hp, b1: b1.hp, dead: b1.dead, by, kills: b1.kills.slice(-2) });
+      for (let k = 0; k < 70 && (await B.evaluate(() => VH.game.player.isDead)); k++) await step(0.1);
+      await step(1);
+    }
+
+    // 30–31. A shop hold-up: A robs it, B (in the shop, gun up) joins the crew; the bag's cash is shared;
+    // B's clerk is posed like A's; a second robber is refused.
+    if (want(30) || want(31)) {
+      const shop = await A.evaluate(() => {
+        const g = VH.game;
+        const st = g.stores;
+        let best = null;
+        for (const s of st.list) {
+          if (!s.hold || !st.isOpen(s)) continue;
+          const d = Math.hypot(s.centre.x - g.player.pos.x, s.centre.z - g.player.pos.z);
+          if (!best || d < best.d) best = { id: s.id, d, c: s.hold.clerkFront || null };
+        }
+        return best;
+      });
+      // Into the shop: in front of the counter, facing the clerk.
+      const enter = (p, side) => p.evaluate((q) => {
+        const g = VH.game;
+        const s = g.stores.byId.get(q.id);
+        const ck = s.clerk;
+        const fx = Math.sin(ck.heading || 0);
+        const fz = Math.cos(ck.heading || 0);
+        const x = ck.x + fx * 2.6 + fz * q.side;
+        const z = ck.z + fz * 2.6 - fx * q.side;
+        g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, (ck.y || 0) + 1.5));
+        g.player.vel.set(0, 0, 0);
+      }, { id: shop.id, side });
+      await A.evaluate(() => { const g = VH.game; g.police.reset(); g.player.health = 100; S3.arm('pistol', 120); });
+      await B.evaluate(() => { const g = VH.game; g.police.reset(); g.player.health = 100; S3.arm('pistol', 120); });
+      await enter(A, 0.5);
+      await enter(B, -0.6);
+      await step(2);
+      const clerkAt = (p) => p.evaluate((id) => { const g = VH.game; const a = g.stores.clerks.get(id); return a ? { x: a.pos.x, y: a.pos.y, z: a.pos.z, mode: a.brain && a.brain.mode, busy: a.brain && a.brain.busy, dead: a.dead } : null; }, shop.id);
+      const cA = await clerkAt(A);
+      // (A clerk who does as he's told, for a test that has to finish: holdup.js picks his nerve from the
+      // shop, its robberies and the game's salt; a hero who draws on the robber is another story.)
+      await A.evaluate((id) => {
+        const ho = VH.game.stores.holdup;
+        const n = ho._shop(id).n;
+        for (let salt = 1; salt < 500; salt++) if (new VH.RNG(id + '|' + n + '|' + salt).next() < 0.3) { ho.salt = salt; break; }
+      }, shop.id);
+      await A.evaluate(() => T.hold('aim'));
+      await step(0.4, [A]);
+      await A.evaluate((q) => S3.aimAt(q.x, q.y + 1.2, q.z), cA);
+      let lockB = null;
+      for (let k = 0; k < 30; k++) {
+        await step(0.1);
+        lockB = await B.evaluate((id) => { const L = VH.game.mp.holdups.locks.get(id); return L ? L.owner : 0; }, shop.id);
+        if (lockB) break;
+      }
+      const ida = await A.evaluate(() => VH.game.mp.id);
+      const runA = await A.evaluate(() => { const h = VH.game.stores.holdup.active; return h ? h.phase : null; });
+      // B, in the shop with its gun up at its own copy of the clerk: into the crew.
+      const cB = await clerkAt(B);
+      await B.evaluate(() => T.hold('aim'));
+      await step(0.4, [B]);
+      await B.evaluate((q) => S3.aimAt(q.x, q.y + 1.2, q.z), cB);
+      await step(2);
+      const crewA = await A.evaluate((id) => { const L = VH.game.mp.holdups.locks.get(id); return L ? [...L.crew] : []; }, shop.id);
+      const poseB = await clerkAt(B);
+      if (want(30)) {
+        record('30. stage 3: A holds up a shop → the server\'s lock (B knows it is A\'s), A\'s hold-up runs', lockB === ida && !!runA, { lockB, ida, runA });
+        record('30. stage 3: B covering the clerk joins A\'s crew; B\'s own clerk is posed for A\'s hold-up (busy, not idle)', crewA.length === 2 && poseB && poseB.busy && poseB.mode !== 'idle', { crewA, poseB });
+        await shot(B, '30-holdup-B-800');
+      }
+      // A second robber: B's own attempt is refused while A's runs.
+      const busyB = await B.evaluate((id) => { const g = VH.game; return g.stores.holdup.busy(g.stores.byId.get(id)); }, shop.id);
+      // Keep both covering until the bag lands (tapping E now and then hurries a stubborn clerk).
+      let drop = null;
+      for (let k = 0; k < 60 && !drop; k++) {
+        await step(0.5);
+        if (k % 6 === 5) await A.evaluate(() => T.press('interact'));
+        drop = await A.evaluate(() => { const d = VH.game.stores.holdup.drops.find((x) => x.mpKey); return d ? { x: d.at.x, y: d.at.y, z: d.at.z, key: d.mpKey, amount: d.amount } : null; });
+        if (process.env.MP_DEBUG3) console.log('  hold-up', k, JSON.stringify(await A.evaluate(() => { const g = VH.game; const h = g.stores.holdup.active; return h ? [h.phase, +h.fill.toFixed(2), h.covered, +h.grace.toFixed(2), +h.idle.toFixed(1), h.pers, h.stalled, g.player.aiming] : 'none'; })));
+      }
+      await step(0.5);
+      const dropB = await B.evaluate(() => { const d = VH.game.stores.holdup.drops.find((x) => x.mpKey); return d ? d.mpKey : null; });
+      const m0 = await Promise.all(pages.map((p) => p.evaluate(() => VH.game.player.money)));
+      for (const p of pages) await p.evaluate(() => { window.__money = []; VH.events.on('money:changed', (e) => window.__money.push([e.delta, e.reason])); });
+      // B walks over the bag (it is drawn on B's screen too): B claims it; the crew share it.
+      await A.evaluate(() => T.release('aim'));
+      await B.evaluate(() => T.release('aim'));
+      if (drop) await B.evaluate((q) => { const g = VH.game; g.player.teleport(q.x, q.z, 0, g.world.physics.groundHeight(q.x, q.z, q.y + 0.5)); }, drop);
+      await step(2);
+      const m1 = await Promise.all(pages.map((p) => p.evaluate(() => VH.game.player.money)));
+      const left = await Promise.all(pages.map((p) => p.evaluate(() => VH.game.stores.holdup.drops.filter((x) => x.mpKey).length)));
+      const why = await Promise.all(pages.map((p) => p.evaluate(() => window.__money)));
+      if (want(31)) {
+        record('31. stage 3: while A robs the shop, B can\'t start its own (busy)', busyB === true, { busyB });
+        record('31. stage 3: A\'s bag lands and B sees it too', !!drop && dropB === drop.key, { drop, dropB });
+        // (the hold-up money only: a robbery can also level up Street Rep, which pays its own bonus)
+        const gA = why[0].filter((x) => x[1] === 'hold-up').reduce((t, x) => t + x[0], 0);
+        const gB = why[1].filter((x) => x[1] === 'hold-up').reduce((t, x) => t + x[0], 0);
+        record('31. stage 3: B walks over the bag → the crew share it (each gets about half), and it is gone on both pages',
+          !!drop && gA > 0 && gB > 0 && Math.abs(gA - gB) <= 1 + drop.amount * 0.3 && left[0] === 0 && left[1] === 0, { amount: drop && drop.amount, gA, gB, left, why });
+      }
+      await A.evaluate(() => { const h = VH.game.stores.holdup; if (h.active) h._end('left'); });
+      await step(1);
+    }
+    for (let i = 0; i < pages.length; i++) await pages[i].evaluate((q) => { const g = VH.game; T.release(); if (g.player.inVehicle) g.vehicles.exitVehicle(); g.police.reset(); g.player.teleport(q[0], q[2], 0, g.world.physics.groundHeight(q[0], q[2], q[1] + 2)); }, home3[i]);
     await step(3);
   }
 

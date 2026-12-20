@@ -805,8 +805,10 @@
       if (fl & 128) note = '…';
       else if (fl & (64 | 4096)) note = '(away)';
       if (r.mode === 9) note = '· on a ride';
+      else if (r.mode === 8 && !note) note = '· busy'; // (held by a stall, a shop card …: can't be hurt, §8.2)
       if (S.isMuted && S.isMuted(r.id)) note += ' 🔇';
       if (fl & 256) note = '🛡 ' + note;
+      if (r.heat > 0) note += ' ' + '★'.repeat(Math.min(5, r.heat)); // wanted (stage 3)
       const key = r.name + '|' + note;
       if (!force && key === r._tagKey) return;
       r._tagKey = key;

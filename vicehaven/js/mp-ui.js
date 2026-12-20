@@ -353,7 +353,8 @@
       this.box.append(this.input);
       this.list = el('div', 'mp-list');
       this.banner = el('div', 'mp-banner');
-      root.append(this.feed, this.box, this.list, this.banner);
+      this.kills = el('div', 'mp-kills'); // stage 3: the kill feed, top right
+      root.append(this.feed, this.box, this.list, this.banner, this.kills);
       (g.hud.root || document.body).append(root);
       this.lines = [];
       this._lastSent = { text: '', t: 0 };
@@ -520,6 +521,16 @@
       while (this.lines.length > FEED_MAX) this.lines.shift().el.remove();
       this.feed.append(row);
       this._renderFeed();
+    }
+
+    /** A kill-feed line ("Sam took out Alex"), for a few seconds; `mine`: we are in it. */
+    kill(text, mine) {
+      if (!this.kills) return;
+      const row = el('div', 'mp-kill' + (mine ? ' mine' : ''), text);
+      this.kills.append(row);
+      while (this.kills.children.length > 5) this.kills.firstChild.remove();
+      setTimeout(() => row.classList.add('out'), 7000);
+      setTimeout(() => row.remove(), 7600);
     }
 
     _renderFeed() {

@@ -1249,12 +1249,18 @@
       const ent = this.ents.get(nid);
       const obj = ent && ent.mine ? ent.obj : this.session.owned.get(nid);
       if (!obj || obj.removed) return;
+      // Stage 3: a player wants the car we are driving (§8.5).
+      if (code === 'jk' && !ent && obj === g.player.vehicle && this.session.combat) {
+        this.session.combat.onJack(from, obj);
+        return;
+      }
       if (code === 'hi') {
         const amount = clamp(+e[4] || 0, 0, 5000);
         if (obj.rig) {
           const hit = { x: e[5] / 100, y: e[6] / 100, z: e[7] / 100, dx: (e[8] || 0) / 100, dy: (e[9] || 0) / 100, dz: (e[10] || 0) / 100, head: !!e[11] };
           const was = obj.dead;
           obj._mpBy = from;
+          obj._mpByT = g.time; // (stage 3: a fighter goes after whoever hurt them last: MPCombat.npcTarget)
           obj.damage(amount, 'remote', e[3] === 'melee' ? 'melee' : 'bullet', hit);
           if (!was && obj.dead) this._crimeBy(from, obj);
         } else obj.damage(amount, 'remote', e[3] === 'melee' ? 'melee' : 'bullet');
@@ -1328,9 +1334,16 @@
       let driver = 0;
       for (const r of P.players.values()) if (r.vnid === nid && r.mode === 5) driver = r.id;
       if (driver) {
+        // A gun in hand takes the car (§8.5); otherwise ask for a lift.
+        const w = g.combat && g.combat.weapon;
+        if (w && w.slot !== 'unarmed' && w.slot !== 'melee' && !w.stun && w.kind !== 'thrown') {
+          this._jack = { nid, side: t.side, at: now, lift: false, driver };
+          this.session._ev(['jk', nid, t.side || 1]);
+          return;
+        }
         this._jack = { nid, side: t.side, at: now, lift: true, driver };
         this.session._ev(['rd', nid]);
-        g.hud.showToast('Asking for a lift…');
+        g.hud.showToast('Asking for a lift… (a gun in your hand takes the car instead)');
         return;
       }
       const ent = this.ents.get(nid);

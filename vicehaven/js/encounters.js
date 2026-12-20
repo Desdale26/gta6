@@ -483,10 +483,10 @@
         if (this.cur) this._finish(this.cur, 'stood down');
       });
       VH.events.on('player:died', () => {
-        if (this.cur) this._bail(this.cur, 'Jay went down.');
+        if (this.cur) this._bail(this.cur, VH.heroName() + ' went down.');
       });
       VH.events.on('player:arrested', () => {
-        if (this.cur) this._bail(this.cur, 'Jay was arrested.');
+        if (this.cur) this._bail(this.cur, VH.heroName() + ' was arrested.');
       });
       VH.events.on('vehicle:jack', (ev) => this._onJack(ev));
       VH.events.on('vehicle:enter', (ev) => this._onEnter(ev));

@@ -5154,7 +5154,7 @@
       s.tilt(_ct.copy(_cq).multiply(_cy)); // (his body tipped with the crab: its rock without its heading)
       s.chase(_cv.x, _cv.y - 0.4, _cv.z, KIDDIE.yaw, 3.4, { height: 1.2, recentre: true });
       if (D.phase === 'ride') {
-        const say = [[5, 'Jay\'s knees are up round his ears.'], [10, 'A small boy waiting with his mum gives Jay a long look.'], [15, 'The little tune starts again from the top.']];
+        const say = [[5, VH.heroName() + '\'s knees are up round his ears.'], [10, 'A small boy waiting with his mum gives ' + VH.heroName() + ' a long look.'], [15, 'The little tune starts again from the top.']];
         if (D.lines < say.length && D.t > say[D.lines][0]) s.ui.caption(say[D.lines++][1], 3200);
         if (left <= 0) {
           D.phase = 'off';

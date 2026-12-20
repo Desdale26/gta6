@@ -1617,7 +1617,7 @@
       this.cameraRig.snapBehind(p);
       this.hud.setFade(1, 0);
       requestAnimationFrame(() => this.hud.setFade(0, 900));
-      this.hud.showToast(why === 'water' ? 'Jay swam back to shore.' : 'Back on the street.');
+      this.hud.showToast(why === 'water' ? VH.heroName() + ' swam back to shore.' : 'Back on the street.');
       VH.events.emit('player:unstuck', { why });
       return true;
     },

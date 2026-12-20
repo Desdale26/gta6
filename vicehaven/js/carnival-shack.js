@@ -197,6 +197,7 @@
         R.row.classList.toggle('got', !!got);
         R.own.textContent = P.kind === 'cap' && n ? (capOn ? 'wearing it' : 'yours') : got ? 'yours' : n ? '×' + n : '';
         R.cost.textContent = P.kind === 'cap' && n ? (capOn ? 'Take it off' : 'Put it on') : got ? '✓' : later ? 'Tomorrow' : P.cost + ' 🎟';
+        if (R.line.textContent !== P.line) R.line.textContent = P.line; // (a line naming the player: online it's your name)
       });
       const R = this.rows[sel];
       if (R && R.row.scrollIntoView) R.row.scrollIntoView({ block: 'nearest' });
@@ -382,7 +383,7 @@
       if (P.kind === 'cap') {
         this.capOn = true;
         wearCap(g, true);
-        line = 'The Wonder Wharf cap. Jay puts it on.';
+        line = 'The Wonder Wharf cap. ' + VH.heroName() + ' puts it on.';
       } else if (P.kind === 'armour') {
         p.armor = p.maxArmor;
         line = 'Full body armour, courtesy of the dodgems crew.';
@@ -482,7 +483,7 @@
       row(P.name, n ? (ONCE[P.id] ? 'yours ✓' : 'won ×' + n) : 'to win', P.cost + ' 🎟', n ? 'done' : c.tickets >= P.cost ? 'can' : '');
     }
     const plush = PRIZES.filter((P) => P.kind === 'plush').reduce((m, P) => m + (c.prizes[P.id] || 0), 0) + (c.prizes.teddy || 0);
-    s.append(el('div', 'ph-wharf-foot', 'Plush toys on Jay\'s shelf: ' + plush + (c.prizes.teddy ? ' (' + c.prizes.teddy + ' from the Golden Grabber)' : '') + '. Wonder Wharf is on Isla Paloma, open every day.'));
+    s.append(el('div', 'ph-wharf-foot', 'Plush toys on ' + VH.heroName() + '\'s shelf: ' + plush + (c.prizes.teddy ? ' (' + c.prizes.teddy + ' from the Golden Grabber)' : '') + '. Wonder Wharf is on Isla Paloma, open every day.'));
     box.append(s);
   };
 })();

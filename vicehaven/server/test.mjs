@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import * as F from './filter.mjs';
 import * as WORDS from './filter-words.mjs';
-import { PROTOCOL, CLOSE, clockHours } from './protocol.mjs';
+import { PROTOCOL, CLOSE, clockHours, PVP_WEAPONS } from './protocol.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -200,6 +200,24 @@ function unitTests() {
   } else {
     record('protocol: js/mp-net.js and server/protocol.mjs agree', true, 'js/mp-net.js not written yet (skipped)');
   }
+}
+
+// Stage 3: the server's weapon table (range, rate) matches the game's (js/weapons-data.js).
+function weaponTableTest() {
+  const file = path.join(HERE, '..', 'js', 'weapons-data.js');
+  if (!fs.existsSync(file)) return record('protocol: PVP_WEAPONS matches js/weapons-data.js', true, 'skipped');
+  const ctx = { window: {} };
+  ctx.window.VH = {};
+  new Function('window', 'VH', fs.readFileSync(file, 'utf8'))(ctx.window, ctx.window.VH);
+  const D = ctx.window.VH.Data || {};
+  const list = Array.isArray(D.weapons) ? D.weapons : Object.values(D.weapons || D.WEAPONS || {});
+  const bad = [];
+  for (const w of list) {
+    if (w.kind === 'thrown' || w.projectile) continue;
+    const t = PVP_WEAPONS[w.id];
+    if (!t || t[0] !== w.range || t[1] !== w.fireRate) bad.push(w.id + ' ' + JSON.stringify(t) + ' vs [' + w.range + ', ' + w.fireRate + ']');
+  }
+  record('protocol: PVP_WEAPONS matches js/weapons-data.js (range, fire rate)', list.length > 10 && bad.length === 0, bad.join('; ') || list.length + ' weapons');
 }
 
 // =============================================================================================
@@ -1050,7 +1068,109 @@ async function protocolTests(base) {
       !forged && kn && kn[7] === 300 && crs.length === 1 && crs[0][1] === c2.id, `unasked ${forged}; kn ${JSON.stringify(kn)}; owed ones passed ${crs.length}`);
     await closeAll();
   }
-  record('14. (stage 3: PvP and hold-ups) not in stage 1', true, 'skipped');
+  // 14. Stage 3: PvP hits (pv), the kill feed (K), anti-farming, hold-up locks, crews, bags and heat (§8).
+  if (want(14)) {
+    await httpGet(base, '/admin/reset');
+    await sleep(200);
+    const a = C();
+    const b = C();
+    const c = C();
+    await a.join('Robber');
+    await b.join('Mate');
+    await c.join('Faraway');
+    a.P = P(0, 0);
+    b.P = P(20, 0);
+    c.P = P(500, 0);
+    a.u({});
+    b.u({});
+    c.u({});
+    await sleep(450); // (a weapon counts once it has been in hand 0.3 s)
+    let mb = b.mark();
+    let mc = c.mark();
+    a.u({ ev: [['pv', b.id, 'b', 'pistol', 1, 1, 20], ['pv', c.id, 'b', 'pistol', 0, 1, 500], ['pv', b.id, 'b', 'sniper', 0, 1, 20], ['pv', b.id, 'b', 'tankmg', 0, 1, 20]] });
+    await sleep(400);
+    const pvB = b.events('pv', mb);
+    const pvC = c.events('pv', mc);
+    record('14. stage 3: a pistol hit reaches the player hit as [pv, shooter, …]; out of range, a gun not in hand and a tank gun on foot are dropped',
+      pvB.length === 1 && pvB[0][1] === a.id && pvB[0][3] === 'pistol' && pvB[0][4] === 1 && pvC.length === 0, `B got ${JSON.stringify(pvB)}; far C got ${pvC.length}`);
+    await sleep(1100);
+    mb = b.mark();
+    const burst = [];
+    for (let i = 0; i < 12; i++) burst.push(['pv', b.id, 'b', 'pistol', 0, 1, 20]);
+    a.u({ ev: burst });
+    await sleep(400);
+    const nRate = b.events('pv', mb).length;
+    record('14. stage 3: hits faster than the gun fires are dropped (pistol 4.5 a second: at most 7)', nRate >= 5 && nRate <= 7, `${nRate} of 12 passed`);
+    // Knocked out: the kill feed for everyone; credit only to someone who hit you or was near.
+    let ma = a.mark();
+    mc = c.mark();
+    b.u({ ev: [['ko', a.id, 'pistol', 'pvp']] });
+    const k1 = await c.waitEvent('K', (e) => e[2] === b.id, 1500, mc);
+    const ka = await a.waitEvent('K', (e) => e[2] === b.id, 1500, ma);
+    mc = c.mark();
+    c.u({ ev: [['ko', a.id, 'pistol', 'pvp']] });
+    const k2 = await c.waitEvent('K', (e) => e[2] === c.id, 1500, mc);
+    record('14. stage 3: ko → K [killer, victim, weapon, how, farm] to everyone; a far player who never hit you gets no credit',
+      k1 && ka && k1[1] === a.id && k1[3] === 'pistol' && k1[5] === 0 && k2 && k2[1] === 0, `K ${JSON.stringify(k1)}; unearned ${JSON.stringify(k2)}`);
+    if (!QUICK) {
+      await sleep(3100);
+      b.u({ ev: [['ko', a.id, 'pistol', 'pvp']] });
+      await sleep(3100);
+      mc = c.mark();
+      b.u({ ev: [['ko', a.id, 'pistol', 'pvp']] });
+      const k3 = await c.waitEvent('K', (e) => e[2] === b.id, 1500, mc);
+      record('14. stage 3: the third knock-out of the same player by the same player in 3 minutes is marked (farm 1)', k3 && k3[5] === 1, JSON.stringify(k3));
+    }
+    // Hold-ups: one lock a shop; a crew; bags; heat; the end.
+    ma = a.mark();
+    mb = b.mark();
+    mc = c.mark();
+    a.u({ ev: [['hu', 'shop_1', 'lock']] });
+    const st = await c.waitEvent('H', (e) => e[1] === 'shop_1' && e[3] === 'start', 1500, mc);
+    b.u({ ev: [['hu', 'shop_1', 'lock']] });
+    const busy = await b.waitEvent('H', (e) => e[1] === 'shop_1' && e[3] === 'busy', 1500, mb);
+    b.u({ ev: [['hu', 'shop_1', 'crew']] });
+    const cover = await a.waitEvent('H', (e) => e[3] === 'cover' && e[4] === b.id, 1500, ma);
+    const crew = await c.waitEvent('H', (e) => e[3] === 'crew' && e[4] === b.id, 1500, mc);
+    c.u({ ev: [['hu', 'shop_1', 'crew']] });
+    await sleep(300);
+    const farCrew = c.events('H', mc).some((e) => e[3] === 'crew' && e[4] === c.id);
+    record('14. stage 3: hold-up lock (H start to all, busy for a second robber), covering joins the crew (cover to the robber, crew to all), not from 500 m',
+      !!st && st[2] === a.id && !!busy && !!cover && !!crew && !farCrew, `start ${!!st} busy ${!!busy} cover ${!!cover} crew ${!!crew} far ${farCrew}`);
+    const d = C();
+    const wd = await d.join('Latecomer');
+    record('14. stage 3: a late joiner\'s welcome lists the hold-up and its crew', !!wd && Array.isArray(wd.hu) && wd.hu.some((h) => h[0] === 'L' && h[1] === 'shop_1' && h[2] === a.id && h[3].includes(b.id)), JSON.stringify(wd && wd.hu));
+    await d.close();
+    mb = b.mark();
+    mc = c.mark();
+    a.u({ ev: [['hu', 'shop_1', 'bag', 1, 600, 0, 150, 0], ['hu', 'shop_1', 'heat', 2, 5]] });
+    const bag = await c.waitEvent('H', (e) => e[3] === 'bag' && e[4] === 1, 1500, mc);
+    const heat = await b.waitEvent('H', (e) => e[3] === 'heat' && e[4] === 2, 1500, mb);
+    c.u({ ev: [['bc', 'shop_1', 1]] });
+    b.u({ ev: [['bc', 'shop_1', 1]] });
+    await sleep(400);
+    const early = b.events('$', mb).length + c.events('$', mc).length;
+    b.P = P(1, 0, { tp: 1 }); // (a jump of 19 m: the teleport counter says so)
+    b.u({});
+    await sleep(150);
+    ma = a.mark();
+    mb = b.mark();
+    b.u({ ev: [['bc', 'shop_1', 1]] });
+    const payB = await b.waitEvent('$', () => true, 1500, mb);
+    const payA = await a.waitEvent('$', () => true, 1500, ma);
+    const took = await c.waitEvent('H', (e) => e[3] === 'took' && e[5] === b.id, 1500, mc);
+    record('14. stage 3: a bag goes to the first claim from close enough (not from 20 m or 500 m), shared by the crew near the shop',
+      early === 0 && payB && payA && payB[1] === 300 && payA[1] === 300 && payB[2] === 'share' && !!took && !!bag && !!heat,
+      `early ${early}; B ${JSON.stringify(payB)}; A ${JSON.stringify(payA)}; took ${!!took}; heat to the crew ${!!heat}`);
+    mc = c.mark();
+    a.u({ ev: [['hu', 'shop_1', 'end']] });
+    const end = await c.waitEvent('H', (e) => e[1] === 'shop_1' && e[3] === 'end', 1500, mc);
+    mb = b.mark();
+    b.u({ ev: [['hu', 'shop_1', 'lock']] });
+    const st2 = await c.waitEvent('H', (e) => e[1] === 'shop_1' && e[3] === 'start' && e[2] === b.id, 1500, mc);
+    record('14. stage 3: the end releases the lock for the next robber', !!end && !!st2, `end ${!!end}; next start ${!!st2}`);
+    await closeAll();
+  }
 
   await Promise.all(slow);
   await closeAll();
@@ -1071,6 +1191,7 @@ async function freePort() {
 async function main() {
   console.log('— filters —');
   unitTests();
+  weaponTableTest();
   if (!UNIT_ONLY) {
     let child = null;
     if (!URL_ARG) {

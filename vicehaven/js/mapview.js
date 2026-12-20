@@ -1322,7 +1322,7 @@
         return { type: m.kind, name: m.name, x: m.x, z: m.z, gx: m.gx, gz: m.gz, tagline: m.tagline };
       }
       if (h.kind === 'landmark') return { type: 'landmark', name: h.ref.name, x: h.ref.x, z: h.ref.z };
-      if (h.kind === 'you') return { type: 'you', name: 'Jay Mercer', x: st.x || 0, z: st.z || 0 };
+      if (h.kind === 'you') return { type: 'you', name: VH.heroName(true), x: st.x || 0, z: st.z || 0 };
       return null;
     }
 

@@ -152,6 +152,10 @@ check 24). The design's worst case is ~21 KB/s up and ~22 KB/s down: a busy down
 world can come close to it (a home connection carries that easily; a phone's data allowance would
 notice over an evening: 3 hours at 19 KB/s is about 200 MB).
 
+**Trouble together (stage 3) adds no messages either.** Hits, knock-outs and hold-ups are events
+inside the same tick message: a firefight adds a few hundred bytes a second (a hit is about 30 bytes,
+at most the gun's fire rate; a shop's state 4 a second at most, to players near the shop).
+
 So one full world for an evening fits with plenty to spare; two full worlds for 3 hours at the worst
 case come close to the daily request limit. A world with nobody in it stops its timer and costs
 nothing. If the limits change, the rates are constants: `TICK_HZ` in `protocol.mjs` and the idle
@@ -201,8 +205,27 @@ messages and bytes a second per bot and in all, and the requests an hour they co
   a cell or a thing changes owner or a player leaves, refuses new things in a cell the sender no
   longer owns (`'r'`), sends each player only the 5 × 5 cells round them, and passes hits, shoves,
   car-jacks and requests for a lift to the thing's owner.
-- **Stage 3** (hold-ups, police and PvP) has its seams marked in `room.mjs` ("stage 3"): the event
-  table already lists its messages.
+- **Trouble together (stage 3)**: PvP, the kill feed and shared shop hold-ups.
+  - A hit on another player (`pv`) goes to that player's game, which decides the damage (it alone
+    knows where it really is). The world first drops what is cheap to prove impossible: a gun that
+    hasn't been in the shooter's hand for 0.3 s, a shooter who is down or away, a target further than
+    the gun's range × 1.25 + 6 m, hits faster than the gun fires (`PVP_WEAPONS` in `protocol.mjs`,
+    checked against the game's own table by `test.mjs`), a tank or jet gun without that vehicle, an
+    NPC's round from an NPC the sender doesn't own. Every tenth dropped hit is a strike.
+  - Knocked out (`ko`): the world tells everyone (`K`, the kill feed). The credit goes only to a
+    player who hit the victim in the last 10 s or was within 150 m (a car, a blast); the third
+    knock-out of the same player by the same player within 3 minutes is marked, and that player gets
+    20 s of protection when they're back up.
+  - Hold-ups: one robber a shop (`hu` lock → `H` start, or busy); players covering the clerk join the
+    crew; the robber's bags (and the opened safe) are announced to everyone; the first player to reach
+    a bag from within 4 m gets it (`bc`): a crew member's bag is shared equally by the crew within
+    60 m of it, anyone else's is all theirs (`$` to each). Locks end with the robber, after 3 minutes,
+    or when they leave; bags nobody picks up go after 3 minutes. The world keeps no money: `$` is
+    paid into each player's own profile by their game.
+  - **Accepted risk, in plain words:** this stops honest lag from doing harm and stops a forged
+    message typed into a browser console from doing much. It does **not** stop someone who edits their
+    own copy of the game (a body that ignores hits, more money): health, weapons and cash live in each
+    player's browser. It is a game among friends: no trading, no leaderboard.
 
 `docs/dev/MP_DESIGN.md` has the full protocol; `docs/MULTIPLAYER.md` the game's side.
 
