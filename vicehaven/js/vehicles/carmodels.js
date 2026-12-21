@@ -57,6 +57,7 @@
   const RM = {
     glass: [0.03, 0.0],
     rubber: [0.9, 0.0],
+    tyre: [0.91, 0.0], // rubber that the trim shader gives tread and sidewall detail (TYRE_FRAGMENT)
     tread: [0.95, 0.0],
     plastic: [0.62, 0.0],
     satin: [0.42, 0.35],
@@ -844,14 +845,33 @@
     flat varying float vLight;
   `;
 
-  function injectCarShader(shader, lights) {
+  // Tyres (texture tier Medium and up): grooves and sipes in the tread, fine rings and a dusty
+  // grey on the sidewalls, in the wheel's own space (x is the axle), faded out where a pixel is
+  // wider than a groove. Only pixels with the tyre's roughness (RM.tyre) take it.
+  const TYRE_FRAGMENT = /* glsl */ `
+    if (abs(vRM.x - 0.91) < 0.004) {
+      float tR = length(vObj.yz);
+      float tFw = fwidth(vObj.x) + fwidth(tR);
+      float tDet = 1.0 - smoothstep(0.004, 0.014, tFw);
+      if (abs(vObjN.x) < 0.55) {
+        float groove = smoothstep(0.4, 0.46, abs(fract(vObj.x / 0.055) - 0.5));
+        float sipe = step(0.82, fract(atan(vObj.z, vObj.y) * 9.549 + step(0.5, fract(vObj.x / 0.11)) * 0.5)) * (1.0 - groove);
+        diffuseColor.rgb *= 1.0 - max(groove * 0.75, sipe * 0.45) * tDet;
+      } else {
+        diffuseColor.rgb = diffuseColor.rgb * (0.85 + 0.3 * step(0.5, fract(tR * 75.0)) * tDet) + vec3(0.006, 0.0055, 0.005);
+      }
+    }
+  `;
+
+  function injectCarShader(shader, lights, tyres) {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + RM_VERTEX + (lights ? LIGHT_VERTEX : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = aRM;' + (lights ? '\nvLight = aLight;' : ''));
+      .replace('#include <common>', '#include <common>\n' + RM_VERTEX + (lights ? LIGHT_VERTEX : '') + (tyres ? 'varying vec3 vObj;\nvarying vec3 vObjN;\n' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = aRM;' + (lights ? '\nvLight = aLight;' : '') + (tyres ? '\nvObj = position;\nvObjN = normal;' : ''));
     let fs = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vRM;\n' + (lights ? 'flat varying float vLight;\nuniform vec3 uLE[' + GROUPS + '];\n' : ''))
+      .replace('#include <common>', '#include <common>\nvarying vec2 vRM;\n' + (lights ? 'flat varying float vLight;\nuniform vec3 uLE[' + GROUPS + '];\n' : '') + (tyres ? 'varying vec3 vObj;\nvarying vec3 vObjN;\n' : ''))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;');
+    if (tyres) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n' + TYRE_FRAGMENT);
     if (lights) {
       fs = fs.replace(
         '#include <emissivemap_fragment>',
@@ -871,8 +891,9 @@
   function trimMaterial() {
     if (cache.trim) return cache.trim;
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
-    m.onBeforeCompile = (shader) => injectCarShader(shader, false);
-    m.customProgramCacheKey = () => 'vh-car-trim-v1';
+    const tyres = VH.Signs && VH.Signs.tier ? VH.Signs.tier() >= 1 : false; // texture tier Medium and up
+    m.onBeforeCompile = (shader) => injectCarShader(shader, false, tyres);
+    m.customProgramCacheKey = () => 'vh-car-trim-v2' + (tyres ? 't' : '');
     m.name = 'car-trim';
     cache.trim = m;
     return m;
@@ -994,7 +1015,7 @@
       [R - sh * 0.9, hw - 0.004],
       [rimR - 0.005, hw - 0.025],
     ], segs);
-    pb.add(tyre, COL.rubber, RM.rubber, 0, null, false, (x, y, z, nx) => (Math.abs(x) < hw - sh * 0.6 ? 0.8 : 1));
+    pb.add(tyre, COL.rubber, RM.tyre, 0, null, false, (x, y, z, nx) => (Math.abs(x) < hw - sh * 0.6 ? 0.8 : 1));
     if (whitewall) {
       // A white band on the outboard sidewall.
       const ww = revolve([[rimR + 0.012, hw - 0.0005], [rimR + (R - rimR) * 0.6, hw + 0.0015]], segs);

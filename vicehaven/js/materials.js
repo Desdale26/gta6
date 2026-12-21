@@ -304,15 +304,12 @@
     return tex;
   }
 
-  function createBuildingMaterial(textures, shared) {
+  function createBuildingMaterial(textures, shared, tier, detail) {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 0.86,
       metalness: 0.0,
     });
-    // Texture tier (0 Low .. 3 Ultra; signs.js): Low keeps the v3.1 look exactly.
-    const tier = VH.Signs && VH.Signs.tier ? VH.Signs.tier() : 0;
-    const detail = tier >= 1 ? wallDetail(textures.grime && textures.grime.anisotropy) : null;
     mat.userData.wallDetail = detail;
     mat.onBeforeCompile = (shader) => {
       shader.defines = shader.defines || {};
@@ -366,25 +363,74 @@
     #endif
   `;
 
-  function addSway(mat, shared, key) {
+  function addSway(mat, shared, key, more) {
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = shared.uTime;
       shader.uniforms.uWind = shared.uWind;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\n' + SWAY_PARS)
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SWAY_MAIN);
+      if (more) more(shader);
     };
     mat.customProgramCacheKey = () => key;
   }
 
-  function createFoliageMaterial(shared) {
+  // Texture tier Medium and up: leaves break up into lit and shaded clusters, bark gets fibres
+  // (from the wall detail map, in the plant's own space so it sways with it). Palms (VH_PALM, their
+  // fronds carry uv: u 1..2 along the frond, v -1..1 across) get leaflets and a midrib, and ring
+  // scars up the trunk. Faded where a pixel is wider than the pattern.
+  const LEAF_FRAGMENT = /* glsl */ `
+    {
+      vec3 c0 = diffuseColor.rgb;
+      float lPix = fwidth(vhLP.x) + fwidth(vhLP.y) + fwidth(vhLP.z);
+      float lDet = 1.0 - smoothstep(0.02, 0.08, lPix);
+      if (c0.g > c0.r * 1.15) {
+        vec4 n = texture2D(uWallDetail, (vhLP.xz * 1.1 + vhLP.y * vec2(0.43, -0.31)) * 0.25);
+        diffuseColor.rgb *= 0.72 + 0.5 * n.r + 0.3 * (n.a - 0.5) * lDet;
+        diffuseColor.rgb += vec3(0.012, 0.01, -0.004) * n.g;
+      } else {
+        float fib = texture2D(uWallDetail, vec2(atan(vhLP.z, vhLP.x) * 0.63662, vhLP.y * 0.08)).b;
+        diffuseColor.rgb *= 0.78 + 0.45 * fib;
+      #ifdef VH_PALM
+        if (vhUv.x < 0.5) diffuseColor.rgb *= 1.0 - smoothstep(0.72, 0.9, fract(vhLP.y * 3.2)) * 0.35 * lDet;
+      #endif
+      }
+    #ifdef VH_PALM
+      if (vhUv.x > 0.5) {
+        float lx = (vhUv.x - 1.0) * 30.0 + abs(vhUv.y) * 1.3;
+        float aaL = fwidth(lx) + 0.02;
+        float gap = smoothstep(0.76 - aaL, 0.88 + aaL, fract(lx)) * (1.0 - smoothstep(0.3, 0.7, aaL));
+        float rib = 1.0 - smoothstep(0.03, 0.09, abs(vhUv.y));
+        diffuseColor.rgb *= 1.0 - gap * 0.55;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.34, 0.1), rib * 0.55);
+        diffuseColor.rgb *= 1.0 - smoothstep(0.7, 1.0, abs(vhUv.y)) * 0.22;
+      }
+    #endif
+    }
+  `;
+
+  function leafDetail(detail, palm) {
+    if (!detail) return null;
+    return (shader) => {
+      shader.uniforms.uWallDetail = { value: detail };
+      if (palm) shader.defines = Object.assign(shader.defines || {}, { VH_PALM: 1 });
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vhLP;\n' + (palm ? 'varying vec2 vhUv;\n' : ''))
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvhLP = position;' + (palm ? '\nvhUv = uv;' : ''));
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uWallDetail;\nvarying vec3 vhLP;\n' + (palm ? 'varying vec2 vhUv;\n' : ''))
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + LEAF_FRAGMENT);
+    };
+  }
+
+  function createFoliageMaterial(shared, detail, palm) {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 0.82,
       metalness: 0.0,
       side: THREE.DoubleSide,
     });
-    addSway(mat, shared, 'vh-foliage-v1');
+    addSway(mat, shared, 'vh-foliage-v1' + (detail ? (palm ? '-palm' : '-leaf') : ''), leafDetail(detail, palm));
     // The shadow pass needs the same sway or shadows would stand still.
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
     addSway(depth, shared, 'vh-foliage-depth-v1');
@@ -569,7 +615,7 @@
       }
       vhK *= 1.0 - 0.4 * vhM3.b;
       diffuseColor.rgb *= vhK;
-      float vhPm = vhM.g * 0.5 + vhM3.g * 0.5;
+      float vhPm = vhM.g * 0.35 + vhM3.g * 0.65;
     #elif VH_KIND == 1
       diffuseColor.rgb *= 0.9 + 0.2 * vhBig;
       float vhPm = vhM.g * 0.6 + vhM2.a * 0.4;
@@ -579,10 +625,10 @@
     #elif VH_KIND == 2
       // Lawn: dry straw-coloured and lush dark stretches, and mowing stripes close by.
       float vhDry = smoothstep(0.5, 0.8, vhM.g * 0.6 + vhM2.a * 0.4);
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.5, 1.2, 0.66), vhDry * 0.6);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.6, 1.25, 0.6), vhDry * 0.7);
       diffuseColor.rgb *= 0.82 + 0.34 * vhBig;
       float vhDist = length(vVhW - cameraPosition);
-      diffuseColor.rgb *= 1.0 + clamp(sin(vhW.x * 1.5708) * 3.0, -1.0, 1.0) * 0.035 * smoothstep(90.0, 25.0, vhDist);
+      diffuseColor.rgb *= 1.0 + clamp(sin(vhW.x * 1.5708) * 3.0, -1.0, 1.0) * 0.05 * smoothstep(90.0, 25.0, vhDist);
     #elif VH_KIND == 4
       // Sand (yellow colours): wind ripples and grain; dirt and gravel: pebbles and clumps. Painted marks keep clean.
       vec4 vhG = texture2D(uVhGrain, vhW * 0.5);
@@ -675,10 +721,15 @@
       Object.assign(shared, { uVhMacro: { value: null }, uVhGrain: { value: null }, uVhWaterN: { value: null }, uVhWet: { value: 0 } });
       const t = textures;
       const std = (opts) => new THREE.MeshStandardMaterial(opts);
-      const foliage = createFoliageMaterial(shared);
+      // Texture tier (0 Low .. 3 Ultra; signs.js): Low keeps the v3.1 buildings and plants exactly.
+      // Medium and up share one small detail map between walls, roofs and plants.
+      const tier = VH.Signs && VH.Signs.tier ? VH.Signs.tier() : 0;
+      const detail = tier >= 1 ? wallDetail(t.grime && t.grime.anisotropy) : null;
+      const foliage = createFoliageMaterial(shared, detail, false);
+      const palm = detail ? createFoliageMaterial(shared, detail, true) : foliage;
 
       this.list = {
-        building: createBuildingMaterial(t, shared),
+        building: createBuildingMaterial(t, shared, tier, detail),
         road: std({ map: t.asphalt, roughness: 0.94, metalness: 0 }),
         markings: std({
           vertexColors: true, roughness: 0.72, metalness: 0,
@@ -704,6 +755,7 @@
         propMatte: std({ vertexColors: true, roughness: 0.9, metalness: 0 }),
         foliage: foliage.material,
         foliageDepth: foliage.depth,
+        foliagePalm: palm.material, // palms: the foliage material with leaflets and ring scars (uv on the fronds)
         // Street-lamp bulbs: dim by day, bright at night (environment.js sets the colour).
         lampGlow: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 0.55, 0.45) }),
         // Traffic-signal lamps take their colour per instance (props.js).

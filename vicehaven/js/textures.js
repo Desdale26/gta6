@@ -448,10 +448,10 @@
     }
     ctx.putImageData(img, 0, 0);
     // Blades, batched by colour into one path each.
-    const colours = ['rgba(120,170,70,0.5)', 'rgba(96,150,58,0.5)', 'rgba(40,82,30,0.55)', 'rgba(30,64,24,0.5)', 'rgba(150,170,84,0.4)'];
-    const count = Math.round(7000 * s * s);
+    const colours = ['rgba(92,150,56,0.34)', 'rgba(76,132,46,0.34)', 'rgba(38,80,28,0.42)', 'rgba(28,60,22,0.4)', 'rgba(128,156,74,0.22)'];
+    const count = Math.round(12000 * s * s);
     ctx.lineCap = 'round';
-    ctx.lineWidth = 0.9 * s;
+    ctx.lineWidth = 0.75 * s;
     for (let c = 0; c < colours.length; c++) {
       ctx.strokeStyle = colours[c];
       ctx.beginPath();
@@ -459,7 +459,7 @@
         const x = rnd() * size;
         const y = rnd() * size;
         const a = rnd() * Math.PI * 2;
-        const len = (2.5 + rnd() * 5) * s;
+        const len = (1.4 + rnd() * 2.6) * s;
         const ex = Math.cos(a) * len;
         const ey = Math.sin(a) * len;
         for (const ox of x < len ? [0, size] : x > size - len ? [0, -size] : [0]) {
@@ -467,6 +467,10 @@
             ctx.moveTo(x + ox, y + oy);
             ctx.lineTo(x + ox + ex, y + oy + ey);
           }
+        }
+        if (n % 600 === 599) { // (very long paths stroke slowly)
+          ctx.stroke();
+          ctx.beginPath();
         }
       }
       ctx.stroke();
@@ -680,6 +684,8 @@
     get tierName() {
       return TIER_NAMES[this.tier] || 'medium';
     },
+    /** Milliseconds each map took to paint and upload, last time (for the perf tools). */
+    timings: {},
     /** The device's own best anisotropy (renderer.js sets it). */
     deviceAnisotropy: 8,
 
@@ -719,8 +725,10 @@
           if (onProgress) onProgress(i / jobs.length, label);
           await VH.util.nextFrameOrTimeout(30);
         }
+        const t0 = performance.now();
         this.list[key] = make();
         this._upload(this.list[key]);
+        this.timings[key] = Math.round(performance.now() - t0);
       }
       if (onProgress) onProgress(1, 'Textures ready');
       this._listen();
@@ -758,8 +766,10 @@
         const a = this.anisotropyFor(tier);
         for (const [key, , make] of tierJobs(name)) {
           await VH.util.nextFrameOrTimeout(30);
+          const t0 = performance.now();
           next[key] = make(a);
           this._upload(next[key]);
+          this.timings[key] = Math.round(performance.now() - t0);
         }
         for (const k of ['wood', 'gravel', 'grime']) {
           if (next[k] && next[k].anisotropy !== a) {
