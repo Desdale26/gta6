@@ -53,7 +53,10 @@
       // shadows and every post-processing pass rather than just the last one.
       renderer.info.autoReset = false;
       this.renderer = renderer;
-      this.maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      // Anisotropic filtering follows the texture tier: 4 on Low, 8 on Medium, the device's best (up to 16) on High.
+      VH.Textures.deviceAnisotropy = renderer.capabilities.getMaxAnisotropy();
+      VH.Textures.tier = VH.Textures.tierFor(this.settings);
+      this.maxAnisotropy = VH.Textures.anisotropy;
 
       this.camera = new THREE.PerspectiveCamera(g.fov, 1, 0.1, g.drawDistance + 200);
       this.post = new VH.PostFX(this, this.settings);

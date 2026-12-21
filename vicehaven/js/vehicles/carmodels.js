@@ -704,12 +704,24 @@
   const UVR = {
     police: reg(0, 0, 1024, 300),
     cab: reg(0, 300, 512, 428),
-    plate: reg(512, 300, 1024, 428),
+    plate: reg(512, 300, 1024, 428), // (the first of PLATES; kept for anything that asks for 'plate')
     checker: reg(0, 428, 1024, 460),
     medic: reg(0, 460, 1024, 700),
     cross: reg(0, 700, 240, 940),
     cash: reg(240, 700, 1024, 900),
   };
+  // Number plates: eight different registrations, 256 x 64 each (two rows in the old plate's place,
+  // one row along the bottom). Each model wears its own (plateFor), so a street of cars shows several.
+  const PLATE_AT = [[512, 300], [768, 300], [512, 364], [768, 364], [0, 948], [256, 948], [512, 948], [768, 948]];
+  const PLATE_TEXT = ['VH 4821', 'KTR 207', 'SUN 58C', 'PB 1193', 'BAY 7Q2', 'MX 3304', 'GLW 816', 'VH 92 LA'];
+  const PLATES = PLATE_AT.map(([x, y]) => reg(x, y, x + 256, y + 64));
+  const plateNow = { i: 0 };
+  function plateFor(id) {
+    let h = 7;
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    return h % PLATES.length;
+  }
+
   function atlasTexture() {
     if (cache.atlas) return cache.atlas;
     const cv = document.createElement('canvas');
@@ -757,18 +769,27 @@
     g.fillStyle = '#ffe7a8';
     g.fillText('CAB', 256, 368);
 
-    // Number plate.
-    g.fillStyle = '#eceae2';
-    g.fillRect(512, 300, 512, 128);
-    g.strokeStyle = '#1b2a52';
-    g.lineWidth = 8;
-    g.strokeRect(520, 308, 496, 112);
-    font('bold', 22, 'Arial, sans-serif');
-    g.fillStyle = '#b3202a';
-    g.fillText('VICEHAVEN', 768, 330);
-    font('bold', 76, '"Arial Narrow", Arial, sans-serif');
-    g.fillStyle = '#1b2a52';
-    g.fillText('VH 4821', 768, 380);
+    // Number plates: a cream plate, navy border and letters, the city's name in red over a little sunset.
+    PLATE_AT.forEach(([x, y], i) => {
+      g.fillStyle = '#eceae2';
+      g.fillRect(x, y, 256, 64);
+      const sun = g.createLinearGradient(0, y + 4, 0, y + 20);
+      sun.addColorStop(0, '#ffcf6a');
+      sun.addColorStop(1, '#ff8a5c');
+      g.fillStyle = sun;
+      g.beginPath();
+      g.arc(x + 128, y + 21, 15, Math.PI, 0);
+      g.fill();
+      g.strokeStyle = '#1b2a52';
+      g.lineWidth = 4;
+      g.strokeRect(x + 4, y + 4, 248, 56);
+      font('bold', 11, 'Arial, sans-serif');
+      g.fillStyle = '#b3202a';
+      g.fillText('V I C E H A V E N', x + 128, y + 13);
+      font('bold', 38, '"Arial Narrow", Arial, sans-serif');
+      g.fillStyle = '#1b2a52';
+      g.fillText(PLATE_TEXT[i], x + 128, y + 39, 232);
+    });
 
     // Taxi checker strip: 2 rows of 16 px squares.
     for (let x = 0; x < 64; x++) {
@@ -809,7 +830,7 @@
 
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = VH.Signs ? VH.Signs.aniso() : 4; // the texture tier's (plates read at an angle)
     cache.atlas = tex;
     return tex;
   }
@@ -1252,7 +1273,7 @@
     plate(face, y, o) {
       o = o || {};
       const w = o.w || 0.46, h = o.h || 0.115;
-      this.rect(face, o.x || 0, y, w, h, { part: 'lights', round: 0.1, color: 0xffffff, rm: RM.decal, light: face === 'rear' ? G.PLATE : G.NONE, uv: UVR.plate, text: true, nu: 2, off: o.off || 0.01, thick: 0.006 });
+      this.rect(face, o.x || 0, y, w, h, { part: 'lights', round: 0.1, color: 0xffffff, rm: RM.decal, light: face === 'rear' ? G.PLATE : G.NONE, uv: PLATES[plateNow.i], text: true, nu: 2, off: o.off || 0.01, thick: 0.006 });
     }
     grille(y, w, h, o) {
       o = o || {};
@@ -1445,6 +1466,7 @@
     for (const e of extra) parts.push(e.md);
 
     const surf = new Surface(parts);
+    plateNow.i = plateFor(id);
     const ctx = new Ctx(d, lod, surf, hex);
     ctx.paint.add(lower, ctx.bodyCol, null, 0, null, false, shadeUnder);
     if (cab) ctx.paint.add(cab, d.cabin.color ? ctx.col(d.cabin.color) : ctx.bodyCol, null, 0, null, false, shadeUnder);

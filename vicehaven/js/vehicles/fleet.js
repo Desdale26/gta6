@@ -770,7 +770,7 @@
     }
     const tex = new THREE.CanvasTexture(c);
     if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = VH.Signs ? VH.Signs.aniso() : 4;
     SIGNS[kind] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.05 });
     return SIGNS[kind];
   }

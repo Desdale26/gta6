@@ -125,9 +125,9 @@
         g.restore();
       } else paintSign(g, x, y, ATLAS.cw, ATLAS.ch, lines, a, b);
     });
-    atlasTex = new THREE.CanvasTexture(cv);
+    atlasTex = new THREE.CanvasTexture(VH.Signs.fit(cv)); // the texture tier's share of it
     atlasTex.colorSpace = THREE.SRGBColorSpace;
-    atlasTex.anisotropy = 4;
+    atlasTex.anisotropy = VH.Signs.aniso();
     return atlasTex;
   }
 

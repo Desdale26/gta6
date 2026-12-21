@@ -1,0 +1,25 @@
+{
+ "target": "src",
+ "preset": "high",
+ "file": "index.html",
+ "date": "2026-12-21T23:33:34.079Z",
+ "size": [
+  1280,
+  720
+ ],
+ "poses": {
+  "rain_night": {
+   "y": 1.7,
+   "ty": 1.2,
+   "district": "downtown",
+   "road": "Grand Avenue",
+   "renderMs": 469.6
+  }
+ },
+ "bootToTitleS": 7.43,
+ "bootToPlayableS": 19.68,
+ "newGameMs": 2321.2000000001863,
+ "firstFrameMs": 590.6000000000931,
+ "version": "3.1.0",
+ "errors": []
+}

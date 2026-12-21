@@ -1728,7 +1728,7 @@
 
   function buildSigns(k, mats) {
     const atlas = signAtlas(k.signs);
-    const tex = new THREE.CanvasTexture(atlas.canvas);
+    const tex = new THREE.CanvasTexture(VH.Signs && VH.Signs.fit ? VH.Signs.fit(atlas.canvas) : atlas.canvas); // texture tier's share
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = k.world.materials._anisotropy || 4;
     const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.92, 0.92, 0.92), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
@@ -2324,11 +2324,14 @@
 
     // ------------------------------------------------------------ boards
     _buildBoards() {
+      // Painted in 2048 x 1024 units onto a canvas sized for the texture tier.
+      const bk = [0.6, 0.75, 1, 1][VH.Signs && VH.Signs.tier ? Math.min(3, VH.Signs.tier()) : 2];
       const canvas = document.createElement('canvas');
-      canvas.width = 2048;
-      canvas.height = 1024;
+      canvas.width = Math.round(2048 * bk);
+      canvas.height = Math.round(1024 * bk);
       this.boardCanvas = canvas;
       this.boardCtx = canvas.getContext('2d');
+      this.boardCtx.scale(bk, bk);
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = (this.game.world.materials && this.game.world.materials._anisotropy) || 4;

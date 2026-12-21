@@ -1,0 +1,45 @@
+# TEX-OBJECTS notes
+
+Brief: docs/dev/TEX.md (TEX-OBJECTS section), catalogue O1-O10 in docs/dev/perf/tex-catalogue.md.
+Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scratchpad/TEX-OBJECTS/
+
+## Plan (in order)
+1. O3 signs: tier ppm + texture cache in signs.js; `VH.Signs.tier()` / `VH.Signs.fit()` helper for district canvases (terminal, arcade, sunloop, southgate boards). Biggest memory lever.
+2. O10 anisotropy hard-coded 4 -> tier.
+3. O1/O2/O4/O5 building shader (materials.js building part): wall detail, shop windows, roofs, grime.
+4. O7 cars: plates, tyres, lights in the atlas.
+5. O6 palms/trees foliage noise; O8 people cloth.
+
+## Tier (until TEX-GROUND's plumbing exists)
+`VH.Signs.tier()` in signs.js: VH.Textures.tier if it is a number, else from VH.settings graphics.quality
+(low 0, medium 1, high 2, ultra 3; custom: by effects). Read at build time only.
+
+## Done
+- Step 1 (O3 + part of O10), signs and boards by tier:
+  - signs.js: PPM [64, 80, 104, 120] (Low..Ultra, was 120 everywhere), size caps scale too; identical signs share one
+    texture (cache keyed by style/size/colours/lines/aniso/tier; anisotropy 1 = atlas use, never cached);
+    `VH.Signs.tier() / scale() / fit(canvas,k) / aniso()`.
+  - southgate.js flushBoards: ppm x [0.7, 0.8, 1, 1], atlas width only as wide as the boards need (was always 2048).
+  - terminal.js: sign atlas through fit(); live departure boards painted in 2048x1024 units on a canvas x[0.6,0.75,1,1] (ctx.scale).
+  - carnival-arcade.js art, carnival-midway.js atlas, fasttravel.js Sunloop atlas through fit(); aniso() there and on the carpet,
+    properties.js sale signs, fleet.js lettering.
+  - Medium census after the 19-view tour: sampled 178.6 -> 91.1 MB, three.js all-textures 375.7 -> 164.7 MB.
+- Step 2 (O1/O2/O4/O5) building shader, materials.js building section only (createBuildingMaterial + BUILDING_* glsl):
+  - define VH_TIER (= VH.Signs.tier() at create; Low = the old code path exactly), cache key 'vh-building-v2-t<tier>'.
+  - Medium+: `wallDetail()` 256^2 RGBA DataTexture (r mottle, g blotches, b streaks, a speckle; 0.35 MB, ~40 ms) sampled at
+    20 m and 2 m in world space (replaces the old grime sample on walls; uGrime still bound for Low).
+  - Walls: kind from vertex colour + seed: brick (r > 1.8 g, g >= 0.9 b) courses 0.24 x 0.08 m with mortar; grey -> precast
+    panels with joints on the window grid; else render mottle. Detail fades by metres-per-pixel (no shimmer).
+  - Punched windows: frame (light or dark by seed), stone sill, rain run under sill; High: lintel + glazing bars. Pane sky
+    gradient, some curtains.
+  - Storefronts: centre mullion, shelves of goods (hash colours), counter, warm/cool walls; night glow x0.75 (was 1.5), day 0.17.
+  - Roofs: gravel blends to its mip mean by distance (moire), membrane seams, patches, per-roof tint, 30% pale membrane.
+  - Checked close-ups: brick reads at 3 m and 8 m, frames and sills good (scratch v2/).
+
+## For the other builder (TEX-GROUND)
+- materials.js: I only edit the building section (BUILDING_* glsl, wallDetail(), createBuildingMaterial). Grime/gravel
+  textures stay yours (still sampled: gravel on roofs, grime on Low).
+- My tier helper is VH.Signs.tier(); if you add VH.Textures.tier (a number 0..3) it is used automatically.
+- Please `renderer.initTexture` materials.list.building.userData.wallDetail with your textures during loading (256^2).
+
+## Next

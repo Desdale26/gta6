@@ -210,18 +210,21 @@
       if (!groups.has(key)) groups.set(key, { chunk: world.chunkAt(s.x, s.z), neon, specs: [] });
       groups.get(key).specs.push(s);
     }
-    const CW = 2048;
+    const MAXW = 2048;
+    const tierK = [0.7, 0.8, 1, 1][VH.Signs.tier ? Math.min(3, VH.Signs.tier()) : 2]; // board sharpness by texture tier
     world.sgBoardMats = world.sgBoardMats || [];
     for (const grp of groups.values()) {
       // Shelf packing, tallest first.
       const items = grp.specs.map((s) => {
-        const ppm = s.ppm || 70;
+        const ppm = (s.ppm || 70) * tierK;
         let w = Math.max(16, Math.round(s.w * ppm)), h = Math.max(8, Math.round(s.h * ppm));
-        const k = Math.min(1, (CW - 4) / w, 512 / h);
+        const k = Math.min(1, (MAXW - 4) / w, 512 / h);
         w = Math.round(w * k);
         h = Math.round(h * k);
         return { s, w, h };
       }).sort((a, b) => b.h - a.h);
+      // As wide as the boards need (one row of a few boards needs far less than 2048).
+      const CW = Math.min(MAXW, items.reduce((n, it) => n + it.w + 2, 0));
       let x = 0, y = 0, rowH = 0;
       for (const it of items) {
         if (x + it.w + 2 > CW) {

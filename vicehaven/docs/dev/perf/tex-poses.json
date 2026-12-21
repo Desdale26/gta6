@@ -1,0 +1,24 @@
+{
+ "about": "TEX pass fixed views (tools/texshots.mjs). cam = [x, dy, z, tx, dty, tz, fov]: dy/dty are heights above the ground at that point unless abs. Never edit a pose once shot for a baseline; add a new id.",
+ "poses": [
+  { "id": "downtown_foot", "name": "Downtown street on foot, Grand Avenue", "cam": [11, 1.7, -140, 4, 1.2, -200, 65] },
+  { "id": "road_grazing", "name": "Road at a grazing angle from a car, Anchor Street", "cam": [-150, 1.15, -284, -60, 0.2, -284, 60] },
+  { "id": "plaza", "name": "Plaza Paloma paving", "cam": [1070, 1.7, 330, 1080, 0, 290, 65] },
+  { "id": "park_lawn", "name": "Vista Verde park lawn", "cam": [-300, 1.7, 1000, -240, 0, 970, 65] },
+  { "id": "beach", "name": "Sandpiper Beach sand and the sea", "cam": [345, 1.8, 1150, 424, 0, 1110, 65] },
+  { "id": "brick_terrace", "name": "Terraced houses, Lantern Heights", "cam": [-628, 1.7, -657, -611, 4, -632, 65] },
+  { "id": "glass_tower", "name": "Glass tower close up, downtown", "cam": [11, 1.7, -160, 30, 40, -150, 70] },
+  { "id": "shop_fronts", "name": "Shop fronts, Old Market", "cam": [-283, 1.7, -168, -276, 2.5, -135, 65] },
+  { "id": "parked_car", "name": "A parked car close up", "cam": [8.5, 1.4, -95, 5.5, 0.6, -100, 55], "car": { "type": "halcyon", "x": 5.5, "z": -100, "heading": 0, "color": 12197170 } },
+  { "id": "harbour_water", "name": "Paloma Harbour water", "cam": [790, 4, 680, 720, 0, 700, 65], "maxY": 8 },
+  { "id": "palm_close", "name": "A palm close up, Sandpiper Drive", "cam": [335, 1.8, 884, 330, 6, 892, 65] },
+  { "id": "funfair_night", "name": "The funfair at night", "cam": [900, 1.7, 160, 890, 8, 61, 65], "hour": 22 },
+  { "id": "isla", "name": "Isla Paloma, Lantana Avenue", "cam": [1170, 1.7, 0, 1170, 2, 60, 65], "maxY": 20 },
+  { "id": "airport_apron", "name": "Airport apron", "cam": [-60, 1.9, -1300, -250, 0.2, -1310, 65], "abs": true },
+  { "id": "heli_rooftops", "name": "Downtown rooftops from the helicopter", "cam": [-60, 140, -60, 20, 30, -160, 65], "abs": true },
+  { "id": "pavement_down", "name": "Pavement and kerb at your feet", "cam": [11, 1.7, -130, 6, 0, -136, 65] },
+  { "id": "grass_verge_car", "name": "Grass from a car, suburban road", "cam": [-300, 1.2, 900, -300, 0.3, 960, 60] },
+  { "id": "aerial_overview", "name": "Aerial, the city from 160 m", "cam": [-150, 160, 100, -30, 0, -60, 60], "abs": true },
+  { "id": "rain_night", "name": "A rainy night street, downtown", "cam": [11, 1.7, -140, 4, 1.2, -200, 65], "hour": 22, "weather": "rain", "wet": 0.84, "settle": 6 }
+ ]
+}

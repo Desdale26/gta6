@@ -231,6 +231,8 @@
       this._wetShown = w;
       const list = VH.Materials && VH.Materials.list;
       if (!list) return;
+      const sh = VH.Materials.shared;
+      if (sh && sh.uVhWet) sh.uVhWet.value = w; // puddles (materials.js ground shader, texture tier Medium and up)
       for (const id of WET_SURFACES) {
         const m = list[id];
         if (!m) continue;

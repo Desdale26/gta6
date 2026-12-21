@@ -239,9 +239,9 @@
     g.fillStyle = '#ffffff';
     g.font = '900 92px Arial, sans-serif';
     g.fillText(BRAND.name + '  ' + BRAND.sub, ATLAS.w / 2, sy + 70);
-    const tex = new THREE.CanvasTexture(cv);
+    const tex = new THREE.CanvasTexture(VH.Signs.fit(cv)); // the texture tier's share of it
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = VH.Signs.aniso();
     return tex;
   }
 

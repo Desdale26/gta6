@@ -19,19 +19,19 @@
   const PRESETS = {
     low: {
       renderScale: 0.75, maxPixelRatio: 1, shadows: 'off', drawDistance: 520,
-      antialias: false, propDensity: 0.6, effects: 'low',
+      antialias: false, propDensity: 0.6, effects: 'low', textures: 'low',
     },
     medium: {
       renderScale: 0.9, maxPixelRatio: 1, shadows: 'low', drawDistance: 720,
-      antialias: false, propDensity: 0.85, effects: 'medium',
+      antialias: false, propDensity: 0.85, effects: 'medium', textures: 'medium',
     },
     high: {
       renderScale: 1.0, maxPixelRatio: 1.25, shadows: 'high', drawDistance: 950,
-      antialias: true, propDensity: 1.0, effects: 'high',
+      antialias: true, propDensity: 1.0, effects: 'high', textures: 'high',
     },
     ultra: {
       renderScale: 1.0, maxPixelRatio: 2, shadows: 'ultra', drawDistance: 1400,
-      antialias: true, propDensity: 1.0, effects: 'high',
+      antialias: true, propDensity: 1.0, effects: 'high', textures: 'ultra',
     },
   };
 
@@ -203,6 +203,11 @@
         }
         const saved = JSON.parse(raw);
         const merged = mergeKnown(defaults(), saved);
+        // Settings saved before the texture pass have no texture detail: take it from their preset (Custom: Medium).
+        if (saved && saved.graphics && !('textures' in saved.graphics)) {
+          const p = PRESETS[merged.graphics.quality];
+          merged.graphics.textures = p ? p.textures : 'medium';
+        }
         // Bindings may gain new actions in later phases; keep defaults for those,
         // unless the player already uses that key for something else.
         if (saved && saved.controls && saved.controls.bindings) {

@@ -159,7 +159,7 @@
 
       // Textures and materials.
       Loading.status.textContent = 'Loading city...';
-      await VH.Textures.generate(this.renderer.maxAnisotropy, (p, label) => Loading.set(0.02 + p * 0.1, label));
+      await VH.Textures.generate(this.renderer.maxAnisotropy, (p, label) => Loading.set(0.02 + p * 0.1, label), this.renderer.renderer);
       const materials = VH.Materials.create(VH.Textures.list);
       materials._anisotropy = this.renderer.maxAnisotropy;
       this.materials = materials;

@@ -19,6 +19,8 @@ He plays the single HTML file in **Edge** on an ordinary home PC (GPU unknown). 
 - **Ultra gets cheaper too** (the same 40% cut is the aim; say plainly how close it gets) but may stay the "big graphics card" setting; its menu text should say so in plain words.
 - The first-run autodetect (settings.js `_autodetectQuality`) should pick the preset that runs at 60 on an integrated Intel Arc / Iris Xe laptop (`/intel|arc|iris/` in the GPU string), High after the retune if the proxies support it, else Medium. Measure at a 1280×720 CSS viewport with deviceScaleFactor 1.5 to match his screen.
 
+**Car models (Dec 21):** the user found the car models buggy (black holes for lights, black-slab glass, stray parts, collapsed noses). A dedicated car-model pass (docs/dev/CARS.md) runs right after this one and rebuilds their geometry. TEX-OBJECTS: on cars, change paint/glass/light materials and textures only; leave shapes, parts and DEFS numbers to that pass.
+
 ## How textures work now (starting points, check them)
 - `js/textures.js`: 8 canvas-generated textures at load (asphalt, sidewalk, plaza, grass, wood at 512 px; concrete, gravel, grime at 256 px), `toTexture` sets anisotropy from `renderer.maxAnisotropy` (renderer.js:56 caps it at 8). main.js:162 calls `VH.Textures.generate`.
 - Many other files make their own canvases (signs.js, carmodels.js, fasttravel, carnival, districts/*, props, places …: `grep -rn "createElement('canvas')\|CanvasTexture" js`). `js/materials.js` builds the shared materials; much of the city (building walls, roofs, cars, props, people) is flat colour or vertex colour.

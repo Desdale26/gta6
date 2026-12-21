@@ -4204,9 +4204,9 @@
       clip(ART.slots['marq_' + d.id], (gg, w, h) => paintMarquee(gg, w, h, d));
     });
     for (const k in HALL_ART) clip(ART.slots[k], HALL_ART[k]);
-    const tex = (ART.tex = new THREE.CanvasTexture(cv));
+    const tex = (ART.tex = new THREE.CanvasTexture(VH.Signs.fit(cv))); // the texture tier's share of it
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = VH.Signs.aniso();
     return tex;
   }
 
@@ -4296,7 +4296,7 @@
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 4;
+    tex.anisotropy = VH.Signs.aniso();
     const w = HALL.x1 - HALL.x0, d = HALL.z1 - HALL.z0;
     tex.repeat.set(w / 2.2, d / 2.2);
     const geo = new THREE.PlaneGeometry(w, d);

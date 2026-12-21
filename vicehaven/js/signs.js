@@ -174,6 +174,51 @@
     return r.lead !== null ? 'l' + r.lead : r.trail !== null ? 't' + r.trail : 'none';
   }
 
+  // ------------------------------------------------------- texture tiers
+  // Sign and board canvases are most of the game's texture memory (hundreds of them), so their
+  // resolution follows the quality tier: pixels per metre of sign face, Low .. Ultra.
+  const PPM = [64, 80, 104, 120];
+
+  /**
+   * The texture tier: 0 Low, 1 Medium, 2 High, 3 Ultra. VH.Textures.tier when the texture code sets
+   * one, else from the graphics preset (a custom one by its effects). Read when things are built.
+   */
+  function tier() {
+    if (VH.Textures && typeof VH.Textures.tier === 'number') return VH.Textures.tier;
+    const g = (VH.settings && VH.settings.data && VH.settings.data.graphics) || {};
+    const t = { low: 0, medium: 1, high: 2, ultra: 3 }[g.quality];
+    if (t !== undefined) return t;
+    return { low: 0, bare: 0, medium: 1, high: 2 }[g.effects] !== undefined ? { low: 0, bare: 0, medium: 1, high: 2 }[g.effects] : 2;
+  }
+
+  /** How much of a full-size (Ultra) sign or board canvas this tier keeps across: 0.53 .. 1. */
+  function scale() {
+    return PPM[Math.max(0, Math.min(3, tier()))] / 120;
+  }
+
+  /** The anisotropy the game's textures use (the renderer's, by tier), for canvases made outside the materials. */
+  function aniso() {
+    const m = VH.game && VH.game.materials;
+    return (m && m._anisotropy) || 4;
+  }
+
+  /**
+   * A canvas painted at full size, shrunk to this tier's share (`k`, default scale()) for upload.
+   * Its painted layout is unchanged, so UV regions in 0..1 still fit. Returns the canvas itself at 1.
+   */
+  function fit(canvas, k) {
+    k = k === undefined ? scale() : k;
+    if (k >= 0.999) return canvas;
+    const c = document.createElement('canvas');
+    c.width = Math.max(16, Math.round(canvas.width * k));
+    c.height = Math.max(16, Math.round(canvas.height * k));
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(canvas, 0, 0, c.width, c.height);
+    return c;
+  }
+
   function texture(canvas, anisotropy) {
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -182,13 +227,29 @@
     return tex;
   }
 
+  // Identical signs (a chain's many branches, repeated road signs) share one texture.
+  const cache = new Map();
+
   function paint(spec, anisotropy) {
+    // Painted only to be copied into an atlas (anisotropy 1): never shared, the caller disposes it.
+    if (anisotropy === 1) return paintFace(spec, anisotropy);
+    const key = [spec.style, spec.w, spec.h, anisotropy, tier(), JSON.stringify(spec.colors || 0), spec.lines.join('\n')].join('|');
+    let tex = cache.get(key);
+    if (!tex) {
+      tex = paintFace(spec, anisotropy);
+      cache.set(key, tex);
+    }
+    return tex;
+  }
+
+  function paintFace(spec, anisotropy) {
     // A spec may recolour its style (a shop chain's own colours): { colors: { bg: [...], fg } }.
     const style = spec.colors ? Object.assign({}, STYLES[spec.style] || STYLES.info, spec.colors) : STYLES[spec.style] || STYLES.info;
-    const ppm = 120;
+    const ppm = spec.ppm || PPM[Math.max(0, Math.min(3, tier()))];
     let W = Math.round(spec.w * ppm);
     let H = Math.round(spec.h * ppm);
-    const scale = Math.min(1, 1024 / W, 512 / H);
+    const cap = ppm / 120; // the size caps scale with the tier too
+    const scale = Math.min(1, (1024 * cap) / W, (512 * cap) / H);
     W = Math.max(64, Math.round(W * scale));
     H = Math.max(32, Math.round(H * scale));
     const canvas = document.createElement('canvas');
@@ -281,5 +342,5 @@
     return texture(canvas, anisotropy);
   }
 
-  VH.Signs = { paint, STYLES };
+  VH.Signs = { paint, STYLES, tier, scale, fit, aniso, PPM };
 })();

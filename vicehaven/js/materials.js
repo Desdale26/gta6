@@ -50,6 +50,9 @@
   const BUILDING_FRAGMENT_PARS = /* glsl */ `
     uniform sampler2D uGrime;
     uniform sampler2D uGravel;
+    #if VH_TIER >= 1
+      uniform sampler2D uWallDetail; // r fine mottle, g blotches, b rain streaks, a speckle (wallDetail())
+    #endif
     uniform float uWindowGlow;
     varying vec2 vGrid;
     flat varying vec4 vFacade;
@@ -78,10 +81,78 @@
       float style = vFacade.z;
       float seed = floor(vFacade.w * 16.0 + 0.5) / 16.0;
 
-      // World-space weathering so neighbouring buildings never repeat exactly.
-      float grime = texture2D(uGrime, vec2(vWPos.x + vWPos.z, vWPos.y) * 0.09 + seed * 0.37).r;
       // Contact shadow where walls meet the ground (a cheap ambient occlusion).
       float ao = mix(0.6, 1.0, smoothstep(0.15, 3.0, vWPos.y));
+    #if VH_TIER >= 1
+      // Texture tiers Medium and up: real wall surfaces (brick courses, precast panels, render),
+      // two-scale weathering and roof membranes. All procedural or from one small detail map, in
+      // world space, and faded to their average where a pixel covers more than the pattern.
+      vec3 vhN = cross(dFdx(vWPos), dFdy(vWPos));
+      float vhWall = 1.0 - step(0.7, abs(vhN.y) / max(length(vhN), 1e-6)); // a vertical surface
+      vec2 vhP = vec2(vWPos.x + vWPos.z, vWPos.y);                          // along the wall, up
+      vec2 vhUV = style < -0.5 ? vWPos.xz : vhP;
+      float vhPix = max(max(fwidth(vhUV.x), fwidth(vhUV.y)), 1e-5);         // metres per pixel
+      vec4 dB = texture2D(uWallDetail, vhUV * 0.05 + seed * 0.37);           // 20 m: blotches, streaks
+      vec4 dF = texture2D(uWallDetail, vhUV * 0.5 + seed * 0.11);            // 2 m: mottle, speckle
+
+      if (style < -0.5) {
+        // Roof: gravel or membrane, its own tint, patched sheets, broad stains; the gravel's
+        // grain blends to its mean from the air (no moire).
+        vec3 gravel = texture2D(uGravel, vWPos.xz * 0.25).rgb;
+        vec3 gMean = texture2D(uGravel, vWPos.xz * 0.25, 12.0).rgb;
+        gravel = mix(gravel, gMean, smoothstep(0.06, 0.3, vhPix));
+        vec2 rq = fract(seed * 3.3) > 0.5 ? vWPos.xz : vWPos.zx;
+        float rDet = 1.0 - smoothstep(0.04, 0.12, vhPix);
+        float seam = (1.0 - vhBand(fract(rq.x * 0.8), 0.015, 0.985, fwidth(rq.x * 0.8) + 0.002)) * rDet;
+        float cellH = vhHash(floor(vWPos.xz / vec2(3.1, 2.3)) + seed * 7.0);
+        float patchK = step(0.84, cellH) * (cellH - 0.9) * 1.6;
+        float rk = fract(seed * 5.31);
+        float tint = 0.84 + 0.32 * rk;
+        float stain = 1.0 - max(0.0, dB.g - 0.42) * 0.7;
+        // About a third of the flat roofs are pale single-ply membrane rather than dark gravel.
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.35, 0.36), step(rk, 0.3) * 0.65);
+        diffuseColor.rgb *= gravel * 1.6 * tint * stain * (1.0 - seam * 0.22) * (1.0 + patchK) * (0.94 + 0.12 * dF.r);
+      } else {
+        vec3 base = diffuseColor.rgb;
+        float bMax = max(base.r, max(base.g, base.b));
+        float bSat = (bMax - min(base.r, min(base.g, base.b))) / max(bMax, 1e-3);
+        float kh = fract(seed * 0.618 + 0.29);
+        // Red and terracotta walls are brick, greys mostly precast panels, the rest render.
+        // (Brick: red over green and blue, but not yellow, pink or purple.)
+        float kind = base.r > base.g * 1.8 && base.g >= base.b * 0.9 && kh < 0.85 ? 1.0 : (bSat < 0.16 && kh < 0.6 ? 2.0 : 3.0);
+        if (kind < 1.5) {
+          vec2 bp = vhP / vec2(0.24, 0.08);
+          float row = floor(bp.y);
+          bp.x += 0.5 * mod(row, 2.0);
+          vec2 bf = fract(bp);
+          vec2 baa = fwidth(bp) * 0.75 + 0.002;
+          float mortar = 1.0 - vhBand(bf.x, 0.045, 0.955, baa.x) * vhBand(bf.y, 0.11, 0.89, baa.y);
+          float bt = vhHash(floor(bp) + seed);
+          vec3 brick = base * (0.8 + 0.36 * bt) * (0.88 + 0.24 * dF.r);
+          vec3 mortarC = vec3(0.30, 0.285, 0.26) * (0.85 + 0.3 * dF.a);
+          float det = (1.0 - smoothstep(0.012, 0.03, vhPix)) * vhWall;
+          diffuseColor.rgb = mix(mix(base, mortarC, 0.16), mix(brick, mortarC, mortar), det);
+        } else if (kind < 2.5) {
+          // Precast panels: joints on the window grid (bay edges, floor lines), or every 3 m.
+          vec2 pg = ww > 0.0 ? vGrid : vhP / vec2(3.0, 3.4);
+          vec2 pf = fract(pg);
+          vec2 paa = fwidth(pg) * 0.75 + 0.001;
+          float joint = 1.0 - vhBand(pf.x, 0.006, 0.994, paa.x) * vhBand(pf.y, 0.008, 0.992, paa.y);
+          float det = (1.0 - smoothstep(0.03, 0.09, vhPix)) * vhWall;
+          float tone = 0.93 + 0.14 * vhHash(floor(pg) + seed * 3.0);
+          diffuseColor.rgb *= mix(1.0, tone * (1.0 - joint * 0.45), det) * (0.9 + 0.2 * dF.r);
+        } else {
+          // Render: a fine trowelled mottle and speckle.
+          diffuseColor.rgb *= 0.9 + 0.14 * dF.r + 0.06 * (dF.a - 0.5) * (1.0 - smoothstep(0.01, 0.04, vhPix));
+        }
+        // Two-scale weathering: broad blotches and soft rain streaks; fine grime near the ground.
+        float grime = 1.0 - max(0.0, dB.g - 0.48) * 0.55 - max(0.0, dB.b - 0.52) * 0.5 * vhWall;
+        grime *= 1.0 - (1.0 - smoothstep(0.2, 1.6, vWPos.y)) * (1.0 - dF.g) * 0.35;
+        diffuseColor.rgb *= grime * ao;
+      }
+    #else
+      // World-space weathering so neighbouring buildings never repeat exactly.
+      float grime = texture2D(uGrime, vec2(vWPos.x + vWPos.z, vWPos.y) * 0.09 + seed * 0.37).r;
 
       if (style < -0.5) {
         vec3 gravel = texture2D(uGravel, vWPos.xz * 0.25).rgb;
@@ -89,6 +160,7 @@
       } else {
         diffuseColor.rgb *= mix(1.0, grime, 0.85) * ao;
       }
+    #endif
 
       if (ww > 0.0 && style > 0.5) {
         vec2 cell = floor(vGrid + 1e-4);
@@ -100,6 +172,33 @@
         float mx = ww > 0.985 ? 1.0 : vhBand(f.x, 0.5 - ww * 0.5, 0.5 + ww * 0.5, aa.x);
         float my = vhBand(f.y, bottom, bottom + wh, aa.y);
         float m = mx * my;
+      #if VH_TIER >= 1
+        // Punched windows get a frame, a stone sill and (High) a lintel and glazing bars;
+        // they fade with the windows themselves far away (lod below).
+        float wDet = 1.0 - smoothstep(0.22, 0.55, max(fw.x, fw.y));
+        if (style > 0.5 && style < 1.5 && wDet > 0.0) {
+          float x0 = 0.5 - ww * 0.5;
+          float x1 = 0.5 + ww * 0.5;
+          float frame = vhBand(f.x, x0 - 0.035, x1 + 0.035, aa.x) * vhBand(f.y, bottom - 0.03, bottom + wh + 0.025, aa.y) * (1.0 - m);
+          float sill = vhBand(f.x, x0 - 0.07, x1 + 0.07, aa.x) * vhBand(f.y, bottom - 0.065, bottom - 0.03, aa.y);
+          vec3 frameC = fract(seed * 2.71) > 0.35 ? vec3(0.62, 0.61, 0.58) : vec3(0.05, 0.05, 0.055);
+          vec3 stoneC = vec3(0.5, 0.47, 0.42);
+          #if VH_TIER >= 2
+            float lintel = vhBand(f.x, x0 - 0.05, x1 + 0.05, aa.x) * vhBand(f.y, bottom + wh + 0.025, bottom + wh + 0.06, aa.y);
+            sill = max(sill, lintel * step(0.5, fract(seed * 1.93)));
+            // Glazing bars: one upright, one transom two thirds up.
+            float gx = 1.0 - smoothstep(0.008, 0.008 + aa.x * 1.5, abs(f.x - 0.5));
+            float gy = 1.0 - smoothstep(0.007, 0.007 + aa.y * 1.5, abs(f.y - (bottom + wh * 0.66)));
+            frame = max(frame, max(gx, gy) * m);
+            m *= 1.0 - max(gx, gy);
+          #endif
+          diffuseColor.rgb = mix(diffuseColor.rgb, frameC, frame * wDet);
+          diffuseColor.rgb = mix(diffuseColor.rgb, stoneC * (0.9 + 0.2 * dF.r), sill * wDet);
+          // Rain has run down from the sill corners.
+          float run = vhBand(f.x, x0 - 0.06, x1 + 0.06, aa.x) * (1.0 - smoothstep(0.0, 0.5, bottom - 0.065 - f.y)) * step(f.y, bottom - 0.065);
+          diffuseColor.rgb *= 1.0 - run * 0.18 * dB.b * wDet;
+        }
+      #endif
 
         // Mullions: a thin frame between panes of curtain walls and ribbons.
         if (style > 1.5 && style < 3.5) {
@@ -111,6 +210,9 @@
         // Storefronts get a door-height transom bar.
         if (style > 3.5) {
           m *= 1.0 - (1.0 - smoothstep(0.012, 0.012 + aa.y * 1.5, abs(f.y - 0.72))) * 0.9;
+        #if VH_TIER >= 1
+          m *= 1.0 - (1.0 - smoothstep(0.006, 0.006 + aa.x * 1.5, abs(f.x - 0.5))) * 0.9; // and a centre mullion
+        #endif
         }
 
         // Far away, a window is smaller than a pixel: use its average coverage.
@@ -129,6 +231,11 @@
           glass = vec3(0.07, 0.062, 0.055) * (0.7 + h2 * 0.6);
         } else {
           glass = mix(vec3(0.018, 0.026, 0.034), vec3(0.05, 0.055, 0.06), h2);
+        #if VH_TIER >= 1
+          // The sky in the pane, brighter towards its top; a lit room shows its curtains.
+          glass += vec3(0.035, 0.045, 0.06) * smoothstep(bottom, bottom + wh, f.y) * (0.6 + 0.8 * h1);
+          glass = mix(glass, vec3(0.3, 0.24, 0.18), step(0.7, h2) * step(h2, 0.78) * (1.0 - vhBand(f.x, 0.38, 0.62, aa.x)) * (1.0 - lod));
+        #endif
           // Some rooms have their blinds down.
           glass = mix(glass, vec3(0.34, 0.31, 0.27), step(0.86, h2) * (1.0 - lod));
         }
@@ -146,10 +253,56 @@
           float shelves = 0.72 + 0.28 * step(0.35, fract(f.y * 5.0 + h2));
           vhShop = vhLit * (0.25 + 0.75 * ceiling) * shelves * (0.7 + 0.6 * h2);
           vhMirror = -m;  // negative marks shop glass: glossy, but not a mirror
+        #if VH_TIER >= 1
+          // The display behind the glass: shelves of goods in the shop's colours below the transom,
+          // a counter at the back, warm walls. It lights the glass from inside (emissive below).
+          vec2 sp = vec2(f.x * (14.0 + floor(h2 * 10.0)), f.y * 6.0 + h2);
+          vec2 sf = fract(sp);
+          vec2 saa = fwidth(sp) + 0.01;
+          float gh = vhHash(floor(sp) + seed * 3.1);
+          float goods = vhBand(sf.x, 0.08, 0.92, saa.x) * vhBand(sf.y, 0.12, 0.45 + 0.4 * gh, saa.y) * step(0.22, gh);
+          goods *= vhBand(f.y, 0.12, 0.68, aa.y) * (1.0 - lod);
+          vec3 goodsC = 0.5 + 0.28 * cos(6.2831 * (vhHash(floor(sp) * 1.7 + seed) + vec3(0.0, 0.33, 0.67)));
+          vec3 wallC = mix(vec3(1.0, 0.86, 0.68), vec3(0.85, 0.92, 1.0), step(0.6, fract(seed * 4.7)));
+          float counter = vhBand(f.y, 0.04, 0.2, aa.y) * (1.0 - lod);
+          vhLitColor = mix(wallC, goodsC, goods) * (1.0 - counter * 0.55) * 0.9;
+        #endif
         }
       }
     }
   `;
+
+  /**
+   * The wall detail map for texture tiers Medium and up (256 px, tiles; 0.35 MB): r a fine
+   * trowelled mottle, g broad blotches, b soft rain streaks, a speckle. Sampled twice in world
+   * space at two scales by the building shader, so it never shows a repeat.
+   */
+  function wallDetail(anisotropy) {
+    const S = 256;
+    const d = new Uint8Array(S * S * 4); // (a data texture: a canvas would premultiply the speckle in alpha into the rest)
+    const n = new VH.ValueNoise(5151);
+    const rng = new VH.RNG('vicehaven-walls');
+    for (let y = 0, i = 0; y < S; y++) {
+      for (let x = 0; x < S; x++, i += 4) {
+        const u = x / S;
+        const v = y / S;
+        d[i] = 255 * n.fbm2(u * 32, v * 32, 3, 32);
+        d[i + 1] = 255 * n.fbm2(u * 4 + 7, v * 4 + 3, 4, 4);
+        d[i + 2] = 255 * (n.fbm2(u * 24 + 3, v * 2, 3, 24) * 0.75 + n.noise2(u * 8, v * 8, 8) * 0.25);
+        d[i + 3] = 255 * rng.next();
+      }
+    }
+    const tex = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.needsUpdate = true;
+    tex.anisotropy = anisotropy || 4;
+    tex.name = 'wallDetail';
+    return tex;
+  }
 
   function createBuildingMaterial(textures, shared) {
     const mat = new THREE.MeshStandardMaterial({
@@ -157,7 +310,14 @@
       roughness: 0.86,
       metalness: 0.0,
     });
+    // Texture tier (0 Low .. 3 Ultra; signs.js): Low keeps the v3.1 look exactly.
+    const tier = VH.Signs && VH.Signs.tier ? VH.Signs.tier() : 0;
+    const detail = tier >= 1 ? wallDetail(textures.grime && textures.grime.anisotropy) : null;
+    mat.userData.wallDetail = detail;
     mat.onBeforeCompile = (shader) => {
+      shader.defines = shader.defines || {};
+      shader.defines.VH_TIER = tier;
+      if (detail) shader.uniforms.uWallDetail = { value: detail };
       shader.uniforms.uGrime = { value: textures.grime };
       shader.uniforms.uGravel = { value: textures.gravel };
       shader.uniforms.uWindowGlow = shared.uWindowGlow;
@@ -177,10 +337,14 @@
         )
         .replace(
           '#include <emissivemap_fragment>',
-          '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vhLitColor * (vhLit * uWindowGlow * 1.5 + vhShop * 0.11);'
+          '#include <emissivemap_fragment>\n' +
+            (tier >= 1
+              ? // Shop displays read by day; at night shops glow warm instead of burning white.
+                'totalEmissiveRadiance += vhLitColor * (vhLit * uWindowGlow * (vhMirror < 0.0 ? 0.75 : 1.5) + vhShop * 0.17);'
+              : 'totalEmissiveRadiance += vhLitColor * (vhLit * uWindowGlow * 1.5 + vhShop * 0.11);')
         );
     };
-    mat.customProgramCacheKey = () => 'vh-building-v1';
+    mat.customProgramCacheKey = () => 'vh-building-v2-t' + tier;
     return mat;
   }
 
@@ -251,6 +415,9 @@
     uniform vec3 uSkyHorizon;
     uniform vec3 uDeep;
     uniform vec3 uShallow;
+    #ifdef VH_WATER_DETAIL
+      uniform sampler2D uVhWaterN;
+    #endif
     varying vec3 vWorld;
 
     // Sum of directional waves; returns the height gradient (d/dx, d/dz).
@@ -265,12 +432,21 @@
       vec2 p = vWorld.xz;
       float dist = length(cameraPosition - vWorld);
       vec2 g = vec2(0.0);
-      g += wave(p, normalize(vec2(1.0, 0.25)), 23.0, 0.20, 1.6, t);
-      g += wave(p, normalize(vec2(0.7, -0.7)), 11.0, 0.08, 1.2, t);
-      g += wave(p, normalize(vec2(-0.3, 1.0)), 5.3, 0.035, 0.9, t);
+      // A wave only a few pixels long aliases into stripes far away: each fades out by the pixel's footprint.
+      float fp = max(fwidth(p.x), fwidth(p.y));
+      g += wave(p, normalize(vec2(1.0, 0.25)), 23.0, 0.20, 1.6, t) * (1.0 - smoothstep(2.0, 7.0, fp));
+      g += wave(p, normalize(vec2(0.7, -0.7)), 11.0, 0.08, 1.2, t) * (1.0 - smoothstep(1.0, 3.4, fp));
+      g += wave(p, normalize(vec2(-0.3, 1.0)), 5.3, 0.035, 0.9, t) * (1.0 - smoothstep(0.45, 1.6, fp));
       float near = exp(-dist / 90.0);
-      g += wave(p, normalize(vec2(0.9, 0.5)), 1.9, 0.012, 0.7, t) * near;
-      g += wave(p, normalize(vec2(-0.6, 0.8)), 1.1, 0.006, 0.6, t) * near;
+      g += wave(p, normalize(vec2(0.9, 0.5)), 1.9, 0.012, 0.7, t) * near * (1.0 - smoothstep(0.16, 0.6, fp));
+      g += wave(p, normalize(vec2(-0.6, 0.8)), 1.1, 0.006, 0.6, t) * near * (1.0 - smoothstep(0.1, 0.35, fp));
+      #ifdef VH_WATER_DETAIL
+        // Texture tier Medium and up: fine ripples from a small normal map near the camera.
+        float nd = exp(-dist / 70.0) * (1.0 - smoothstep(0.04, 0.16, fp));
+        vec2 n1 = texture2D(uVhWaterN, p * 0.21 + vec2(t * 0.018, t * 0.011)).xy - 0.5;
+        vec2 n2 = texture2D(uVhWaterN, p * 0.33 + vec2(-t * 0.013, t * 0.021)).xy - 0.5;
+        g += (n1 + n2) * 0.35 * nd;
+      #endif
       g *= mix(0.25, 1.0, exp(-dist / 450.0));
 
       vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
@@ -302,12 +478,190 @@
     uniforms.uSunColor = shared.uSunColor;
     uniforms.uSkyZenith = shared.uSkyZenith;
     uniforms.uSkyHorizon = shared.uSkyHorizon;
+    uniforms.uVhWaterN = shared.uVhWaterN;
     return new THREE.ShaderMaterial({
       uniforms,
       vertexShader: WATER_VERTEX,
       fragmentShader: WATER_FRAGMENT,
       fog: true,
     });
+  }
+
+  // -------------------------------------------------------------- ground
+  // Texture tier Medium and up (textures.js): the ground materials sample a
+  // world-space macro map as well, which hides the repeat of every ground map
+  // (tarmac and grass blend in a second, larger and turned copy of their map;
+  // paving and concrete turn, flip and shift each repeat by whole slabs, so
+  // the joints still line up), adds broad light and dark stretches, tarmac
+  // repairs and oil stains, dry and lush lawn and mowing stripes, sand ripples
+  // and pebbles on the plain `decal` ground, and puddles in the rain (uVhWet,
+  // weather.js) that catch the street light at night. 2-3 extra texture
+  // samples a ground pixel; no new materials or draw calls. Low: untouched.
+  // Kinds: 0 tarmac, 1 paving, 2 grass, 3 concrete, 4 decal (sand, dirt, gravel).
+  const GROUND_KIND = { road: 0, asphaltTop: 0, sidewalk: 1, plaza: 1, plazaTop: 1, grass: 2, grassTop: 2, concrete: 3, decal: 4 };
+  const GROUND_TILES = { sidewalk: '2.0', plaza: '4.0', plazaTop: '4.0', concrete: '1.0' };
+  const GROUND_NORMALS = { road: ['asphaltNormal', 0.8], asphaltTop: ['asphaltNormal', 0.8], sidewalk: ['sidewalkNormal', 0.7], plaza: ['plazaNormal', 0.7], plazaTop: ['plazaNormal', 0.7] };
+
+  const GROUND_VERTEX_PARS = /* glsl */ `
+    varying vec3 vVhW;
+    varying float vVhUp;
+  `;
+  const GROUND_VERTEX_MAIN = /* glsl */ `
+    vVhW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+    vVhUp = normalize(mat3(modelMatrix) * objectNormal).y;
+  `;
+  const GROUND_FRAGMENT_PARS = /* glsl */ `
+    uniform sampler2D uVhMacro;
+    uniform float uVhWet;
+    uniform float uVhNight;
+    #if VH_KIND == 4
+      uniform sampler2D uVhGrain;
+    #endif
+    varying vec3 vVhW;
+    varying float vVhUp;
+    float vhHash2(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+  `;
+  // In place of three.js's map_fragment.
+  const GROUND_MAP = /* glsl */ `
+    vec2 vhW = vVhW.xz + vVhW.y * vec2(0.71, -0.53); // (walls of concrete: not one colour all the way up)
+    vec4 vhM = texture2D(uVhMacro, vhW * 0.0057 + 0.31);                                  // ~175 m a repeat
+    vec4 vhM2 = texture2D(uVhMacro, mat2(0.8, -0.6, 0.6, 0.8) * vhW * 0.0021 + 0.67);     // ~475 m, turned
+    float vhBig = vhM.r * 0.62 + vhM2.r * 0.38;
+    float vhPuddle = 0.0;
+    #ifdef USE_MAP
+      #if VH_KIND == 0 || VH_KIND == 2
+        vec4 sampledDiffuseColor = texture2D(map, vMapUv);
+        vec4 vhB = texture2D(map, mat2(0.8, -0.6, 0.6, 0.8) * vMapUv * 0.37 + vec2(0.29, 0.53));
+        sampledDiffuseColor = mix(sampledDiffuseColor, vhB, smoothstep(0.35, 0.65, vhM.a * 0.65 + vhM2.g * 0.35));
+      #else
+        // One of the eight turns and flips of the square per repeat, and a shift by whole slabs;
+        // textureGrad with the unbroken uv's derivatives, so there is no mip seam at the cell edges.
+        vec2 vhCell = floor(vMapUv);
+        float vhH = vhHash2(vhCell + 0.37);
+        float vhH2 = vhHash2(vhCell.yx + 5.13);
+        mat2 vhR = vhH < 0.25 ? mat2(1.0, 0.0, 0.0, 1.0) : vhH < 0.5 ? mat2(0.0, 1.0, -1.0, 0.0) : vhH < 0.75 ? mat2(-1.0, 0.0, 0.0, -1.0) : mat2(0.0, -1.0, 1.0, 0.0);
+        if (vhH2 > 0.5) vhR[0] = -vhR[0];
+        vec2 vhShift = floor(vec2(vhH2, fract(vhH * 7.3)) * VH_TILES) / VH_TILES;
+        vec2 vhUv = vhR * (fract(vMapUv) - 0.5) + 0.5 + vhShift;
+        vec4 sampledDiffuseColor = textureGrad(map, vhUv, vhR * dFdx(vMapUv), vhR * dFdy(vMapUv));
+        sampledDiffuseColor.rgb *= 0.95 + 0.1 * vhHash2(floor(vMapUv * VH_TILES) * 1.37 + 7.1); // each slab its own tone
+      #endif
+      diffuseColor *= sampledDiffuseColor;
+    #endif
+  `;
+  // After the vertex colour.
+  const GROUND_SURFACE = /* glsl */ `
+    #if VH_KIND == 0
+      // Tarmac: broad lighter and darker stretches, rectangular repairs in some 9 m cells, oil stains.
+      vec4 vhM3 = texture2D(uVhMacro, vhW * 0.023 + 0.13);
+      float vhK = 0.84 + 0.3 * vhBig;
+      vec2 vhPc = floor(vhW / 9.0);
+      float vhPh = vhHash2(vhPc + 3.7);
+      if (vhPh > 0.82) {
+        vec2 vhPl = fract(vhW / 9.0) - (vec2(vhHash2(vhPc + 1.1), vhHash2(vhPc + 2.3)) * 0.3 + 0.35);
+        vec2 vhQ = abs(vhPl) - (vec2(vhHash2(vhPc + 4.9), vhHash2(vhPc + 6.1)) * 0.2 + 0.1);
+        float vhIn = 1.0 - smoothstep(-0.002, 0.002, max(vhQ.x, vhQ.y));
+        vhK *= 1.0 - vhIn * (0.1 + 0.12 * fract(vhPh * 13.0));
+      }
+      vhK *= 1.0 - 0.4 * vhM3.b;
+      diffuseColor.rgb *= vhK;
+      float vhPm = vhM.g * 0.5 + vhM3.g * 0.5;
+    #elif VH_KIND == 1
+      diffuseColor.rgb *= 0.9 + 0.2 * vhBig;
+      float vhPm = vhM.g * 0.6 + vhM2.a * 0.4;
+    #elif VH_KIND == 3
+      diffuseColor.rgb *= (0.88 + 0.24 * vhBig) * (1.0 - 0.12 * smoothstep(0.55, 0.85, vhM.a));
+      float vhPm = vhM.g * 0.6 + vhM2.a * 0.4;
+    #elif VH_KIND == 2
+      // Lawn: dry straw-coloured and lush dark stretches, and mowing stripes close by.
+      float vhDry = smoothstep(0.5, 0.8, vhM.g * 0.6 + vhM2.a * 0.4);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.5, 1.2, 0.66), vhDry * 0.6);
+      diffuseColor.rgb *= 0.82 + 0.34 * vhBig;
+      float vhDist = length(vVhW - cameraPosition);
+      diffuseColor.rgb *= 1.0 + clamp(sin(vhW.x * 1.5708) * 3.0, -1.0, 1.0) * 0.035 * smoothstep(90.0, 25.0, vhDist);
+    #elif VH_KIND == 4
+      // Sand (yellow colours): wind ripples and grain; dirt and gravel: pebbles and clumps. Painted marks keep clean.
+      vec4 vhG = texture2D(uVhGrain, vhW * 0.5);
+      vec4 vhG2 = texture2D(uVhGrain, mat2(0.8, -0.6, 0.6, 0.8) * vhW * 0.137 + 0.4);
+      float vhRb = (vColor.r - vColor.b) / max(vColor.r, 0.01);
+      float vhSand = smoothstep(0.5, 0.62, vhRb) * (1.0 - smoothstep(0.82, 0.92, vhRb));
+      float vhLum = dot(vColor.rgb, vec3(0.3, 0.59, 0.11));
+      float vhSandK = 0.9 + 0.16 * mix(vhG.g, vhG2.g, 0.4) + 0.14 * (vhG.r - 0.5) + 0.08 * (vhG2.a - 0.5);
+      float vhDirtK = 0.88 + 0.34 * (vhG.b - 0.5) + 0.14 * (vhG.r - 0.5) + 0.16 * (vhG2.a - 0.5);
+      float vhK = mix(vhDirtK, vhSandK, vhSand);
+      vhK = mix(vhK, 1.0, smoothstep(0.45, 0.7, vhLum) * (1.0 - vhSand) * 0.7);
+      diffuseColor.rgb *= mix(1.0, vhK * (0.92 + 0.16 * vhBig), smoothstep(0.2, 0.7, vVhUp) * 0.6 + 0.4);
+    #endif
+    #if VH_KIND == 0 || VH_KIND == 1 || VH_KIND == 3
+      // Puddles in the hollows when it rains, growing as the ground gets wetter (flat ground only).
+      float vhT = 0.86 - uVhWet * 0.2;
+      vhPuddle = smoothstep(vhT, vhT + 0.03, vhPm) * smoothstep(0.25, 0.6, uVhWet) * smoothstep(0.8, 0.95, vVhUp);
+      diffuseColor.rgb *= 1.0 - 0.3 * vhPuddle;
+    #endif
+  `;
+
+  function groundPatch(mat, key) {
+    const kind = GROUND_KIND[key];
+    mat.onBeforeCompile = (shader) => {
+      if (!(VH.Textures && VH.Textures.tier >= 1) || !Materials.shared.uVhMacro.value) return;
+      const sh = Materials.shared;
+      shader.defines = shader.defines || {};
+      shader.defines.VH_KIND = kind;
+      shader.defines.VH_TILES = GROUND_TILES[key] || '1.0';
+      shader.uniforms.uVhMacro = sh.uVhMacro;
+      shader.uniforms.uVhGrain = sh.uVhGrain;
+      shader.uniforms.uVhWet = sh.uVhWet;
+      shader.uniforms.uVhNight = sh.uWindowGlow;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\n' + GROUND_VERTEX_PARS)
+        .replace('#include <project_vertex>', '#include <project_vertex>\n' + GROUND_VERTEX_MAIN);
+      let frag = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\n' + GROUND_FRAGMENT_PARS)
+        .replace('#include <map_fragment>', GROUND_MAP)
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + GROUND_SURFACE);
+      if (kind === 0 || kind === 1 || kind === 3) {
+        frag = frag
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.04, vhPuddle);')
+          .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1.0 - vhPuddle) * (1.0 - 0.5 * uVhWet);'))
+          // Wet ground at night: lamp and shop light glints in the puddles, strongest at a low angle.
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.7, 0.42) * uVhNight * (vhPuddle * 0.5 + uVhWet * 0.06) * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0) * (0.4 + 0.6 * vhBig);');
+      }
+      if (kind === 0) {
+        // Tarmac in the shade is lit by the blue sky alone, and the colour grade turned it navy: take most
+        // of that blue cast back out (the warm street light at night is left alone).
+        frag = frag.replace('#include <opaque_fragment>', 'float vhLo = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));\noutgoingLight = mix(outgoingLight, vec3(vhLo), clamp((outgoingLight.b - outgoingLight.r) / max(outgoingLight.b, 1e-4), 0.0, 1.0) * 0.6);\n#include <opaque_fragment>');
+      }
+      shader.fragmentShader = frag;
+    };
+    mat.customProgramCacheKey = () => 'vh-ground-v1-k' + kind + '-t' + ((VH.Textures && VH.Textures.tier >= 1 && Materials.shared.uVhMacro.value) ? 1 : 0);
+  }
+
+  /** Put a tier's ground textures (textures.js) on the materials; called again when the tier changes. */
+  function applyGround(list, t) {
+    const sh = Materials.shared;
+    sh.uVhMacro.value = t.macro || null;
+    sh.uVhGrain.value = t.grain || null;
+    sh.uVhWaterN.value = t.waterNormal || null;
+    const maps = { road: 'asphalt', asphaltTop: 'asphalt', sidewalk: 'sidewalk', plaza: 'plaza', plazaTop: 'plaza', grass: 'grass', grassTop: 'grass', concrete: 'concrete' };
+    for (const key of Object.keys(GROUND_KIND)) {
+      const m = list[key];
+      if (!m) continue;
+      if (maps[key]) m.map = t[maps[key]];
+      const n = GROUND_NORMALS[key];
+      m.normalMap = (n && t[n[0]]) || null;
+      if (m.normalMap) m.normalScale.set(n[1], n[1]);
+      m.needsUpdate = true;
+    }
+    for (const key of ['water', 'fountainWater']) {
+      const m = list[key];
+      if (!m) continue;
+      m.defines = t.waterNormal ? { VH_WATER_DETAIL: '' } : {};
+      m.needsUpdate = true;
+    }
   }
 
   // ------------------------------------------------------------- factory
@@ -317,6 +671,8 @@
 
     create(textures) {
       const shared = (this.shared = createSharedUniforms());
+      // Ground and water detail maps by texture tier (applyGround), and how wet the ground is (weather.js).
+      Object.assign(shared, { uVhMacro: { value: null }, uVhGrain: { value: null }, uVhWaterN: { value: null }, uVhWet: { value: 0 } });
       const t = textures;
       const std = (opts) => new THREE.MeshStandardMaterial(opts);
       const foliage = createFoliageMaterial(shared);
@@ -364,7 +720,14 @@
         })(),
         emissiveScreen: new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
       };
+      for (const key of Object.keys(GROUND_KIND)) groundPatch(this.list[key], key);
+      applyGround(this.list, t);
       return this.list;
+    },
+
+    /** New ground textures for a changed texture tier (textures.js setTier). */
+    applyTextures(textures) {
+      applyGround(this.list, textures);
     },
 
     get(key) {

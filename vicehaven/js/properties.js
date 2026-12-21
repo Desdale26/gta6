@@ -152,7 +152,7 @@
     c.height = 288;
     const tex = new THREE.CanvasTexture(c);
     if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = VH.Signs ? VH.Signs.aniso() : 4;
     const face = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.7 });
     const frame = new THREE.MeshStandardMaterial({ color: 0x2b2f35, roughness: 0.6, metalness: 0.4 });
     const board = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.07), face);
