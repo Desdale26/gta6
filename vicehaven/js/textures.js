@@ -237,7 +237,7 @@
     const { canvas, ctx, img, d } = surface(size);
     for (let p = 0, i = 0; p < blot.length; p++, i += 4) {
       const grain = rnd();
-      let g = 0.3 + (blot[p] - 0.5) * 0.12 + (fine[p] - 0.5) * 0.08 + (grain - 0.5) * 0.07;
+      let g = 0.33 + (blot[p] - 0.5) * 0.12 + (fine[p] - 0.5) * 0.08 + (grain - 0.5) * 0.07;
       if (grain > 0.985) g += 0.07 + rnd() * 0.1; // bright aggregate chips
       else if (grain < 0.015) g -= 0.07; // pits
       const k = g * 255;
@@ -449,7 +449,7 @@
     ctx.putImageData(img, 0, 0);
     // Blades, batched by colour into one path each.
     const colours = ['rgba(92,150,56,0.34)', 'rgba(76,132,46,0.34)', 'rgba(38,80,28,0.42)', 'rgba(28,60,22,0.4)', 'rgba(128,156,74,0.22)'];
-    const count = Math.round(12000 * s * s);
+    const count = Math.round(9500 * s * s);
     ctx.lineCap = 'round';
     ctx.lineWidth = 0.75 * s;
     for (let c = 0; c < colours.length; c++) {

@@ -304,7 +304,7 @@
     return tex;
   }
 
-  function createBuildingMaterial(textures, shared, tier, detail) {
+  function createBuildingMaterial(textures, shared, tierNow, detail) {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 0.86,
@@ -312,9 +312,10 @@
     });
     mat.userData.wallDetail = detail;
     mat.onBeforeCompile = (shader) => {
+      const tier = tierNow.t;
       shader.defines = shader.defines || {};
       shader.defines.VH_TIER = tier;
-      if (detail) shader.uniforms.uWallDetail = { value: detail };
+      if (tier >= 1) shader.uniforms.uWallDetail = { value: detail };
       shader.uniforms.uGrime = { value: textures.grime };
       shader.uniforms.uGravel = { value: textures.gravel };
       shader.uniforms.uWindowGlow = shared.uWindowGlow;
@@ -341,7 +342,7 @@
               : 'totalEmissiveRadiance += vhLitColor * (vhLit * uWindowGlow * 1.5 + vhShop * 0.11);')
         );
     };
-    mat.customProgramCacheKey = () => 'vh-building-v2-t' + tier;
+    mat.customProgramCacheKey = () => 'vh-building-v2-t' + tierNow.t;
     return mat;
   }
 
@@ -372,7 +373,7 @@
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SWAY_MAIN);
       if (more) more(shader);
     };
-    mat.customProgramCacheKey = () => key;
+    mat.customProgramCacheKey = typeof key === 'function' ? key : () => key;
   }
 
   // Texture tier Medium and up: leaves break up into lit and shaded clusters, bark gets fibres
@@ -409,9 +410,9 @@
     }
   `;
 
-  function leafDetail(detail, palm) {
-    if (!detail) return null;
+  function leafDetail(detail, palm, tierNow) {
     return (shader) => {
+      if (tierNow.t < 1) return;
       shader.uniforms.uWallDetail = { value: detail };
       if (palm) shader.defines = Object.assign(shader.defines || {}, { VH_PALM: 1 });
       shader.vertexShader = shader.vertexShader
@@ -423,14 +424,14 @@
     };
   }
 
-  function createFoliageMaterial(shared, detail, palm) {
+  function createFoliageMaterial(shared, detail, palm, tierNow) {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 0.82,
       metalness: 0.0,
       side: THREE.DoubleSide,
     });
-    addSway(mat, shared, 'vh-foliage-v1' + (detail ? (palm ? '-palm' : '-leaf') : ''), leafDetail(detail, palm));
+    addSway(mat, shared, () => 'vh-foliage-v1' + (tierNow.t >= 1 ? (palm ? '-palm' : '-leaf') : ''), leafDetail(detail, palm, tierNow));
     // The shadow pass needs the same sway or shadows would stand still.
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
     addSway(depth, shared, 'vh-foliage-depth-v1');
@@ -679,7 +680,7 @@
       if (kind === 0) {
         // Tarmac in the shade is lit by the blue sky alone, and the colour grade turned it navy: take most
         // of that blue cast back out (the warm street light at night is left alone).
-        frag = frag.replace('#include <opaque_fragment>', 'float vhLo = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));\noutgoingLight = mix(outgoingLight, vec3(vhLo), clamp((outgoingLight.b - outgoingLight.r) / max(outgoingLight.b, 1e-4), 0.0, 1.0) * 0.6);\n#include <opaque_fragment>');
+        frag = frag.replace('#include <opaque_fragment>', 'float vhLo = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));\noutgoingLight = mix(outgoingLight, vhLo * vec3(1.1, 1.0, 0.86), clamp((outgoingLight.b - outgoingLight.r) / max(outgoingLight.b, 1e-4), 0.0, 1.0) * 0.75);\n#include <opaque_fragment>');
       }
       shader.fragmentShader = frag;
     };
@@ -722,14 +723,23 @@
       const t = textures;
       const std = (opts) => new THREE.MeshStandardMaterial(opts);
       // Texture tier (0 Low .. 3 Ultra; signs.js): Low keeps the v3.1 buildings and plants exactly.
-      // Medium and up share one small detail map between walls, roofs and plants.
-      const tier = VH.Signs && VH.Signs.tier ? VH.Signs.tier() : 0;
-      const detail = tier >= 1 ? wallDetail(t.grime && t.grime.anisotropy) : null;
-      const foliage = createFoliageMaterial(shared, detail, false);
-      const palm = detail ? createFoliageMaterial(shared, detail, true) : foliage;
+      // Medium and up share one small detail map between walls, roofs and plants (made on Low too,
+      // 0.35 MB, so a tier change in the menu only recompiles these three materials).
+      const tierNow = { t: VH.Signs && VH.Signs.tier ? VH.Signs.tier() : 0 };
+      const detail = wallDetail(t.grime && t.grime.anisotropy);
+      const foliage = createFoliageMaterial(shared, detail, false, tierNow);
+      const palm = createFoliageMaterial(shared, detail, true, tierNow);
+      const building = createBuildingMaterial(t, shared, tierNow, detail);
+      if (VH.events && VH.events.on) {
+        VH.events.on('textures:tier', (e) => {
+          if (!e || typeof e.tier !== 'number' || e.tier === tierNow.t) return;
+          tierNow.t = e.tier;
+          for (const m of [building, foliage.material, palm.material]) m.needsUpdate = true;
+        });
+      }
 
       this.list = {
-        building: createBuildingMaterial(t, shared, tier, detail),
+        building,
         road: std({ map: t.asphalt, roughness: 0.94, metalness: 0 }),
         markings: std({
           vertexColors: true, roughness: 0.72, metalness: 0,

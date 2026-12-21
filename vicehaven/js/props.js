@@ -20,7 +20,9 @@
   /** lo: the far version (fewer trunk sides and frond steps, no coconuts), same shape: PropSystem LOD_FAR. */
   function palmGeometry(height, lean, seed, lo) {
     const rng = new VH.RNG(seed);
-    const b = new VH.GeometryBuilder();
+    // uv marks the fronds for the palm shader (materials.js LEAF_FRAGMENT): u 1..2 along a frond,
+    // v -1..1 across it; the trunk and nuts stay near 0 (uvScale 1000).
+    const b = new VH.GeometryBuilder({ uv: true, uvScale: 1000 });
     const up = new THREE.Vector3(0, 1, 0);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -82,10 +84,13 @@
           l: [cx + sideX * w, y - fold, cz + sideZ * w],
           r: [cx - sideX * w, y - fold, cz - sideZ * w],
           col: VH.colMix(base, tip, t),
+          t,
         };
         if (prev) {
-          b.quad(prev.l, cur.l, cur.c, prev.c, [0, 1, 0], cur.col);
-          b.quad(prev.c, cur.c, cur.r, prev.r, [0, 1, 0], cur.col);
+          const u0 = 1 + prev.t;
+          const u1 = 1 + t;
+          b.quad(prev.l, cur.l, cur.c, prev.c, [0, 1, 0], cur.col, [[u0, -1], [u1, -1], [u1, 0], [u0, 0]]);
+          b.quad(prev.c, cur.c, cur.r, prev.r, [0, 1, 0], cur.col, [[u0, 0], [u1, 0], [u1, 1], [u0, 1]]);
         }
         prev = cur;
       }
@@ -280,11 +285,11 @@
         lamps: signalLampOffsets(11.5), collider: { r: 0.25, h: 6 }, maxDistance: 380,
       },
       palm: {
-        parts: [{ geo: palmGeometry(8.2, 0.9, 11), far: palmGeometry(8.2, 0.9, 11, true), mat: M.foliage, depth: M.foliageDepth, shadow: true }],
+        parts: [{ geo: palmGeometry(8.2, 0.9, 11), far: palmGeometry(8.2, 0.9, 11, true), mat: M.foliagePalm || M.foliage, depth: M.foliageDepth, shadow: true }],
         collider: { r: 0.28, h: 6 }, maxDistance: 700,
       },
       palmTall: {
-        parts: [{ geo: palmGeometry(12.5, 1.6, 23), far: palmGeometry(12.5, 1.6, 23, true), mat: M.foliage, depth: M.foliageDepth, shadow: true }],
+        parts: [{ geo: palmGeometry(12.5, 1.6, 23), far: palmGeometry(12.5, 1.6, 23, true), mat: M.foliagePalm || M.foliage, depth: M.foliageDepth, shadow: true }],
         collider: { r: 0.3, h: 8 }, maxDistance: 800,
       },
       tree: {

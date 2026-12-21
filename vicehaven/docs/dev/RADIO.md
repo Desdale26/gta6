@@ -1,0 +1,32 @@
+# RADIO — radio hosts with lots to say (brief)
+
+## What the user said (Dec 21)
+"make the radio person have more lines and offensive jokes"
+
+How to read that for this game (binding, see COMMON.md): the players are a dad and his Year 8 son. "Offensive" here means **cheeky, rude, sarcastic, roasting, gross-out and properly funny** — the hosts insult the listener, each other, the city, the fake sponsors, the traffic and the player's driving; parody ads and call-ins that go off the rails; toilet humour; deadpan mean jokes. It does **not** mean slurs, jokes about race, religion, disability, sexuality or real people, swearing beyond mild ("damn", "hell", "crap", "bloody"), sexual content, drugs or gambling. Original names only (no real brands, songs or celebrities). Funny first: every line should be a joke a 12-year-old and his dad would actually laugh at, not filler.
+
+## How the radio works now (check it)
+- js/audio-drive.js:1773-1776: stations `VHR 88.1 Sunset Drive` (synthwave), `Pulse 96.4` (house), `Harbor Heat 103.7` (dark), `Off`. `class Radio` (:1786) composes original music procedurally; song titles and artists are generated (:1519-1560). Stations keep "playing" while you are not tuned in. hud.js:534 shows the now-playing card. main.js:337 builds it.
+- There is **no host talk on the radio itself**. Hosts exist only in story scenes: Del Starr (`dj_del`, Sunset Drive's night show; js/data/story-act3.js, story-act3m22.js, story-act4m31.js, recap-act3.js:266) and Benji Blue on Pulse 96.4 (`radio_dj`, story.js:62, story-act1.js:811). Voices: dialogue.js `_speak` uses the browser's speechSynthesis with per-character voice settings (story.js `voice: { gender, pitch, rate }`).
+
+## What to build (binding)
+1. **A host on every station, talking between songs**, with their own personality and voice (speechSynthesis via dialogue.js's voice machinery; captions on screen in the radio card style, skippable; ducks the music like dialogue does):
+   - VHR 88.1 Sunset Drive: Del Starr at night (keep her as written: warm, dry, devastating one-liners; her story moments stay untouched) and an original daytime host who is the opposite (a smug, oblivious smooth-talker).
+   - Pulse 96.4: Benji Blue (keep his voice from story-act1.js: shouty, hype, "babe") plus a sidekick who roasts him.
+   - Harbor Heat 103.7: an original gravel-voiced late-night host (paranoid conspiracy rants about the city, seagulls, the council).
+2. **Lots of lines: at least 400 distinct spoken bits in total**, no repeats within a long drive (track recently used per station across the session; persist a small "heard" set in localStorage so the next session starts fresh), in these kinds (each host has their own take):
+   - station idents and song intros/outros using the generated song title and artist ("That was 'Velvet Ghosts' by the Satin Division, which I'd describe as music"),
+   - **parody adverts** for original businesses in the game's districts (the shops, the funfair, the car makes Aurel/Kobo/Merrow/Dunmore/Hask, the shuttle, the airport, lawyers, gyms, dodgy products), each a little 2–4 line sketch,
+   - **traffic and weather that react to the real game**: the actual weather and time (environment/weather), the player's wanted level ("someone in a stolen Peregrine is doing a hundred and forty down Cypress Parkway, and honestly? Respect."), recent crashes, police chases, rampages, the car the player is driving, the district they're in, the funfair rides, big story events after they happen (read missions.completed; no spoilers for jobs not done),
+   - call-ins with listeners (2–3 voices) that go wrong, dedications, competitions with terrible prizes, horoscopes, "advice" segments, news bulletins about silly city happenings, and hosts arguing with each other,
+   - in multiplayer (free roam), lines that roast other players by their (already filtered) names now and then (only names the server filtered; never echo chat text).
+3. **How often**: a link between most songs (not every one), 5–25 s long, a longer segment (ad break or call-in) every few songs; never talks over a phone call, cutscene or mission dialogue (queue or skip); nothing plays while the radio is Off. Settings → Audio: "Radio hosts: On / Less / Off" (default On) and the existing volume controls apply; plain words.
+4. **Rules**: lines live in new data files (e.g. js/data/radio-*.js, added to index.html after audio-drive.js), not inline in audio-drive.js; British-leaning plain English with each host's own voice; no per-frame allocation; nothing new costs frame time (speech is browser-side; captions reuse the radio card); smoke 73/73, save-test, validate-story, dry-run --dlc pass; old settings load; multiplayer still works.
+
+## Keys
+- **RADIO-BUILD** (builder; owns the Radio class's talk scheduling in audio-drive.js, new js/data/radio-*.js, the caption in hud.js (small, local edit: hud.js is shared with the parachute builder: re-read before each edit), the Settings option (settings.js/ui.js: small local edits, same rule), the voices in story.js `characters` for the new hosts): build it, write the lines (draft them in batches, then read every batch back and cut or rewrite anything not funny or not allowed), test with tools/headless.mjs that hosts speak between songs on each station, react to weather/wanted level/vehicle, never overlap dialogue, respect Off/Less, and add `tools/radio-test.mjs` (counts lines per host and kind, checks no line breaks the content rules with a word list, no duplicates, no unknown placeholders, every placeholder fills).
+- **RADIO-CHECK** (reviewer; read-only apart from notes, report and scratch): read **every** line as the dad of a Year 8 would; flag anything unfunny, repetitive, too mean in the wrong way, against the content rules, referencing a real brand/person, a spoiler, or broken grammar after placeholders fill; play a long drive on each station and check timing, ducking, overlap with phone calls and missions, captions, Off/Less, multiplayer. Report every problem with evidence (quote the line and its file:line).
+- **RADIO-FIX** (fixer): verify and resolve every RADIO-CHECK finding, including the lows; finish with the full checks and the final line counts.
+
+## Notes discipline
+As COMMON.md: notes in docs/dev/notes/<KEY>.md after every step; reports also to docs/dev/reports/<KEY>.md. Do not commit; the lead does. The lead edits VH.VERSION, What's new and README at the end. The parachute pass runs at the same time as this one (one agent each): keep to your own files.

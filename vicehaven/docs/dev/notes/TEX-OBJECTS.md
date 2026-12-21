@@ -35,11 +35,24 @@ Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scra
   - Storefronts: centre mullion, shelves of goods (hash colours), counter, warm/cool walls; night glow x0.75 (was 1.5), day 0.17.
   - Roofs: gravel blends to its mip mean by distance (moire), membrane seams, patches, per-roof tint, 30% pale membrane.
   - Checked close-ups: brick reads at 3 m and 8 m, frames and sills good (scratch v2/).
+- (Lead committed steps 1-2 mid-way; TEX.md updated: user on Ultra, Intel iGPU, aim 60 fps, ~40% less GPU work; I own
+  per-object material cost: lights, transparency, shadow casting of props and cars. Cars: materials/textures only, CARS.md pass follows.)
+- Tier now from VH.Textures.tierFor() (TEX-GROUND's 'textures' setting: low/medium/high/ultra = 0..3) in VH.Signs.tier().
+- Step 3 live tier: materials.js Materials.create makes `tierNow` + wallDetail always (0.35 MB, also on Low); building,
+  foliage, foliagePalm read tierNow.t in onBeforeCompile/cache key; 'textures:tier' event -> needsUpdate (recompile only).
+- Step 4 O7 cars (carmodels.js): 8 original plates (PLATE_AT/PLATE_TEXT/PLATES, plateFor(id) per model, plateNow set in
+  buildBody), atlas aniso by tier; tyres: RM.tyre [0.91,0] on the tyre revolve, trim shader TYRE_FRAGMENT (tread grooves,
+  sipes, sidewall rings) when tier >= 1, cache key 'vh-car-trim-v2[t]'. (Car-model pass: keep RM.tyre on tyres.)
+- Step 5 O6 plants: materials.js LEAF_FRAGMENT via addSway(..., more): canopy mottle + bark fibres (wallDetail, local space);
+  `foliagePalm` material (VH_PALM): leaflets, midrib, trunk ring scars from frond uv. props.js palmGeometry: GeometryBuilder
+  {uv, uvScale 1000}, frond quads carry uv; palm/palmTall use M.foliagePalm. Shots: palms clearly better, canopies mottled.
 
 ## For the other builder (TEX-GROUND)
 - materials.js: I only edit the building section (BUILDING_* glsl, wallDetail(), createBuildingMaterial). Grime/gravel
   textures stay yours (still sampled: gravel on roofs, grime on Low).
 - My tier helper is VH.Signs.tier(); if you add VH.Textures.tier (a number 0..3) it is used automatically.
 - Please `renderer.initTexture` materials.list.building.userData.wallDetail with your textures during loading (256^2).
+- materials.js: I also own the foliage section (addSway now takes an optional `more(shader)`, key may be a function) and
+  `foliagePalm` in the list; Materials.create listens to 'textures:tier' for building/foliage/palm.
 
 ## Next

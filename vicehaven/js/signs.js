@@ -180,10 +180,11 @@
   const PPM = [64, 80, 104, 120];
 
   /**
-   * The texture tier: 0 Low, 1 Medium, 2 High, 3 Ultra. VH.Textures.tier when the texture code sets
-   * one, else from the graphics preset (a custom one by its effects). Read when things are built.
+   * The texture tier: 0 Low, 1 Medium, 2 High, 3 Ultra: the graphics 'textures' setting (textures.js
+   * tierFor), else from the graphics preset (a custom one by its effects). Read when things are built.
    */
   function tier() {
+    if (VH.Textures && typeof VH.Textures.tierFor === 'function' && VH.settings) return VH.Textures.tierFor();
     if (VH.Textures && typeof VH.Textures.tier === 'number') return VH.Textures.tier;
     const g = (VH.settings && VH.settings.data && VH.settings.data.graphics) || {};
     const t = { low: 0, medium: 1, high: 2, ultra: 3 }[g.quality];

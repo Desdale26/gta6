@@ -28,5 +28,8 @@
 - **PARA-CHECK** (reviewer; read-only apart from notes, report and scratch): play it like a 12-year-old would (spam the key, open at 2 m, shut over water, bail from the helicopter while shot at, open inside a building's roof edge, open in a cutscene, multiplayer with two pages) and judge the animation from screenshots/frame sequences: anything ugly, jerky, clipping, too slow, too floaty, or broken. Report every problem with evidence.
 - **PARA-FIX** (fixer): verify and resolve every PARA-CHECK finding, including the lows; finish with the full checks.
 
+## Running alongside
+The radio pass (docs/dev/RADIO.md, one agent) runs at the same time. Shared files: hud.js, settings.js, ui.js, index.html: re-read right before each edit and keep edits small and local.
+
 ## Notes discipline
 As COMMON.md: notes in docs/dev/notes/<KEY>.md after every step; reports also to docs/dev/reports/<KEY>.md. Do not commit; the lead does. The lead edits VH.VERSION, What's new and README at the end.
