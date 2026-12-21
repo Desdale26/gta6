@@ -200,7 +200,7 @@
   VH.Renderer = Renderer;
 
   /**
-   * Auto quality (Settings → Graphics → Auto quality, on by default): keeps the game near 60 fps by itself.
+   * Auto quality (Settings → Graphics → Auto quality, off by default since v3.1.1): keeps the game near 60 fps by itself.
    * Every second of play it takes the median frame time (so a single slow frame never counts). Too slow:
    * the resolution steps down (to 60% at most); still too slow there for 4 s: the post-processing and
    * shadows step down a tier at a time. Fast again for a while: the same steps back up, one at a time,
@@ -244,7 +244,7 @@
     }
 
     get enabled() {
-      return this.settings.data.graphics.auto !== false;
+      return this.settings.data.graphics.auto === true;
     }
 
     /** Back to the player's own settings (Auto turned off, or settings reset). */

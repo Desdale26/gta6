@@ -5,6 +5,10 @@
 
 He plays the single HTML file in **Edge** on an ordinary home PC (GPU unknown). Before the speed pass 3.0 ran at about 25 fps for him; after v3.0.1 he said "still a few frame drops but it is playable". So the frame rate is already close to his limit: this pass must make the game **look** clearly better while costing **no more frame time** than now. v3.1.0 (multiplayer) is the current build; multiplayer must keep working.
 
+**Update from the user (Dec 21, while TEX-AUDIT ran):** "make it so auto quality is default off and at the moment im getting around 35-40 fps so keep that in mind".
+- He is at **35–40 fps now** (v3.1.0, Auto quality was on, so it was probably already running at a lowered resolution, which also makes everything look blurrier). His GPU is the limit, not the CPU: texture work must cost **nothing extra on the GPU** at the preset he plays (assume Medium or High), and anything that also wins frames back for him (cheaper post, cheaper shaders, smarter mip bias instead of resolution scaling) is welcome and should be reported.
+- The lead has already made **Auto quality off by default** (settings.js `version: 2`, a one-time switch-off for settings saved before; renderer.js `auto === true`). Do not undo that. With Auto off, the game no longer lowers quality by itself, so every preset must stand on its own: textures must never be the reason a preset drops frames.
+
 ## How textures work now (starting points, check them)
 - `js/textures.js`: 8 canvas-generated textures at load (asphalt, sidewalk, plaza, grass, wood at 512 px; concrete, gravel, grime at 256 px), `toTexture` sets anisotropy from `renderer.maxAnisotropy` (renderer.js:56 caps it at 8). main.js:162 calls `VH.Textures.generate`.
 - Many other files make their own canvases (signs.js, carmodels.js, fasttravel, carnival, districts/*, props, places …: `grep -rn "createElement('canvas')\|CanvasTexture" js`). `js/materials.js` builds the shared materials; much of the city (building walls, roofs, cars, props, people) is flat colour or vertex colour.

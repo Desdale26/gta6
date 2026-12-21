@@ -121,9 +121,9 @@
 
   function defaults() {
     return {
-      version: 1,
-      // auto: Auto quality (renderer.js AutoQuality) keeps the frame rate up by itself; on unless turned off.
-      graphics: Object.assign({ quality: 'high', fov: 65, showFps: true, nightBrightness: 1, filmGrain: 'light', auto: true }, PRESETS.high),
+      version: 2,
+      // auto: Auto quality (renderer.js AutoQuality) keeps the frame rate up by itself; off unless turned on (v3.1.1).
+      graphics: Object.assign({ quality: 'high', fov: 65, showFps: true, nightBrightness: 1, filmGrain: 'light', auto: false }, PRESETS.high),
       gameplay: {
         difficulty: 'normal',
         mouseSensitivity: 1.0,
@@ -217,6 +217,12 @@
             if (Array.isArray(sb[action])) continue;
             merged.controls.bindings[action] = merged.controls.bindings[action].map((c) => (c && used.has(c) ? null : c));
           }
+        }
+        // Version 2 (v3.1.1): Auto quality is off by default. Settings saved before then had it on only
+        // because it was the default, so turn it off once; a player who turns it back on keeps it.
+        if (!(saved && saved.version >= 2)) {
+          merged.graphics.auto = false;
+          merged.version = 2;
         }
         this.data = merged;
       } catch (err) {
