@@ -466,7 +466,7 @@
      */
     setCrosshairState(c, p, cam) {
       const aimed = (p.aimAmount > 0.6 || !!(p.vehicle && p.vehicle.crosshair)) && !p.isDead;
-      const hip = !aimed && c.armed && !p.inVehicle && !p.isDead;
+      const hip = !aimed && c.armed && !p.inVehicle && !p.isDead && !p.skyFree; // (no shooting in freefall: player.js)
       const h = this._xhH || (this._xhH = this.root.clientHeight) || window.innerHeight;
       const px = c.spread > 0 ? Math.tan(c.spread) * (h / 2) / Math.tan(((cam.fov || 60) * Math.PI) / 360) : 0;
       const gap = Math.round(Math.min(60, 3 + px));
@@ -597,6 +597,68 @@
       this._set('boosting', v.boostFx > 0.5, (x) => this.speedo.classList.toggle('boosting', x));
     }
 
+    /**
+     * Skydiving: the altimeter (metres above the ground or the sea under him, with a bar that empties
+     * on the way down), the fall speed, the key to open or close the parachute, a warning when he is
+     * low and fast with it shut, and a reminder to flare just before landing under the canopy.
+     */
+    _updateSky(p) {
+      const c = p.parachute;
+      const on = !!c && p.state === 'air';
+      if (!this.sky) {
+        if (!on) return;
+        this.sky = el('div', 'hud-sky');
+        this.skyLabel = el('div', 'sky-label', 'Altitude');
+        this.skyAlt = el('div', 'sky-alt');
+        this.skyAltV = el('span', 'v', '0');
+        this.skyAlt.append(this.skyAltV, el('span', 'u', 'm'));
+        this.skyBar = el('div', 'sky-bar');
+        this.skyFill = el('i');
+        this.skyBar.append(this.skyFill);
+        this.skyVs = el('div', 'sky-vs');
+        this.skyKeyRow = el('div', 'sky-key');
+        this.skyKey = el('kbd', '', 'Space');
+        this.skyKeyLabel = el('span', '', 'Open parachute');
+        this.skyKeyRow.append(this.skyKey, this.skyKeyLabel);
+        this.skyWarn = el('div', 'sky-warn', 'Open your parachute!');
+        this.sky.append(this.skyLabel, this.skyAlt, this.skyBar, this.skyVs, this.skyKeyRow, this.skyWarn);
+        this.root.append(this.sky);
+      }
+      this._set('skyOn', on, (v) => {
+        this.sky.classList.toggle('visible', v);
+        this.root.classList.toggle('skydiving', v);
+      });
+      if (!on) {
+        this._skyTop = 0;
+        return;
+      }
+      const agl = Math.max(0, Math.round(p.skyAgl));
+      this._skyTop = Math.max(this._skyTop || 0, agl, 50);
+      this._set('skyAlt', agl, (v) => {
+        this.skyAltV.textContent = v >= 1000 ? Math.floor(v / 1000) + ',' + String(v % 1000).padStart(3, '0') : String(v);
+        this.skyFill.style.height = Math.round((100 * v) / this._skyTop) + '%';
+      });
+      const vs = Math.max(0, Math.round(-p.vel.y));
+      this._set('skyVs', vs, (v) => {
+        this.skyVs.textContent = '↓ ' + v + ' m/s';
+      });
+      // The key: once the canopy is flying, near the ground, the flare instead.
+      const flying = c.open && c.inflate > 0.9;
+      const flareNow = flying && agl < 16;
+      const key = (flareNow ? 2 : c.open ? 1 : 0) + (this.input.lastDevice === 'gamepad' ? 3 : 0);
+      this._set('skyKey', key, () => {
+        this.skyKey.textContent = flareNow ? (key > 2 ? 'Stick ↓' : this.input.labelFor('moveBack')) : this.input.labelFor('parachute');
+        this.skyKeyLabel.textContent = flareNow ? 'Hold to flare' : c.open ? 'Close parachute' : 'Open parachute';
+        this.skyKeyRow.classList.toggle('flare', flareNow);
+      });
+      // Low and fast with it shut: a gentle warning, then a red one.
+      const warn = !c.open && vs > 22 ? (agl < 110 ? 2 : agl < 260 ? 1 : 0) : 0;
+      this._set('skyWarn', warn, (v) => {
+        this.sky.classList.toggle('warn', v > 0);
+        this.sky.classList.toggle('danger', v > 1);
+      });
+    }
+
     _buildChecklist() {
       this.hintsList.innerHTML = '';
       this.hintItems = {};
@@ -677,6 +739,7 @@
       });
 
       if (p.vehicle) this._updateDriving(p.vehicle, s.nitro || 0);
+      this._updateSky(p);
 
       // Checklist items that are detected by polling.
       if (p.speed > 0.5 && p.grounded) this.tick('move');

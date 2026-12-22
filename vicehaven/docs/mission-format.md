@@ -234,6 +234,7 @@ dex: {
   summary: 'One line for the mission log.',
   reward: { money: 2500, weapons: ['pistol'], armor: 50, unlock: ['side_marisol'] },
   failIf: ['dead:rico', 'wrecked:getaway'],    // mission-wide fail conditions
+  chuteOpener: true,            // optional: Jay's parachute opens itself in this job (3 s after a bail-out, or by 120 m up if he hasn't opened it; once)
   steps: [ ... ],
 }
 ```
@@ -302,6 +303,7 @@ too. Places can be a place id, a story car or actor id, or `{ x, z }`.
 | `{ fly: { x: 600, z: -900 }, height: 80, radius: 50 }` | A ring over open water or anywhere without a place |
 | `{ land: 'paloma_field', radius: 40 }` | Bring the aircraft down within `radius` m (default 40) of the place and to a stop ("Land at <place>", then "Bring it to a stop"). `{ x, z }` works; `vehicle` as for `fly`. Not a checkpoint |
 | `{ deliver: 'charter', to: 'paloma_field', radius: 60, stop: false }` | Delivers aircraft too (on the ground). `radius` (default 7) and `stop: false` (no need to stop) are new for any car |
+| `{ goto: 'paloma_observatory', vehicle: false, radius: 20, above: 7.5 }` | `above`: up to that many metres higher than the place counts too (a dome over its terrace); otherwise on foot must be within 3.5 m of the place's height (4.5 m in a car) |
 
 During `fly` and `land` Jay may get out on the ground and back in ("Get back
 in the Skylark"). The job fails if the aircraft is wrecked ("The Skylark was

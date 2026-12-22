@@ -946,8 +946,15 @@
       else if (p.state === 'climb') {
         mode = 2;
         extra = p.climb ? Math.round(clamp(p.climb.t, 0, 1) * 100) : 0;
-      } else if (p.parachute && p.parachute.open) mode = 10;
-      else if (p.state === 'air') mode = 1;
+      } else if (p.parachute && p.parachute.open) {
+        // The canopy (mode 10), with its steering and brakes in extra; freefall is mode 1 with the dive and bank
+        // (skydive.js packWire: older games ignore extra in these modes and show a plain fall or canopy).
+        mode = 10;
+        extra = VH.Skydive.packWire(p.parachute.steer, p.parachute.brake);
+      } else if (p.state === 'air') {
+        mode = 1;
+        if (p.parachute) extra = VH.Skydive.packWire(p.parachute.dive, p.parachute.bank);
+      }
       if (p.dancing) extra = p.dancing.style | 0;
       P[7] = mode;
       let fl = this._latch;

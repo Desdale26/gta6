@@ -785,6 +785,7 @@
     summary: 'Fifty years ago a detective called Gorse wrote down where Dess Marlow went. The file is in Leo Castellane\'s study, and tonight Leo is having a party.',
     reward: { money: 3000 },
     failIf: ['dead:hob', 'dead:prof_quill'],
+    chuteOpener: true, // ("You'll have a parachute. It opens itself.")
     steps: [
       {
         spawn: [
@@ -860,7 +861,7 @@
       },
       { leave: ['hob', 'prof_quill'], vanish: true },
       {
-        goto: 'paloma_observatory', vehicle: false, radius: 20,
+        goto: 'paloma_observatory', vehicle: false, radius: 20, above: 7.5,
         objective: 'Jump. Land on the observatory dome',
       },
       {

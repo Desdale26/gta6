@@ -7,6 +7,8 @@
  * player record. All of them are drawn by one more crowd renderer (max 8):
  * about 14 draw calls for every remote player together. A gun in the hand
  * and a parachute canopy are scene objects placed from the rig's joints.
+ * Skydivers (mode 1 with a pose in extra, mode 10 under a canopy) take the
+ * same freefall and canopy poses as Jay (skydive.js), blended locally.
  *
  * Remote vehicles: real vehicles of the right type (vehicles.spawn), so they
  * have their own model, lights, siren, horn, damage, doors, engine voice and
@@ -143,6 +145,9 @@
       this.far = null; // [x, z, heading, mode] beyond the interest range
       this.gun = null;
       this.ragdoll = null;
+      this.sky = null; // skydive.js SkyVisual, made the first time they skydive
+      this.canopy = null; // skydive.js Canopy
+      this._lastMode = 0;
       this._knockT = 0;
       this._recoil = 0;
       this._swing = 0;
@@ -607,6 +612,7 @@
         if (r._tp >= 0 && this.game.fx && this.game.fx.dust) this.game.fx.dust(n[1], n[2] + 0.1, n[3], 8);
         r._tp = n[13];
         if (r.ragdoll) r.ragdoll = null;
+        if (r.sky) r.sky.reset();
       }
       // Feet on the ground (no floating on stairs) when walking.
       if (n[8] === 0) {
@@ -716,10 +722,12 @@
       an.dance = fl & 1024 ? 1 : 0;
       an.danceStyle = fl & 1024 ? r.extra : 0;
       an.beat = fl & 1024 ? (Date.now() / 1000) * (124 / 60) : undefined;
-      an.handsUp = r.mode === 10 ? 0.85 : fl & 2048 ? 1 : 0;
+      an.handsUp = fl & 2048 ? 1 : 0;
+      an.sky = this._skyPose(r, dt);
       rig.animate(dt, an);
       if (r._recoil > 0) r._recoil = Math.max(0, r._recoil - dt * 9);
       if (r._swing > 0) r._swing = Math.max(0, r._swing - dt * 3.2);
+      if (an.sky) r.sky.applyRoot(root, r.pos, r.heading);
       root.updateMatrixWorld(true);
       this._holdGun(r, dist, aiming);
       this._canopy(r, dt);
@@ -756,45 +764,75 @@
       r.gun = null;
     }
 
-    /** The parachute canopy over a remote player's head (mode 10). */
-    _canopy(r, dt) {
+    /**
+     * A skydiver's pose weights (skydive.js): freefall is mode 1 with the dive and bank in extra,
+     * the canopy mode 10 with its steering and brakes (an older game sends 0: held straight).
+     * Returns the pose for Humanoid.animate, or null.
+     */
+    _skyPose(r, dt) {
+      const free = r.mode === 1 && r.extra > 0;
       const open = r.mode === 10;
-      if (!open && !r.canopy) return;
-      if (!r.canopy) {
-        const dome = new THREE.SphereGeometry(3.2, 14, 5, 0, TAU, 0, Math.PI / 2.6);
-        dome.scale(1.25, 0.55, 0.85);
-        const mesh = new THREE.Mesh(dome, new THREE.MeshStandardMaterial({ color: r.lookArr[2], roughness: 0.8, side: THREE.DoubleSide }));
-        mesh.position.y = 4.4;
-        const gr = new THREE.Group();
-        gr.add(mesh);
-        gr.matrixAutoUpdate = false;
-        this.game.scene.add(gr);
-        r.canopy = gr;
-        r.canopyK = 0;
+      const was = r._lastMode;
+      r._lastMode = r.mode;
+      if (r.mode === 3 || r.mode === 4) {
+        if (r.sky) r.sky.reset(); // (knocked out of the sky: the knock-down pose has the body)
+        return null;
       }
-      r.canopyK = clamp(r.canopyK + (open ? dt * 5 : -dt * 9), 0, 1);
-      r.canopy.visible = r.canopyK > 0.02;
-      r.canopy.matrix.copy(r.rig.root.matrixWorld);
-      r.canopy.matrix.scale(_scale.set(r.canopyK + 0.01, r.canopyK + 0.01, r.canopyK + 0.01));
-      r.canopy.matrixWorldNeedsUpdate = true;
-      if (!open && r.canopyK <= 0) this._dropCanopy(r);
+      if (!free && !open && !(r.sky && r.sky.active)) return null;
+      if (!r.sky) {
+        r.sky = new VH.Skydive.SkyVisual();
+        r.skyT = { sky: false, open: false, dive: 0, bank: 0, steer: 0, brake: 0, hSpeed: 0, vy: 0, bail: false };
+        r.skyW = { a: 0, b: 0 };
+      }
+      const t = r.skyT;
+      VH.Skydive.unpackWire(r.extra, r.skyW);
+      t.sky = free || open;
+      t.open = open;
+      t.dive = free ? r.skyW.a : 0;
+      t.bank = free ? r.skyW.b : 0;
+      t.steer = open ? r.skyW.a : 0;
+      t.brake = open ? Math.max(0, r.skyW.b) : 0;
+      t.hSpeed = Math.hypot(r.vel.x, r.vel.z);
+      t.vy = r.vel.y;
+      // Straight out of an aircraft: the tumble.
+      t.bail = (free || open) && (was === 5 || was === 6);
+      r.sky.update(dt, t);
+      return r.sky.active ? r.sky.pose : null;
+    }
+
+    /** Their canopy (skydive.js, in their colour): opening, flying, steering and stowing as they do. */
+    _canopy(r, dt) {
+      const sv = r.sky;
+      const ch = sv && sv.chute;
+      const show = !!ch && (ch.pilot > 0.01 || ch.stream > 0.01);
+      if (!show) {
+        if (r.canopy) r.canopy.setVisible(false);
+        return;
+      }
+      if (!r.canopy) r.canopy = new VH.Skydive.Canopy(this.game.scene, VH.Skydive.paletteFor(r.lookArr[2]));
+      const J = r.rig.joints;
+      const c = _cv;
+      c.shL.setFromMatrixPosition(J.shoulderL.matrixWorld);
+      c.shR.setFromMatrixPosition(J.shoulderR.matrixWorld);
+      J.elbowL.localToWorld(c.haL.set(0, -0.3, 0));
+      J.elbowR.localToWorld(c.haR.set(0, -0.3, 0));
+      J.spine.localToWorld(c.pack.set(0, 0.28, -0.22));
+      c.org.addVectors(c.shL, c.shR).multiplyScalar(0.5);
+      c.org.y += 0.3;
+      sv.canopyQuat(r.heading, c.q);
+      r.canopy.update(dt, ch, c.org, c.q, c.pack, c.shL, c.shR, c.haL, c.haR);
     }
 
     _dropCanopy(r) {
+      if (r.sky) r.sky.reset();
       if (!r.canopy) return;
-      this.game.scene.remove(r.canopy);
-      r.canopy.traverse((o) => {
-        if (o.isMesh) {
-          o.geometry.dispose();
-          o.material.dispose();
-        }
-      });
+      r.canopy.dispose();
       r.canopy = null;
     }
 
     _hideExtras(r) {
       if (r.gun) r.gun.visible = false;
-      if (r.canopy) r.canopy.visible = false;
+      if (r.canopy) r.canopy.setVisible(false);
     }
 
     // ------------------------------------------------------- name tags
@@ -895,7 +933,11 @@
     }
   }
 
-  const _scale = { set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }, x: 1, y: 1, z: 1 };
+  // Scratch vectors for placing a canopy (no allocation per frame).
+  const _cv = {
+    shL: new THREE.Vector3(), shR: new THREE.Vector3(), haL: new THREE.Vector3(), haR: new THREE.Vector3(),
+    pack: new THREE.Vector3(), org: new THREE.Vector3(), q: new THREE.Quaternion(),
+  };
 
   MPPuppets.RemotePlayer = RemotePlayer;
   MPPuppets.VehPuppet = VehPuppet;

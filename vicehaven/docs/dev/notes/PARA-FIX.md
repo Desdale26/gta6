@@ -100,3 +100,36 @@ Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scra
   dry-run --dlc back to back, each waiting for TEX-FIX's browser (perf high running since 15:41). Logs scratch
   PARA-FIX/{para,mp,smoke,save,dry}.log, chain6.log. Report draft: scratch PARA-FIX/report_draft.md (trim to < 600 words).
 - 16:20 run.sh busy() matched ITS OWN argv (tools/para-test.mjs in the bash -c string): fixed to ^(timeout|nice|node) processes; chain6 restarted (TEX-FIX run25 perf rechecks running).
+- Step 8 (16:27): para-test 43/46: FAIL skip glide jumps 10 (worst 1.56 m/frame) and Short worst 2.12 = my quaternion
+  slerp (long arc; the axis flips near 180 deg) -> skycine arc(): bearing/height-angle/distance eased with the turn
+  direction locked per glide (c.gSign/c.oSign), and the glide back takes up to 0.8 s for a long way round (_end, from
+  _normPos). FAIL close shots (one set had a jump: same cause). FAIL spam check = test bug (re-open 0.25 s after shutting is
+  inside the 0.35 s key rest, ignored) -> re-open at 0.42 s (PARA-CHECK's moment) and assert it happened. Rest PASS incl.
+  heli drift (inside 0, 14.7 m off at 3 s), blast in the sky, aim, scene, tower (0 inside), d20 opener (opens 120 m,
+  other jobs none). mp-test was killed by my runner (TEX-FIX perf recheck started at the same instant); retry queued.
+  chain7: para-test again after chain6.
+- Step 9 (16:47): smoke 73/73 (780 calls), save-test all passed, dry-run --dlc 51/51 (45 jobs; d20 both options ok),
+  validate-story 0 problems 1 warning. mp-test 23/25: both new 35 checks failed on MY test timing (re-open 0.3 s after the
+  shut = inside the key's 0.35 s rest -> never re-opened -> A fell and died before the stun) -> step(0.5); rerun queued
+  (chain8), after para-test again (chain7), then f4 (films of the arc glides back: skip and Short).
+- Step 10 (16:52): para-test 45/46: only the Skylark door-shot skip: 3 frames over 1.2 m (worst 1.21): the door camera rode
+  the plane flying off while gliding back -> on the glide back the door shot lets go of the aircraft (c.doorRel, set in
+  _end once the shot has been drawn: c.applied). Short worst .54 (was 2.12), close shots near 2.39-4.32, jumps 0.
+  Queued: mp2 (chain8), f4 films (chain9), para3 (chain10).
+- Step 11 (16:56): mp-test --only 3,35 25/25 (both new checks pass). para3 45/46: skip PASS now (worst .73), but the close-
+  shots check saw one 2.12 m frame jump in set 1 (para2 had 0; the same 2.12 as para's Short) -> f5.mjs hunts it (per-frame
+  cinematic state on a jump). Also: the glide back now aims from where the camera is at the blended aim point (Jay stays in
+  frame: sheet-f4-short frames 8-9 had him at the edge); roll fades with w; the normal view's turn comes in as (1-w)^3.
+- Step 12 (17:10): f6 (para-test's own harness) found the 2.12 m jump: the first frame of a shot right after a helicopter
+  bail: the heli gets its 4.5 m/s push one step later, the predicted heli moves 1.8 m, the swing's clear side T turns
+  and the swung camera jumped (swing fraction eased, T not). Fix: the swing is now an eased camera OFFSET from the shot
+  (in at 10/s, back at 3/s, at most 0.6 m a frame; instant on a cut) -> _swingOff; _swingArc gone. chain12: f6c -> para4
+  -> f4b (films) -> smoke2.
+- Step 13 (17:17): para4 46/46 (all new checks; close shots near 2.39-4.32, jumps 0, worst .14-.73); f6c jumps 0; smoke2
+  73/73 (761 calls) on the swing-offset code. f7 (Jay's angle off the frame centre per frame): the wide shot's look 22%
+  toward a nearby helicopter took Jay to 23 deg off centre as he fell away (30 at the glide's start: bottom edge, sheet-f4b)
+  -> the look shift is capped at 0.2 x the camera's distance (~11 deg). chain14: f7b, para5.
+- Step 14 (17:24) DONE. Final code: para-test 46/46 (para5), mp-test --only 3,35 25/25 (mp3), f7b Jay <= 10.9 deg off
+  centre, smoke 73/73 (761 calls, before the wide-look clamp), save-test all passed + dry-run --dlc 51/51 (before the last
+  camera-only edits), validate-story 0 problems 1 warning, node --check OK on all 12 files. Report written to
+  docs/dev/reports/PARA-FIX.md. No browser of mine left running.

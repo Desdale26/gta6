@@ -327,6 +327,9 @@
         T.pelvisY = 0.97;
       }
 
+      // Skydiving (skydive.js SkyVisual.pose): the freefall body and the hang under a canopy.
+      if (s.sky && (s.sky.free > 0.001 || s.sky.canopy > 0.001)) this._skyPose(T, s.sky);
+
       // Landing: a knee dip proportional to the impact.
       const land = s.land || 0;
       if (land > 0) {
@@ -485,7 +488,8 @@
       // Weapon stances (combat): a pistol held out, a long gun level at the
       // shoulder (the barrel follows the look up and down), something heavy
       // at the hip, a melee weapon or a grenade drawn back ready.
-      T.splayL = T.splayR = T.splay;
+      T.splayL = T.splay + (T.splayDL || 0); // (each side's own offset: a skydiver banking)
+      T.splayR = T.splay + (T.splayDR || 0);
       const lp = s.lookPitch || 0;
       if (s.weaponPose && aim > 0) {
         if (s.weaponPose === 'rifle') {
@@ -589,6 +593,13 @@
       J.shoulderR.rotation.z = -ease('splayR', T.splayR === undefined ? T.splay : T.splayR);
       J.elbowL.rotation.x = -ease('elbowL', T.elbowL);
       J.elbowR.rotation.x = -ease('elbowR', T.elbowR);
+      // Legs apart and a roll through the body (skydiving only, so the crowd never pays for them).
+      if (T.legSplay || P.legSplay) {
+        const ls = ease('legSplay', T.legSplay || 0, 9);
+        J.hipL.rotation.z = ls;
+        J.hipR.rotation.z = -ls;
+      }
+      if (T.roll || P.roll) J.spine.rotation.z = ease('roll', T.roll || 0, 7);
       J.spine.rotation.x = ease('lean', T.lean, 8);
       J.spine.rotation.y = -ease('twist', T.twist) * 1.4;
       J.pelvis.rotation.y = P.twist;
@@ -597,6 +608,128 @@
       J.neck.rotation.x = ease('headPitch', T.headPitch, 10) - P.lean * 0.5;
     }
   }
+
+  /**
+   * The skydiving targets, blended over whatever the body was doing by the pose's weights
+   * (s.sky from skydive.js): k.free the freefall body, k.canopy hanging under the canopy;
+   * k.dive −1 flat .. 0 belly-down arch .. 1 head-down dive, k.bank −1..1, k.steer −1..1,
+   * k.brake 0..1, k.tumble 1..0 out of the door, k.throwArm the pilot-chute throw, k.wind 0..1.
+   * Angles are the standing body's (player.js turns the whole rig belly-down).
+   */
+  Humanoid.prototype._skyPose = function (T, k) {
+    const L = VH.math.lerp;
+    const t = k.t || 0;
+    const f = k.free || 0;
+    const c = k.canopy || 0;
+    const wind = k.wind || 0;
+    const dv = clamp(k.dive || 0, -1, 1);
+    const dive = Math.max(0, dv);
+    const flat = Math.max(0, -dv);
+    const bank = k.bank || 0;
+    // Freefall: the box position (arms out, forearms forward, knees bent), streamlined in a
+    // dive (arms swept back, legs together and straight), spread wide and flat to slow down.
+    if (f > 0) {
+      const fl = 0.05 * (0.4 + wind); // the wind shaking every limb
+      const sh = L(L(1.5, 1.35, flat), -0.35, dive);
+      const spl = L(L(1.72, 1.95, flat), 0.32, dive);
+      const elb = L(L(1.45, 0.75, flat), 0.12, dive);
+      const hip = L(L(-0.32, -0.18, flat), 0.02, dive);
+      const knee = L(L(1.25, 0.85, flat), 0.1, dive);
+      const legs = L(L(0.42, 0.62, flat), 0.07, dive);
+      const tum = k.tumble || 0;
+      T.shoulderL = L(T.shoulderL, sh + Math.sin(t * 13.1) * fl + Math.sin(t * 8.7) * 1.4 * tum - bank * 0.25, f);
+      T.shoulderR = L(T.shoulderR, sh + Math.sin(t * 12.3 + 1.3) * fl + Math.sin(t * 8.7 + 2.4) * 1.4 * tum + bank * 0.25, f);
+      // Banking: the shoulder on the inside of the turn drops (its arm comes in), the other lifts.
+      T.splay = L(T.splay, spl, f);
+      T.splayDL = (bank * 0.35 + Math.sin(t * 11.2 + 0.4) * fl) * f;
+      T.splayDR = (-bank * 0.35 + Math.sin(t * 10.4 + 2.2) * fl) * f;
+      T.elbowL = L(T.elbowL, elb + Math.sin(t * 15.7) * fl * 0.8 + 0.5 * tum, f);
+      T.elbowR = L(T.elbowR, elb + Math.sin(t * 14.9 + 2) * fl * 0.8 + 0.5 * tum, f);
+      T.hipL = L(T.hipL, hip + Math.sin(t * 9.3 + 1) * fl * 0.6 + Math.sin(t * 7.1) * 0.7 * tum + bank * 0.12, f);
+      T.hipR = L(T.hipR, hip + Math.sin(t * 9.9 + 3) * fl * 0.6 + Math.sin(t * 7.1 + 2.6) * 0.7 * tum - bank * 0.12, f);
+      T.kneeL = L(T.kneeL, knee + Math.sin(t * 12.9 + 2) * fl + 0.4 * tum, f);
+      T.kneeR = L(T.kneeR, knee + Math.sin(t * 13.6) * fl + 0.4 * tum, f);
+      T.ankleL = L(T.ankleL, -0.55 + Math.sin(t * 17.3) * fl, f);
+      T.ankleR = L(T.ankleR, -0.55 + Math.sin(t * 16.1 + 1) * fl, f);
+      T.legSplay = L(T.legSplay || 0, legs + Math.sin(t * 6.3) * fl * 0.5, f);
+      T.lean = L(T.lean, L(L(-0.34, -0.42, flat), -0.08, dive), f);
+      T.twist = L(T.twist, -bank * 0.22, f);
+      T.roll = L(T.roll || 0, 0, f);
+      T.pelvisY = L(T.pelvisY, 0.97, f);
+      // Head up to see where he is going (down the dive's line when head-down).
+      T.headPitch = L(T.headPitch, L(-0.75, -0.25, dive) + Math.sin(t * 9.1) * fl * 0.4, f);
+      T.headYaw = L(T.headYaw, -bank * 0.3, f);
+      // Throwing the pilot chute: the right hand back to the pack, then out to the side.
+      const th = k.throwArm || 0;
+      if (th > 0) {
+        T.shoulderR = L(T.shoulderR, -0.5, th * f);
+        T.splayDR = L(T.splayDR, 1.15 - T.splay, th * f);
+        T.elbowR = L(T.elbowR, 1.25, th * f);
+      }
+      // The dive out of a door (k.jump, seconds since the bail-out; skydive.js turns the body): crouched
+      // on the sill, legs driving off with the arms thrown forward over the head, tucked through the
+      // barrel roll, then opening out into the arch above.
+      const jt = k.jump === undefined ? -1 : k.jump;
+      if (jt >= 0) {
+        const a = smoothstep(0.06, 0.17, jt);
+        const b = smoothstep(0.3, 0.42, jt);
+        const d = smoothstep(0.66, 0.95, jt);
+        const wc = (1 - a) * f;
+        const wp = a * (1 - b) * f;
+        const wt = b * (1 - d) * f;
+        const mix = (cur, crouch, push, tuck) => cur * (1 - wc - wp - wt) + crouch * wc + push * wp + tuck * wt;
+        T.hipL = mix(T.hipL, 1.45, -0.15, 1.05);
+        T.hipR = mix(T.hipR, 1.35, -0.1, 0.95);
+        T.kneeL = mix(T.kneeL, 2.0, 0.05, 1.6);
+        T.kneeR = mix(T.kneeR, 1.9, 0.1, 1.5);
+        T.ankleL = mix(T.ankleL, -0.75, 0.6, 0.3);
+        T.ankleR = mix(T.ankleR, -0.7, 0.6, 0.3);
+        T.shoulderL = mix(T.shoulderL, -0.55, 2.95, 0.9);
+        T.shoulderR = mix(T.shoulderR, -0.5, 2.9, 0.95);
+        T.splay = mix(T.splay, 0.2, 0.25, 0.1);
+        T.splayDL = mix(T.splayDL, 0, 0, 0);
+        T.splayDR = mix(T.splayDR, 0, 0, 0);
+        T.elbowL = mix(T.elbowL, 0.4, 0.1, 2.1);
+        T.elbowR = mix(T.elbowR, 0.45, 0.12, 2.0);
+        T.legSplay = mix(T.legSplay, 0.12, 0.03, 0.04);
+        T.lean = mix(T.lean, 0.45, -0.15, 0.25);
+        T.twist = mix(T.twist, 0, 0, 0);
+        T.headPitch = mix(T.headPitch, -0.35, 0.35, 0.3);
+        T.headYaw = mix(T.headYaw, 0, 0, 0);
+      }
+    }
+    // Under the canopy: hands up on the toggles, legs hanging. Steering pulls one toggle down,
+    // braking both (with the legs coming forward for the landing), and the body sways.
+    if (c > 0) {
+      const steer = k.steer || 0;
+      const brake = k.brake || 0;
+      const sway = Math.sin(t * 1.7) * 0.06 + Math.sin(t * 2.9 + 1) * 0.03;
+      const pullL = clamp(Math.max(brake, -steer), 0, 1);
+      const pullR = clamp(Math.max(brake, steer), 0, 1);
+      // (A toggle pulled right down brings that hand from over the head to the hip.)
+      T.shoulderL = L(T.shoulderL, L(2.55, 0.35, pullL), c);
+      T.shoulderR = L(T.shoulderR, L(2.55, 0.35, pullR), c);
+      T.splay = L(T.splay, 0.4, c);
+      T.splayDL = L(T.splayDL || 0, 0.02 - pullL * 0.1, c);
+      T.splayDR = L(T.splayDR || 0, 0.02 - pullR * 0.1, c);
+      T.elbowL = L(T.elbowL, L(0.6, 0.75, pullL), c);
+      T.elbowR = L(T.elbowR, L(0.6, 0.75, pullR), c);
+      T.hipL = L(T.hipL, 0.18 + brake * 0.4 + sway + steer * 0.08, c);
+      T.hipR = L(T.hipR, 0.14 + brake * 0.4 - sway - steer * 0.08, c);
+      T.kneeL = L(T.kneeL, 0.28 + brake * 0.15 + Math.max(0, sway) * 0.8, c);
+      T.kneeR = L(T.kneeR, 0.34 + brake * 0.15 + Math.max(0, -sway) * 0.8, c);
+      T.ankleL = L(T.ankleL, 0.3, c);
+      T.ankleR = L(T.ankleR, 0.3, c);
+      T.legSplay = L(T.legSplay || 0, 0.06, c);
+      T.lean = L(T.lean, 0.06 + brake * 0.05, c);
+      T.twist = L(T.twist, steer * 0.12, c);
+      T.roll = L(T.roll || 0, steer * 0.12, c);
+      T.pelvisY = L(T.pelvisY, 0.97, c);
+      // Looking down at where he will land, and into the turn.
+      T.headPitch = L(T.headPitch, 0.28 + brake * 0.1, c);
+      T.headYaw = L(T.headYaw, -steer * 0.35, c);
+    }
+  };
 
   /** Shared see-through material for the challenge ghost. */
   Humanoid.ghostMaterial = function ghostMaterial() {

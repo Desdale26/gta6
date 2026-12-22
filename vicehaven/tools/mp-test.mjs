@@ -25,7 +25,9 @@
  * pistol, the kill feed, the hospital and spawn protection, 28 a punch, 29 car-jacking a player, 30 a shop
  * hold-up with a crew, 31 its bag shared and a second robber refused (and the shop then shut for both), 32 a rocket's
  * blast (fired by a protected player: that ends their protection), 33 a run-over credited, 34 a wanted player's officers
- * on foot seen by the other. Pictures go to SHOTS_DIR (default
+ * on foot seen by the other; 35 a skydive: B sees A's freefall, dive, canopy, steering and the canopy shut (and A's
+ * opening cinematic runs at normal speed, the keys free), a quick re-open with no pop, a stun under the canopy
+ * (docs/dev/PARA.md). Pictures go to SHOTS_DIR (default
  * <os tmp>/vicehaven-shots/mp-*.png): look at them. Prints PASS/FAIL per assertion; exit code 1 on a FAIL.
  */
 import { createRequire } from 'node:module';
@@ -402,6 +404,105 @@ try {
     await step(0.6);
     const r = await remote(B, 'Ava');
     record('4. after the moves A on B within 0.3 m', r && Math.hypot(r.x - a[0], r.z - a[2]) < 0.3, { a, r: r && [r.x, r.y, r.z] });
+  }
+
+  // ---------------------------------------------------------------- 35. a skydive (docs/dev/PARA.md)
+  if (want(35)) {
+    // A starts a skydive 400 m up, 30 m to the side of B (as bailing out of an aircraft does), dives, opens the
+    // canopy, steers it and shuts it again; B's puppet of A takes each pose and shows (and stows) the canopy.
+    const home = await A.evaluate(() => T.pos());
+    await B.evaluate(() => { const g = VH.game; const r = [...g.mp.puppets.players.values()][0]; g.cameraRig.pitch = 0.9; if (r) g.cameraRig.yaw = Math.atan2(r.pos.x - g.player.pos.x, r.pos.z - g.player.pos.z); });
+    await A.evaluate(() => {
+      const g = VH.game;
+      const pl = g.player;
+      const x = pl.pos.x + 20;
+      const z = pl.pos.z + 20;
+      pl.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 2000));
+      pl.pos.y += 400;
+      pl.prevPos.copy(pl.pos);
+      pl.state = 'air';
+      pl.grounded = false;
+      pl.openParachute();
+    });
+    const seen = () => B.evaluate(() => {
+      const r = [...VH.game.mp.puppets.players.values()].find((q) => q.name === 'Ava');
+      if (!r) return null;
+      const sv = r.sky;
+      return { mode: r.mode, extra: r.extra, y: +r.pos.y.toFixed(1), free: sv ? +sv.free.toFixed(2) : 0, canopyW: sv ? +sv.canopyW.toFixed(2) : 0, pitch: sv ? +sv.pitch.toFixed(2) : 0, dive: sv ? +sv.dive.toFixed(2) : 0, steer: sv ? +sv.steer.toFixed(2) : 0, canopy: !!(r.canopy && r.canopy.visible), inflate: sv ? +sv.chute.inflate.toFixed(2) : 0 };
+    });
+    await step(2);
+    const free = await seen();
+    record('35. B sees A in freefall: mode 1 with the pose in extra, belly-down (pitch about 90°)', free && free.mode === 1 && free.extra > 0 && free.free > 0.9 && Math.abs(free.pitch - Math.PI / 2) < 0.35, free);
+    await A.evaluate(() => T.hold('moveForward'));
+    await step(1.5);
+    const dive = await seen();
+    await A.evaluate(() => T.release());
+    record('35. B sees A dive head-down (W)', dive && dive.dive > 0.5 && dive.pitch > 2, dive);
+    await step(0.5);
+    await A.evaluate(() => T.press('parachute'));
+    await step(0.3);
+    // (A's own view: the opening's cinematic, online at normal speed with the keys free: skycine.js.)
+    const cineA = await A.evaluate(() => { const g = VH.game; const c = g.skyCine && g.skyCine.c; return { kind: c ? c.kind : null, shot: c ? c.shots[c.i][0] : null, lo: c ? c.lo : 0, ts: g.timeScale, hold: g.player.skyHold }; });
+    await step(2.2);
+    const open = await seen();
+    // B's picture of A's canopy from 13 m away (B's own view is on the ground, far below).
+    await B.evaluate(() => {
+      const g = VH.game;
+      const r = [...g.mp.puppets.players.values()].find((q) => q.name === 'Ava');
+      const c = g.renderer.camera;
+      c.position.set(r.pos.x + 11, r.pos.y + 4, r.pos.z + 7);
+      c.lookAt(r.pos.x, r.pos.y + 3.4, r.pos.z);
+      c.updateMatrixWorld();
+      g.renderer.render(g.scene, 1 / 60);
+    });
+    await B.screenshot({ path: OUT + 'mp-35-canopy-B.png' });
+    console.log('  picture: ' + OUT + 'mp-35-canopy-B.png');
+    record('35. A opens the parachute: B sees mode 10 and the canopy, fully inflated, A hanging under it', open && open.mode === 10 && open.canopy && open.inflate > 0.95 && open.canopyW > 0.8, open);
+    await A.evaluate(() => T.hold('moveRight'));
+    await step(1.2);
+    const steer = await seen();
+    await A.evaluate(() => T.release());
+    record('35. B sees A steer the canopy (D)', steer && steer.mode === 10 && steer.steer > 0.4, steer);
+    const cineEnd = await A.evaluate(() => !!(VH.game.skyCine && VH.game.skyCine.c));
+    record('35. online A\'s opening cinematic plays its shots at normal speed, never holds the keys, and is over by now', cineA.kind === 'open' && cineA.lo === 1 && cineA.ts === 1 && !cineA.hold && !cineEnd, { cineA, cineEnd });
+    await A.evaluate(() => T.press('parachute'));
+    await step(0.3);
+    const shut = await seen();
+    await step(1.2);
+    const gone = await seen();
+    record('35. A shuts it: B sees freefall again and the canopy stowed away', shut && shut.mode === 1 && gone && gone.mode === 1 && !gone.canopy && gone.free > 0.8, { shut, gone });
+    // (PARA-FIX) A shuts it and opens it again before it has packed away: on B it carries on from where it was, no pop.
+    await B.evaluate(() => {
+      const P = VH.game.mp.puppets;
+      if (!P._canopyRec) {
+        P._canopyRec = P._canopy;
+        P._canopy = function (r, dt) {
+          if (window.CANREC && r.name === 'Ava' && r.sky) window.CANREC.push([r.sky.chute.pilot, r.sky.chute.stream, r.sky.chute.inflate, r.mode]);
+          return P._canopyRec.call(this, r, dt);
+        };
+      }
+    });
+    await A.evaluate(() => T.press('parachute'));
+    await step(0.8);
+    await A.evaluate(() => T.press('parachute'));
+    await step(0.5); // (the key rests 0.35 s after a shut; at 0.5 s the bag is still partly out)
+    await B.evaluate(() => { window.CANREC = []; });
+    await A.evaluate(() => T.press('parachute'));
+    await step(1.5);
+    const rec = await B.evaluate(() => { const r = window.CANREC; window.CANREC = null; return r; });
+    let pop = 0;
+    for (let k = 1; k < rec.length; k++) if (rec[k][3] === 10) for (let q = 0; q < 3; q++) pop = Math.max(pop, rec[k - 1][q] - rec[k][q]);
+    record('35. A opens it again before it has packed away: B sees it carry on from where it was (nothing pops back into the pack)', rec.length > 5 && rec.some((q) => q[3] === 10) && pop < 0.05, { frames: rec.length, pop: +pop.toFixed(3) });
+    // (PARA-FIX) A is stunned under the canopy: knocked about, but B still sees the canopy and A under it.
+    await step(1.5);
+    await A.evaluate(() => VH.game.player.knock(1, 'pvp'));
+    await step(0.6);
+    const stun = await seen();
+    record('35. A stunned under the canopy: B still sees the canopy (mode 10), not a knock-down in mid-air', stun && stun.mode === 10 && stun.canopy, stun);
+    const errs = await Promise.all(pages.map((p) => p.errs.length));
+    record('35. no page errors on either page', errs[0] + errs[1] === 0, errs);
+    await A.evaluate((q) => { const g = VH.game; const pl = g.player; T.release(); pl._endSky(); pl.teleport(q[0], q[2], 0, g.world.physics.groundHeight(q[0], q[2], q[1] + 2)); }, home);
+    await step(2);
   }
 
   // ---------------------------------------------------------------- 5. vehicles

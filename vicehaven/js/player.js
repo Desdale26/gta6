@@ -14,6 +14,9 @@
  *   - climb onto ledges up to 1.7 m, vault low walls when running, and
  *     grab a ledge in mid-air after a jump
  *   - fall damage, a knockout and respawn
+ *   - skydiving: freefall with real control (dive, flatten, bank and
+ *     turn), a canopy opened and shut on a key as often as he likes, its
+ *     glide, turns, brakes and flare (skydive.js draws the canopy)
  */
 (function () {
   'use strict';
@@ -103,8 +106,15 @@
       this.spawnPoint = { x: 0, y: 0.2, z: 0, yaw: Math.PI };
       this.vehicle = null; // the car Jay is driving (vehicles.js), or null
       this.enteringVehicle = false;
-      this.parachute = null; // { t, open } after jumping out of an aircraft
-      this._canopy = null;
+      this.parachute = null; // a skydive (see _skyStep); .open while the canopy is out
+      this.chutePack = false; // a parachute on his back (any aircraft has one): a long fall becomes a skydive
+      this.skyAgl = 0; // metres above the ground (or the sea) under him while skydiving
+      this.skyTurn = 0; // rad/s the view (and with it Jay) turns in a skydive (camera.js)
+      this.skyView = { on: false, free: 0, canopy: 0, speed: 0, speedK: 0, turn: 0 }; // for camera.js
+      this.skyAudio = { wind: 0, canopy: 0, flap: 0, warn: 0 }; // for audio.js
+      this.skyDoor = null; // the aircraft door he dived out of (skycine.js): { v, side, lx, ly, lz }
+      this.skyOffset = new THREE.Vector3(); // where he is drawn, from where he is (out of the door)
+      this.skyHold = false; // a cinematic is playing (skycine.js): the skydive's keys wait
       this._knockT = 0;
       this.dynamicResolver = null; // set by main.js: pushes Jay out of cars, reports being run over
       this.extraGround = null; // set by main.js: car roofs to stand on
@@ -116,6 +126,21 @@
 
       this.model = new VH.Humanoid(VH.Humanoid.JAY_LOOK);
       scene.add(this.model.root);
+      // The parachute: the pack on his back, the canopy (drawn once while loading so its shader is
+      // ready), the pose weights and the wind streaks (skydive.js).
+      this._sky = new VH.Skydive.SkyVisual();
+      this._skyT = { sky: false, open: false, dive: 0, bank: 0, steer: 0, brake: 0, hSpeed: 0, vy: 0, deployT: -1, bail: false, door: 0 };
+      this._chute = new VH.Skydive.Canopy(scene, VH.Skydive.SUNSET);
+      this._chute.warm();
+      this._streaks = new VH.Skydive.Streaks(scene);
+      this._packMesh = this._buildPack();
+      VH.events.on('vehicle:enter', (e) => {
+        if (!(e && e.v && (e.v.kind === 'plane' || e.v.kind === 'heli'))) return;
+        this.chutePack = true;
+        // Their shaders built now, in the game's picture, not on the frame the canopy opens (skydive.js).
+        this._chute.warm();
+        this._streaks.warm();
+      });
       this.model.onStep = (speed) => VH.events.emit('player:step', { speed, surface: this.surface() });
       this.surfaceResolver = null; // set by main.js: (x, z, collider) → surface name
 
@@ -146,6 +171,7 @@
       this.state = 'ground';
       this.climb = null;
       this._stepOffset = 0;
+      this._sky.reset();
     }
 
     currentHeight() {
@@ -187,6 +213,9 @@
       this.prevPos.copy(this.pos);
       this.prevHeading = this.heading;
       this._sinceDamage += dt;
+      // The parachute key only counts in a skydive (Space in a helicopter climbs: not a queued opening).
+      if (!this.parachute) this.input.discard('parachute');
+      this.skyTurn = 0;
 
       if (this.state === 'dead') {
         this._deadTimer += dt;
@@ -214,13 +243,23 @@
         this._noclipStep(dt, camYaw);
         return;
       }
-      if (this.frozen) {
+      // A scene that starts in a skydive doesn't hang him in the air: hands off the keys, the canopy
+      // opens by itself and he drifts down under it (_skyStep).
+      const handsOff = this.frozen && !!this.parachute && this.state === 'air' && !this.grounded;
+      this._handsOff = handsOff;
+      if (handsOff) {
+        this.input.discard('jump');
+        this.input.discard('crouch');
+        this.input.discard('parachute');
+      }
+      if (this.frozen && !handsOff) {
         // Held in place (a challenge countdown): no movement, presses are dropped
         // (unless a menu in the world wants them: the gun shop's card).
         this.vel.set(0, 0, 0);
         if (!this.keepPresses) {
           this.input.discard('jump');
           this.input.discard('crouch');
+          this.input.discard('parachute');
         }
         return;
       }
@@ -230,7 +269,7 @@
       }
 
       const inp = this.input;
-      const move = inp.moveVector();
+      const move = handsOff ? NO_MOVE : inp.moveVector();
       const mag = Math.min(1, Math.hypot(move.x, move.y));
       const fx = Math.sin(camYaw);
       const fz = Math.cos(camYaw);
@@ -246,7 +285,8 @@
       // Toggles.
       if (inp.consume('crouch')) this.wantCrouch = !this.wantCrouch;
       if (inp.consume('walk')) this.walkToggle = !this.walkToggle;
-      this.aiming = inp.down('aim');
+      // (No aiming in freefall: both arms are flying him. Under the canopy he can, one hand off a toggle.)
+      this.aiming = inp.down('aim') && !handsOff && !this.skyFree;
       // Firing from the hip turns Jay to face where the shots go (combat.js).
       if (this._fireFaceT > 0) this._fireFaceT -= dt;
       if (this.wantCrouch) this.crouched = true;
@@ -265,8 +305,20 @@
       if (this.carrySlow > 0) target *= 1 - this.carrySlow; // a minigun or a launcher weighs Jay down
       // Keys are all-or-nothing; a stick scales speed with how far it is pushed.
       const scale = mag < 0.05 ? 0 : inp.lastDevice === 'gamepad' ? mag : 1;
-      const desiredX = wx * target * scale;
-      const desiredZ = wz * target * scale;
+      let desiredX = wx * target * scale;
+      let desiredZ = wz * target * scale;
+      // Touched down under a flared canopy: he runs it out (still holding the flare key back, too).
+      if (this._runOut > 0) {
+        this._runOut -= dt;
+        const ahead = wl > 0.2 ? (wx * Math.sin(this.heading) + wz * Math.cos(this.heading)) / wl : 0;
+        if ((scale === 0 || ahead < 0.3) && this.grounded) {
+          const k = P.runSpeed * 1.15 * smoothstep(0, 0.9, this._runOut);
+          desiredX = Math.sin(this.heading) * k;
+          desiredZ = Math.cos(this.heading) * k;
+        }
+      }
+      // A skydive steers itself (_skyStep), not with the on-foot air control.
+      const skyNow = !!this.parachute && !this.grounded;
 
       // Accelerate the horizontal velocity toward the target.
       const vx = this.vel.x;
@@ -284,17 +336,19 @@
       const dz = desiredZ - vz;
       const dl = Math.hypot(dx, dz);
       const maxStep = rate * dt;
-      if (dl <= maxStep || dl < 1e-6) {
+      if (skyNow) {
+        // (_skyStep sets the horizontal speed.)
+      } else if (dl <= maxStep || dl < 1e-6) {
         this.vel.x = desiredX;
         this.vel.z = desiredZ;
-      } else if (this.grounded || mag > 0.05) {
+      } else if ((this.grounded || mag > 0.05) && !skyNow) {
         this.vel.x += (dx / dl) * maxStep;
         this.vel.z += (dz / dl) * maxStep;
       }
 
       // Jump, climb or vault.
       this._jumpBuffer -= dt;
-      if (inp.consume('jump')) this._jumpBuffer = P.jumpBuffer;
+      if (!skyNow && inp.consume('jump')) this._jumpBuffer = P.jumpBuffer; // (in a skydive Space works the canopy: _skyStep)
       this._coyote = this.grounded ? P.coyoteTime : this._coyote - dt;
       if (this._jumpBuffer > 0 && this._coyote > 0) {
         this._jumpBuffer = 0;
@@ -319,7 +373,7 @@
       }
 
       // In the air, grab a ledge that's within reach of the hands.
-      if (!this.grounded && this.vel.y < 2.5 && wl > 0.2) {
+      if (!this.grounded && this.vel.y < 2.5 && wl > 0.2 && !(skyNow && (this.vel.y < -10 || this.parachute.open))) {
         const grab = this._detectClimb({ x: wx, z: wz }, 0, P.airGrabReach, true);
         if (grab) {
           this._startClimb(grab);
@@ -327,24 +381,14 @@
         }
       }
 
-      // Gravity.
-      if (!this.grounded) this.vel.y = Math.max(-55, this.vel.y - P.gravity * dt);
-      // Under a parachute: a slow drift down, steered with the move keys.
+      // Gravity, or a skydive: freefall and the canopy (_skyStep).
       const chute = this.parachute;
-      if (chute && (this.grounded || this.state !== 'air')) this.parachute = null;
-      else if (chute) {
-        chute.t += dt;
-        if (!chute.open && chute.t > 0.7) chute.open = true;
-        if (chute.open) {
-          this.vel.y = Math.max(this.vel.y, -5);
-          if (this.vel.y < -5) this.vel.y = -5;
-          const want = 7 * (mag > 0.05 ? 1 : 0.4);
-          const fx = wl > 0.2 ? wx : Math.sin(this.heading);
-          const fz = wl > 0.2 ? wz : Math.cos(this.heading);
-          const k = 1 - Math.exp(-1.6 * dt);
-          this.vel.x += (fx * want - this.vel.x) * k;
-          this.vel.z += (fz * want - this.vel.z) * k;
-        }
+      if (chute && (this.grounded || this.state !== 'air')) this._endSky();
+      else if (chute) this._skyStep(dt, camYaw, move, mag);
+      else if (!this.grounded) {
+        this.vel.y = Math.max(-55, this.vel.y - P.gravity * dt);
+        // A long way down with a parachute on: a skydive.
+        if (this.chutePack && this.vel.y < -6 && this.state === 'air') this._maybeSky(dt);
       }
 
       // Horizontal move and collision.
@@ -376,6 +420,9 @@
           this.vel.z -= vn * res.z;
         }
       }
+      // A canopy is solid too: it keeps him off walls it would run into (_canopyClear).
+      const cc = this.parachute;
+      if (skyNow && cc && cc.open && (cc.inflate > 0.3 || this._sky.chute.stream > 0.4)) this._canopyClear(next, dt);
       const movedX = next.x - this.pos.x;
       const movedZ = next.z - this.pos.z;
       this.pos.x = next.x;
@@ -406,18 +453,24 @@
           }
         }
         const g = this._groundFootprint(this.pos.x, this.pos.z, Math.max(prevY, this.pos.y) + 0.02);
+        // The bay: a splash going in, then a slow sink (main.js swims him back to shore).
+        const wf = this._waterfront();
+        if (wf && this.pos.x > wf.seawallX && g < wf.waterLevel - 0.3) {
+          if (prevY >= wf.waterLevel && this.pos.y < wf.waterLevel) this._splash(wf.waterLevel);
+          if (this.pos.y < wf.waterLevel && this.vel.y < -2.5) this.vel.y = -2.5;
+        }
         if (this.pos.y <= g) {
           this._landOn(g);
         }
       }
 
-      // Facing.
+      // Facing (a skydive turns him itself).
       const hSpeed = Math.hypot(this.vel.x, this.vel.z);
       let targetHeading = this.heading;
       const facing = this.aiming || this._fireFaceT > 0;
       if (facing) targetHeading = camYaw;
       else if (hSpeed > 0.4 && mag > 0.05) targetHeading = Math.atan2(this.vel.x, this.vel.z);
-      this.heading = dampAngle(this.heading, targetHeading, this.grounded ? (facing ? 18 : 11) : 4, dt);
+      if (!(this.parachute && !this.grounded)) this.heading = dampAngle(this.heading, targetHeading, this.grounded ? (facing ? 18 : 11) : 4, dt);
 
       // Bookkeeping.
       const moved = Math.hypot(movedX, movedZ);
@@ -430,14 +483,262 @@
       if (this.pos.y < -25) this._fellOutOfWorld();
     }
 
-    /** Jumped out of an aircraft: the canopy opens after a moment (see the air step). */
+    // ------------------------------------------------------------ skydiving
+    /**
+     * Out of an aircraft in the air (vehicles.js, mp-world.js): a skydive. High up he falls free
+     * until the parachute key opens the canopy; bailing out low (under 40 m) opens it straight away.
+     */
     openParachute() {
-      this.parachute = { t: 0, open: false };
+      this._startSky(true);
+      if (this.skyAgl < VH.Skydive.SKY.lowBail) {
+        this.parachute.quick = true;
+        this._openChute(true);
+      }
+    }
+
+    _startSky(bail) {
+      this.chutePack = true;
+      this.parachute = {
+        t: 0, open: false, deployT: -1, inflate: 0, cool: bail ? 0.3 : 0.15, quick: false, snatched: false, opens: 0, n: 0, bail: !!bail,
+        dive: 0, bank: 0, steer: 0, brake: 0, cdive: 0, flare: 1, hold: 0, shutAt: -9, knockT: 0,
+      };
+      this._skyBail = !!bail;
+      this.skyAgl = this.pos.y - this._surfaceBelow(this.pos.x, this.pos.z, this.pos.y);
+      this.input.discard('parachute');
+      VH.events.emit('player:skydive', { bail: !!bail, height: this.skyAgl });
+    }
+
+    /** Open the canopy (the key, a low bail-out, or a story job's automatic opener). */
+    _openChute(auto) {
+      const c = this.parachute;
+      if (!c || c.open) return;
+      c.open = true;
+      c.deployT = 0;
+      // Opened again while it is still spilling air, it fills from there (skydive.js SkyVisual does the same).
+      c.hold = c.inflate;
+      c.snatched = c.inflate > 0.55;
+      c.cool = 0.4;
+      c.flare = 1;
+      c.opens++;
+      // (stowed: false when it had not gone back into the pack since it was shut: no fresh opening.)
+      VH.events.emit('player:chute', { phase: 'open', auto: !!auto, again: c.opens > 1, stowed: c.t - c.shutAt >= VH.Skydive.SKY.stowTime });
+    }
+
+    /** Shut it: the canopy is released and stows away, and he is back in freefall. */
+    _closeChute() {
+      const c = this.parachute;
+      if (!c || !c.open) return;
+      c.open = false;
+      c.deployT = -1;
+      c.cool = 0.35;
+      c.shutAt = c.t;
+      VH.events.emit('player:chute', { phase: 'close' });
+    }
+
+    /** The skydive is over without a landing (a teleport, a ledge, knocked down, killed). */
+    _endSky() {
+      const c = this.parachute;
+      if (!c) return;
+      this.parachute = null;
+      this.skyTurn = 0;
+      if (c.open) VH.events.emit('player:chute', { phase: 'close' });
+    }
+
+    /** True when the parachute action has a key (if not, the jump key does its job in the air). */
+    _chuteKey() {
+      const b = this.input.bindings && this.input.bindings.parachute;
+      return !!(b && (b[0] || b[1]));
+    }
+
+    /** Falling with a parachute on: a skydive once there is a long way to go (checked ten times a second). */
+    _maybeSky(dt) {
+      this._skyCheck = (this._skyCheck || 0) - dt;
+      if (this._skyCheck > 0) return;
+      this._skyCheck = 0.1;
+      if (this.pos.y - this._surfaceBelow(this.pos.x, this.pos.z, this.pos.y) > VH.Skydive.SKY.autoHeight) this._startSky(false);
+    }
+
+    /** The bay's edge and water level (citygen.js), once the city is built. */
+    _waterfront() {
+      if (!this._wf) this._wf = VH.game && VH.game.layout ? VH.game.layout.waterfront || null : null;
+      return this._wf;
+    }
+
+    /** The ground (or the sea, out over the bay) under a point. */
+    _surfaceBelow(x, z, y) {
+      let g = this.physics.groundHeight(x, z, y);
+      const wf = this._waterfront();
+      if (wf && x > wf.seawallX && g < wf.waterLevel) g = wf.waterLevel;
+      return g;
+    }
+
+    /** True in freefall (a skydive, the canopy shut or not yet biting): no aiming, both arms are flying him. */
+    get skyFree() {
+      const c = this.parachute;
+      return !!c && this.state === 'air' && !(c.open && c.inflate > 0.5);
+    }
+
+    /**
+     * The canopy is solid: three circles along its span where it was drawn last frame (its lag behind a
+     * turn, its tilt as he swings under it, a bundle while it streams out), from the top of its lines to
+     * its top, pushed out of walls, and him with them, so it never runs into a building. Its width
+     * follows the cells filling from the middle out (skydive.js's shader). Eased (14 m/s at most), so one
+     * that comes down beside a roof slides him off it rather than jumps.
+     */
+    _canopyClear(next, dt) {
+      const ch = this._sky.chute;
+      const m = this._chute.mesh.matrix;
+      const rp = this.renderPos;
+      const w = smoothstep(0.28, 0.62, ch.inflate); // (a little ahead of the cells, so it is clear as they fill)
+      const q = this._canQ || (this._canQ = new THREE.Vector3());
+      const r = this._canR || (this._canR = { x: 0, z: 0 });
+      const sx = next.x;
+      const sz = next.z;
+      for (let i = -1; i <= 1; i++) {
+        q.set(i * 2.3 * w, lerp(2.6, 5.0, ch.stream) - Math.abs(i) * 0.5 * w, 0).applyMatrix4(m);
+        const y = this.pos.y + q.y - rp.y;
+        r.x = next.x + q.x - rp.x;
+        r.z = next.z + q.z - rp.z;
+        const ox = r.x;
+        const oz = r.z;
+        this.physics.resolveCircle(r, 0.5 + w, y - 1.5, y + 1.0, 0, this._resolveOut);
+        next.x += r.x - ox;
+        next.z += r.z - oz;
+        if (w < 0.05) break; // (a bundle: one will do)
+      }
+      const px = next.x - sx;
+      const pz = next.z - sz;
+      const len = Math.hypot(px, pz);
+      if (len < 1e-5) return;
+      const nx = px / len;
+      const nz = pz / len;
+      const vn = this.vel.x * nx + this.vel.z * nz;
+      if (vn < 0) {
+        this.vel.x -= vn * nx;
+        this.vel.z -= vn * nz;
+      }
+      const e = Math.min(len, 14 * dt) / len;
+      next.x = sx + px * e;
+      next.z = sz + pz * e;
+      // (Not back into a wall the body is against.)
+      this.physics.resolveCircle(next, P.radius, this.pos.y, this.pos.y + this.currentHeight(), 0.12, this._resolveOut);
+    }
+
+    /**
+     * One step of a skydive. Freefall: forward tips him into a head-down dive (faster, and he tracks
+     * forward), back flattens out (slower), left and right bank and turn. The parachute key opens the
+     * canopy (pilot chute, the bag, the cells filling, then a hard jolt) and shuts it again. Under the
+     * canopy: a glide, left and right pull a toggle, back brakes (a flare for a moment), forward dives.
+     * He faces where the view looks; A/D turn the view (skyTurn, camera.js) and him with it.
+     */
+    _skyStep(dt, camYaw, move, mag) {
+      const c = this.parachute;
+      const S = VH.Skydive.SKY;
+      const inp = this.input;
+      c.t += dt;
+      c.cool -= dt;
+      // The key (the jump key does it if the parachute key has been unbound).
+      let toggle = inp.consume('parachute');
+      if (!this._chuteKey()) toggle = inp.consume('jump') || toggle;
+      inp.discard('jump');
+      if (toggle && c.cool <= 0) {
+        if (c.open) this._closeChute();
+        else this._openChute(false);
+      }
+      if (++c.n % 3 === 0) this.skyAgl = this.pos.y - this._surfaceBelow(this.pos.x, this.pos.z, this.pos.y);
+      // A story job can pack an automatic opener (`chuteOpener` on the job: d20, Hob: "Door, out, count
+      // three, the chute does the rest"): three seconds out of the door, or still falling free with 120 m
+      // to go (time to steer it in), it opens by itself, once: if he has opened it himself it is his.
+      const g = VH.game;
+      const run = g && g.missions && g.missions.run;
+      if (!c.open && c.opens === 0 && run && run.m && run.m.chuteOpener && !(g.mp && g.mp.active)) {
+        if ((c.bail && c.t > 3) || (this.vel.y < -18 && this.skyAgl < 120)) this._openChute(true);
+      }
+      // In a scene (fixedUpdate: hands off) it opens itself, so he comes down gently.
+      if (this._handsOff && !c.open && c.cool <= 0) this._openChute(true);
+
+      // Tumbling out of the door, the controls come in over half a second (not while a cinematic plays);
+      // knocked about in the air (knock), they come back as he rights himself.
+      if (c.knockT > 0) c.knockT -= dt;
+      const ctl = (this.skyHold ? 0 : c.bail ? smoothstep(0.2, 0.75, c.t) : 1) * (c.knockT > 0 ? 1 - smoothstep(0.1, 0.8, c.knockT) : 1);
+      const ix = mag > 0.05 ? move.x * ctl : 0;
+      const iy = mag > 0.05 ? move.y * ctl : 0;
+      // How much canopy is flying: its timeline after the press, or spilling air once released.
+      if (c.open) {
+        c.deployT += dt * (c.quick ? 2 : 1);
+        c.inflate = Math.max(smoothstep(S.inflate[0], S.inflate[1], c.deployT), c.hold);
+        if (!c.snatched && c.inflate > 0.55) {
+          c.snatched = true;
+          VH.events.emit('player:chute', { phase: 'snatch' });
+        }
+      } else c.inflate = Math.max(0, c.inflate - dt * 4);
+      const infl = c.inflate;
+      const flying = c.open && infl > 0.5; // the keys work the canopy now
+      c.dive = damp(c.dive, flying ? 0 : iy, 2.6, dt);
+      c.bank = damp(c.bank, flying ? 0 : ix, 3.2, dt);
+      c.steer = damp(c.steer, flying ? ix : 0, 3, dt);
+      c.brake = damp(c.brake, flying ? Math.max(0, -iy) : 0, 4.5, dt);
+      c.cdive = damp(c.cdive, flying ? Math.max(0, iy) : 0, 2.5, dt);
+      // The flare: braking hard floats the canopy for a moment, then it is just slow.
+      if (c.brake > 0.35) c.flare = Math.max(0, c.flare - dt * 0.6);
+      else c.flare = Math.min(1, c.flare + dt * 0.3);
+      const flare = c.brake * c.flare;
+
+      // Vertical: drag against the body (belly, flat, head-down), and the canopy as it fills.
+      const G = P.gravity;
+      const vy = this.vel.y;
+      const d = c.dive;
+      const vt = d >= 0 ? lerp(S.vtBelly, S.vtDive, d) : lerp(S.vtBelly, S.vtFlat, -d);
+      const drag = (G * vy * vy) / (vt * vt);
+      const vyFree = vy + (-G + (vy < 0 ? drag : -drag)) * dt;
+      const sink = S.canopySink + c.cdive * 3.6 - c.brake * 1.6 - flare * 4.4 + Math.abs(c.steer) * 1.6;
+      const vyCanopy = damp(vy, -sink, c.deployT < 2 ? 5.5 : 3.2, dt);
+      this.vel.y = lerp(vyFree, vyCanopy, infl);
+      this._skyVy = this.vel.y; // (what a knock up here starts from: knock)
+
+      // Horizontal: tracking forward in a dive, drifting back when flat, the canopy's glide.
+      const fwdFree = d > 0 ? d * S.track : d * S.backslide;
+      const glide = S.canopyGlide + c.cdive * 3 - c.brake * 4.4 - flare * 0.8;
+      const fwd = lerp(fwdFree, glide, infl);
+      const kh = 1 - Math.exp(-lerp(0.85, 1.6, infl) * dt);
+      this.vel.x += (Math.sin(this.heading) * fwd - this.vel.x) * kh;
+      this.vel.z += (Math.cos(this.heading) * fwd - this.vel.z) * kh;
+
+      // Turning: A/D swing the view round (camera.js) and he turns to face where it looks.
+      this.skyTurn = -lerp(c.bank * S.turnFree, c.steer * S.turnCanopy * (1 + c.cdive * 0.5), infl);
+      this.heading = dampAngle(this.heading, camYaw, lerp(2.4, 1.4, infl), dt);
+    }
+
+    /** Into the bay: a splash (a belly-flop from high up stings), and the skydive is over. */
+    _splash(waterY) {
+      const c = this.parachute;
+      const v = -this.vel.y;
+      const soft = c && c.open && c.inflate > 0.8;
+      if (!soft && v > 30) this.damage(Math.min(30, 10 + (v - 30) * 0.8), 'fall');
+      const fx = VH.game && VH.game.fx;
+      if (fx && fx.water) {
+        const k = clamp(v / 18, 0.6, 2.2);
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2;
+          fx.water(this.pos.x + Math.cos(a) * 0.5, waterY, this.pos.z + Math.sin(a) * 0.5, k);
+        }
+      }
+      this.vel.x *= 0.3;
+      this.vel.z *= 0.3;
+      if (c) {
+        this.parachute = null;
+        VH.events.emit('player:chute', { phase: 'land', canopy: !!soft, water: true });
+      }
+      VH.events.emit('player:splash', { impact: v });
     }
 
     _landOn(g) {
-      // A parachute landing is a gentle one.
-      const impact = this.parachute && this.parachute.open ? Math.min(-this.vel.y, 5) : -this.vel.y;
+      // A parachute landing is a gentle one: its sink rate is 2-11 m/s, and a flare just before
+      // touching down floats him in to run it out. Falling free into the ground is not.
+      const c = this.parachute;
+      const canopy = !!(c && c.open && c.inflate > 0.8);
+      const impact = -this.vel.y;
+      if (canopy && c.brake > 0.3 && c.flare > 0.05) this._runOut = 0.9;
       this.parachute = null;
       this.pos.y = g;
       this.vel.y = 0;
@@ -447,11 +748,16 @@
       this.stats.longestFall = Math.max(this.stats.longestFall, fall);
       this._land = clamp((impact - 4) / 10, 0, 1);
       if (impact > 13) this._stagger = 0.35;
+      if (c) {
+        // Flat out into the ground: the ragdoll keeps the pose he hit it in.
+        if (!canopy && impact > 25) this._skySlam = true;
+        VH.events.emit('player:chute', { phase: 'land', canopy });
+      }
       if (impact > P.safeFallSpeed) {
         const dmg = (impact - P.safeFallSpeed) * P.fallDamagePerMs;
         this.damage(dmg, 'fall');
       }
-      VH.events.emit('player:land', { impact, fall, surface: this.surface() });
+      VH.events.emit('player:land', { impact, fall, surface: this.surface(), chute: c ? (canopy ? 'canopy' : 'free') : null });
     }
 
     /**
@@ -646,12 +952,35 @@
     /** Knocked off his feet (hit by a car, an explosion, bailing out): falls, then gets up. */
     knock(damage, source) {
       if (this.state === 'dead' || this.noclip) return;
+      if (this.parachute && this.state === 'air' && !this.grounded) {
+        this._skyKnock(damage, source);
+        return;
+      }
+      if (this.parachute) this._endSky();
+      this._sky.reset();
+      this._chute.setVisible(false);
+      this._streaks.update(0);
       this.state = 'knocked';
       this._knockT = 0;
+      this._knockY = this.pos.y; // (knocked off a height, the fall hurts: _knockStep)
       this._thrown = !!this.throwNext; // off a bike (bikes.js): a ragdoll tumble
       this.throwNext = false;
       this.grounded = false;
       this.climb = null;
+      this.damage(damage, source);
+    }
+
+    /**
+     * Knocked about in a skydive (a blast, a heavy blow, a stun): he tumbles and rights himself, or
+     * swings hard under the canopy, and the skydive goes on (he can still open it, and land it).
+     * The caller has thrown him upward as if off the ground: up here that is only a jolt to the fall.
+     */
+    _skyKnock(damage, source) {
+      const c = this.parachute;
+      const vy0 = this._skyVy !== undefined ? this._skyVy : this.vel.y;
+      this.vel.y = Math.min(vy0, 0) + Math.min(4, Math.max(0, this.vel.y));
+      c.knockT = 1;
+      this._sky.knock(Math.random() < 0.5 ? -1 : 1);
       this.damage(damage, source);
     }
 
@@ -670,7 +999,7 @@
           this._knockT = Math.max(this._knockT, 1.6);
         } else this._knockT = Math.min(this._knockT, 1.2);
       }
-      if (!this.grounded) this.vel.y = Math.max(-40, this.vel.y - P.gravity * dt);
+      if (!this.grounded) this.vel.y = Math.max(-55, this.vel.y - P.gravity * dt);
       const next = this._next;
       next.x = this.pos.x + this.vel.x * dt;
       next.z = this.pos.z + this.vel.z * dt;
@@ -689,6 +1018,11 @@
       const g = this._groundFootprint(this.pos.x, this.pos.z, Math.max(prevY, this.pos.y) + 0.3);
       if (this.pos.y <= g) {
         this.pos.y = g;
+        // Knocked off a height (a ledge, a roof): the landing hurts as any fall does (once, not the bounce).
+        const impact = -this.vel.y;
+        if (this._knockY - g > 3 && impact > P.safeFallSpeed) this.damage((impact - P.safeFallSpeed) * P.fallDamagePerMs, 'fall');
+        this._knockY = g;
+        if (this.state === 'dead') return;
         if (this.vel.y < -4) this.vel.y *= -0.25;
         else {
           this.vel.y = 0;
@@ -712,8 +1046,9 @@
 
     _die(source) {
       if (this.vehicle) this.vehicle = null;
-      this.parachute = null;
-      if (this._canopy) this._canopy.visible = false;
+      // Killed in mid-air: the camera follows the body down (updateVisual).
+      this._deadAir = this.state === 'air' && !this.grounded;
+      this._endSky();
       this.state = 'dead';
       this._deadTimer = 0;
       this.vel.set(0, 0, 0);
@@ -734,6 +1069,9 @@
       }
       this._ragdoll = null;
       this._ragdollFinal = false;
+      this._skySlam = false;
+      this._deadAir = false;
+      this._sky.reset();
     }
 
     /** Back on his feet where he is, at full health (retrying a job after being knocked out). */
@@ -748,6 +1086,7 @@
 
     respawn() {
       this._clearRagdoll();
+      this.chutePack = false; // (back from hospital without the parachute)
       this.spawn(this.spawnPoint);
       this.wantCrouch = false;
       this.crouched = false;
@@ -768,6 +1107,8 @@
       // not only the hospital: stand up straight, don't keep the ragdoll's pose.
       if (this._ragdoll && this.state !== 'dead' && !(this.state === 'knocked' && this._thrown)) this._clearRagdoll();
       root.position.set(rp.x, rp.y + this._stepOffset, rp.z);
+      // Out of a skydive some other way (knocked down, killed): nothing left to see or hear of it.
+      if (this.skyView.on && (this.state === 'vehicle' || this.state === 'knocked' || this.state === 'dead')) this._skyQuiet();
       if (this.state === 'vehicle') {
         // Astride a bike (vehicles/bikes.js) he's on show; in a car, he's out of sight.
         if (this.vehicle && this.vehicle.poseRider) this.vehicle.poseRider(this, dt, lookPitch);
@@ -794,9 +1135,9 @@
         return rp;
       }
       if (this.state === 'dead' && VH.Ragdoll) {
-        // Down as a ragdoll, thrown away from whatever hit him last.
+        // Down as a ragdoll, thrown away from whatever hit him last (a skydiver keeps the pose he was in).
         if (!this._ragdoll) {
-          root.rotation.set(0, this.heading, 0);
+          if (!this._sky.active) root.rotation.set(0, this.heading, 0);
           const h = this.lastHitFrom;
           let ix = 0, iz = 0;
           if (h && VH.game && VH.game.time - h.t < 1.5) {
@@ -804,16 +1145,25 @@
             ix = ((this.pos.x - h.x) / l) * 3.5;
             iz = ((this.pos.z - h.z) / l) * 3.5;
           }
-          this._ragdoll = new VH.Ragdoll(this.model, this.physics, { vx: this.vel.x, vy: Math.min(this.vel.y, 4), vz: this.vel.z, hit: ix || iz ? { x: ix / 3.5, y: 0.15, z: iz / 3.5, power: 3.5 } : null });
+          const vy = this._skySlam ? -12 : Math.min(this.vel.y, 4);
+          this._ragdoll = new VH.Ragdoll(this.model, this.physics, { vx: this.vel.x, vy, vz: this.vel.z, hit: ix || iz ? { x: ix / 3.5, y: 0.15, z: iz / 3.5, power: 3.5 } : null });
           this._pooled = false;
+          this._chute.setVisible(false);
+          this._streaks.update(0);
         }
         const r = this._ragdoll;
         if (!r.settled || !this._ragdollFinal) {
           r.step(dt);
           r.apply(this.model);
           this._ragdollFinal = r.settled;
+          // Killed in mid-air: he is where the body falls (so the view goes down with him).
+          if (this._deadAir && dt > 0) {
+            this.pos.set(r.pelvis.x, r.pelvis.y - 0.95, r.pelvis.z);
+            this.prevPos.copy(this.pos);
+            rp.copy(this.pos);
+          }
         }
-        if (!this._pooled && (r.settled || r.t > 1.2)) {
+        if (!this._pooled && (r.settled || (r.t > 1.2 && !this._deadAir))) {
           this._pooled = true;
           if (VH.game && VH.game.fx && VH.game.fx.bloodPool) VH.game.fx.bloodPool(r.pelvis.x, r.pelvis.y, r.pelvis.z, 1.6);
         }
@@ -827,6 +1177,8 @@
       } else {
         root.rotation.set(0, lerpAngle(this.prevHeading, this.heading, alpha), 0);
       }
+      // Skydiving: blend the pose weights and the canopy's stages toward this step's state.
+      const sky = this._skyVisual(dt);
 
       const hSpeed = Math.hypot(this.vel.x, this.vel.z);
       const facingX = Math.sin(this.heading);
@@ -860,46 +1212,125 @@
         beatN: this.dancing ? this.dancing.beatN : undefined,
         recoil: this._recoil || 0,
         swing: this._meleeSwing || 0,
-        handsUp: this.parachute && this.parachute.open ? 0.85 : 0,
+        sky,
       });
-      this._updateCanopy(dt);
+      this._updateSky(dt, rp, lerpAngle(this.prevHeading, this.heading, alpha));
       if (this._recoil > 0) this._recoil = Math.max(0, this._recoil - dt * 9);
       if (this._meleeSwing > 0) this._meleeSwing = Math.max(0, this._meleeSwing - dt * 3.2);
       return rp;
     }
 
-    /** The parachute canopy over Jay's head (built the first time he needs one). */
-    _updateCanopy(dt) {
-      const open = !!(this.parachute && this.parachute.open);
-      if (!open && !this._canopy) return;
-      if (!this._canopy) {
-        const g = new THREE.Group();
-        const dome = new THREE.SphereGeometry(3.2, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2.6);
-        dome.scale(1.25, 0.55, 0.85);
-        const cols = [0xff6a1a, 0xf2f2ee, 0x1fa3a3];
-        const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
-        const c = new Float32Array(dome.attributes.position.count * 3);
-        for (let i = 0; i < dome.attributes.position.count; i++) {
-          const x = dome.attributes.position.getX(i);
-          const col = new THREE.Color(cols[Math.floor((x + 4) / 1.35) % 3]).convertSRGBToLinear();
-          c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b;
+    /** The skydive's pose weights for this frame (skydive.js SkyVisual), or null when he isn't in one. */
+    _skyVisual(dt) {
+      const c = this.parachute;
+      const t = this._skyT;
+      const on = !!c && this.state === 'air';
+      t.sky = on;
+      t.open = on && c.open;
+      t.dive = on ? c.dive : 0;
+      t.bank = on ? c.bank : 0;
+      t.steer = on ? c.steer : 0;
+      t.brake = on ? c.brake : 0;
+      t.hSpeed = Math.hypot(this.vel.x, this.vel.z);
+      t.vy = this.vel.y;
+      t.deployT = on && c.open ? c.deployT : -1;
+      t.bail = this._skyBail;
+      t.door = this.skyDoor ? this.skyDoor.side : 0;
+      this._skyBail = false;
+      const sv = this._sky;
+      sv.update(dt, t);
+      return sv.active ? sv.pose : null;
+    }
+
+    /** The body turned belly-down (or swinging under the canopy), the canopy and its lines, the wind streaks, the pack. */
+    _updateSky(dt, rp, heading) {
+      const sv = this._sky;
+      const root = this.model.root;
+      // Out of an aircraft's door: drawn from the sill (riding along with it), pushing off and out to
+      // where he really is over the first 0.4 s (skycine.js sets skyDoor as he bails out).
+      const off = this.skyOffset.set(0, 0, 0);
+      const door = this.skyDoor;
+      if (door) {
+        const k = smoothstep(0.1, 0.42, sv.tumbleT);
+        const v = door.v;
+        if (!sv.active || !this.parachute || k >= 1 || v.removed) this.skyDoor = null;
+        else {
+          off.set(door.lx, door.ly, door.lz);
+          if (v.renderQ) off.applyQuaternion(v.renderQ);
+          else off.applyAxisAngle(SKYV.up, v.renderYaw);
+          off.add(v.renderPos).sub(rp).multiplyScalar(1 - k);
+          off.y += Math.sin(Math.PI * k) * 0.35;
         }
-        dome.setAttribute('color', new THREE.BufferAttribute(c, 3));
-        const canopy = new THREE.Mesh(dome, mat);
-        canopy.position.y = 4.4;
-        canopy.castShadow = true;
-        g.add(canopy);
-        const lineMat = new THREE.LineBasicMaterial({ color: 0x222222 });
-        const pts = [];
-        for (const [x, z] of [[-3.6, -1.5], [3.6, -1.5], [-3.6, 1.5], [3.6, 1.5], [0, -2.5], [0, 2.5]]) pts.push(new THREE.Vector3(0, 1.6, 0), new THREE.Vector3(x, 4.5, z));
-        g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
-        this.model.root.add(g);
-        this._canopy = g;
-        this._canopyK = 0;
       }
-      this._canopyK = damp(this._canopyK || 0, open ? 1 : 0, open ? 5 : 9, dt);
-      this._canopy.visible = this._canopyK > 0.02;
-      this._canopy.scale.setScalar(Math.max(0.01, this._canopyK));
+      if (sv.active) sv.applyRoot(root, door ? SKYV.rp.addVectors(rp, off) : rp, heading);
+      this._packMesh.visible = this.chutePack;
+      const ch = sv.chute;
+      const cv = SKYV;
+      if (ch.pilot > 0.01 || ch.stream > 0.01) {
+        // The lines run to his shoulders and hands, so the body is placed first.
+        root.updateMatrixWorld(true);
+        const J = this.model.joints;
+        cv.shL.setFromMatrixPosition(J.shoulderL.matrixWorld);
+        cv.shR.setFromMatrixPosition(J.shoulderR.matrixWorld);
+        J.elbowL.localToWorld(cv.haL.set(0, -0.3, 0));
+        J.elbowR.localToWorld(cv.haR.set(0, -0.3, 0));
+        J.spine.localToWorld(cv.pack.set(0, 0.28, -0.22));
+        cv.org.addVectors(cv.shL, cv.shR).multiplyScalar(0.5);
+        cv.org.y += 0.3;
+        sv.canopyQuat(heading, cv.q, dt);
+      }
+      this._chute.update(dt, ch, cv.org, cv.q, cv.pack, cv.shL, cv.shR, cv.haL, cv.haR);
+      // Wind streaks round him when he is falling fast.
+      const speed = Math.hypot(this.vel.x, this.vel.y, this.vel.z);
+      const fast = sv.free * smoothstep(22, 62, speed);
+      this._streaks.update(fast, rp.x, rp.y + 1, rp.z, this.vel.x, this.vel.y, this.vel.z);
+      // What the camera and the wind sound go by.
+      const v = this.skyView;
+      v.on = sv.active;
+      v.free = sv.free;
+      v.canopy = sv.canopyW;
+      v.speed = speed;
+      v.speedK = smoothstep(20, 75, speed);
+      v.turn = this.parachute ? this.skyTurn : 0;
+      const a = this.skyAudio;
+      a.wind = sv.free * smoothstep(6, 75, speed);
+      a.canopy = sv.canopyW;
+      a.flap = ch.stream * (1 - ch.inflate * 0.75);
+      // The altimeter beeps low and fast with the canopy shut (as the HUD warns: hud.js).
+      const c = this.parachute;
+      const vs = -this.vel.y;
+      a.warn = c && !c.open && this.state === 'air' && vs > 22 ? (this.skyAgl < 110 ? 2 : this.skyAgl < 260 ? 1 : 0) : 0;
+    }
+
+    /** The canopy, the streaks, the camera's and the wind's skydive off (the pose stays for a ragdoll to start from). */
+    _skyQuiet() {
+      this._chute.setVisible(false);
+      this._streaks.update(0);
+      const v = this.skyView;
+      v.on = false;
+      v.free = v.canopy = v.speedK = v.turn = 0;
+      const a = this.skyAudio;
+      a.wind = a.canopy = a.flap = a.warn = 0;
+    }
+
+    /** The parachute container on his back with its harness (one mesh, on the spine). */
+    _buildPack() {
+      const gb = new VH.GeometryBuilder();
+      const body = VH.col(0x2b2f36);
+      const trim = VH.col(0xff8a1f);
+      const strap = VH.col(0x17191d);
+      gb.box(-0.16, 0.1, -0.29, 0.16, 0.5, -0.12, body, { bottom: true });
+      gb.box(-0.162, 0.39, -0.292, 0.162, 0.43, -0.118, trim);
+      for (const x of [-0.105, 0.105]) {
+        gb.box(x - 0.024, 0.47, -0.14, x + 0.024, 0.52, 0.12, strap); // over the shoulder
+        gb.box(x - 0.024, 0.06, 0.112, x + 0.024, 0.5, 0.132, strap); // down the chest
+      }
+      gb.box(-0.12, 0.27, 0.118, 0.12, 0.31, 0.136, strap); // chest strap
+      const mesh = new THREE.Mesh(gb.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+      mesh.castShadow = true;
+      mesh.visible = false;
+      this.model.joints.spine.add(mesh);
+      return mesh;
     }
 
     /** Where the camera should orbit around (interpolated feet + eye height). */
@@ -923,6 +1354,16 @@
       return Math.hypot(this.vel.x, this.vel.z);
     }
   }
+
+  // No keys (a scene that starts in a skydive: fixedUpdate).
+  const NO_MOVE = { x: 0, y: 0 };
+
+  // Scratch vectors for placing the canopy (no allocation per frame).
+  const SKYV = {
+    shL: new THREE.Vector3(), shR: new THREE.Vector3(), haL: new THREE.Vector3(), haR: new THREE.Vector3(),
+    pack: new THREE.Vector3(), org: new THREE.Vector3(), q: new THREE.Quaternion(),
+    rp: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0),
+  };
 
   Player.PARAMS = P;
   VH.Player = Player;

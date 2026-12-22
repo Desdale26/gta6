@@ -217,6 +217,7 @@
       this.player.extraGround = (x, z, maxY) => this.vehicles.roofHeight(x, z, maxY);
       this.cameraRig = new VH.CameraRig(this.renderer.camera, this.physics, settings, this.input);
       this.cameraRig.vehicles = this.vehicles;
+      this.skyCine = this.cameraRig.cine = new VH.SkyCine(this); // the skydive cinematics (skycine.js)
       this.cameraRig.snapBehind(this.player);
       this.interaction = new VH.InteractionSystem(this.player, this.input);
       this.interaction.registerAll(this.world.interactables);
@@ -1669,6 +1670,7 @@
         if (this._slowT <= 0) this._slowT = 0;
       }
       this.timeScale = this._slowT > 0 ? this.timeScale : Math.min(1, this.timeScale + dt * 2.5);
+      if (this.skyCine) this.timeScale = Math.min(this.timeScale, this.skyCine.tick(dt)); // (its slow motion, eased)
       dt *= this.timeScale;
       this._acc += dt;
       this.time += dt;
@@ -1790,6 +1792,7 @@
         speed: player.speed,
         sea: Math.max(onPier, VH.math.smoothstep(250, 420, px)),
         sheltered: !!(this.weather && this.weather.sheltered),
+        sky: player.skyAudio, // skydiving: the wind, the canopy, the altimeter's beeps
       });
       this.renderer.render(this.scene, dt);
     },

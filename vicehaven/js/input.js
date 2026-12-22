@@ -26,7 +26,7 @@
 
   // Standard-mapping gamepad buttons → actions (Xbox names / PlayStation names).
   const PAD_BUTTONS = {
-    0: 'jump', //        A / Cross
+    0: ['jump', 'parachute'], // A / Cross (the parachute in the air)
     1: 'crouch', //      B / Circle
     2: 'reload', //      X / Square
     3: ['interact', 'vehicle'], // Y / Triangle: talk, use, get in or out
@@ -128,7 +128,7 @@
     /** Label for the first key bound to an action, e.g. "E". */
     labelFor(action) {
       if (this.lastDevice === 'gamepad') {
-        const pad = { jump: 'A', crouch: 'B', reload: 'X', interact: 'Y', aim: 'LT', fire: 'RT', sprint: 'L3', camera: 'RB', pause: 'Menu', daytime: 'D-pad →', weaponWheel: 'LB', vehicle: 'Y', map: 'View' };
+        const pad = { jump: 'A', parachute: 'A', crouch: 'B', reload: 'X', interact: 'Y', aim: 'LT', fire: 'RT', sprint: 'L3', camera: 'RB', pause: 'Menu', daytime: 'D-pad →', weaponWheel: 'LB', vehicle: 'Y', map: 'View' };
         if (pad[action]) return pad[action];
       }
       const b = this.bindings[action];

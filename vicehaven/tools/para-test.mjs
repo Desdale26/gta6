@@ -1,0 +1,734 @@
+/*
+ * tools/para-test.mjs — the skydiving and parachute check (docs/dev/PARA.md).
+ *
+ *   cd /home/user/gta6 && timeout 1200 nice -n -10 node vicehaven/tools/para-test.mjs
+ *   SHOTS=1 ...   also writes pictures of each pose to SHOTS_DIR (default <os tmp>/vicehaven-shots/para-*.png)
+ *
+ * Plays it through real key presses (tools/headless.mjs: T.hold / T.press on the real bindings):
+ * gets into a Sparrow helicopter, climbs, bails out high up (and later out of a Skylark plane), falls free belly-down, dives (W),
+ * flattens out (S), turns (D), opens the parachute (Space), flies the canopy (glide, steer, brake,
+ * dive), shuts it, falls free again, opens it again and flares the landing; then a freefall into
+ * the ground (a hard landing), a low bail-out (the canopy opens by itself), the bay (a soft splash
+ * under the canopy, and a belly-flop survived), a long fall with a parachute on (a skydive) and
+ * without one (not), a story job's automatic opener, the controller's A button, and the key in
+ * Settings → Controls (old settings keep Space for it). Prints PASS/FAIL; exit code 1 on a FAIL.
+ *
+ * Then the cinematics (skycine.js), played through the real frame body (VH.game._update with the picture
+ * not drawn: slow motion only shows there): the jump out of a helicopter and a plane (three shots, time
+ * slowed and back, cuts only between shots, the camera never inside a wall, the aircraft or the ground),
+ * the opening (its cut to the high shot after the canopy bites), a skip with Space (which must not open the
+ * parachute) and with a controller button, a hit, a re-open in the same jump, and the settings (Short,
+ * Off, Slow-motion moments off). Online (no slow motion, the controls never held): mp-test.mjs check 35.
+ * The mechanics above run with the cinematics Off, as their timings are in game seconds.
+ */
+import { boot, shot, OUT } from './headless.mjs';
+
+const results = [];
+function record(name, ok, detail) {
+  results.push({ name, ok: !!ok });
+  console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined ? '  — ' + JSON.stringify(detail) : ''));
+}
+const SHOTS = !!process.env.SHOTS;
+
+const { b, p, errs } = await boot(1280, 720, 'medium');
+// (The mechanics first, without the cinematics: their slow motion would stretch every timing below.)
+await p.evaluate(() => VH.settings.set('gameplay.skydiveCine', 'off'));
+const adv = (s) => p.evaluate((s) => VH.game.advance(s), s);
+const st = () => p.evaluate(() => {
+  const pl = VH.game.player;
+  const c = pl.parachute;
+  return {
+    state: pl.state, y: +pl.pos.y.toFixed(1), agl: +pl.skyAgl.toFixed(1), vy: +pl.vel.y.toFixed(1), vh: +Math.hypot(pl.vel.x, pl.vel.z).toFixed(1),
+    hp: Math.round(pl.health), yaw: +VH.game.cameraRig.yaw.toFixed(2), heading: +pl.heading.toFixed(2), pack: pl.chutePack,
+    chute: c ? { open: c.open, infl: +c.inflate.toFixed(2), opens: c.opens } : null,
+    canopy: pl._chute.visible, free: +pl._sky.free.toFixed(2), canopyW: +pl._sky.canopyW.toFixed(2),
+  };
+});
+const pic = async (name) => {
+  if (SHOTS) console.log('  picture: ' + (await shot(p, 'para-' + name)));
+};
+/** Advance until f(state) or `max` seconds; returns the last state. */
+async function until(f, max, slice) {
+  let s = await st();
+  for (let t = 0; t < max && !f(s); t += slice || 0.1) {
+    await adv(slice || 0.1);
+    s = await st();
+  }
+  return s;
+}
+/** Somewhere open with `h` metres of air under Jay, a skydive started as a bail-out does. */
+const dropAt = (x, z, h, bail) => p.evaluate(({ x, z, h, bail }) => {
+  const g = VH.game;
+  const pl = g.player;
+  T.release();
+  if (pl.inVehicle) g.vehicles.exitVehicle();
+  pl.health = pl.maxHealth;
+  const gy = g.world.physics.groundHeight(x, z, 2000);
+  pl.teleport(x, z, 0, gy);
+  pl.pos.y = gy + h;
+  pl.prevPos.copy(pl.pos);
+  pl.vel.set(0, 0, 0);
+  pl.state = 'air';
+  pl.grounded = false;
+  pl._fallStartY = pl.pos.y;
+  if (bail) pl.openParachute();
+  g.cameraRig.yaw = 0;
+  return gy;
+}, { x, z, h, bail });
+
+try {
+  // ------------------------------------------------------------ out of the helicopter
+  const spot = await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    const x = pl.pos.x;
+    const z = pl.pos.z;
+    g.vehicles.spawn('sparrow', x + 5, z, 0, { y: g.world.physics.groundHeight(x + 5, z, pl.pos.y + 3) });
+    pl.teleport(x + 2.3, z, Math.PI / 2, pl.pos.y);
+    return { x, z };
+  });
+  await p.evaluate(() => T.press('vehicle'));
+  await adv(3);
+  record('aboard a Sparrow, Jay has a parachute pack', await p.evaluate(() => VH.game.player.inVehicle && VH.game.player.chutePack));
+  await p.evaluate(() => T.hold('jump'));
+  await adv(4);
+  await p.evaluate(() => T.release());
+  await p.evaluate(() => { const v = VH.game.player.vehicle; v.pos.y += 1100; v.prevPos.y += 1100; });
+  await adv(0.3);
+  await p.evaluate(() => T.press('vehicle'));
+  await adv(0.1);
+  let s = await st();
+  const hud = await p.evaluate(() => { VH.game.renderOnce(); const h = VH.game.hud; return h.sky ? { on: h.sky.classList.contains('visible'), key: h.skyKey.textContent, label: h.skyKeyLabel.textContent, alt: h.skyAltV.textContent } : null; });
+  record('bailing out at 1,100 m: a skydive, canopy shut, the altimeter up with "Space  Open parachute"',
+    s.state === 'air' && s.chute && !s.chute.open && s.agl > 1000 && hud && hud.on && hud.key === 'Space' && /Open parachute/.test(hud.label), { s, hud });
+  await adv(0.4);
+  await pic('1-bail');
+  await adv(5);
+  s = await st();
+  await pic('2-belly');
+  record('belly-down freefall: terminal speed 48–56 m/s, body horizontal', s.vy < -48 && s.vy > -56 && s.free > 0.95, s);
+
+  await p.evaluate(() => T.hold('moveForward'));
+  await adv(4);
+  s = await st();
+  await pic('3-dive');
+  await p.evaluate(() => T.release());
+  record('W dives head-down: faster (over 65 m/s) and tracking forward (over 15 m/s)', s.vy < -65 && s.vh > 15, s);
+
+  await p.evaluate(() => T.hold('moveBack'));
+  await adv(4);
+  s = await st();
+  await pic('4-flat');
+  await p.evaluate(() => T.release());
+  record('S flattens out: slower (under 47 m/s)', s.vy > -47, s);
+
+  const yaw0 = (await st()).yaw;
+  await p.evaluate(() => T.hold('moveRight'));
+  await adv(1.2);
+  s = await st();
+  await pic('5-bank');
+  await p.evaluate(() => T.release());
+  const turned = Math.abs(((s.yaw - yaw0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+  record('D banks and turns (the view and Jay with it)', turned > 0.8 && Math.abs(((s.heading - s.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.6, { turned: +turned.toFixed(2), s });
+
+  // ------------------------------------------------------------ open, fly, shut, again
+  await adv(1);
+  const before = await st();
+  await p.evaluate(() => T.press('parachute'));
+  await adv(0.5);
+  const half = await st();
+  await pic('6-deploying');
+  await adv(1.7);
+  s = await st();
+  record('Space opens it: still fast half a second in (no instant stop), under 10 m/s two seconds in',
+    half.chute.open && half.vy < -25 && s.vy > -10 && s.chute.infl > 0.99 && s.canopy, { before: before.vy, half: half.vy, s });
+  await adv(2.5);
+  s = await st();
+  await pic('7-canopy');
+  record('under the canopy: falls 6.5–9 m/s (quicker than the old 5), glides 8.5–11 m/s', s.vy < -6.5 && s.vy > -9 && s.vh > 8.5 && s.vh < 11, s);
+  const hud2 = await p.evaluate(() => { VH.game.renderOnce(); return VH.game.hud.skyKeyLabel.textContent; });
+  record('the HUD now says "Close parachute"', /Close parachute/.test(hud2), hud2);
+
+  const yaw1 = (await st()).yaw;
+  await p.evaluate(() => T.hold('moveRight'));
+  await adv(1.5);
+  s = await st();
+  await pic('8-steer');
+  await p.evaluate(() => T.release());
+  const turned2 = Math.abs(((s.yaw - yaw1 + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+  record('D steers the canopy round', turned2 > 0.6, { turned: +turned2.toFixed(2) });
+  await adv(1.5);
+  await p.evaluate(() => T.hold('moveBack'));
+  await adv(0.8);
+  s = await st();
+  await pic('9-brake');
+  await p.evaluate(() => T.release());
+  record('S brakes and flares: slower down (under 6 m/s) and forward (under 7.5 m/s)', s.vy > -6 && s.vh < 7.5, s);
+  await adv(2.5);
+  await p.evaluate(() => T.hold('moveForward'));
+  await adv(2);
+  s = await st();
+  await p.evaluate(() => T.release());
+  record('W dives the canopy: quicker down (over 9.5 m/s)', s.vy < -9.5, s);
+
+  await p.evaluate(() => T.press('parachute'));
+  await adv(0.2);
+  const shut = await st();
+  await pic('10-closing');
+  await adv(1);
+  const shut2 = await st();
+  await adv(1.5);
+  s = await st();
+  record('Space again shuts it: the canopy collapses into the pack (still showing 0.2 s in, gone after 1.2 s) and he falls free again',
+    shut.chute && !shut.chute.open && shut.canopy && !shut2.canopy && s.vy < -25 && s.free > 0.9, { shut, shut2, s });
+  await p.evaluate(() => T.press('parachute'));
+  await adv(2.5);
+  s = await st();
+  record('and opens it again', s.chute && s.chute.open && s.chute.opens === 2 && s.vy > -10, s);
+
+  // ------------------------------------------------------------ the flare
+  // The final approach over the airport's runway (open ground, x -1000..300 along z -1450), heading east.
+  await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    pl.pos.set(-500, g.world.physics.groundHeight(-500, -1450, 2000) + 70, -1450);
+    pl.prevPos.copy(pl.pos);
+    pl.heading = pl.prevHeading = Math.PI / 2;
+    g.cameraRig.yaw = Math.PI / 2;
+  });
+  s = await until((q) => !q.chute || q.agl < 5.5, 60, 0.25);
+  await p.evaluate(() => T.hold('moveBack'));
+  s = await until((q) => q.state !== 'air', 10);
+  const land = await p.evaluate(() => ({ runOut: VH.game.player._runOut || 0, hp: VH.game.player.health }));
+  await p.evaluate(() => T.release());
+  await adv(0.3);
+  const runV = (await st()).vh;
+  await pic('11-landed');
+  record('a flared landing under the canopy: soft (no damage) and he runs it out', s.state === 'ground' && land.hp >= 100 && land.runOut > 0 && runV > 2, { s, land, runV });
+  await adv(1);
+  record('the canopy is packed away after landing, the pack kept', !(await st()).canopy && (await st()).pack);
+
+  // ------------------------------------------------------------ hard landing
+  await dropAt(spot.x, spot.z, 220, true);
+  s = await until((q) => q.state !== 'air', 20, 0.2);
+  record('falling free into the ground from 220 m: a hard landing (knocked out)', s.state === 'dead', s);
+  await p.evaluate(() => { const pl = VH.game.player; pl.respawn(); pl.teleport(pl.pos.x, pl.pos.z, 0); });
+  await adv(0.5);
+  record('back from hospital without the parachute', !(await st()).pack);
+
+  // ------------------------------------------------------------ low bail-out
+  await dropAt(spot.x, spot.z, 25, true);
+  await adv(0.1);
+  const low = await st();
+  s = await until((q) => q.state !== 'air', 10);
+  record('bailing out low (25 m): the canopy opens by itself and he lands unhurt', low.chute && low.chute.open && s.state === 'ground' && s.hp >= 90, { low, s });
+
+  // ------------------------------------------------------------ the bay
+  const bay = { x: 520, z: 160 };
+  const deep = await p.evaluate((q) => { const g = VH.game; return { g: g.world.physics.groundHeight(q.x, q.z, 100), w: g.layout.waterfront.waterLevel }; }, bay);
+  await p.evaluate(() => { window.__splash = 0; VH.events.on('player:splash', () => window.__splash++); });
+  await dropAt(bay.x, bay.z, 120, true);
+  await adv(0.3);
+  await p.evaluate(() => T.press('parachute'));
+  s = await until((q) => !q.chute, 40, 0.25);
+  const wet = await p.evaluate(() => ({ splash: window.__splash, y: VH.game.player.pos.y, hp: VH.game.player.health }));
+  record('under the canopy into the bay: a splash, no damage', deep.g < deep.w && wet.splash === 1 && wet.hp >= 100 && wet.y < deep.w + 0.5, { deep, wet });
+  await adv(3);
+  await dropAt(bay.x, bay.z, 200, true);
+  s = await until((q) => !q.chute, 20, 0.25);
+  const flop = await p.evaluate(() => ({ splash: window.__splash, hp: VH.game.player.health, state: VH.game.player.state }));
+  record('falling free into the bay from 200 m: a belly-flop that stings but is survived', flop.splash === 2 && flop.state !== 'dead' && flop.hp > 50 && flop.hp < 100, flop);
+  await adv(3);
+
+  // ------------------------------------------------------------ long falls
+  await p.evaluate(() => { VH.game.player.chutePack = true; });
+  await dropAt(spot.x, spot.z, 120, false);
+  await adv(0.8);
+  const withPack = await st();
+  await p.evaluate(() => { const pl = VH.game.player; pl._endSky(); pl.chutePack = false; });
+  await dropAt(spot.x, spot.z, 120, false);
+  await adv(0.8);
+  const noPack = await st();
+  record('a long fall with a parachute on turns into a skydive; without one it does not', withPack.chute && !withPack.chute.open && !noPack.chute, { withPack, noPack });
+  await until((q) => q.state !== 'air', 10);
+  await p.evaluate(() => { const pl = VH.game.player; if (pl.state === 'dead') pl.respawn(); pl.health = pl.maxHealth; });
+
+  // ------------------------------------------------------------ the story's automatic opener
+  // (A pretend job: missions.run set, its engine idle meanwhile.)
+  // (A job that packs one: `chuteOpener`, d20's. Any other job leaves it to him: PARA-FIX.)
+  await p.evaluate(() => { const M = VH.game.missions; M._testRun = M.run; M._testUpdate = M.update; M.update = () => {}; M.run = { m: { chuteOpener: true }, test: true }; });
+  await dropAt(spot.x, spot.z, 200, true);
+  s = await until((q) => q.state !== 'air' || (q.chute && q.chute.open), 20, 0.1);
+  const auto = await st();
+  s = await until((q) => q.state !== 'air', 20);
+  await p.evaluate(() => { VH.game.missions.run = { m: {}, test: true }; });
+  await dropAt(spot.x, spot.z, 200, true);
+  await adv(4);
+  const manual = await st();
+  await p.evaluate(() => { const M = VH.game.missions; M.run = M._testRun || null; M.update = M._testUpdate; });
+  await p.evaluate(() => T.press('parachute'));
+  await until((q) => q.state !== 'air', 20);
+  record('in d20 (chuteOpener) the parachute opens by itself (Hob: "count three, the chute does the rest") and he lands unhurt; other jobs leave it to him',
+    auto.chute && auto.chute.open && auto.agl > 110 && s.state === 'ground' && s.hp >= 90 && manual.chute && !manual.chute.open, { auto, s, manual });
+
+  // ------------------------------------------------------------ out of a plane
+  const plane = await p.evaluate((q) => {
+    const g = VH.game;
+    const pl = g.player;
+    T.release();
+    if (pl.state === 'dead') pl.respawn();
+    pl.health = pl.maxHealth;
+    pl.teleport(q.x + 2.3, q.z, Math.PI / 2);
+    const v = g.vehicles.spawn('skylark', q.x + 4.2, q.z, 0, { y: g.world.physics.groundHeight(q.x + 4.2, q.z, pl.pos.y + 3) });
+    const t = g.vehicles.findEnterable(pl.pos.x, pl.pos.z, 6);
+    if (t) g.vehicles.beginEnter(t);
+    return { v: !!v, t: !!t };
+  }, spot);
+  await adv(3);
+  await p.evaluate(() => {
+    // Up at 700 m doing 45 m/s (as if flown there).
+    const pl = VH.game.player;
+    const v = pl.vehicle;
+    v.flying = true;
+    v.pos.y += 700;
+    v.prevPos.y += 700;
+    v.vel.set(Math.sin(v.yaw) * 45, 0, Math.cos(v.yaw) * 45);
+  });
+  await adv(0.2);
+  await p.evaluate(() => T.press('vehicle'));
+  await adv(0.2);
+  const out = await st();
+  await adv(4);
+  s = await st();
+  await pic('12-plane');
+  record('out of a Skylark plane at 45 m/s and 700 m: a skydive that carries the plane\'s speed, then settles belly-down',
+    plane.v && out.state === 'air' && out.chute && !out.chute.open && out.vh > 10 && s.vh < 5 && s.vy < -40 && s.free > 0.9, { plane, out, s });
+  await p.evaluate(() => T.press('parachute'));
+  await adv(3);
+  s = await st();
+  record('and the canopy opens over the plane\'s bail-out too', s.chute && s.chute.open && s.vy > -10, s);
+  await until((q) => q.state !== 'air', 120, 0.5);
+
+  // ------------------------------------------------------------ the controller and the key
+  await dropAt(spot.x, spot.z, 300, true);
+  await adv(1);
+  // A pretend controller with A held for a moment (input.js polls navigator.getGamepads every step).
+  await p.evaluate(() => {
+    const btn = (on) => ({ pressed: on, value: on ? 1 : 0 });
+    const pad = { connected: true, id: 'test pad', axes: [0, 0, 0, 0], buttons: Array.from({ length: 16 }, (_, i) => btn(i === 0)) };
+    window.__pads = navigator.getGamepads;
+    navigator.getGamepads = () => [pad];
+    window.__pad = pad;
+  });
+  await adv(0.1);
+  await p.evaluate(() => { window.__pad.buttons[0] = { pressed: false, value: 0 }; });
+  await adv(0.3);
+  await p.evaluate(() => { navigator.getGamepads = window.__pads; });
+  s = await st();
+  record('the controller\'s A button opens it in the air', s.chute && s.chute.open, s);
+  await until((q) => q.state !== 'air', 60, 0.25);
+  const keys = await p.evaluate(() => {
+    const cur = VH.settings.get('controls.bindings');
+    const info = VH.ACTION_INFO.parachute;
+    // Old settings, saved before the parachute had a key: it still gets Space (shared with Jump).
+    const old = JSON.parse(localStorage.getItem('vicehaven.settings.v1') || '{}');
+    const sb = JSON.parse(JSON.stringify(cur));
+    delete sb.parachute;
+    localStorage.setItem('vicehaven.settings.v1', JSON.stringify(Object.assign({}, old, { controls: { bindings: sb } })));
+    const fresh = new VH.Settings();
+    const migrated = fresh.data.controls.bindings.parachute;
+    // Rebinding Jump to Space again leaves the parachute on it (they share), another key moves it.
+    fresh.setBinding('jump', 0, 'Space');
+    const shared = fresh.data.controls.bindings.parachute[0];
+    localStorage.setItem('vicehaven.settings.v1', JSON.stringify(old));
+    return { cur: cur.parachute, label: info && info.label, migrated, shared };
+  });
+  record('Settings → Controls: "Open / close parachute (in the air)" on Space; old settings get Space too', keys.cur[0] === 'Space' && /parachute/.test(keys.label) && keys.migrated[0] === 'Space' && keys.shared === 'Space', keys);
+
+  // ------------------------------------------------------------ the cinematics
+  await p.evaluate(() => {
+    const g = VH.game;
+    // The real frame body without drawing, recording what the camera does each frame into window.LOG.
+    window.PLAY = (sec, dt = 1 / 60) => {
+      const n = Math.round(sec / dt);
+      const r = g.renderer.render;
+      g.renderer.render = () => {};
+      const sc = g.skyCine;
+      const cam = g.renderer.camera;
+      const J = new THREE.Vector3();
+      try {
+        for (let i = 0; i < n; i++) {
+          g._update(dt);
+          const c = sc.c;
+          sc._focus(J);
+          const v = window.AIR;
+          let inAir = false;
+          if (v) {
+            const l = v.worldToLocal(cam.position.x, cam.position.z, {});
+            const ly = cam.position.y - v.pos.y;
+            inAir = Math.abs(l.x) < v.hx && Math.abs(l.z) < v.hz && ly > 0 && ly < v.height;
+          }
+          const ph = g.physics;
+          const floor = ph.groundHeight(cam.position.x, cam.position.z, cam.position.y + 0.5);
+          window.LOG.push({
+            kind: c ? c.kind : '', i: c ? c.i : -1, shot: c && c.shots[c.i] ? c.shots[c.i][0] : '', out: c ? c.out >= 0 : false, rt: c ? c.rt : 0,
+            ts: g.timeScale, w: sc.w, hold: g.player.skyHold, snatch: c ? c.snatchAt : -1,
+            rx: cam.position.x - J.x, ry: cam.position.y - J.y, rz: cam.position.z - J.z,
+            wall: ph.overlaps(cam.position.x, cam.position.z, 0.05, cam.position.y - 0.05, cam.position.y + 0.05), inAir, low: cam.position.y - floor,
+            open: !!(g.player.parachute && g.player.parachute.open),
+            // (PARA-FIX: the camera to the nearest joint of his rig; the canopy's stages as drawn, and its inflation)
+            body: bodyDist(cam.position), vis: [g.player._sky.chute.pilot, g.player._sky.chute.stream, g.player._sky.chute.inflate],
+            infl: g.player.parachute ? g.player.parachute.inflate : -1,
+          });
+        }
+      } finally { g.renderer.render = r; }
+    };
+    window.LOG = [];
+    const JV = new THREE.Vector3();
+    function bodyDist(c) {
+      const J = g.player.model.joints;
+      g.player.model.root.updateMatrixWorld(true);
+      let best = 1e9;
+      for (const k in J) best = Math.min(best, JV.setFromMatrixPosition(J[k].matrixWorld).distanceTo(c));
+      return best;
+    }
+  });
+  const play = (s) => p.evaluate((s) => PLAY(s), s);
+  const takeLog = () => p.evaluate(() => { const l = window.LOG; window.LOG = []; return l; });
+  const setCine = (m, slow) => p.evaluate(({ m, slow }) => { VH.settings.set('gameplay.skydiveCine', m); VH.settings.set('gameplay.slowMotion', slow); }, { m, slow });
+  /** Into an aircraft by the spot, up `h` metres doing `speed` m/s, and out of its door (the vehicle key). */
+  const bailFrom = async (type, h, speed) => {
+    await p.evaluate(({ q, type }) => {
+      const g = VH.game;
+      const pl = g.player;
+      T.release();
+      if (pl.state === 'dead') pl.respawn();
+      if (pl.parachute) pl._endSky();
+      pl.health = pl.maxHealth;
+      // (The last one, flying on or falling without him, out of the way.)
+      if (window.AIR && !window.AIR.removed && window.AIR !== pl.vehicle) g.vehicles.remove(window.AIR);
+      pl.teleport(q.x + 2.3, q.z, Math.PI / 2);
+      const v = g.vehicles.spawn(type, q.x + 4.6, q.z, 0, { y: g.world.physics.groundHeight(q.x + 4.6, q.z, pl.pos.y + 3) });
+      window.AIR = v;
+      const t = g.vehicles.findEnterable(pl.pos.x, pl.pos.z, 8);
+      if (t) g.vehicles.beginEnter(t);
+    }, { q: spot, type });
+    await adv(3);
+    await p.evaluate(({ h, speed }) => {
+      const g = VH.game;
+      const v = g.player.vehicle;
+      v.flying = true;
+      v.pos.y += h;
+      v.prevPos.y += h;
+      v.vel.set(Math.sin(v.yaw) * speed, 0, Math.cos(v.yaw) * speed);
+      g.cameraRig.yaw = v.yaw;
+    }, { h, speed });
+    await play(0.3);
+    await p.evaluate(() => { window.LOG = []; T.press('vehicle'); });
+    await play(1 / 60);
+  };
+  const cine = () => p.evaluate(() => { const c = VH.game.skyCine.c; return c ? { kind: c.kind, shot: c.shots[c.i][0], out: c.out >= 0, lo: c.lo } : null; });
+  /** From a log: the shots in order, the lowest time scale, how long it played, jumps of the camera (relative to Jay) not on a cut. */
+  const sum = (log) => {
+    const shots = [];
+    let lo = 1;
+    let jumps = 0;
+    let worst = 0;
+    let end = -1;
+    let wall = 0;
+    let inAir = 0;
+    let low = 99;
+    let dts = 0;
+    for (let k = 0; k < log.length; k++) {
+      const f = log[k];
+      if (f.kind && f.shot && shots[shots.length - 1] !== f.shot) shots.push(f.shot);
+      lo = Math.min(lo, f.ts);
+      if (k > 0) dts = Math.max(dts, Math.abs(f.ts - log[k - 1].ts));
+      if (f.w > 0.01) {
+        if (f.wall) wall++;
+        if (f.inAir) inAir++;
+        low = Math.min(low, f.low);
+      }
+      if (end < 0 && k > 0 && !f.kind && log[k - 1].kind) end = k;
+      if (k > 0) {
+        const q = log[k - 1];
+        const cut = f.i !== q.i || f.kind !== q.kind;
+        const d = Math.hypot(f.rx - q.rx, f.ry - q.ry, f.rz - q.rz);
+        if (!cut && (f.w > 0.01 || q.w > 0.01)) {
+          worst = Math.max(worst, d);
+          if (d > 1.2) jumps++;
+        }
+      }
+    }
+    return { shots: shots.join(' > '), lo: +lo.toFixed(2), real: end < 0 ? -1 : +(end / 60).toFixed(2), jumps, worst: +worst.toFixed(2), maxTimeStep: +dts.toFixed(3), wall, inAir, low: +low.toFixed(1) };
+  };
+
+  await setCine('full', true);
+  // Out of a Sparrow 600 m up: the jump.
+  await bailFrom('sparrow', 600, 0);
+  const j0 = await p.evaluate(() => ({ c: VH.game.skyCine.c && VH.game.skyCine.c.kind, bars: document.body.classList.contains('skycine'), hold: VH.game.player.skyHold }));
+  await play(4.5);
+  let L = await takeLog();
+  let S = sum(L);
+  let after = await st();
+  record('the jump out of a helicopter: a cinematic (bars up, the keys held), three shots from the door, wide and round him, time down to 0.3 and smoothly back, 2.5–3.8 s, then the normal freefall',
+    j0.c === 'jump' && j0.bars && j0.hold && S.shots === 'door > wide > sweep' && S.lo <= 0.32 && S.maxTimeStep < 0.07 && S.real >= 2.5 && S.real <= 3.8 &&
+    after.free > 0.9 && !(await cine()) && (await p.evaluate(() => VH.game.timeScale)) === 1, { j0, S, after });
+  record('the jump\'s camera: no jumps but the cuts, never in a wall, the aircraft or the ground', S.jumps === 0 && S.wall === 0 && S.inAir === 0 && S.low > 1, S);
+  if (SHOTS) await pic('13-cine-after');
+  // The opening.
+  await play(1);
+  await p.evaluate(() => { window.LOG = []; T.press('parachute'); });
+  await play(4.5);
+  L = await takeLog();
+  S = sum(L);
+  const cutHigh = L.findIndex((f) => f.shot === 'high');
+  const snatchRt = L.find((f) => f.snatch >= 0);
+  record('the opening: a cinematic up past his boots, from the side, and from high above once the canopy bites; slowed and back, 2.2–4 s',
+    S.shots === 'boots > lines > high' && S.lo <= 0.52 && S.real >= 2.2 && S.real <= 4 && cutHigh > 0 && snatchRt && L[cutHigh].rt >= snatchRt.snatch && S.jumps === 0 && S.wall === 0 && S.low > 1,
+    { S, cutHigh: cutHigh > 0 ? +L[cutHigh].rt.toFixed(2) : -1, snatch: snatchRt ? +snatchRt.snatch.toFixed(2) : -1 });
+  // Shut it, open it again in the same jump: one shot.
+  await p.evaluate(() => T.press('parachute'));
+  await play(1.5);
+  await p.evaluate(() => { window.LOG = []; T.press('parachute'); });
+  await play(3);
+  S = sum(await takeLog());
+  record('opened again in the same jump: a shorter cinematic (one shot)', (S.shots === 'high' || S.shots === 'boots') && S.real > 0.8 && S.real < 2.6, S);
+  await until((q) => q.state !== 'air', 120, 0.5);
+
+  // A skip with Space, out of a Skylark plane at 45 m/s: back at once, and Space does not open the parachute.
+  await bailFrom('skylark', 700, 45);
+  await play(0.6);
+  const sk0 = await cine();
+  await p.keyboard.press('Space');
+  await play(1 / 60);
+  const sk1 = await cine();
+  await play(0.8);
+  L = await takeLog();
+  S = sum(L);
+  const sk2 = await st();
+  record('out of a plane: the jump plays; any key (Space) skips it, a glide back, and does not open the parachute',
+    sk0 && sk0.kind === 'jump' && !sk0.out && sk1 && sk1.out && !(await cine()) && sk2.chute && !sk2.chute.open && S.jumps === 0 && S.inAir === 0 && S.maxTimeStep < 0.07, { sk0, sk1, S, sk2 });
+  // A controller button (B) skips it too.
+  await p.evaluate(() => T.press('parachute'));
+  await play(1);
+  const pd0 = await cine();
+  await p.evaluate(() => {
+    const btn = (on) => ({ pressed: on, value: on ? 1 : 0 });
+    window.__pads = navigator.getGamepads;
+    window.__pad = { connected: true, id: 'test pad', axes: [0, 0, 0, 0], buttons: Array.from({ length: 16 }, (_, i) => btn(i === 1)) };
+    navigator.getGamepads = () => [window.__pad];
+  });
+  await play(0.05);
+  await p.evaluate(() => { navigator.getGamepads = window.__pads; });
+  await play(0.05);
+  const pd1 = await cine();
+  record('a controller button skips it', pd0 && pd0.kind.startsWith('open') && !pd0.out && (!pd1 || pd1.out), { pd0, pd1 });
+  await until((q) => q.state !== 'air', 120, 0.5);
+
+  // A hit during the cinematic: control back at once. Wanted: the short one.
+  await bailFrom('sparrow', 600, 0);
+  await play(0.5);
+  await p.evaluate(() => VH.game.player.damage(5, 'test'));
+  await play(1 / 60);
+  const hit = await cine();
+  await play(1);
+  await p.evaluate(() => { VH.game.player._sinceDamage = 99; VH.game.police.level = 2; });
+  await p.evaluate(() => T.press('parachute'));
+  await play(0.1);
+  const wanted = await cine();
+  await p.evaluate(() => VH.game.police.reset());
+  record('hit during it: it ends at once; wanted: the short version', hit && hit.out && wanted && wanted.kind === 'openShort', { hit, wanted });
+  await until((q) => q.state !== 'air', 120, 0.5);
+
+  // The settings: Short, Off, and Slow-motion moments off.
+  await setCine('short', true);
+  await bailFrom('sparrow', 600, 0);
+  await play(3);
+  S = sum(await takeLog());
+  record('Skydive cinematics: Short: one shot, half the slow motion (0.6), shorter', S.shots === 'wide' && S.lo >= 0.55 && S.lo <= 0.65 && S.real > 1.2 && S.real < 2.4, S);
+  await setCine('off', true);
+  await bailFrom('sparrow', 600, 0);
+  await play(1);
+  S = sum(await takeLog());
+  record('Off: no cinematic, no slow motion', S.shots === '' && S.lo === 1, S);
+  await setCine('full', false);
+  await bailFrom('sparrow', 600, 0);
+  await play(3.5);
+  S = sum(await takeLog());
+  record('Slow-motion moments off: the shots still play, at normal speed', S.shots === 'door > wide > sweep' && S.lo === 1 && S.real > 1.6 && S.real < 3.2 && S.jumps === 0, S);
+  await setCine('full', true);
+
+  // ------------------------------------------------------------ PARA-CHECK's findings, fixed (PARA-FIX)
+  // The jump's close shots out of a hovering helicopter (every set): never in his body (PARA-CHECK: 0.2–0.4 m).
+  const sets = [];
+  for (const set of [0, 1, 2]) {
+    await p.evaluate((set) => { VH.game.skyCine.set = set; }, set);
+    await bailFrom('sparrow', 600, 0);
+    await play(4);
+    L = await takeLog();
+    let near = 99;
+    for (const f of L) if (f.kind && f.w > 0.5) near = Math.min(near, f.body);
+    S = sum(L);
+    sets.push({ set, near: +near.toFixed(2), jumps: S.jumps, worst: S.worst, inAir: S.inAir });
+    await until((q) => q.state !== 'air', 120, 0.5);
+  }
+  record('out of a hovering helicopter the jump\'s close shots keep clear of his body (over 1 m from every joint, all three sets; no jumps, never in it)',
+    sets.every((q) => q.near > 1 && q.jumps === 0 && q.inAir === 0), sets);
+  // The helicopter left in the air drifts off: an early opening is never under it.
+  await setCine('off', true);
+  await bailFrom('sparrow', 500, 0);
+  await play(1);
+  await p.evaluate(() => T.press('parachute'));
+  // (Each frame for 10 s: the canopy where it is drawn, and Jay, never inside the helicopter, which is off to one side.)
+  const heli = await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    const v = window.AIR;
+    const sc = g.skyCine;
+    const V = new THREE.Vector3();
+    const r = g.renderer.render;
+    g.renderer.render = () => {};
+    let inside = 0;
+    let at3 = -1;
+    try {
+      for (let i = 0; i < 600; i++) {
+        g._update(1 / 60);
+        if (!v || v.removed || pl.state !== 'air') break;
+        if (i === 120) at3 = Math.hypot(v.pos.x - pl.pos.x, v.pos.z - pl.pos.z);
+        let hit = sc._inAircraftAt(V.set(pl.pos.x, pl.pos.y + 1, pl.pos.z), v, 0, 0, 0);
+        const ch = pl._sky.chute;
+        if (pl._chute.visible && ch.stream > 0.5) {
+          for (const sx of [-1, -0.5, 0, 0.5, 1]) {
+            if ((ch.inflate - (Math.abs(sx) * 0.36 + 0.03)) / 0.58 < 0.6) continue; // (not out there yet)
+            V.set(sx * 3.45, 5.25 - Math.abs(sx) * 0.88, 0).applyMatrix4(pl._chute.mesh.matrix);
+            if (sc._inAircraftAt(V, v, 0, 0, 0)) hit = true;
+          }
+        }
+        if (hit) inside++;
+      }
+    } finally {
+      g.renderer.render = r;
+    }
+    return { inside, sideways3s: +at3.toFixed(1) };
+  });
+  record('the helicopter he jumped out of drifts away: opened a second out, it never comes through him or his canopy', heli.inside === 0 && heli.sideways3s > 9, heli);
+  await until((q) => q.state !== 'air', 120, 0.5);
+  // Opened again before it has gone back into the pack: it carries on from where it was (no pop), no cinematic.
+  await setCine('full', true);
+  await bailFrom('sparrow', 900, 0);
+  await play(4.5);
+  await p.evaluate(() => T.press('parachute'));
+  await play(4.5);
+  await p.evaluate(() => T.press('parachute'));
+  await play(0.42); // (PARA-CHECK's moment: the bag still half out; a press sooner is inside the key's 0.35 s rest)
+  await takeLog();
+  await p.evaluate(() => T.press('parachute'));
+  await play(1.5);
+  L = await takeLog();
+  let pop = 0;
+  for (let k = 1; k < L.length; k++) if (L[k].open) for (let q = 0; q < 3; q++) pop = Math.max(pop, L[k - 1].vis[q] - L[k].vis[q]);
+  for (let k = 1; k < L.length; k++) if (L[k].open && L[k - 1].open) pop = Math.max(pop, L[k - 1].infl - L[k].infl);
+  record('opened again before it has packed away: it fills from where it was (nothing drops back into the pack), and no cinematic for that',
+    L.length && L[0].vis[1] > 0.05 && L.some((f) => f.open) && pop < 0.03 && L.every((f) => !f.kind), { at: L.length ? L[0].vis.map((v) => +v.toFixed(2)) : null, pop: +pop.toFixed(3), cine: [...new Set(L.map((f) => f.kind))] });
+  // Key spam: an opening skipped, then shut and opened again: no new cinematic straight away (no cut after cut).
+  await p.evaluate(() => T.press('parachute'));
+  await play(2);
+  await p.evaluate(() => T.press('parachute'));
+  await play(0.3);
+  const sp0 = await cine();
+  await p.keyboard.press('Space');
+  await play(0.7);
+  await p.evaluate(() => T.press('parachute'));
+  await play(1);
+  await takeLog();
+  await p.evaluate(() => T.press('parachute'));
+  await play(1);
+  L = await takeLog();
+  record('the key again and again: an opening skipped, the canopy shut and opened again plays no new cinematic for a few seconds', sp0 && sp0.kind === 'openAgain' && L.some((f) => f.open) && L.every((f) => !f.kind), { sp0, cine: [...new Set(L.map((f) => f.kind))] });
+  await until((q) => q.state !== 'air', 120, 0.5);
+  // A blast beside him in freefall and under the canopy: knocked about, hurt, and the skydive goes on (the canopy stays).
+  await setCine('off', true);
+  await bailFrom('sparrow', 700, 0);
+  await play(3);
+  const blast = () => p.evaluate(() => { const pl = VH.game.player; VH.game.combat.blastDamage(pl.pos.x + 2, pl.pos.y + 0.9, pl.pos.z, 6, 30, 'npc'); });
+  const k0 = await st();
+  await blast();
+  await play(1);
+  const k1 = await st();
+  await p.evaluate(() => T.press('parachute'));
+  await play(3);
+  await blast();
+  await play(1);
+  const k2 = await st();
+  s = await until((q) => q.state !== 'air', 120, 0.5);
+  record('a blast beside him in the sky: hurt and knocked about, but the skydive goes on (falling free, then the canopy kept open) and he lands it',
+    k1.state === 'air' && k1.chute && k1.vy < -30 && k1.hp < k0.hp && k2.state === 'air' && k2.chute && k2.chute.open && k2.canopy && s.state === 'ground' && s.hp > 40, { k0, k1, k2, s });
+  // No aiming in freefall (both arms fly him); under the canopy he can.
+  await p.evaluate(() => { const c = VH.game.combat; c.giveWeapon('pistol', 60, true); c.select('pistol'); });
+  await bailFrom('sparrow', 700, 0);
+  await play(2);
+  await p.evaluate(() => T.hold('aim'));
+  await play(0.4);
+  const aimFree = await p.evaluate(() => VH.game.player.aiming);
+  await p.evaluate(() => T.release());
+  await p.evaluate(() => T.press('parachute'));
+  await play(3);
+  await p.evaluate(() => T.hold('aim'));
+  await play(0.4);
+  const aimCanopy = await p.evaluate(() => VH.game.player.aiming);
+  await p.evaluate(() => { T.release(); VH.game.combat.select('fists'); });
+  record('no aiming in freefall; under the canopy he can', !aimFree && aimCanopy, { aimFree, aimCanopy });
+  await until((q) => q.state !== 'air', 120, 0.5);
+  // A scene that starts in freefall: not held in the air; the canopy opens itself and he comes down gently.
+  await bailFrom('sparrow', 600, 0);
+  await play(2.5);
+  await p.evaluate(() => { const g = VH.game; g.player.frozen = true; g.frozenControls = true; document.body.classList.add('cutscene'); });
+  await play(3);
+  const sc1 = await st();
+  s = await until((q) => q.state !== 'air', 120, 0.5);
+  await p.evaluate(() => { const g = VH.game; g.player.frozen = false; g.frozenControls = false; document.body.classList.remove('cutscene'); });
+  record('a scene in a skydive: not held in the air: the canopy opens itself and he lands softly', sc1.state === 'air' && sc1.chute && sc1.chute.open && sc1.vy < -4 && s.state === 'ground' && s.hp >= 90, { sc1, s });
+  // Opened beside a tall tower's face: the canopy is solid, it slides him off rather than into the building.
+  const tower = { x: -36.25, z: -460, roof: 234.5 }; // (a 234 m tower's east face, PARA-CHECK)
+  await p.evaluate((q) => {
+    const g = VH.game;
+    const pl = g.player;
+    if (pl.state === 'dead') pl.respawn();
+    pl.health = pl.maxHealth;
+    pl.chutePack = true;
+    pl.teleport(q.x + 1.8, q.z, Math.PI / 2, q.roof + 60);
+    pl.pos.y = q.roof + 30;
+    pl.prevPos.copy(pl.pos);
+    pl.vel.set(0, 0, 0);
+    pl.state = 'air';
+    pl.grounded = false;
+    pl._fallStartY = pl.pos.y;
+    g.cameraRig.yaw = Math.PI / 2;
+  }, tower);
+  await play(1.6);
+  await p.evaluate(() => T.press('parachute'));
+  await play(1.4);
+  const wallIn = await p.evaluate(() => {
+    const pl = VH.game.player;
+    const ph = VH.game.physics;
+    const V = new THREE.Vector3();
+    let n = 0;
+    for (const [lx, ly] of [[-3.45, 4.37], [0, 5.25], [3.45, 4.37]]) {
+      V.set(lx, ly, 0).applyMatrix4(pl._chute.mesh.matrix);
+      if (ph.overlaps(V.x, V.z, 0.3, V.y - 0.3, V.y + 0.3)) n++;
+    }
+    return { n, x: +pl.pos.x.toFixed(1), shown: pl._chute.visible };
+  });
+  record('opened right beside a tower: the canopy keeps him off its face (none of it inside the building once open)', wallIn.shown && wallIn.n === 0 && wallIn.x > tower.x + 3, wallIn);
+  await until((q) => q.state !== 'air', 120, 0.5);
+  await setCine('full', true);
+} catch (e) {
+  console.log('FAIL (the test itself)', e);
+  results.push({ name: 'test ran', ok: false });
+}
+record('no page errors', errs.length === 0, errs.slice(0, 5));
+await b.close();
+const bad = results.filter((r) => !r.ok);
+console.log('\n[para-test] ' + (results.length - bad.length) + '/' + results.length + ' passed' + (SHOTS ? ' (pictures in ' + OUT + ')' : ''));
+process.exit(bad.length ? 1 : 0);

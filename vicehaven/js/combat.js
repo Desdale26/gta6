@@ -1139,7 +1139,8 @@
       p.scoped = scoped;
       this._updateCrosshair(w, p);
 
-      if (g.state !== 'playing' || p.state === 'dead' || p.state === 'knocked' || p.frozen || (this.wheel && this.wheel.isOpen)) {
+      // (Nor in freefall: both arms are flying him, player.js skyFree. Under the canopy he can.)
+      if (g.state !== 'playing' || p.state === 'dead' || p.state === 'knocked' || p.frozen || p.skyFree || (this.wheel && this.wheel.isOpen)) {
         inp.discard('fire');
         if (this._cool < 0) this._cool = 0;
         return;

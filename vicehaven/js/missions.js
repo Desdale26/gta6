@@ -2055,8 +2055,10 @@
         this._objective(label);
         const d = Math.hypot(p.pos.x - place.x, p.pos.z - place.z);
         if (d > radius) return false;
-        // Height counts too: a roof spot isn't met from the street beside the building.
-        if (!(v && v.flying) && place.y !== undefined && Math.abs((v ? v.pos.y : p.pos.y) - place.y) > (v ? 4.5 : 3.5)) return false;
+        // Height counts too: a roof spot isn't met from the street beside the building. (`above`: that much
+        // higher counts as well: d20's dome over its terrace.)
+        const dy = place.y === undefined ? 0 : (v ? v.pos.y : p.pos.y) - place.y;
+        if (!(v && v.flying) && (dy > (v ? 4.5 : 3.5) + (step.above || 0) || dy < -(v ? 4.5 : 3.5))) return false;
         if (step.stop !== false && v && v.flying) {
           this._objective('Land');
           return false;
@@ -3295,14 +3297,15 @@
       // The aircraft Jay last flew on this job (its wreck fails a fly or land step).
       if (MissionEngine.isAircraft(game.player.vehicle)) run.lastAir = game.player.vehicle;
       // A job's aircraft left flying with nobody at the controls (Jay bailed
-      // out) doesn't come down on anyone: once it's well away from him, it's gone.
+      // out) doesn't come down on anyone: once it's well away from him, it's gone
+      // (up above him counts: d20's Sparrow is gone over the hill, not a wreck by the dome).
       for (const v of run.cars.values()) {
         if (!v.flying || v.driver || v.removed || v.wrecked || !MissionEngine.isAircraft(v)) {
           if (v._pilotless) v._pilotless = 0;
           continue;
         }
         v._pilotless = (v._pilotless || 0) + dt;
-        if (v._pilotless > 2.5 && Math.hypot(v.pos.x - game.player.pos.x, v.pos.z - game.player.pos.z) > 70) game.vehicles.remove(v);
+        if (v._pilotless > 2.5 && Math.hypot(v.pos.x - game.player.pos.x, Math.max(0, v.pos.y - game.player.pos.y), v.pos.z - game.player.pos.z) > 70) game.vehicles.remove(v);
       }
       // A moving objective: the marker, arrow and route follow it.
       if (run.track) {

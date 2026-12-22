@@ -60,6 +60,7 @@
     moveRight: ['KeyD', 'ArrowRight'],
     sprint: ['ShiftLeft', 'ShiftRight'],
     jump: ['Space', null],
+    parachute: ['Space', null], // (shares Space with Jump: one works on the ground, the other in the air)
     crouch: ['ControlLeft', 'KeyC'],
     walk: ['CapsLock', null],
     interact: ['KeyE', null],
@@ -89,6 +90,14 @@
     debug: ['F8', null],
   };
 
+  /** Actions that may share a key (never live at the same time: on the ground, in the air). */
+  const SHARES = { jump: 'parachute', parachute: 'jump' };
+  /** True if no saved action other than `only` uses `code`. */
+  function usedOnlyBy(sb, code, only) {
+    for (const a of Object.keys(sb)) if (a !== only && Array.isArray(sb[a]) && sb[a].includes(code)) return false;
+    return true;
+  }
+
   /** Human-readable names and grouping for the controls screen. */
   const ACTION_INFO = {
     moveForward: { label: 'Move forward', group: 'On foot' },
@@ -97,6 +106,7 @@
     moveRight: { label: 'Move right', group: 'On foot' },
     sprint: { label: 'Sprint (hold) / nitro in a car', group: 'On foot' },
     jump: { label: 'Jump / climb / handbrake', group: 'On foot' },
+    parachute: { label: 'Open / close parachute (in the air)', group: 'On foot' },
     crouch: { label: 'Crouch (toggle)', group: 'On foot' },
     walk: { label: 'Walk (toggle)', group: 'On foot' },
     interact: { label: 'Interact / enter / exit', group: 'On foot' },
@@ -141,6 +151,7 @@
         confirmClose: true,
         showHints: true,
         slowMotion: true,
+        skydiveCine: 'full', // the skydive cinematics (skycine.js): full, short or off
         timeOfDay: 'cycle',
         weather: 'dynamic',
         alwaysDay: false,
@@ -227,7 +238,9 @@
           for (const action of Object.keys(sb)) if (Array.isArray(sb[action])) for (const c of sb[action]) if (c) used.add(c);
           for (const action of Object.keys(DEFAULT_BINDINGS)) {
             if (Array.isArray(sb[action])) continue;
-            merged.controls.bindings[action] = merged.controls.bindings[action].map((c) => (c && used.has(c) ? null : c));
+            // (A key its partner uses is still free: the parachute keeps Space with Jump.)
+            const partner = SHARES[action] && sb[SHARES[action]];
+            merged.controls.bindings[action] = merged.controls.bindings[action].map((c) => (c && used.has(c) && !(partner && partner.includes(c) && usedOnlyBy(sb, c, SHARES[action])) ? null : c));
           }
         }
         // Version 2 (v3.1.1): Auto quality is off by default. Settings saved before then had it on only
@@ -312,11 +325,12 @@
     setBinding(action, slot, code) {
       const bindings = this.data.controls.bindings;
       if (!bindings[action]) return;
-      // A key can only do one thing: remove it from wherever else it is bound.
+      // A key can only do one thing: remove it from wherever else it is bound (Jump and the
+      // parachute may share one: they never apply at the same time).
       if (code) {
         for (const other of Object.keys(bindings)) {
           for (let s = 0; s < 2; s++) {
-            if (bindings[other][s] === code && !(other === action && s === slot)) bindings[other][s] = null;
+            if (bindings[other][s] === code && !(other === action && s === slot) && SHARES[action] !== other) bindings[other][s] = null;
           }
         }
       }

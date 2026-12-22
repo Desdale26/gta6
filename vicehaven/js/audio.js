@@ -6,6 +6,8 @@
  *              gulls near the bay, the odd distant car horn
  *   effects    footsteps that change with the surface underfoot, jumps,
  *              landings, climbs, purchases, challenge cues
+ *   skydiving  a roar of wind that rises with the fall speed, the canopy
+ *              cracking open and flapping, the altimeter's warning beeps
  *   music      a procedural tension track for timed challenges whose
  *              layers build as the pressure rises
  *
@@ -42,6 +44,12 @@
       VH.events.on('settings:changed', (e) => {
         if (e.path.startsWith('audio') || e.path === '*') this.applyVolumes();
       });
+      VH.events.on('player:chute', (e) => this.chute(e.phase));
+      VH.events.on('player:skydive', (e) => {
+        if (e.bail) this.whoosh();
+      });
+      VH.events.on('player:splash', (e) => this.splash(e.impact));
+      this._beepT = 0;
       const unlock = () => this.unlock();
       window.addEventListener('pointerdown', unlock, true);
       window.addEventListener('keydown', unlock, true);
@@ -81,7 +89,14 @@
       comp.ratio.value = 4;
       comp.attack.value = 0.004;
       comp.release.value = 0.25;
-      this.master.connect(comp);
+      // The skydive cinematics' muffle (cine()): a low-pass on everything, wide open (a straight wire) otherwise.
+      this.cineLP = ctx.createBiquadFilter();
+      this.cineLP.type = 'lowpass';
+      this.cineLP.frequency.value = ctx.sampleRate / 2;
+      this.cineLP.Q.value = 0;
+      this.master.connect(this.cineLP);
+      this.cineLP.connect(comp);
+      this._cineK = 0;
       comp.connect(ctx.destination);
       const bus = () => {
         const g = ctx.createGain();
@@ -101,6 +116,25 @@
       this.rain = this._loop(this.white, 'highpass', 900, 0.5);
       this.rainLow = this._loop(this.brown, 'lowpass', 420, 0.5);
       this.rainK = 0;
+      // Skydiving: a hiss and a low roar of wind, and the canopy's flutter (noise chopped by a slow wave).
+      this.skyWind = this._loop(this.white, 'bandpass', 600, 0.55);
+      this.skyRoar = this._loop(this.brown, 'lowpass', 170, 0.8);
+      this.skyFlap = this._loop(this.white, 'bandpass', 950, 0.9);
+      const lfo = ctx.createOscillator();
+      lfo.type = 'triangle';
+      lfo.frequency.value = 11;
+      const depth = ctx.createGain();
+      depth.gain.value = 0.5;
+      const chop = ctx.createGain();
+      chop.gain.value = 0.5;
+      lfo.connect(depth);
+      depth.connect(chop.gain);
+      this.skyFlap.gain.disconnect();
+      this.skyFlap.gain.connect(chop);
+      chop.connect(this.amb);
+      lfo.start();
+      this.skyLfo = lfo;
+      this._skyOn = false;
       this.applyVolumes();
     }
 
@@ -175,6 +209,7 @@
       const rain = s.playing ? this.rainK * (s.sheltered ? 0.35 : 1) : 0;
       this.rain.gain.gain.setTargetAtTime(rain * 0.11, t, 0.8);
       this.rainLow.gain.gain.setTargetAtTime(rain * 0.16, t, 0.8);
+      this._skyAudio(dt, t, s.playing ? s.sky : null);
 
       if (!s.playing) return;
       this._gullTimer -= dt;
@@ -187,6 +222,77 @@
         this._hornTimer = 16 + Math.random() * 26;
         if (s.sea < 0.6 && s.height < 30) this.distantHorn();
       }
+    }
+
+    /** Skydiving (player.skyAudio { wind, canopy, flap, warn }): the wind, the canopy, the altimeter. */
+    _skyAudio(dt, t, sk) {
+      const wind = sk ? sk.wind : 0;
+      const canopy = sk ? sk.canopy : 0;
+      const flap = sk ? sk.flap : 0;
+      const swell = this._cineK; // a cinematic: the roar swells under the muffle
+      const on = wind + canopy + flap + swell > 0.002;
+      if (on || this._skyOn) {
+        this._skyOn = on;
+        this.skyWind.gain.gain.setTargetAtTime(wind * 0.5 + canopy * 0.045, t, 0.15);
+        this.skyWind.filter.frequency.setTargetAtTime(420 + wind * 1500 + canopy * 200, t, 0.2);
+        this.skyRoar.gain.gain.setTargetAtTime(wind * wind * 0.75 + swell * 0.5, t, 0.2);
+        this.skyFlap.gain.gain.setTargetAtTime(flap * 0.3 + canopy * 0.035, t, 0.08);
+        this.skyLfo.frequency.setTargetAtTime(7 + flap * 9 + wind * 4, t, 0.2);
+      }
+      // The altimeter: a beep that quickens as the ground comes up with the canopy still shut.
+      const warn = sk ? sk.warn || 0 : 0;
+      if (!warn) {
+        this._beepT = 0;
+        return;
+      }
+      this._beepT -= dt;
+      if (this._beepT <= 0) {
+        this._beepT = warn > 1 ? 0.22 : 0.55;
+        this._tone({ freq: warn > 1 ? 1480 : 1180, wave: 'sine', peak: warn > 1 ? 0.12 : 0.08, attack: 0.004, decay: 0.09, bus: this.ui });
+      }
+    }
+
+    /**
+     * The skydive cinematics (skycine.js), k 0..1: everything goes under a low-pass (down to about
+     * 600 Hz), the wind's roar swells, and a deep whoosh as it starts.
+     */
+    cine(k) {
+      if (!this.ready) return;
+      const t = this.ctx.currentTime;
+      const ny = this.ctx.sampleRate / 2;
+      if (k > 0.5 && this._cineK <= 0.5) this._hit({ t, brown: true, freq: 160, freqEnd: 520, type: 'bandpass', q: 0.7, attack: 0.3, decay: 1.4, peak: 0.4, bus: this.amb });
+      this._cineK = k;
+      this.cineLP.frequency.setTargetAtTime(k > 0.002 ? Math.min(ny, 600 * Math.pow(ny / 600, 1 - k)) : ny, t, 0.07);
+    }
+
+    /** The canopy: 'open' (the pilot chute and the bag going out), 'snatch' (it bites), 'close', 'land'. */
+    chute(phase) {
+      if (!this.ready) return;
+      const t = this.ctx.currentTime;
+      if (phase === 'open') {
+        this._hit({ t, freq: 600, freqEnd: 2600, type: 'bandpass', q: 0.8, attack: 0.05, decay: 0.35, peak: 0.16 });
+        this._hit({ t: t + 0.25, freq: 1800, freqEnd: 700, type: 'bandpass', q: 0.6, attack: 0.08, decay: 0.45, peak: 0.12 });
+      } else if (phase === 'snatch') {
+        // Cloth cracking full, then the deep thump of the harness taking his weight.
+        this._hit({ t, freq: 2400, type: 'highpass', q: 0.7, attack: 0.003, decay: 0.12, peak: 0.28 });
+        this._hit({ t, brown: true, freq: 220, freqEnd: 70, type: 'lowpass', q: 0.9, attack: 0.01, decay: 0.45, peak: 0.6 });
+        this._tone({ t, freq: 92, freqEnd: 48, wave: 'sine', peak: 0.3, attack: 0.008, decay: 0.35 });
+      } else if (phase === 'close') {
+        this._hit({ t, freq: 2600, freqEnd: 500, type: 'bandpass', q: 0.7, attack: 0.02, decay: 0.4, peak: 0.15 });
+        this._hit({ t: t + 0.12, brown: true, freq: 400, freqEnd: 150, type: 'lowpass', q: 0.6, attack: 0.02, decay: 0.3, peak: 0.2 });
+      } else if (phase === 'land') {
+        this._hit({ t: t + 0.15, freq: 900, freqEnd: 350, type: 'bandpass', q: 0.5, attack: 0.06, decay: 0.6, peak: 0.1 });
+      }
+    }
+
+    /** Into the water from a height. */
+    splash(impact) {
+      if (!this.ready) return;
+      const t = this.ctx.currentTime;
+      const k = clamp((impact || 8) / 30, 0.35, 1);
+      this._hit({ t, brown: true, freq: 500, freqEnd: 120, type: 'lowpass', q: 0.7, attack: 0.005, decay: 0.5, peak: 0.55 * k });
+      this._hit({ t, freq: 1800, freqEnd: 900, type: 'bandpass', q: 0.5, attack: 0.01, decay: 0.7, peak: 0.25 * k });
+      this._hit({ t: t + 0.25, freq: 3200, type: 'highpass', q: 0.4, attack: 0.05, decay: 0.9, peak: 0.08 * k });
     }
 
     /** How hard it is raining, 0..1 (weather.js). */

@@ -236,6 +236,9 @@
     _applyJay() {
       const p = this.game.player;
       if (p.model && p.model.root) p.model.root.visible = this.showJay || !this.active ? this._jayWas !== false : false;
+      // (A skydive's canopy and its lines go with him: skydive.js Canopy keeps whether it is out.)
+      const ch = p._chute;
+      if (ch) ch.mesh.visible = ch.lines.visible = ch.visible && (this.showJay || !this.active);
       this.jayBtn.textContent = this.showJay ? 'Shown' : 'Hidden';
       this.jayBtn.classList.toggle('on', this.showJay);
     }
@@ -346,6 +349,7 @@
       if (g.fx) g.fx.setNight(env.shared.uWindowGlow.value);
       const p = g.player;
       if (p.model && p.model.root) p.model.root.visible = this._jayWas !== false;
+      if (p._chute) p._chute.mesh.visible = p._chute.lines.visible = p._chute.visible;
       this._applyMarkers();
       g.hud.root.style.visibility = '';
       this.root.classList.remove('visible');

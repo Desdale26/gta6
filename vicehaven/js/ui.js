@@ -73,6 +73,8 @@
           help: 'Characters speak their lines with your browser\'s built-in voices (Edge\'s online voices sound best).' },
         { path: 'gameplay.policeVoice', label: 'Police radio voice', type: 'toggle', help: 'Dispatch reads its calls out loud during a chase.' },
         { path: 'gameplay.slowMotion', label: 'Slow-motion moments', type: 'toggle', help: 'Big crashes, takedowns and getting busted play for a beat in slow motion.' },
+        { path: 'gameplay.skydiveCine', label: 'Skydive cinematics', type: 'select', options: [['full', 'Full'], ['short', 'Short'], ['off', 'Off']],
+          help: 'Jumping out of a plane or helicopter, and opening the parachute, play like a film: slow motion and a few camera shots. Short is one shot and less slow motion. Any key skips one. With Slow-motion moments off (and online) the shots play at normal speed.' },
         { path: 'gameplay.timeOfDay', label: 'Time of day', type: 'select', options: [['cycle', 'Day and night cycle'], ['stopped', 'Stopped where it is']],
           help: 'Story scenes still set their own time. Stopped keeps the sky as it is now.' },
         { path: 'gameplay.weather', label: 'Weather', type: 'select', options: [['dynamic', 'Changing'], ['clear', 'Always clear'], ['rain', 'Rainy'], ['storm', 'Stormy']],
@@ -466,7 +468,7 @@
       const reset = this._button('Reset controls to defaults', () => this.settings.resetBindings());
       reset.classList.add('btn-ghost');
       pane.append(table, reset);
-      pane.append(el('p', 'pane-note', 'Controllers (Xbox, PlayStation and most others) work automatically: left stick moves, right stick looks, A/Cross jumps, B/Circle crouches, L3 sprints, LT aims, RB changes camera, Y/Triangle interacts, Menu/Options pauses.'));
+      pane.append(el('p', 'pane-note', 'Controllers (Xbox, PlayStation and most others) work automatically: left stick moves, right stick looks, A/Cross jumps (and opens or closes the parachute in the air), B/Circle crouches, L3 sprints, LT aims, RB changes camera, Y/Triangle interacts, Menu/Options pauses.'));
       pane.append(el('p', 'pane-note', 'Getting about: walk up to a Sunloop Shuttle stop (the teal bus on the map) to add it, then press Interact there on foot to ride to any stop you have found, for a small fare.'));
     }
 
@@ -1279,7 +1281,7 @@
       item('🛣  The roads out of town', 'Grand Avenue North and Meridian West are proper streets now: motels, diners, hotels and workshops, people, traffic and green signs pointing the way. Taxi fares go there too.');
       item('☀  Daytime at the press of a key', 'Night too dark? Press T (D-pad right on a controller) and the sun comes straight up and stays up. Press it again for day and night. It is in the pause menu too. Nights are a quarter brighter than before as well.');
       item('🎞  Less film grain', 'The grain over the picture is much lighter now. Settings → Graphics → Film grain turns it off, or back to Strong.');
-      item('Flying', 'W/S throttle, A/D roll, Space/Ctrl nose up and down, mouse to look. Jump out high up and the parachute opens.');
+      item('Flying', 'W/S throttle, A/D roll, Space/Ctrl nose up and down, mouse to look. Jump out (F) high up and you are skydiving: W dives head-down, S flattens out to fall slower, A/D turn, and Space opens the parachute (and closes it again, as often as you like). Under the canopy A/D steer, W dives it and S brakes: hold S just before the ground to flare for a soft landing. No aiming in freefall (both arms are flying you); under the canopy you can. Jump out low down and it opens by itself. Any plane or helicopter gives you a parachute to keep, so a jump off a tower or a cliff turns into a skydive too. The jump and the parachute opening play like a film; any key skips (Settings → Gameplay → Skydive cinematics).');
       const foot = el('div', 'panel-foot');
       foot.append(this._button('Back', () => this.back(), { primary: true }));
       panel.append(head, body, foot);

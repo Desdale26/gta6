@@ -2382,3 +2382,237 @@ body.cutscene .hud-radio-talk,
 body.map-open .hud-radio-talk {
   visibility: hidden;
 }
+
+/* ------------------------------------------------------------- skydiving */
+/* The altimeter (hud.js _updateSky): bottom right, where the speedometer is in a car (never both at
+ * once); the district banner moves up out of its way while it shows. */
+.hud-sky {
+  position: absolute;
+  right: 2rem;
+  bottom: 1.8rem;
+  display: grid;
+  grid-template-columns: auto 0.5rem;
+  grid-template-areas: 'label bar' 'alt bar' 'vs bar' 'key key' 'warn warn';
+  column-gap: 0.7rem;
+  align-items: end;
+  min-width: 9.5rem;
+  padding: 0.6rem 0.8rem 0.65rem 0.95rem;
+  border-radius: 12px;
+  background: rgba(8, 11, 22, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-family: var(--vh-font-display);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.25s, transform 0.25s, border-color 0.25s, background 0.25s;
+}
+
+.hud-sky.visible {
+  opacity: 1;
+  transform: none;
+}
+
+.hud-sky .sky-label {
+  grid-area: label;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--vh-muted);
+}
+
+.hud-sky .sky-alt {
+  grid-area: alt;
+  font-size: 2.2rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.hud-sky .sky-alt .u {
+  margin-left: 0.2rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--vh-muted);
+}
+
+.hud-sky .sky-bar {
+  grid-area: bar;
+  position: relative;
+  align-self: stretch;
+  width: 0.4rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.hud-sky .sky-bar i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(0deg, var(--vh-accent-2), var(--vh-accent-3));
+  transition: height 0.2s linear;
+}
+
+.hud-sky .sky-vs {
+  grid-area: vs;
+  margin-top: 0.15rem;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--vh-muted);
+}
+
+.hud-sky .sky-key {
+  grid-area: key;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.hud-sky .sky-key kbd {
+  background: var(--vh-accent-3);
+  border-color: transparent;
+  color: #031412;
+}
+
+.hud-sky .sky-key.flare kbd {
+  background: var(--vh-accent-2);
+}
+
+.hud-sky .sky-warn {
+  grid-area: warn;
+  display: none;
+  margin-top: 0.45rem;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--vh-warn);
+}
+
+.hud-sky.warn {
+  border-color: rgba(255, 179, 71, 0.55);
+}
+
+.hud-sky.warn .sky-warn {
+  display: block;
+}
+
+.hud-sky.danger {
+  border-color: rgba(255, 90, 90, 0.8);
+  background: rgba(40, 8, 12, 0.7);
+}
+
+.hud-sky.danger .sky-warn {
+  color: var(--vh-danger);
+  animation: sky-warn 0.5s ease-in-out infinite alternate;
+}
+
+.hud-sky.danger .sky-alt .v {
+  color: var(--vh-danger);
+}
+
+@keyframes sky-warn {
+  from { opacity: 1; }
+  to { opacity: 0.45; }
+}
+
+body.reduced-flashing .hud-sky.danger .sky-warn {
+  animation: none;
+}
+
+.skydiving .hud-banner {
+  bottom: 13rem;
+}
+
+body.cutscene .hud-sky,
+body.map-open .hud-sky,
+body.in-menu .hud-sky {
+  visibility: hidden;
+}
+
+/* The skydive cinematics (skycine.js): thin black bars, darker edges and the skip hint; the HUD steps aside. */
+.vh-skycine {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+
+.vh-skycine .bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 7.5vh;
+  background: #000;
+  transition: transform 0.5s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+
+.vh-skycine .bar.top {
+  top: 0;
+  transform: translateY(-100%);
+}
+
+.vh-skycine .bar.bottom {
+  bottom: 0;
+  transform: translateY(100%);
+}
+
+.vh-skycine.on .bar {
+  transform: none;
+}
+
+.vh-skycine .edge {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.45) 100%);
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+.vh-skycine.on .edge {
+  opacity: 1;
+}
+
+.vh-skycine .skip {
+  position: absolute;
+  right: 2.2rem;
+  bottom: 0;
+  height: 7.5vh;
+  display: flex;
+  align-items: center;
+  font-family: var(--vh-font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.5);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.vh-skycine.on .skip {
+  opacity: 1;
+  transition: opacity 0.4s 0.4s;
+}
+
+body.skycine .hud > *:not(.hud-fade):not(.hud-bigtext) {
+  opacity: 0 !important;
+  transition: opacity 0.35s;
+}
+
+body.skycine .minimap,
+body.skycine .mm-radar {
+  opacity: 0 !important;
+}
+
+body.cutscene .vh-skycine,
+body.photo-mode .vh-skycine,
+body.in-menu .vh-skycine,
+body.map-open .vh-skycine {
+  visibility: hidden;
+}

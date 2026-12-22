@@ -11,6 +11,12 @@
  * cheap sphere cast), so the camera slides in front of walls instead of
  * through them. It pulls in instantly and eases back out, so it never
  * clips but also never jitters.
+ *
+ * Skydiving (player.skyView): the view turns with A/D, follows the body
+ * tightly, pulls back and widens with speed and shakes a little when fast;
+ * under the canopy it backs off and rises to show it. The jump and the
+ * parachute opening play as cinematics (skycine.js: cine.apply at the end of
+ * update puts their shots over this view).
  */
 (function () {
   'use strict';
@@ -81,6 +87,10 @@
       VH.events.on('player:land', (e) => {
         this._dip = Math.min(0.3, Math.max(0, e.impact - 3) * 0.02);
         if (e.impact > 13) this.addShake(Math.min(1, (e.impact - 13) / 12));
+      });
+      // The canopy biting: a jolt.
+      VH.events.on('player:chute', (e) => {
+        if (e.phase === 'snatch') this.addShake(0.45);
       });
     }
 
@@ -171,8 +181,8 @@
       }
       this.yaw = VH.math.wrapAngle(this.yaw);
       const first = this.isFirstPerson;
-      // Flying, the view (and with it the aircraft) can point nearly straight up or down.
-      const wide = first || this._air;
+      // Flying (or skydiving), the view can point nearly straight up or down.
+      const wide = first || this._air || this._sky;
       this.pitch = clamp(this.pitch, wide ? -1.45 : -1.2, wide ? 1.45 : 0.95);
       this._lookIdle += dt;
 
@@ -228,6 +238,7 @@
       if (player.inVehicle) {
         const v = player.vehicle;
         this._inCar = true;
+        this._sky = false;
         // A tank's turret follows the view: never swing it back behind.
         this._aimingInCar = player.aiming || !!v.aimCamera;
         this._air = !!v.airCamera;
@@ -244,8 +255,16 @@
       }
       const cam = this.camera;
       const settings = this.settings;
-      const first = this.isFirstPerson;
+      const sv = player.skyView;
+      const sky = sv && sv.on ? sv : null;
+      this._sky = !!sky;
+      const first = this.isFirstPerson && !sky;
       const aim = player.aimAmount;
+      if (sky) {
+        // A/D turn the view round (and Jay faces where it looks); left alone, it tips down to show the ground.
+        this.yaw = VH.math.wrapAngle(this.yaw + sky.turn * dt);
+        if (this._lookIdle > 1.5) this.pitch = damp(this.pitch, lerp(-0.36, -0.1, sky.canopy), 0.9, dt);
+      }
 
       // Look-behind is a smoothed 180° turn of the view only.
       const behind = this.input.down('lookBehind') ? 1 : 0;
@@ -257,14 +276,24 @@
       // vertically so steps and jumps don't jolt the view.
       const eye = this._eye.copy(player.renderPos);
       eye.y += player.eyeHeight() + player._stepOffset * 0.3;
+      // Skydiving: round the middle of the body (it is lying flat), raised under a canopy to show it.
+      if (sky) eye.y = player.renderPos.y + lerp(player.eyeHeight(), 1.0, sky.free) + sky.canopy * 2.5;
       if (!this._initialised) {
         this.pivot.copy(eye);
         this.curDist = this.mode.distance;
         this._initialised = true;
       }
-      this.pivot.x = damp(this.pivot.x, eye.x, 30, dt);
-      this.pivot.z = damp(this.pivot.z, eye.z, 30, dt);
-      this.pivot.y = damp(this.pivot.y, eye.y, player.state === 'climb' ? 7 : 11, dt);
+      if (sky) {
+        // At 50 m/s any lag leaves him behind: follow exactly (the position is already smooth).
+        const k = Math.max(sky.free, sky.canopy);
+        this.pivot.x = lerp(damp(this.pivot.x, eye.x, 30, dt), eye.x, k);
+        this.pivot.z = lerp(damp(this.pivot.z, eye.z, 30, dt), eye.z, k);
+        this.pivot.y = lerp(damp(this.pivot.y, eye.y, 11, dt), eye.y, k);
+      } else {
+        this.pivot.x = damp(this.pivot.x, eye.x, 30, dt);
+        this.pivot.z = damp(this.pivot.z, eye.z, 30, dt);
+        this.pivot.y = damp(this.pivot.y, eye.y, player.state === 'climb' ? 7 : 11, dt);
+      }
       this._dip = damp(this._dip, 0, 5, dt);
 
       const cp = Math.cos(pitch);
@@ -279,6 +308,7 @@
       const scoped = !!player.scoped;
       this._scoped = scoped;
       targetFov = targetFov * lerp(1, scoped ? zoom / (this.scopeZoom || 1) : zoom, aim) + sprintFactor * 7;
+      if (sky) targetFov += sky.free * sky.speedK * 11 + sky.canopy * 5;
 
       if (scoped) {
         player.model.setVisible(false);
@@ -295,6 +325,7 @@
         const m = this.mode;
         const baseDist = Math.max(1.4, m.distance + this.zoom);
         let dist = lerp(baseDist + sprintFactor * 0.5, 1.75, aim);
+        if (sky) dist += sky.free * (0.3 + 1.7 * sky.speedK) + sky.canopy * 5.6;
         let side = lerp(0.42, 0.62, aim);
         let up = lerp(m.height, 0.08, aim) - this._dip;
         // In a doorway: the arm in and level (the view still looks where it looks).
@@ -334,6 +365,16 @@
         player.model.setVisible(this.curDist > 0.7);
       }
 
+      // Buffeting in a fast freefall: a fine tremble and a slow sway (not with Camera shake off).
+      const buffet = sky ? sky.free * sky.speedK : 0;
+      if (buffet > 0.02 && settings.get('gameplay.cameraShake')) {
+        const t = performance.now() / 1000;
+        const s = buffet * 0.035;
+        cam.position.x += (Math.sin(t * 23.3) + Math.sin(t * 3.1) * 1.5) * s;
+        cam.position.y += (Math.sin(t * 27.9 + 1.1) + Math.sin(t * 2.3 + 0.5) * 1.5) * s;
+        cam.position.z += Math.sin(t * 19.7 + 2.3) * s;
+      }
+
       // Camera shake (landings now; explosions and gunfire later).
       if (this._shake > 0.001) {
         const t = performance.now() / 1000;
@@ -353,6 +394,8 @@
       }
       cam.rotation.set(pitch, yaw + Math.PI, 0, 'YXZ');
       this._applyKick(cam, dt);
+      // A skydive cinematic's shot, blended over this view (skycine.js).
+      if (this.cine && this.cine.w > 0) this.cine.apply(cam, player, dt);
       cam.updateMatrixWorld();
     }
 

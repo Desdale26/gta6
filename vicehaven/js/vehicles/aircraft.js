@@ -1655,6 +1655,12 @@
     _step(h) {
       const A = this.air;
       const powered = !!this.driver && !this.wrecked;
+      // Left in the air (the pilot bailed out): nobody flies it, so it no longer stops dead and hovers
+      // over him while it runs down. It drifts on (pushed off by his jump) and turns slowly as the tail
+      // rotor fades, and comes down away from him and his parachute.
+      if (this._flown && !this.driver && this.flying && !this.wrecked) this._abandoned();
+      this._flown = !!this.driver;
+      if (this.driver) this._adrift = false;
       this.rotorRpm = moveTowards(this.rotorRpm, powered ? 1 : 0, h / (powered ? A.spool : A.spool * 2));
       const lift = smoothstep(0.55, 0.95, this.rotorRpm);
       if (!this.driver) this.ctl.fwd = this.ctl.side = this.ctl.up = 0;
@@ -1673,6 +1679,11 @@
       if (onGround && lift < 0.85) {
         vel.x *= Math.exp(-5 * h);
         vel.z *= Math.exp(-5 * h);
+      } else if (this._adrift && !this.wrecked) {
+        // Unflown: it keeps its way, slowing a little, and the fading tail rotor lets it turn.
+        vel.x *= Math.exp(-0.15 * h);
+        vel.z *= Math.exp(-0.15 * h);
+        if (this._spin) this.hYaw = wrapAngle(this.hYaw + this._spin * lift * h);
       } else {
         const vmax = A.vmax * (this.ctl.boost ? A.boost : 1);
         const tF = this.ctl.fwd * vmax * lift;
@@ -1722,6 +1733,19 @@
       this._tRoll = damp(this._tRoll, this.flying ? clamp(vs2 / vmax * 0.3 + accS * 0.025, -0.4, 0.4) : 0, 4, h);
       this.q.setFromEuler(_e.set(this._tPitch, a, this._tRoll, 'YXZ'));
       this.throttle = clamp(0.35 + this.ctl.up * 0.4 + Math.abs(this.ctl.fwd) * 0.25, 0, 1) * this.rotorRpm;
+    }
+
+    /** Jay jumped out of it in the air: pushed away from where he went, and a slow turn to come. */
+    _abandoned() {
+      const p = VH.game && VH.game.player;
+      if (!p || !p.parachute || p.vehicle === this || Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) > 9) return; // (a bail-out: a skydive)
+      const dx = this.pos.x - p.pos.x;
+      const dz = this.pos.z - p.pos.z;
+      const l = Math.hypot(dx, dz) || 1;
+      this.vel.x += (dx / l) * 4.5;
+      this.vel.z += (dz / l) * 4.5;
+      this._spin = (Math.random() < 0.5 ? -1 : 1) * 0.5;
+      this._adrift = true;
     }
 
     _animate(dt) {
