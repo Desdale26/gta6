@@ -29,7 +29,16 @@ buying the city block by block with money Jay once helped steal.
 - **28 road vehicles and five motorbikes, 23 weapons, police with five heat
   levels and a helicopter, traffic that obeys the lights, crowds that run,
   three radio stations.**
-- **New in v3.1 (Online):** Multiplayer on the title screen. Up to 8
+- **New in v3.2 (Freefall update):** skydiving. Jump out of anything that
+  flies, dive or flatten out, and open and shut the parachute as often as
+  you like, with slow-motion jump and opening cinematics (Full, Short or
+  Off); online too. Sharper textures on the roads, walls, shop windows,
+  trees and cars that cost less to draw (High about a fifth cheaper than
+  v3.1's High, and over 40% cheaper than its Ultra); Auto quality is off by
+  default, and Ultra on a laptop's built-in graphics moves to High once.
+  Radio hosts on all three stations (Uncut or Clean). Online, your story's
+  Street Rep level comes with you and every gun is unlocked.
+- **v3.1 (Online):** Multiplayer on the title screen. Up to 8
   players share one free-roam world (a second opens when it is full): the
   same traffic and people on every screen, rides in each other's cars,
   shop hold-ups as a crew, fights with a kill feed and spawn protection,
@@ -37,7 +46,7 @@ buying the city block by block with money Jay once helped steal.
   a server: `server/` runs on your own computer or on Cloudflare (see
   `server/README.md` and `docs/MULTIPLAYER.md`).
 - **v3.0.1:** a speed update. 3.0 runs about as fast as v2.3 again, and
-  the new Auto quality setting (on by default) steps the resolution, effects
+  the new Auto quality setting (off by default since v3.2) steps the resolution, effects
   and shadows down when the frame rate drops.
 - **New in v3.0 (Across the Bay update):** twelve new districts and the
   island of Isla Paloma with two bridges; six more round the edges (Haverly
@@ -118,15 +127,23 @@ accelerated.
 ### Quality and performance
 
 On first launch the game picks a preset from your graphics hardware: *High*
-for dedicated GPUs, *Medium* for integrated graphics such as Intel Iris Xe.
+for dedicated GPUs and for newer Intel laptop graphics (Iris Xe, Arc, and
+Core Ultra's "Intel Graphics"), *Medium* for older integrated graphics.
 Change it under **Settings → Graphics**:
 
 | Preset | Resolution | Shadows | Draw distance | Traffic | Post-processing | Good for |
 |--------|-----------:|---------|--------------:|--------:|-----------------|----------|
 | Low    | 75 %       | off     | 520 m         | 10 cars | off             | older laptops |
 | Medium | 90 %       | 1024², 55 m | 720 m     | 15 cars | bloom + grade   | integrated graphics |
-| High   | 100 %      | 2048², 85 m | 950 m     | 20 cars | full + grain    | most gaming PCs |
-| Ultra  | 100 % (up to 2× HiDPI) | 4096², 120 m | 1400 m | 26 cars | full + grain | fast GPUs |
+| High   | 100 % (up to 1.25× HiDPI) | 2048², 85 m | 950 m | 20 cars | full + FXAA + grain | most gaming PCs and newer laptops |
+| Ultra  | 100 % (up to 1.25× HiDPI) | 3072², 105 m | 1400 m | 26 cars | full + 4× MSAA + grain | a separate graphics card |
+
+Each preset also sets **Texture detail** (Low, Medium, High or Ultra),
+which you can change on its own. Since v3.2 High looks as good as the old
+Ultra for much less work, so on a laptop's built-in graphics the game moves
+a player on Ultra to High once (Ultra stays in the menu). **Auto quality**
+(off by default) lowers the resolution, then the effects and shadows, when
+the frame rate drops.
 
 **Resolution scale** is the biggest lever if the frame rate is low;
 **Post-processing → Off** is the next. The FPS counter can be switched on
@@ -187,10 +204,24 @@ Off or Strong in the same place.
 | **Mouse** | Look; let go of the keys and the plane flies towards where you look | Look; the helicopter turns to face the view |
 | **Shift** | Afterburner (the Talon jet) | Faster |
 | **Left mouse · right mouse** | Guns · rockets (the Talon and the Warden gunship) | Same |
-| **F** | Get out. High up, Jay jumps and his parachute opens | Same |
+| **F** | Get out. High up, Jay jumps out and skydives (below) | Same |
 
 To take off, line up on a runway, hold **W** and pull up (**Space**, or
 look up) once you're fast enough. Land gently on something flat.
+
+**Skydiving** (after jumping out of anything that flies, or off a tower or
+a cliff once an aircraft has given you a parachute)
+
+| Key | Freefall | Under the parachute |
+|-----|----------|---------------------|
+| **W / S** | Dive head-down (faster) / flatten out (slower) | Dive / brake; hold **S** just before the ground to flare |
+| **A / D** | Turn | Steer |
+| **Space** | Open the parachute | Close it again (open and shut as often as you like) |
+| **Mouse** | Look | Look and aim |
+
+Jump out low down and the parachute opens by itself. The jump and the
+opening play as slow-motion films; any key skips them, and **Settings →
+Gameplay → Skydive cinematics** sets Full, Short or Off.
 
 **The tank**
 
@@ -707,8 +738,8 @@ ferry, yachts, fishing boats and jet-skis.
 
 **Aircraft.** Planes take off from a runway (or any long straight road,
 if you're brave) and bank to turn; helicopters lift straight up. The
-military ones have guns and rockets. Bail out high up and Jay's
-parachute opens. The haze thins as you climb, so the whole city shows
+military ones have guns and rockets. Bail out high up and Jay skydives:
+dive, turn, and open and shut the parachute as often as you like. The haze thins as you climb, so the whole city shows
 from the air.
 
 **Corner shops and petrol stations.** Fourteen across Old Market, Harbor
@@ -1004,7 +1035,7 @@ World conventions: metres and seconds; +Y is up, +X is east, −Z is north.
 - [ ] Settings change live and persist (quality presets, voices, strong language)
 - [ ] Northgate Heights: eight different towers on Skyline Drive, walkers on the plazas, lit crowns at night
 - [ ] Airport: take a Skylark from the general aviation apron, take off down the runway, turn, land again; an airliner takes off or lands within a few minutes
-- [ ] Fly the Sparrow from the helipad: climb, fly, land without damage; jump out high up and the parachute opens
+- [ ] Fly the Sparrow from the helipad: climb, fly, land without damage; jump out high up: freefall (W dives, S flattens), Space opens the parachute and Space shuts it again, S flares for a soft landing; the jump and the opening play as slow-motion films
 - [ ] Fort Breakwater: walk in, get the warning, stay and the alarm goes; steal the tank (five stars), drive it, fire the main gun
 - [ ] Walk into a corner shop (the door chimes), buy snacks at the counter (+health), then aim a gun at the clerk: hands up, the till slides open, the bag fills while covered, lands on the counter and pays when picked up
 - [ ] Hold-up extras: tap E to shout (a hero reaching under the counter backs down), hold E to grab early, shoot out the CCTV camera for a clean job, open the safe in a petrol station, a shopper bolting brings two stars
@@ -1040,7 +1071,7 @@ World conventions: metres and seconds; +Y is up, +X is east, −Z is north.
 - [ ] Wait a couple of minutes in free roam: a street encounter (pulsing !) starts nearby; ignore it and it goes away
 - [ ] Find the cash stash on the Civic Plaza terrace near the start: a chime as you get close, then the CASH STASH pop
 - [ ] Upgrade a business at its sign with E: the sign shows a star and the payday note itemises the upgrade
-- [ ] The title screen says v3.0 · Across the Bay update, What's new lists the new story, the new districts, Wonder Wharf, motorbikes, the bigger garage and the shuttle, then Airport Havoc and the older updates, and a few seconds into play a one-time notice says what's new in 3.0
+- [ ] The title screen says v3.2 · Freefall update, What's new lists skydiving, the jump cinematics, the textures, the graphics settings, online level and guns and the radio hosts, then Online, Across the Bay, Airport Havoc and the older updates, and a few seconds into play a one-time notice says what's new in 3.2
 - [ ] Vicehaven International: walk in from the kerb through the sliding doors, check-in, security (a gun sets the arch off), the concourse, a gate and down a jet bridge to the plane's door, back out through baggage reclaim; watch a plane taxi in, unload, board, push back and take off; travellers queue, sit, board and collect bags
 - [ ] In the terminal: shoot a pane of glass (it shatters, walk through), a board (static, then dark), a planter and a case on the belt (clothes everywhere); the alarm, amber lights, the PA and Delayed/Cancelled boards; people run out of the doors dropping cases; the security officers draw; two minutes later "the alert is over"
 - [ ] Drive at the terminal's front doors at speed: the bollards go flat, the doors smash and the car is in the hall

@@ -26,7 +26,7 @@
   // The Hustle update (v2.0): Rep and Dailies first (others report to them), the Phone last.
   const WORLD_SYSTEMS = ['Stores', 'SprayShops', 'GunShops', 'ChopShops', 'Airfield', 'Airside', 'Terminal', 'AirportLife', 'Cabin', 'AirportHavoc', 'PlaneSteal', 'Fort', 'Ambient', 'Weather', 'Properties', 'WorldPickups', 'Rep', 'Dailies', 'OddJobs', 'Encounters', 'Stashes', 'Achievements', 'StoryLog', 'Carnival', 'FastTravel', 'Phone', 'RadioHosts'];
   const SEEN_KEY = 'vicehaven.seen.map-v1.1'; // set once the player has opened the new map
-  const NEWS_KEY = 'vicehaven.seen.news-v3.1'; // set once the v3.1 notice has been shown
+  const NEWS_KEY = 'vicehaven.seen.news-v3.2'; // set once the v3.2 notice has been shown
   const NIGHT_TIP_KEY = 'vicehaven.seen.night-tip';
   const CDN_THREE = 'https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js';
 
@@ -1420,7 +1420,7 @@
       });
     },
 
-    /** Once, a few seconds into play: what v3.0 added. */
+    /** Once, a few seconds into play: what v3.2 added. */
     _newsTip(dt) {
       if (this._newsShown) return;
       if (document.body.classList.contains('cutscene') || this.state !== 'playing') return;
@@ -1437,7 +1437,7 @@
       if (seen) return;
       this.hud.notify({
         title: 'New in Vicehaven ' + VH.VERSION.replace(/\.0$/, ''),
-        text: 'New: Multiplayer on the title screen. Up to 8 of you in the same Vicehaven, free roam: drive, rob shops as a crew and fight each other. And the city is the whole bay now: twelve new districts, Isla Paloma over the bridge, and farms, parks and a beach round the edges. Ride a motorbike, take the monster truck or a bus, hop on the Sunloop Shuttle, try every ride and game at Wonder Wharf, and after the third story job a new story opens: Chasing the Firecrest. What\'s new on the title screen has the lot.',
+        text: 'New: skydiving. Jump out of anything that flies, dive, and open and shut your parachute as often as you like, with slow-motion shots as you leave the door. The bay looks sharper and runs faster, every radio station has hosts (Uncut or Clean in Settings → Audio), and online your story level comes with you and every gun is unlocked. What\'s new on the title screen has the lot.',
         icon: '★',
         duration: 14000,
       });

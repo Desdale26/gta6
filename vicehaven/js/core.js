@@ -21,9 +21,9 @@
   'use strict';
 
   const VH = (window.VH = window.VH || {});
-  VH.VERSION = '3.1.0';
+  VH.VERSION = '3.2.0';
   VH.BUILD_NAME = 'Ten and Two';
-  VH.UPDATE_NAME = 'Across the Bay update';
+  VH.UPDATE_NAME = 'Freefall update';
 
   // ---------------------------------------------------------------- events
   class EventBus {
