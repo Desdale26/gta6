@@ -1777,20 +1777,30 @@
   ];
   const OFF = 3;
   const LOOKAHEAD = 0.15;
+  const HOLD_MAX = 60; // seconds the next song waits for a host at most (see Radio.release)
   const TOMS = [196, 165, 139, 110];
 
   /**
    * The in-car radio. Stations keep "playing" while you are not listening:
    * tune back in and you land wherever the current song has got to.
+   *
+   * The hosts (js/radio-hosts.js sets radio.host) talk between songs. When the
+   * song on air ends the radio asks host.songEnd(index, info); a true answer
+   * holds the next song until host calls release() (an ad break, a call-in),
+   * otherwise the host may talk over the next song's intro with setTalkDuck().
+   * bleep(seconds) is the broadcast bleep over a swear word.
    */
   class Radio {
     constructor(engine, opts) {
       this.engine = engine;
       this.onSongChange = null;
+      this.host = null;
       this.stats = { notes: 0, voices: 0, songs: 0 };
       this._index = 0;
       this._active = false;
       this._duck = 0;
+      this._talk = 0; // a host talking over the music (separate from dialogue's duck)
+      this._hold = null; // { S, st, max }: the next song waits for the host
       this._g = null;
       this._sess = null;
       this._timer = null;
@@ -1826,7 +1836,9 @@
     setStation(index) {
       const i = clamp(Math.round(num(index, 0)), 0, STATIONS.length - 1);
       if (i === this._index) return;
+      this.release();
       this._index = i;
+      this._tell();
       if (!this._active) return;
       if (this.engine.ready && this._g) {
         const t = this.ctx.currentTime;
@@ -1849,6 +1861,8 @@
       on = !!on;
       if (on === this._active) return;
       this._active = on;
+      if (!on) this.release();
+      this._tell();
       clearTimeout(this._park);
       this._park = null;
       if (on) {
@@ -1876,7 +1890,103 @@
 
     setDucked(amount) {
       this._duck = clamp(num(amount, 0), 0, 1);
-      if (this._g && this.ctx) this._g.duck.gain.setTargetAtTime(1 - 0.8 * this._duck, this.ctx.currentTime, 0.12);
+      this._applyDuck();
+    }
+
+    /** A host is talking over the music (0..1). */
+    setTalkDuck(amount) {
+      this._talk = clamp(num(amount, 0), 0, 1);
+      this._applyDuck();
+    }
+
+    _duckLevel() {
+      return (1 - 0.8 * this._duck) * (1 - 0.74 * this._talk);
+    }
+
+    _applyDuck() {
+      if (this._g && this.ctx) this._g.duck.gain.setTargetAtTime(this._duckLevel(), this.ctx.currentTime, 0.12);
+    }
+
+    /** True while the next song is waiting for the host (an ad break between songs). */
+    get holding() {
+      return !!this._hold;
+    }
+
+    /** Seconds until the song on air finishes (0: nothing playing, or it's waiting for the host). */
+    get timeLeft() {
+      const st = this._st[this._index];
+      if (!st || !st.song || st.start == null || !this.ctx || !this._sess || this._hold) return 0;
+      return Math.max(0, st.start + st.song.duration - GAP - this.ctx.currentTime);
+    }
+
+    /** The host is done: the song that was held starts in a moment. */
+    release() {
+      const H = this._hold;
+      if (!H) return;
+      this._hold = null;
+      const ctx = this.ctx;
+      const st = H.st;
+      const S = H.S;
+      if (!ctx) return;
+      const t = ctx.currentTime + 0.35;
+      st.start = t;
+      if (this._sess !== S) return;
+      S.next = t;
+      this._tempo(S.song, t);
+      setTimeout(() => {
+        if (this._sess === S && this._active) this._notify(st);
+      }, 350);
+    }
+
+    /** A broadcast bleep (1 kHz) over a swear word, on the music bus (Settings → Audio → Radio language). */
+    bleep(seconds) {
+      const e = this.engine;
+      if (!e || !e.ready || !this.ctx || !e.musicBus) return;
+      try {
+        const ctx = this.ctx;
+        const t = ctx.currentTime + 0.01;
+        const d = clamp(num(seconds, 0.3), 0.12, 1.2);
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = 1000;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.14, t + 0.008);
+        g.gain.setValueAtTime(0.14, t + d - 0.012);
+        g.gain.linearRampToValueAtTime(0, t + d);
+        o.connect(g);
+        g.connect(e.musicBus);
+        o.start(t);
+        o.stop(t + d + 0.02);
+        o.onended = () => {
+          o.disconnect();
+          g.disconnect();
+        };
+      } catch (err) {
+        /* no bleep: the caption still masks the word */
+      }
+    }
+
+    /** Tell the host the station or the power changed (it stops mid-sentence). */
+    _tell() {
+      const h = this.host;
+      if (h && h.onTune) {
+        try {
+          h.onTune(this._index, this._active);
+        } catch (err) {
+          console.warn('[radio] host failed', err);
+        }
+      }
+    }
+
+    /** Tools and tests: the song on air ends in `secs` seconds (more than 2). */
+    _testEnd(secs) {
+      const st = this._st[this._index];
+      if (!st || !this.ctx || !this._sess || this._hold) return;
+      this._peek(st);
+      st.start = this.ctx.currentTime + Math.max(2, num(secs, 3)) - st.song.duration;
+      this._endSession(0.02);
+      this._startSession(0.03);
     }
 
     // -------------------------------------------------------- plumbing
@@ -1905,7 +2015,7 @@
         const ls = biq('lowshelf', 140, 0.7, 2);
         const hs = biq('highshelf', 6500, 0.7, -2.5);
         g.active = gain(0);
-        g.duck = gain(1 - 0.8 * this._duck);
+        g.duck = gain(this._duckLevel());
         g.input.connect(hp);
         hp.connect(ls);
         ls.connect(hs);
@@ -1988,6 +2098,7 @@
       const S = this._sess;
       if (!S) return;
       const now = ctx.currentTime;
+      if (this._hold && now >= this._hold.max - 0.4) this.release(); // the host never finished: play on
       // The timer fell behind (a long frame, a throttled tab): skip, don't burst.
       if (S.next < now - 0.06) for (let guard = 0; S.next < now && guard < 20000; guard++) this._advance(S);
       for (let guard = 0; S.next < now + LOOKAHEAD && guard < 256; guard++) {
@@ -2118,6 +2229,7 @@
       if (++S.bar < S.song.bars.length) return;
       const st = S.st;
       const start = st.start + st.song.duration;
+      const prev = st.song;
       st.no++;
       st.song = makeSong(st.style, this._songSeed(st));
       st.start = start;
@@ -2126,10 +2238,32 @@
       S.next = start;
       this.stats.songs++;
       this._tempo(S.song, start);
+      if (this._askHost(S, st, prev, start)) return;
       const delay = Math.max(0, start - this.ctx.currentTime);
       setTimeout(() => {
         if (this._sess === S && this._active) this._notify(st);
       }, delay * 1000);
+    }
+
+    /** A song just ended on the station on air: does its host want the gap? (true: hold the next song) */
+    _askHost(S, st, prev, start) {
+      const h = this.host;
+      if (!h || !h.songEnd || this._hold) return false;
+      const now = this.ctx.currentTime;
+      let hold = false;
+      try {
+        hold = !!h.songEnd(st.index, {
+          title: prev.title, artist: prev.artist, next: st.song.title, nextArtist: st.song.artist,
+          endIn: Math.max(0, start - GAP - now), startIn: Math.max(0, start - now),
+        });
+      } catch (err) {
+        console.warn('[radio] host failed', err);
+      }
+      if (!hold) return false;
+      this._hold = { S, st, max: start + HOLD_MAX };
+      st.start = start + HOLD_MAX;
+      S.next = st.start;
+      return true;
     }
 
     _notify(st) {

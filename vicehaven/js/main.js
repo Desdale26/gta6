@@ -24,7 +24,7 @@
   // World systems constructed after the club, in this order (each optional):
   // stores.js, airfield.js, fort.js, ambient.js.
   // The Hustle update (v2.0): Rep and Dailies first (others report to them), the Phone last.
-  const WORLD_SYSTEMS = ['Stores', 'SprayShops', 'GunShops', 'ChopShops', 'Airfield', 'Airside', 'Terminal', 'AirportLife', 'Cabin', 'AirportHavoc', 'PlaneSteal', 'Fort', 'Ambient', 'Weather', 'Properties', 'WorldPickups', 'Rep', 'Dailies', 'OddJobs', 'Encounters', 'Stashes', 'Achievements', 'StoryLog', 'Carnival', 'FastTravel', 'Phone'];
+  const WORLD_SYSTEMS = ['Stores', 'SprayShops', 'GunShops', 'ChopShops', 'Airfield', 'Airside', 'Terminal', 'AirportLife', 'Cabin', 'AirportHavoc', 'PlaneSteal', 'Fort', 'Ambient', 'Weather', 'Properties', 'WorldPickups', 'Rep', 'Dailies', 'OddJobs', 'Encounters', 'Stashes', 'Achievements', 'StoryLog', 'Carnival', 'FastTravel', 'Phone', 'RadioHosts'];
   const SEEN_KEY = 'vicehaven.seen.map-v1.1'; // set once the player has opened the new map
   const NEWS_KEY = 'vicehaven.seen.news-v3.1'; // set once the v3.1 notice has been shown
   const NIGHT_TIP_KEY = 'vicehaven.seen.night-tip';
@@ -339,7 +339,7 @@
       if (this.radio) this.radio.onSongChange = (e) => {
         if (!this.player.inVehicle) return;
         this.hud.nowPlaying(e.station, e.title, e.artist);
-        this._djLink(e.index);
+        if (!this.radioHosts) this._djLink(e.index); // the hosts (radio-hosts.js) say the story's radio lines now
       };
 
       // Warm up: reflections, then compile every shader before the first frame.

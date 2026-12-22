@@ -541,6 +541,27 @@
       this.vehicleName.classList.add('show');
     }
 
+    /** A radio host talking (radio-hosts.js): { name, html, color, skip } in the radio card's style; null hides it. */
+    radioTalk(t) {
+      if (!this.radioCap) {
+        this.radioCap = el('div', 'hud-radio-talk');
+        this.radioCapName = el('div', 'rt-name');
+        this.radioCapText = el('div', 'rt-text');
+        this.radioCapSkip = el('div', 'rt-skip');
+        this.radioCap.append(this.radioCapName, this.radioCapText, this.radioCapSkip);
+        this.root.append(this.radioCap);
+      }
+      if (!t) {
+        this.radioCap.classList.remove('show');
+        return;
+      }
+      this.radioCapName.textContent = '◉ ' + (t.name || '');
+      this.radioCapName.style.color = t.color || '';
+      this.radioCapText.innerHTML = t.html;
+      this.radioCapSkip.textContent = t.skip ? t.skip + '  skip' : '';
+      this.radioCap.classList.add('show');
+    }
+
     /** A quick "+$25 NEAR MISS" style pop. */
     popScore(text, money) {
       this.scorePop.textContent = text + (money ? '  +' + VH.util.formatMoney(money) : '');

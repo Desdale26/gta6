@@ -60,6 +60,10 @@
     halberd_guard: { name: 'Halberd guard', role: 'Voss private security', look: { skin: 0xd8a47e, hair: 0x16110d, top: 0x3a3f45, bottom: 0x2a2e33, shoes: 0x111111, build: 'heavy', hat: true }, voice: { gender: 'male', pitch: 0.85, rate: 1.0 } },
     cop: { name: 'Officer', role: 'VPD patrol officer', look: { skin: 0xc68c64, hair: 0x16110d, top: 0x1c2a44, bottom: 0x1c2a44, shoes: 0x0e0e0e, build: 'average', hat: true }, voice: { gender: 'male', pitch: 0.95, rate: 1.05 } },
     radio_dj: { name: 'Radio', role: 'Radio host', look: { skin: 0xc68c64, hair: 0x16110d, top: 0x33415c, bottom: 0x1c1c1f, shoes: 0x202020, build: 'average' }, voice: { gender: 'male', pitch: 1.0, rate: 1.05 } },
+    // The radio's other hosts (js/radio-hosts.js; Del, Benji and Sable are in story-extras.js).
+    dj_rex: { name: 'Rex Valentine', role: 'VHR 88.1 Sunset Drive, daytime', look: { skin: 0xe8b48a, hair: 0x3a2618, top: 0xf2f2ee, bottom: 0xd8c8a8, shoes: 0x6b4a2e, build: 'average' }, voice: { gender: 'male', pitch: 0.92, rate: 0.94 } },
+    dj_shaz: { name: 'Shaz Pike', role: 'Pulse 96.4, producer', look: { skin: 0xf1c8a8, hair: 0x7a2a18, top: 0x1c1c1f, bottom: 0x2e3f5c, shoes: 0xefefef, build: 'slim', longHair: true }, voice: { gender: 'female', pitch: 0.96, rate: 1.0 } },
+    dj_vern: { name: 'Vern Dredger', role: 'Harbor Heat 103.7, The Dredge', look: { skin: 0xd8a47e, hair: 0x8a8a8a, top: 0x3b4a2e, bottom: 0x3b3a36, shoes: 0x3a2a20, build: 'heavy', hat: true }, voice: { gender: 'male', pitch: 0.6, rate: 0.9 } },
   };
 
   story.factions = {

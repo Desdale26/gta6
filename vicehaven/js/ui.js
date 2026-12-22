@@ -92,6 +92,11 @@
         { path: 'audio.effects', label: 'Effects', type: 'range', min: 0, max: 1, step: 0.05, format: pct },
         { path: 'audio.ambience', label: 'Ambience', type: 'range', min: 0, max: 1, step: 0.05, format: pct },
         { path: 'audio.dialogue', label: 'Dialogue', type: 'range', min: 0, max: 1, step: 0.05, format: pct },
+        { path: 'audio.radioHosts', label: 'Radio hosts', type: 'select', options: [['on', 'On'], ['less', 'Less'], ['off', 'Off']],
+          help: 'The DJs talk between songs: links, adverts, phone-ins and news. Less: now and then. Their voices follow the Music & radio volume. The radio skip key (N, unless you change it in Controls) cuts them off.' },
+        { path: 'audio.radioLanguage', label: 'Radio language', type: 'select', options: [['uncut', 'Uncut'], ['clean', 'Clean']],
+          forced: (s) => (s.get('accessibility.strongLanguage') ? null : 'clean'), // (radio-hosts.js _clean)
+          help: 'The radio is for grown-ups: swearing and crude jokes. Clean bleeps the swearing and leaves out the sex jokes. With Accessibility → Strong language off, it is always Clean.' },
       ],
     },
     accessibility: {
@@ -104,7 +109,7 @@
           help: 'Health, armour and warnings use a blue/amber palette that reads for all common types.' },
         { path: 'accessibility.reducedFlashing', label: 'Reduce flashing effects', type: 'toggle' },
         { path: 'accessibility.strongLanguage', label: 'Strong language', type: 'toggle',
-          help: 'Off masks the swearing in subtitles (f**k) and leaves it out of voiced lines.' },
+          help: 'Off masks the swearing in subtitles (f**k), leaves it out of voiced lines, and makes the radio Clean.' },
       ],
     },
     controls: { label: 'Controls', custom: true },
@@ -419,8 +424,12 @@
         if (c.item.type === 'range') {
           c.input.value = v;
           c.valueEl.textContent = c.item.format ? c.item.format(v) : v;
-        } else if (c.item.type === 'select') c.input.value = String(v);
-        else if (c.item.type === 'toggle') c.input.checked = !!v;
+        } else if (c.item.type === 'select') {
+          // A choice another setting overrides shows what is in force, greyed out.
+          const forced = c.item.forced ? c.item.forced(this.settings) : null;
+          c.input.value = String(forced != null ? forced : v);
+          c.input.disabled = forced != null;
+        } else if (c.item.type === 'toggle') c.input.checked = !!v;
       }
       this._refreshBindings();
     }
