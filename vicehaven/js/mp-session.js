@@ -215,6 +215,8 @@
       g.ui.showIntro(sp.name + ' · ' + g.environment.clockText(), 'Vicehaven Online · ' + this.label + ' · ' + n + (n === 1 ? ' player' : ' players'));
       requestAnimationFrame(() => g.hud.setFade(0, 1400));
       this.ui.started();
+      if (this._repFromStory) this.ui.system('Your story level came with you: Street Rep ' + this._repFromStory + '. Every gun is in your weapon wheel.');
+      this._repFromStory = 0;
       if (w.name && w.name !== this.profile.name) this.ui.system('Your name is shown as ' + w.name + '. Change it in the Multiplayer screen.');
     }
 
@@ -299,10 +301,34 @@
         if (s.saveKey && NOT_IN_PROFILE[s.saveKey]) continue;
         s.load(s.saveKey ? sys[s.saveKey] : undefined);
       }
+      this._storyRep(pr);
+      // Every weapon from the start online, whatever the level (each new one with its usual ammo).
+      for (const w of (VH.Data && VH.Data.weapons) || []) {
+        if (w.id !== 'fists' && !g.combat.has(w.id)) g.combat.giveWeapon(w.id, undefined, true);
+      }
       // Everyone has the same body online: 100 health, 100 armour at most (rep.js, oddjobs.js).
       p.health = p.maxHealth;
       p.armor = clamp(pr.armor || 0, 0, p.maxArmor);
       if (g.challenges) g.challenges.records = pr.records || (pr.records = {});
+    }
+
+    /**
+     * The story's Street Rep comes online: if the story save's level (or XP at the same level) is ahead of the
+     * profile's, the profile takes it. Only read from the story save, never written; the perks that change the
+     * body stay off online (rep.js perk), so a high level gives no extra health or armour here.
+     */
+    _storyRep(pr) {
+      const rep = this.game.rep;
+      if (!rep || rep.mpOff) return;
+      const save = VH.MissionEngine && VH.MissionEngine.loadSave ? VH.MissionEngine.loadSave() : null;
+      const sr = save && save.systems && save.systems.rep;
+      if (!sr || !(sr.level >= 1)) return;
+      const ahead = sr.level > rep.level || (sr.level === rep.level && (sr.xp | 0) > rep.xp);
+      if (!ahead) return;
+      const mine = rep.serialize();
+      rep.load({ level: sr.level, xp: sr.xp, total: Math.max(mine.total, sr.total | 0), seen: mine.seen, tut: mine.tut, car: mine.car });
+      if (pr.systems) pr.systems.rep = rep.serialize();
+      this._repFromStory = rep.level;
     }
 
     /** Write the profile (every path that saves the story in single player ends here online). */

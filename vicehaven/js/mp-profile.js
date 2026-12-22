@@ -100,7 +100,8 @@
     /**
      * A new profile: $1,500, the pistol with 45 rounds (15 in it, 30 spare:
      * enough for armour and a box of ammo at Bayline Arms) and Street Rep at
-     * level 1, written out so it never back-dates from the story (rep.js).
+     * level 1, written out so it never back-dates from the story (rep.js). Joining then lifts
+     * it to the story's level if that is higher, and fills the weapon wheel (mp-session.js _loadProfile).
      */
     create(name, look) {
       return {
