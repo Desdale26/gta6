@@ -1,8 +1,9 @@
 export const meta = {
   name: 'vicehaven-parachute',
-  description: 'Skydiving and a parachute you open and shut: a builder, an adversarial play-test and a fixer',
+  description: 'Skydiving and a parachute you open and shut, with slow-motion cinematics: a builder, a cinematics builder, an adversarial play-test and a fixer',
   phases: [
     { title: 'Build', detail: 'PARA-BUILD: freefall, poses, open/shut canopy, landing, multiplayer' },
+    { title: 'Cinematics', detail: 'PARA-CINE: slow-motion jump and canopy-opening shots, fluid blends' },
     { title: 'Check', detail: 'PARA-CHECK: play it hard and look at every pose' },
     { title: 'Finish', detail: 'PARA-FIX resolves every finding' },
   ],
@@ -42,12 +43,16 @@ phase('Build')
 const build = await run('PARA-BUILD', role('PARA-BUILD'), { label: 'build', phase: 'Build' })
 if (!build) return stopped('PARA-BUILD', {})
 
+phase('Cinematics')
+const cine = await run('PARA-CINE', role('PARA-CINE', `\n\nPARA-BUILD's report:\n${build}`), { label: 'cinematics', phase: 'Cinematics' })
+if (!cine) return stopped('PARA-CINE', { build })
+
 phase('Check')
-const check = await run('PARA-CHECK', role('PARA-CHECK', ` You are read-only apart from your notes, your report and scratch files. Report only real problems, each with evidence.\n\nPARA-BUILD's report:\n${build}`), { label: 'check', phase: 'Check', schema: FINDINGS })
-if (!check) return stopped('PARA-CHECK', { build })
+const check = await run('PARA-CHECK', role('PARA-CHECK', ` You are read-only apart from your notes, your report and scratch files. Report only real problems, each with evidence.\n\nPARA-BUILD's report:\n${build}\n\nPARA-CINE's report:\n${cine}`), { label: 'check', phase: 'Check', schema: FINDINGS })
+if (!check) return stopped('PARA-CHECK', { build, cine })
 log(`PARA-CHECK: ${typeof check === 'string' ? 'report on disk' : check.findings.length + ' findings'}; starting PARA-FIX`)
 
 phase('Finish')
 const fix = await run('PARA-FIX', role('PARA-FIX', ` Verify each finding below (they can be wrong), then resolve every real one properly, including the lows. Report each finding → fixed / not real / left (why), with the test results.\n\nREVIEW SUMMARY (PARA-CHECK):\n${typeof check === 'string' ? check : check.summary}\n\nFINDINGS (JSON):\n${typeof check === 'string' ? '(in ' + D + '/reports/PARA-CHECK.md and PARA-CHECK.json beside it)' : JSON.stringify(check.findings, null, 1)}`), { label: 'fix', phase: 'Finish' })
-if (!fix) return stopped('PARA-FIX', { build, check })
-return { build, check, fix }
+if (!fix) return stopped('PARA-FIX', { build, cine, check })
+return { build, cine, check, fix }
