@@ -5,7 +5,12 @@
 - **Front view:** the windscreen reads as a flat black slab with dark smears; the headlights and the front intakes are four black holes (black shapes with no lens, no light, no depth); thin dark rods and fins stick out of the sides and the bonnet like stray parts; the front splitter is a separate black plate hanging under the nose; the body surfaces are faceted and blotchy.
 - **Side view:** the nose collapses: the front of the body folds down and inwards in a jagged point in front of the front wheel, with black slivers where panels cross; a black hole in the rear quarter (an intake with no inside); dark lines across the door; the rear wing is a black slab; the front wheel sits low and the arches do not wrap the tyres; the glasshouse is a black wedge.
 
-His two screenshots are in docs/dev/perf/car-user/ (peregrine-front.png, peregrine-side.png): look at them first. He and his son judge it at close range in daylight, so every model must look clean from every angle, close up. "DONT CUT CORNERS".
+His two screenshots are in docs/dev/perf/car-user/ (peregrine-front.png, peregrine-side.png): look at them first. He and his friends judge it at close range in daylight (since Dec 21 the game is for him and his adult friends), so every model must look clean from every angle, close up. "DONT CUT CORNERS".
+
+## Starting point (lead, Dec 23)
+- The texture pass and the parachute pass are finished and released as **v3.2.0** (commit 9c56917 for the textures, then the release commit). Build on that; nothing else is in flight. carmodels.js already carries the texture pass's changes (number plates, tyre tread in `TYRE_FRAGMENT`, the atlas through `VH.Signs.tierTexture(paintAtlas)`, anisotropy by tier): keep them working.
+- Perf baseline for "no slower": v3.2.0 itself (docs/dev/perf/tex-fix-high.md and tex-fix-medium.md are its numbers against v3.1). He plays on **High** at 1080p on Intel built-in graphics (Core Ultra), so High is the preset that matters most; Medium second.
+- One browser at a time on this machine (pgrep -f chrom). Two builders run side by side: share the browser in turns, never two at once.
 
 ## Where the models are
 - js/vehicles/carmodels.js (3,111 lines): `DEFS.<id>` shape definitions (plan/side profiles, glass, lights, trim; from :1571), `INFO` (:2340-2375, 22 road types: names, palettes), the body builder (from about :1424), real opening doors (:2380+), the far LOD bodies (`setFar`, `prebuildLow`, :2645-3070), the shared atlas and materials (:699-861, paint MeshPhysical clearcoat :861, interior :2636).
