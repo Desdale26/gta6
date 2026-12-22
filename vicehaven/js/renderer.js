@@ -8,6 +8,23 @@
 
   const VH = window.VH;
 
+  // Texture pass: a point or spot light that is off (colour × intensity = 0) skips its whole lighting
+  // block. The test reads a uniform, so every pixel takes the same branch and an idle light costs
+  // nothing per pixel; the light count, and so the shaders, never change. (No effect on the picture.)
+  (function skipIdleLights() {
+    const C = THREE.ShaderChunk;
+    let s = C.lights_fragment_begin;
+    const point = '\t\tpointLight = pointLights[ i ];\n';
+    const spot = '\t\tspotLight = spotLights[ i ];\n';
+    const end = '\t}\n\t#pragma unroll_loop_end';
+    const a = s.indexOf(point), b = s.indexOf(spot);
+    const ea = s.indexOf(end, a), eb = s.indexOf(end, b);
+    if (a < 0 || b < 0 || ea < 0 || eb < 0 || ea > b) return; // (another three.js: leave it alone)
+    s = s.slice(0, a) + point + '\t\tif ( pointLight.color != vec3( 0.0 ) ) {\n' + s.slice(a + point.length, ea) + '\t\t}\n' +
+      s.slice(ea, b) + spot + '\t\tif ( spotLight.color != vec3( 0.0 ) ) {\n' + s.slice(b + spot.length, eb) + '\t\t}\n' + s.slice(eb);
+    C.lights_fragment_begin = s;
+  })();
+
   class Renderer {
     constructor(canvas, settings) {
       this.canvas = canvas;
@@ -127,6 +144,7 @@
       const g = VH.game;
       if (this.auto) this.auto.frame(!!(g && !g.frozen && g.state === 'playing'));
       this.renderer.info.reset();
+      LightPool.resolve();
       if (this.post && this.post.enabled) this.post.render(scene, this.camera, dt);
       else this.renderer.render(scene, this.camera);
     }
@@ -201,6 +219,68 @@
   }
 
   VH.Renderer = Renderer;
+
+  /**
+   * The lights that come on now and then (an explosion's flash, the nearest siren, the club's light;
+   * the police helicopter's searchlight, the player's headlights) share ONE point and ONE spot light.
+   * three.js shades every light in the scene on every lit pixel even at intensity 0, and adding or
+   * removing a light recompiles every material (a freeze), so the scene keeps exactly these two.
+   * Owners keep their own THREE light, out of the scene, and set it as before; each frame the
+   * highest-priority source that is on drives the shared one (measured: 5 idle lights cost ~11%).
+   */
+  const LightPool = {
+    sources: { point: [], spot: [] },
+    real: null,
+
+    add(scene, light, priority) {
+      if (!this.real || this.real.scene !== scene) {
+        const point = new THREE.PointLight(0xffffff, 0, 30, 2);
+        const spot = new THREE.SpotLight(0xffffff, 0, 80, 0.7, 0.5, 1.4);
+        point.name = 'shared point light';
+        spot.name = 'shared spot light';
+        point.position.set(0, -100, 0);
+        spot.position.set(0, -100, 0);
+        scene.add(point, spot, spot.target);
+        this.real = { scene, point, spot };
+        this.sources = { point: [], spot: [] };
+      }
+      const list = this.sources[light.isSpotLight ? 'spot' : 'point'];
+      list.push({ light, priority: priority || 0 });
+      list.sort((a, b) => b.priority - a.priority);
+    },
+
+    resolve() {
+      if (!this.real) return;
+      for (let k = 0; k < 2; k++) {
+        const kind = k === 0 ? 'point' : 'spot';
+        const dst = this.real[kind];
+        const list = this.sources[kind];
+        let src = null;
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].light.intensity > 0) {
+            src = list[i].light;
+            break;
+          }
+        }
+        if (!src) {
+          dst.intensity = 0;
+          continue;
+        }
+        dst.color.copy(src.color);
+        dst.intensity = src.intensity;
+        dst.distance = src.distance;
+        dst.decay = src.decay;
+        dst.position.copy(src.position);
+        if (kind === 'spot') {
+          dst.angle = src.angle;
+          dst.penumbra = src.penumbra;
+          dst.target.position.copy(src.target.position);
+          dst.target.updateMatrixWorld();
+        }
+      }
+    },
+  };
+  VH.LightPool = LightPool;
 
   /**
    * Auto quality (Settings → Graphics → Auto quality, off by default since v3.1.1): keeps the game near 60 fps by itself.

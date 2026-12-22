@@ -15,23 +15,28 @@
   const VH = window.VH;
   const STORAGE_KEY = 'vicehaven.settings.v1';
 
-  /** Quality presets. Each one fills the whole graphics block except fov/showFps. */
+  /**
+   * Quality presets. Each one fills the whole graphics block except fov/showFps.
+   * (Texture pass: anti-aliasing is a cheap FXAA in the post-processing except on Ultra, whose 4x MSAA
+   * (msaa) is for a separate graphics card; Ultra's pixel ratio is capped at 1.5 and its shadow map is
+   * 3072. High now costs well under the old Ultra on an integrated GPU: docs/dev/reports/TEX-GROUND.md.)
+   */
   const PRESETS = {
     low: {
       renderScale: 0.75, maxPixelRatio: 1, shadows: 'off', drawDistance: 520,
-      antialias: false, propDensity: 0.6, effects: 'low', textures: 'low',
+      antialias: false, msaa: false, propDensity: 0.6, effects: 'low', textures: 'low',
     },
     medium: {
       renderScale: 0.9, maxPixelRatio: 1, shadows: 'low', drawDistance: 720,
-      antialias: false, propDensity: 0.85, effects: 'medium', textures: 'medium',
+      antialias: false, msaa: false, propDensity: 0.85, effects: 'medium', textures: 'medium',
     },
     high: {
       renderScale: 1.0, maxPixelRatio: 1.25, shadows: 'high', drawDistance: 950,
-      antialias: true, propDensity: 1.0, effects: 'high', textures: 'high',
+      antialias: true, msaa: false, propDensity: 1.0, effects: 'high', textures: 'high',
     },
     ultra: {
-      renderScale: 1.0, maxPixelRatio: 2, shadows: 'ultra', drawDistance: 1400,
-      antialias: true, propDensity: 1.0, effects: 'high', textures: 'ultra',
+      renderScale: 1.0, maxPixelRatio: 1.5, shadows: 'ultra', drawDistance: 1400,
+      antialias: true, msaa: true, propDensity: 1.0, effects: 'high', textures: 'ultra',
     },
   };
 
@@ -40,7 +45,7 @@
     off: { enabled: false, mapSize: 0, extent: 0 },
     low: { enabled: true, mapSize: 1024, extent: 55 },
     high: { enabled: true, mapSize: 2048, extent: 85 },
-    ultra: { enabled: true, mapSize: 4096, extent: 120 },
+    ultra: { enabled: true, mapSize: 3072, extent: 105 },
   };
 
   /**
@@ -121,7 +126,7 @@
 
   function defaults() {
     return {
-      version: 2,
+      version: 3,
       // auto: Auto quality (renderer.js AutoQuality) keeps the frame rate up by itself; off unless turned on (v3.1.1).
       graphics: Object.assign({ quality: 'high', fov: 65, showFps: true, nightBrightness: 1, filmGrain: 'light', auto: false }, PRESETS.high),
       gameplay: {
@@ -229,6 +234,13 @@
           merged.graphics.auto = false;
           merged.version = 2;
         }
+        // Version 3 (texture pass): the presets were retuned (cheaper anti-aliasing, Ultra's pixel ratio and
+        // shadow map): a player on a preset gets its new values; Custom keeps its own, with FXAA for its edges.
+        if (merged.version < 3) {
+          const p = PRESETS[merged.graphics.quality];
+          if (p) Object.assign(merged.graphics, p);
+          merged.version = 3;
+        }
         this.data = merged;
       } catch (err) {
         console.warn('[settings] could not read saved settings, using defaults', err);
@@ -243,6 +255,8 @@
       let preset = 'high';
       const integrated = /intel|uhd|iris|mali|adreno|swiftshader|llvmpipe|microsoft basic/.test(gpu);
       if (/swiftshader|llvmpipe|microsoft basic/.test(gpu)) preset = 'low';
+      // Intel Arc and Iris Xe laptops run the retuned High (texture pass); older integrated graphics get Medium.
+      else if (/\barc\b|iris/.test(gpu) && !(f.deviceMemory && f.deviceMemory <= 4)) preset = 'high';
       else if (integrated || (f.deviceMemory && f.deviceMemory <= 4) || f.cores <= 4) preset = 'medium';
       this.applyPreset(preset, true);
     }

@@ -320,8 +320,7 @@
       // light later would make every material recompile mid-chase.
       this.heliSpot = new THREE.SpotLight(0xfff4e0, 0, 140, 0.13, 0.5, 1.2);
       this.heliSpot.position.set(0, -200, 0);
-      game.scene.add(this.heliSpot);
-      game.scene.add(this.heliSpot.target);
+      VH.LightPool.add(game.scene, this.heliSpot, 2); // (shares the scene's one spot light: renderer.js LightPool)
       this._bindEvents();
     }
 

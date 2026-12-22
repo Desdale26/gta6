@@ -36,11 +36,10 @@
       // A light for the nearest flashing light bar, and the player's headlights.
       this.sirenLight = new THREE.PointLight(0xff2020, 0, 28, 2);
       this.sirenLight.position.set(0, -100, 0);
-      game.scene.add(this.sirenLight);
+      VH.LightPool.add(game.scene, this.sirenLight, 2); // (renderer.js LightPool: one shared point light)
       this.headlight = new THREE.SpotLight(0xfff1dc, 0, 80, 0.7, 0.5, 1.4);
       this.headlight.position.set(0, -100, 0);
-      game.scene.add(this.headlight);
-      game.scene.add(this.headlight.target);
+      VH.LightPool.add(game.scene, this.headlight, 1); // (one shared spot light; the helicopter's searchlight goes first)
       this._bindEvents();
     }
 

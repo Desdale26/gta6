@@ -749,7 +749,7 @@
       // The one moving flash light (explosions, muzzle flashes).
       this.flash = new THREE.PointLight(0xffa04a, 0, 30, 2);
       this.flash.position.set(0, -100, 0);
-      this.scene.add(this.flash);
+      VH.LightPool.add(this.scene, this.flash, 3); // (shares the scene's one point light: renderer.js LightPool)
       this._flashT = 0;
       this._flashPeak = 0;
 

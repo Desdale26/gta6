@@ -551,15 +551,15 @@
   }
 
   // -------------------------------------------------------------- ground
-  // Texture tier Medium and up (textures.js): the ground materials sample a
-  // world-space macro map as well, which hides the repeat of every ground map
-  // (tarmac and grass blend in a second, larger and turned copy of their map;
-  // paving and concrete give every slab its own tone), adds broad light and
-  // dark stretches, tarmac
-  // repairs and oil stains, dry and lush lawn and mowing stripes, sand ripples
-  // and pebbles on the plain `decal` ground, and puddles in the rain (uVhWet,
-  // weather.js) that catch the street light at night. 1-2 extra texture
-  // samples a ground pixel; no new materials or draw calls. Low: untouched.
+  // Texture tier Medium and up (textures.js). Tarmac, grass and the plain
+  // `decal` ground (sand, dirt, gravel) sample a world-space macro map, which
+  // hides the repeat (tarmac and grass blend in a second, larger and turned
+  // copy of their map near the camera) and adds broad light and dark
+  // stretches, tarmac repairs and oil stains, dry and lush lawn and mowing
+  // stripes, sand ripples and pebbles, and puddles on the tarmac in the rain
+  // (uVhWet, weather.js) that catch the street light at night. Paving and
+  // concrete give every slab its own tone. At most 2 extra texture samples a
+  // ground pixel; no new materials or draw calls. Low: untouched.
   // Kinds: 0 tarmac, 1 paving, 2 grass, 3 concrete, 4 decal (sand, dirt, gravel).
   const GROUND_KIND = { road: 0, asphaltTop: 0, sidewalk: 1, plaza: 1, plazaTop: 1, grass: 2, grassTop: 2, concrete: 3, decal: 4 };
   const GROUND_TILES = { sidewalk: '2.0', plaza: '4.0', plazaTop: '4.0', concrete: '1.0' };
@@ -592,7 +592,11 @@
   // (swiftshader showed each extra sample, and textureGrad above all, costing real fill time).
   const GROUND_MAP = /* glsl */ `
     vec2 vhW = vVhW.xz + vVhW.y * vec2(0.71, -0.53); // (walls of concrete: not one colour all the way up)
-    vec4 vhM = texture2D(uVhMacro, vhW * (1.0 / 230.0) + 0.31); // 230 m a repeat: r broad, g hollows, b spots, a patches
+    #if VH_KIND == 1 || VH_KIND == 3
+      vec4 vhM = vec4(0.5); // paving and concrete: slab tones only (the macro sample cost them ~10% fill for little)
+    #else
+      vec4 vhM = texture2D(uVhMacro, vhW * (1.0 / 230.0) + 0.31); // 230 m a repeat: r broad, g hollows, b spots, a patches
+    #endif
     float vhBig = vhM.r;
     float vhPuddle = 0.0;
     #ifdef USE_MAP
@@ -600,10 +604,11 @@
       #if VH_KIND == 0 || VH_KIND == 2
         // A second, larger and turned copy of the map shows through in patches: no visible repeat.
         // Only within 60 m (further off the map is too fine to repeat visibly; the sample is skipped there).
-        float vhNear = 1.0 - smoothstep(40.0, 60.0, length(vVhW - cameraPosition));
-        if (vhNear > 0.0) {
+        // (Also skipped outside the patches, where it would be mixed in at nothing.)
+        float vhMix = smoothstep(0.35, 0.65, vhM.a) * (1.0 - smoothstep(40.0, 60.0, length(vVhW - cameraPosition)));
+        if (vhMix > 0.0) {
           vec4 vhB = texture2D(map, mat2(0.8, -0.6, 0.6, 0.8) * vMapUv * 0.37 + vec2(0.29, 0.53));
-          sampledDiffuseColor = mix(sampledDiffuseColor, vhB, smoothstep(0.35, 0.65, vhM.a) * vhNear);
+          sampledDiffuseColor = mix(sampledDiffuseColor, vhB, vhMix);
         }
       #else
         // Paving and concrete: every slab its own tone, now and then a markedly lighter or darker one.
@@ -628,13 +633,6 @@
       }
       vhK *= 1.0 - 0.32 * vhM.b;
       diffuseColor.rgb *= vhK;
-      float vhPm = vhM.g;
-    #elif VH_KIND == 1
-      diffuseColor.rgb *= 0.9 + 0.2 * vhBig;
-      float vhPm = vhM.g;
-    #elif VH_KIND == 3
-      diffuseColor.rgb *= (0.88 + 0.24 * vhBig) * (1.0 - 0.12 * smoothstep(0.55, 0.85, vhM.a));
-      float vhPm = vhM.g;
     #elif VH_KIND == 2
       // Lawn: dry straw-coloured and lush dark stretches, and mowing stripes close by.
       float vhDry = smoothstep(0.5, 0.8, vhM.g * 0.5 + vhM.r * 0.5);
@@ -654,11 +652,13 @@
       vhK = mix(vhK, 1.0, smoothstep(0.45, 0.7, vhLum) * (1.0 - vhSand) * 0.7);
       diffuseColor.rgb *= mix(1.0, vhK * (0.92 + 0.16 * vhBig), smoothstep(0.2, 0.7, vVhUp) * 0.6 + 0.4);
     #endif
-    #if VH_KIND == 0 || VH_KIND == 1 || VH_KIND == 3
-      // Puddles in the hollows when it rains, growing as the ground gets wetter (flat ground only).
-      float vhT = 0.86 - uVhWet * 0.2;
-      vhPuddle = smoothstep(vhT, vhT + 0.03, vhPm) * smoothstep(0.25, 0.6, uVhWet) * smoothstep(0.8, 0.95, vVhUp);
-      diffuseColor.rgb *= 1.0 - 0.3 * vhPuddle;
+    #if VH_KIND == 0
+      // Puddles in the hollows of the tarmac when it rains, growing as it gets wetter (flat ground only).
+      if (uVhWet > 0.25) { // (dry: skipped)
+        float vhT = 0.86 - uVhWet * 0.2;
+        vhPuddle = smoothstep(vhT, vhT + 0.03, vhM.g) * smoothstep(0.25, 0.6, uVhWet) * smoothstep(0.8, 0.95, vVhUp);
+        diffuseColor.rgb *= 1.0 - 0.3 * vhPuddle;
+      }
     #endif
   `;
 
@@ -681,12 +681,12 @@
         .replace('#include <common>', '#include <common>\n' + GROUND_FRAGMENT_PARS)
         .replace('#include <map_fragment>', GROUND_MAP)
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + GROUND_SURFACE);
-      if (kind === 0 || kind === 1 || kind === 3) {
+      if (kind === 0) {
         frag = frag
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.04, vhPuddle);')
           .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1.0 - vhPuddle) * (1.0 - 0.5 * uVhWet);'))
           // Wet ground at night: lamp and shop light glints in the puddles, strongest at a low angle.
-          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.7, 0.42) * uVhNight * (vhPuddle * 1.1 + uVhWet * 0.08) * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0) * (0.4 + 0.6 * vhBig);');
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (uVhWet > 0.0 && uVhNight > 0.0) totalEmissiveRadiance += vec3(1.0, 0.7, 0.42) * uVhNight * (vhPuddle * 1.1 + uVhWet * 0.08) * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0) * (0.4 + 0.6 * vhBig);');
       }
       if (kind === 0) {
         // Tarmac in the shade is lit by the blue sky alone, and the colour grade turned it navy: take most

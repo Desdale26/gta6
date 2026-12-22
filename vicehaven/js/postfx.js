@@ -6,9 +6,14 @@
  *               ├─► bloom: bright-pass + 13-tap downsample through 5 mips,
  *               │          then tent-filter upsample back up, additively
  *               │
- *               └─► composite: scene + bloom → exposure → ACES filmic
- *                   → colour grade (saturation, teal shadows / warm
+ *               └─► composite: (FXAA) scene + bloom → exposure → ACES
+ *                   filmic → colour grade (saturation, teal shadows / warm
  *                   highlights) → vignette → sRGB → grain and dither
+ *
+ * Anti-aliasing: Ultra's 4× MSAA on the HDR target (graphics.msaa), or a
+ * cheap FXAA inside the composite pass on any other level with
+ * anti-aliasing on (no extra pass; most pixels exit after five taps).
+ * The bloom starts at quarter resolution on every level (a soft glow; half resolution cost four times as much).
  *
  * Because the scene is kept in linear HDR until the very end, anything
  * brighter than white (the sun, lamps, lit windows, neon, glints on the
@@ -145,8 +150,41 @@
       return fract((p3.x + p3.y) * p3.z);
     }
 
+    #ifdef VH_FXAA
+      // FXAA (the classic fast variant) on the linear HDR scene, edges found on a tone-compressed luma.
+      // Pixels on no edge (most of them) get a light sharpen from the same four taps instead: it keeps
+      // texture detail crisp through the FXAA and the stretch to the screen (only small differences
+      // there, so no halos).
+      uniform float uSharpen;
+      float fxLuma(vec3 c) { c = c / (1.0 + c); return dot(c, vec3(0.299, 0.587, 0.114)); }
+      vec3 fxaa(vec2 uv) {
+        vec2 px = 1.0 / uResolution;
+        vec3 rgbM = texture2D(tScene, uv).rgb;
+        vec3 cNW = texture2D(tScene, uv + vec2(-1.0, -1.0) * px).rgb;
+        vec3 cNE = texture2D(tScene, uv + vec2(1.0, -1.0) * px).rgb;
+        vec3 cSW = texture2D(tScene, uv + vec2(-1.0, 1.0) * px).rgb;
+        vec3 cSE = texture2D(tScene, uv + vec2(1.0, 1.0) * px).rgb;
+        float lNW = fxLuma(cNW), lNE = fxLuma(cNE), lSW = fxLuma(cSW), lSE = fxLuma(cSE);
+        float lM = fxLuma(rgbM);
+        float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+        float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+        if (lMax - lMin < max(0.0312, lMax * 0.125)) return max(rgbM + (rgbM - 0.25 * (cNW + cNE + cSW + cSE)) * uSharpen, 0.0);
+        vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+        float reduce = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
+        dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + reduce), -8.0, 8.0) * px;
+        vec3 a = 0.5 * (texture2D(tScene, uv - dir * 0.1667).rgb + texture2D(tScene, uv + dir * 0.1667).rgb);
+        vec3 b = a * 0.5 + 0.25 * (texture2D(tScene, uv - dir * 0.5).rgb + texture2D(tScene, uv + dir * 0.5).rgb);
+        float lB = fxLuma(b);
+        return (lB < lMin || lB > lMax) ? a : b;
+      }
+    #endif
+
     void main() {
-      vec3 hdr = texture2D(tScene, vUv).rgb + texture2D(tBloom, vUv).rgb * uBloom;
+      #ifdef VH_FXAA
+        vec3 hdr = fxaa(vUv) + texture2D(tBloom, vUv).rgb * uBloom;
+      #else
+        vec3 hdr = texture2D(tScene, vUv).rgb + texture2D(tBloom, vUv).rgb * uBloom;
+      #endif
       vec3 c = acesFilmic(hdr * (uExposure / 0.6));
 
       // Grade: gentle contrast about mid-grey, saturation, split toning.
@@ -224,13 +262,14 @@
         uHighlightTint: { value: new THREE.Vector3(0.028, 0.012, -0.018) },
         uVignette: { value: 0.32 }, uGrain: { value: 0.025 }, uTime: { value: 0 },
         uResolution: { value: new THREE.Vector2(1, 1) }, uFlash: { value: 0 }, uFlashColor: { value: this.flashColor },
+        uSharpen: { value: 0.4 },
       });
 
       this.sceneRT = null;
       this.mips = [];
       this.configure();
       VH.events.on('settings:changed', (e) => {
-        if (e.path === 'graphics' || e.path === 'graphics.effects' || e.path === 'graphics.antialias' || e.path === 'graphics.autoTier' || e.path === 'graphics.auto' || e.path === '*') this.configure();
+        if (e.path === 'graphics' || e.path === 'graphics.effects' || e.path === 'graphics.antialias' || e.path === 'graphics.msaa' || e.path === 'graphics.autoTier' || e.path === 'graphics.auto' || e.path === '*') this.configure();
         else if (e.path === 'graphics.filmGrain') this._applyGrain();
       });
     }
@@ -241,7 +280,15 @@
       const level = (this.settings.effective ? this.settings.effective('effects') : g.effects) || 'high';
       this.enabled = level !== 'low';
       this.level = level;
-      this.msaa = g.antialias && level === 'high' ? 4 : 0;
+      // MSAA only where the preset asks for it (Ultra): on the HDR target it is the costliest thing on
+      // an integrated GPU. Anti-aliasing otherwise is FXAA in the composite pass.
+      this.msaa = g.antialias && g.msaa && level === 'high' ? 4 : 0;
+      this.fxaa = !!(g.antialias && this.enabled && !this.msaa);
+      const defs = this.fxaa ? { VH_FXAA: '' } : {};
+      if (!!this.compMat.defines.VH_FXAA !== this.fxaa) {
+        this.compMat.defines = defs;
+        this.compMat.needsUpdate = true;
+      }
       this._dispose();
       if (this.enabled) {
         this.mipCount = level === 'high' ? 5 : level === 'bare' ? 0 : 4; // ('bare': Auto quality, no glow)
@@ -271,9 +318,10 @@
       };
       this.sceneRT = new THREE.WebGLRenderTarget(w, h, Object.assign({ depthBuffer: true, samples: this.msaa }, common));
       this.mips = [];
-      // Bloom starts at half resolution ("medium" at quarter) and halves each level.
-      let mw = Math.max(1, Math.floor(w / (this.level === 'high' ? 2 : 4)));
-      let mh = Math.max(1, Math.floor(h / (this.level === 'high' ? 2 : 4)));
+      // Bloom starts at quarter resolution and halves each level.
+      const k = 4;
+      let mw = Math.max(1, Math.floor(w / k));
+      let mh = Math.max(1, Math.floor(h / k));
       for (let i = 0; i < this.mipCount; i++) {
         this.mips.push(new THREE.WebGLRenderTarget(mw, mh, Object.assign({ depthBuffer: false }, common)));
         mw = Math.max(1, Math.floor(mw / 2));

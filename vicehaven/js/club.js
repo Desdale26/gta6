@@ -157,7 +157,7 @@
       this.light = new THREE.PointLight(0xff3d8b, 0, 30, 1.8);
       this.light.position.set((f.x0 + f.x1) / 2, 4.4, (f.z0 + f.z1) / 2);
       this.light.name = 'club light';
-      this.game.scene.add(this.light);
+      VH.LightPool.add(this.game.scene, this.light, 1); // (renderer.js LightPool: one shared point light)
       this._up = new THREE.Vector3(0, -1, 0);
       this._dir = new THREE.Vector3();
     }
