@@ -140,6 +140,7 @@
       this._tp = 0;
       this._last = new THREE.Vector3().copy(p.pos);
       this._latch = 0;
+      p.skyKnocked = 0; // (a knock from before going online is not news)
       this._shT = 0;
       this._readyAt = 0;
       this._ownT = 0;
@@ -906,6 +907,12 @@
       this._last.copy(pos);
       if ((p._recoil || 0) > 0.6) this._latch |= 8;
       if ((p._meleeSwing || 0) > 0.9) this._latch |= 16;
+      // Knocked about in a skydive (a blast, a blow, a stun): 8192, and 16384 when it threw him to the left
+      // (mp-puppets.js plays the tumble or the canopy's swing; older games ignore both bits).
+      if (p.skyKnocked) {
+        this._latch |= p.skyKnocked < 0 ? 8192 | 16384 : 8192;
+        p.skyKnocked = 0;
+      }
       const now = Date.now();
       const near = this._nearestOther(pos.x, pos.z);
       const fast = p.inVehicle || Math.hypot(p.vel.x, p.vel.z) > 3 || p.state === 'air';

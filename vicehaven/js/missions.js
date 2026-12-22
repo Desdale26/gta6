@@ -1104,7 +1104,7 @@
       };
       const cars = {};
       for (const [id, v] of run.cars) {
-        if (v.removed || v.wrecked) continue;
+        if (v.removed || v.wrecked || v._flyOff) continue; // (flown off: gone)
         // (A car caught mid-jack still says 'ai' but has nobody driving it.)
         const ai = v.driver === 'ai' && v.controller ? (v.controller instanceof HuntDriver ? 'hunt' : 'drive') : null;
         cars[id] = { x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: v.yaw, health: v.health, ai };
@@ -2059,6 +2059,8 @@
         // higher counts as well: d20's dome over its terrace.)
         const dy = place.y === undefined ? 0 : (v ? v.pos.y : p.pos.y) - place.y;
         if (!(v && v.flying) && (dy > (v ? 4.5 : 3.5) + (step.above || 0) || dy < -(v ? 4.5 : 3.5))) return false;
+        // (A spot with `above` is a landing: gliding or falling past the dome top doesn't count.)
+        if (step.above && !v && !p.grounded) return false;
         if (step.stop !== false && v && v.flying) {
           this._objective('Land');
           return false;
@@ -3115,6 +3117,28 @@
       this.game.route = null;
     }
 
+    /** Someone else has the controls (`flyOff`): the helicopter Jay jumped out of climbs away from him. */
+    _flyOff(v) {
+      const p = this.game.player;
+      const dx = v.pos.x - p.pos.x;
+      const dz = v.pos.z - p.pos.z;
+      const away = Math.hypot(dx, dz) > 0.5 ? Math.atan2(dx, dz) : v.yaw;
+      const top = v.pos.y + 45;
+      let t = 0;
+      v._flyOff = true;
+      v.driver = 'ai';
+      v.controller = {
+        update(h, dt) {
+          t += dt;
+          h.hYaw = dampAngle(h.hYaw, away, 1.2, dt);
+          h.ctl.fwd = smoothstep(0.4, 3, t);
+          h.ctl.side = 0;
+          h.ctl.up = h.pos.y < top ? 0.7 : 0;
+          h.ctl.boost = t > 3;
+        },
+      };
+    }
+
     _cleanup(run, failed) {
       const game = this.game;
       if (this._skyRing) this._skyRing.visible = false;
@@ -3144,6 +3168,10 @@
         }
       }
       for (const [, v] of run.cars) {
+        if (v._flyOff) {
+          if (!v.removed) game.vehicles.remove(v); // (flown off: gone with the job)
+          continue;
+        }
         v.missionOwned = false; // the job's over: once Jay leaves it, it's just a car
         v.plow = false;
         if (v.driver === 'player') {
@@ -3298,10 +3326,22 @@
       if (MissionEngine.isAircraft(game.player.vehicle)) run.lastAir = game.player.vehicle;
       // A job's aircraft left flying with nobody at the controls (Jay bailed
       // out) doesn't come down on anyone: once it's well away from him, it's gone
-      // (up above him counts: d20's Sparrow is gone over the hill, not a wreck by the dome).
+      // (up above him counts). With someone still aboard to fly it (`flyOff` on the step he jumps in: d20,
+      // Hob has the controls), a helicopter climbs away and is gone once it's well off and out of sight.
+      const cur = run.m.steps[run.stepIndex];
       for (const v of run.cars.values()) {
+        if (v._flyOff) {
+          const pp = game.player.pos;
+          const d = Math.hypot(v.pos.x - pp.x, v.pos.y - pp.y, v.pos.z - pp.z);
+          if (!v.removed && ((d > 150 && !game.isVisible(v.pos.x, v.pos.y + 1, v.pos.z, 8)) || d > 350)) game.vehicles.remove(v);
+          continue;
+        }
         if (!v.flying || v.driver || v.removed || v.wrecked || !MissionEngine.isAircraft(v)) {
           if (v._pilotless) v._pilotless = 0;
+          continue;
+        }
+        if (cur && cur.flyOff && v.kind === 'heli') {
+          this._flyOff(v);
           continue;
         }
         v._pilotless = (v._pilotless || 0) + dt;

@@ -67,7 +67,8 @@ Multiplayer button; every hook in the old code is `if (this.mp && this.mp.active
   - **P** (18 numbers): position (cm), heading (mrad), velocity (dm/s), mode (0 walk, 1 air, 2 climb,
     3 knocked, 4 out, 5 in a vehicle, 7 getting in, 8 frozen, 9 on a fair ride, 10 parachute), flags
     (1 crouch, 2 sprint, 4 aim, 8 shot, 16 swing, 32 reload, 64 away, 128 typing, 512 thrown, 1024
-    dancing, 2048 hands up, 4096 hidden tab), camera pitch/yaw, weapon id, health, armour, vehicle nid,
+    dancing, 2048 hands up, 4096 hidden tab, 8192 knocked about in a skydive this tick, 16384 that knock
+    was to the left), camera pitch/yaw, weapon id, health, armour, vehicle nid,
     teleport counter, extra, wanted level.
   - **V**: nid, position, yaw/pitch/roll, velocity, steer, throttle, flags (lights, siren, horn,
     brake, reverse, handbrake, boost, burning, wrecked, grounded, flying, gear), health; plus per kind

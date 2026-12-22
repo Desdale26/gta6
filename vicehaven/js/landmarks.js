@@ -51,9 +51,14 @@
       'railing', VH.COLLIDE.SOLID | VH.COLLIDE.SHOTS);
   }
 
-  /** An invisible wall — keeps the player out of places later phases open up. */
+  /**
+   * An invisible wall along an edge over the water: keeps people and cars out of the bay. It stands
+   * 12 m high, more than anyone can jump or drive off a ramp near the water, and no higher, so a
+   * parachute or a low aircraft passes over it into the bay instead of stopping dead in mid-air.
+   * A wall only: nobody lands on (or climbs onto) its top (NOFLOOR, physics.js).
+   */
   function invisibleWall(world, x0, z0, x1, z1) {
-    world.physics.addBox(x0, -10, z0, x1, 40, z1, 'boundary', VH.COLLIDE.SOLID);
+    world.physics.addBox(x0, -10, z0, x1, 12, z1, 'boundary', VH.COLLIDE.SOLID | VH.COLLIDE.NOFLOOR);
   }
 
   function sign(world, spec) {

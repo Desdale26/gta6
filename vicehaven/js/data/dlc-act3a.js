@@ -862,6 +862,7 @@
       { leave: ['hob', 'prof_quill'], vanish: true },
       {
         goto: 'paloma_observatory', vehicle: false, radius: 20, above: 7.5,
+        flyOff: true, // (Hob: "I have control." The Sparrow flies off with him over the hill, not down by the dome.)
         objective: 'Jump. Land on the observatory dome',
       },
       {

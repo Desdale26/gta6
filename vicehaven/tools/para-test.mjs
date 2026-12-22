@@ -20,6 +20,8 @@
  * parachute) and with a controller button, a hit, a re-open in the same jump, and the settings (Short,
  * Off, Slow-motion moments off). Online (no slow motion, the controls never held): mp-test.mjs check 35.
  * The mechanics above run with the cinematics Off, as their timings are in game seconds.
+ * PARA-FIX2: nobody at the keys in freefall, the run-out ended, the HUD's key with the parachute unbound, a hovering
+ * helicopter settling, a wreck against a tower, and quitting to the title mid-cinematic.
  */
 import { boot, shot, OUT } from './headless.mjs';
 
@@ -723,6 +725,155 @@ try {
   record('opened right beside a tower: the canopy keeps him off its face (none of it inside the building once open)', wallIn.shown && wallIn.n === 0 && wallIn.x > tower.x + 3, wallIn);
   await until((q) => q.state !== 'air', 120, 0.5);
   await setCine('full', true);
+
+  // ------------------------------------------------------------ PARA-RECHECK's and PARA-REVIEW's findings, fixed (PARA-FIX2)
+  await setCine('off', true);
+  // Nobody at the keys in freefall (online the game runs on behind the pause menu, the map, the phone and the chat):
+  // the canopy opens itself low down, so he lands (PARA-REVIEW: he hit the ground at 53 m/s).
+  const away = {};
+  for (const how of ['held', 'chat']) {
+    await dropAt(spot.x, spot.z, 420, true);
+    await adv(0.5);
+    await p.evaluate((how) => { const i = VH.game.input; T.release(); if (how === 'held') i.held = true; else i.enabled = false; }, how);
+    let opened = null;
+    let q = await st();
+    for (let t = 0; t < 90 && q.state === 'air'; t += 0.1) {
+      await adv(0.1);
+      q = await st();
+      if (!opened && q.chute && q.chute.open) opened = { agl: q.agl, vy: q.vy };
+    }
+    await p.evaluate(() => { const i = VH.game.input; i.held = false; i.enabled = true; });
+    away[how] = { opened, landed: q.state, hp: q.hp };
+  }
+  record('nobody at the keys in freefall (behind a menu online, or typing in the chat): the canopy opens itself low down and he lands unhurt',
+    ['held', 'chat'].every((k) => away[k].opened && away[k].opened.agl < 200 && away[k].landed === 'ground' && away[k].hp >= 90), away);
+  // A flared landing's run-out ends with a scene, a teleport or a knock (PARA-REVIEW: he jogged on by himself later).
+  const runOut = await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    if (pl.state === 'dead') pl.respawn();
+    const out = {};
+    pl._runOut = 0.9;
+    pl.frozen = true;
+    g.advance(0.05);
+    out.frozen = +(pl._runOut || 0).toFixed(2);
+    pl.frozen = false;
+    pl._runOut = 0.9;
+    pl.teleport(pl.pos.x + 3, pl.pos.z, pl.heading, pl.pos.y);
+    out.teleport = +(pl._runOut || 0).toFixed(2);
+    pl._runOut = 0.9;
+    pl.knock(1, 'blast');
+    g.advance(0.05);
+    out.knock = +(pl._runOut || 0).toFixed(2);
+    g.advance(3);
+    return out;
+  });
+  record('a flared landing\'s run-out ends with a scene, a teleport or a knock', runOut.frozen === 0 && runOut.teleport === 0 && runOut.knock === 0, runOut);
+  // The HUD names the key that works: with the parachute unbound the Jump key does it (PARA-REVIEW: it showed "—").
+  await dropAt(spot.x, spot.z, 600, true);
+  await adv(0.3);
+  const keyLab = await p.evaluate(() => {
+    const g = VH.game;
+    const S = VH.settings;
+    const lab = () => { g.input.lastDevice = 'keyboard'; g._update(1 / 60); return g.hud.skyKey.textContent; };
+    const out = { normal: lab() };
+    S.setBinding('parachute', 0, null);
+    S.setBinding('parachute', 1, null);
+    out.unbound = lab();
+    S.setBinding('jump', 0, 'KeyJ');
+    out.jumpOnJ = lab();
+    S.resetBindings();
+    out.reset = lab();
+    return out;
+  });
+  record('the HUD\'s parachute key: the Jump key\'s when the parachute is unbound, and a key rebound mid-skydive shows at once',
+    keyLab.normal === 'Space' && keyLab.unbound === 'Space' && keyLab.jumpOnJ === 'J' && keyLab.reset === 'Space', keyLab);
+  await until((q) => q.state !== 'air', 120, 0.5);
+  // Out of a helicopter hovering 15 m up: it settles down whole, and he gets back in (PARA-RECHECK: wrecked from 8 m).
+  await bailFrom('sparrow', 15, 0);
+  const settle = await p.evaluate(() => {
+    const g = VH.game;
+    const v = window.AIR;
+    const r = g.renderer.render;
+    g.renderer.render = () => {};
+    let down = -1;
+    try {
+      for (let i = 0; i < 900 && down < 0; i++) {
+        g._update(1 / 60);
+        if (!v.flying) down = i / 60;
+      }
+    } finally {
+      g.renderer.render = r;
+    }
+    return { down: +down.toFixed(2), hp: Math.round(v.health), wrecked: !!v.wrecked };
+  });
+  await until((q) => q.state !== 'air', 10, 0.2);
+  await p.evaluate(() => { const g = VH.game; const v = window.AIR; const pl = g.player; pl.teleport(v.pos.x - 3.5, v.pos.z, 0, g.world.physics.groundHeight(v.pos.x - 3.5, v.pos.z, v.pos.y + 2)); T.press('vehicle'); });
+  await adv(3);
+  settle.backIn = await p.evaluate(() => VH.game.player.vehicle === window.AIR);
+  record('out of a helicopter hovering 15 m up: it settles down whole and he gets back in', settle.down > 0 && !settle.wrecked && settle.hp > 800 && settle.backIn, settle);
+  await p.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
+  await adv(1);
+  // Bailed at 28 m/s, it eases off; flown into a tower, its burning wreck stops at the face and drops (PARA-RECHECK:
+  // it flew on through two towers).
+  await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    pl.health = pl.maxHealth;
+    const x = -15, z = 68;
+    const gy = g.world.physics.groundHeight(x, z, 5);
+    if (window.AIR && !window.AIR.removed) g.vehicles.remove(window.AIR);
+    const v = g.vehicles.spawn('sparrow', x, z, Math.PI / 2, { y: gy });
+    pl.teleport(v.pos.x, v.pos.z, v.yaw, gy);
+    g.vehicles.beginEnter({ v, side: 1, x: pl.pos.x, z: pl.pos.z });
+    g.vehicles._finishEnter();
+    v.pos.y = gy + 40; v.prevPos.copy(v.pos); v.flying = true; v.rotorRpm = 1;
+    v.vel.set(28, 0, 0);
+    g.cameraRig.yaw = Math.PI / 2;
+    window.AIR = v;
+  });
+  await play(0.2);
+  await p.evaluate(() => T.press('vehicle'));
+  const wreck = await p.evaluate(() => {
+    const g = VH.game;
+    const v = window.AIR;
+    const ph = g.world.physics;
+    const pl = g.player;
+    pl.maxHealth = pl.health = 1e6; // (he lives to see it)
+    const r = g.renderer.render;
+    g.renderer.render = () => {};
+    let inWall = 0;
+    let wreckedAt = null;
+    try {
+      for (let i = 0; i < 600; i++) {
+        g._update(1 / 60);
+        if (v.wrecked && !wreckedAt) wreckedAt = [v.pos.x, v.pos.y].map((a) => +a.toFixed(1));
+        if (v.wrecked && ph.overlaps(v.pos.x, v.pos.z, 0.8, v.pos.y + 0.5, v.pos.y + 1.5)) inWall++;
+      }
+    } finally {
+      g.renderer.render = r;
+      pl.maxHealth = pl.health = 100;
+    }
+    return { wreckedAt, inWall, end: [v.pos.x, v.pos.y].map((a) => +a.toFixed(1)), x0: -15 };
+  });
+  record('a helicopter wreck stops against a tower and falls by it, never inside it', wreck.wreckedAt && wreck.inWall === 0, wreck);
+  await until((q) => q.state !== 'air', 60, 0.5);
+  // Quit to the title in the middle of the jump cinematic: no muffle, wind or slow motion left on the title
+  // (PARA-REVIEW). Last: it leaves the game.
+  await setCine('full', true);
+  await bailFrom('sparrow', 300, 0);
+  await play(0.5);
+  const quit = await p.evaluate(() => {
+    const g = VH.game;
+    const a = g.audio;
+    // (muffle: the level the cinematic last gave audio.cine(), the low-pass and the wind's swell)
+    const before = { cine: !!g.skyCine.c, ts: +g.timeScale.toFixed(2), muffle: +g.skyCine._muffle.toFixed(2), k: a ? +(a._cineK || 0).toFixed(2) : null };
+    g.quitToTitle();
+    for (let i = 0; i < 20; i++) g._update(1 / 60);
+    return { before, state: g.state, cine: !!g.skyCine.c, ts: g.timeScale, muffle: g.skyCine._muffle, k: a ? a._cineK : null, bars: document.body.classList.contains('skycine') };
+  });
+  record('quit to the title in the jump cinematic: nothing of it left (no muffle, no slow motion, no bars)',
+    quit.before.cine && quit.before.ts < 0.9 && quit.before.muffle > 0.3 && quit.state === 'title' && !quit.cine && quit.ts === 1 && quit.muffle === 0 && !quit.k && !quit.bars, quit);
 } catch (e) {
   console.log('FAIL (the test itself)', e);
   results.push({ name: 'test ran', ok: false });

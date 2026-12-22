@@ -432,6 +432,13 @@
       this._showOverlay(false);
     }
 
+    /** Gone, sound and all (main.js: back to the title, or a new or loaded game): nothing carries over. */
+    stop() {
+      this._stop();
+      this._jolt = 0;
+      this._sound(0);
+    }
+
     /** Any key, click or button: glide back to the normal camera. */
     skip() {
       if (this.c && this.c.out < 0) this._end(SKIP_TIME);

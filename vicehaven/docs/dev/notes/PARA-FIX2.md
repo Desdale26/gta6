@@ -7,17 +7,17 @@ Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scra
   Next: read the code each finding points at, verify, fix.
 
 ## Findings -> status
-R1 MED d20 club Sparrow wrecks by the dome (missions.js ~3308 pilotless rule)      : ?
-R2 MED bailed heli keeps speed; wreck flies through towers (aircraft.js 1682/1151)  : ?
-R3 LOW online knock in the sky unseen by others (mp-session 949-956, mp-puppets)    : ?
-R4 LOW pre: seawall invisible wall 40 m stops canopy/freefall (landmarks.js 56/419) : ?
-R5 LOW pre: exit a Sparrow hovering >= 8 m -> wrecked on landing (aircraft.js)      : ?
-V1 MED online freefall behind menu/chat never opens canopy -> dies (mp-session 1344) : ?
-V2 LOW-MED quit to title mid-cinematic: title muffled + wind (skycine/main/audio)     : ?
-V3 LOW remote bail tumble never shown (mp-puppets 775/798 _lastMode)                 : ?
-V4 LOW HUD '—' for an unbound parachute key; stale label (hud.js 649, settings 353)  : ?
-V5 LOW d20 dome objective met in mid-air (missions.js 2058-2060)                      : ?
-V6 LOW _runOut outlives the landing (player.js 741/311)                               : ?
+R1 MED d20 club Sparrow wrecks by the dome (missions.js ~3308 pilotless rule)      : FIXED (step flyOff)
+R2 MED bailed heli keeps speed; wreck flies through towers (aircraft.js 1682/1151)  : FIXED (drift brakes; wreck collides)
+R3 LOW online knock in the sky unseen by others (mp-session 949-956, mp-puppets)    : FIXED (P flag 8192/16384)
+R4 LOW pre: seawall invisible wall 40 m stops canopy/freefall (landmarks.js 56/419) : FIXED (12 m + NOFLOOR)
+R5 LOW pre: exit a Sparrow hovering >= 8 m -> wrecked on landing (aircraft.js)      : FIXED (unflown settles, autorotation)
+V1 MED online freefall behind menu/chat never opens canopy -> dies (mp-session 1344) : FIXED (away-from-keys opener)
+V2 LOW-MED quit to title mid-cinematic: title muffled + wind (skycine/main/audio)     : FIXED (skyCine.stop)
+V3 LOW remote bail tumble never shown (mp-puppets 775/798 _lastMode)                 : FIXED
+V4 LOW HUD '—' for an unbound parachute key; stale label (hud.js 649, settings 353)  : FIXED
+V5 LOW d20 dome objective met in mid-air (missions.js 2058-2060)                      : FIXED (above -> grounded)
+V6 LOW _runOut outlives the landing (player.js 741/311)                               : FIXED
 
 ## Step 1 (code read; verified by code, all 11 look real)
 - R1 missions.js:3302-3309 pilotless rule needs >70 m (height above him only); story: Hob "has control" -> plan: job key
@@ -89,3 +89,16 @@ V6 LOW _runOut outlives the landing (player.js 741/311)                         
   view), never wrecked; opener at 3.4 s/120 m; landed dome (dy 4) / terrace (dy -0.7) hp 100; step passed; never met in
   mid-air. Shots f1-d20-0-* (no wreck by the dome).
 - Next: para-test, mp-test --only 3,35, then smoke, save-test, dry-run --dlc, validate-story.
+- Step 5 (21:30): para-test 52/52 (46 + 6 PARA-FIX2 checks; before the _muffle strengthening of the title check).
+  mp-test --only 3,35 28/29: the only FAIL was PARA-FIX's "opening cinematic ... kind 'open'": my new freefall knock
+  1 s before the opening made it openShort (hit within 4 s -> short, by design; f5 offline: openShort ends 1.9 s).
+  All 5 new online checks PASSED (B sees freefall knock knockT .3; stun swing rollZ .61; behind A's pause the canopy
+  opens at agl 152 and A lands hp 100; B sees A tumble out of the Sparrow: move true, tumbleT .1). -> mp-test: the
+  freefall knock moved after "A shuts it", start 450 m (was 400) to keep the margin; rerun mp2 running.
+  para-test title check now also asserts skyCine._muffle > .3 before and 0 after (headless audio isn't ready, so
+  _cineK can't show it). validate-story: 0 problems, 1 warning (as before). node --check OK on all 13 touched files.
+  chain3 queued: smoke -> save-test -> dry-run --dlc -> para-test (para2.log).
+- Step 6 DONE (21:58): mp-test --only 3,35 29/29 (mp2.log, after moving the freefall knock); final chain3 on the final
+  code: smoke 73/73 (806 calls), save-test all passed, dry-run --dlc 51/51 (d20 both options), para-test 52/52 (para2:
+  title check muffle 1 -> 0). validate-story 0 problems 1 warning. Report: docs/dev/reports/PARA-FIX2.md. No browser or
+  test of mine left running.

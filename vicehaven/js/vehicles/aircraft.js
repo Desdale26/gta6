@@ -1155,6 +1155,22 @@
         this.pos.addScaledVector(this.vel, dt);
         _q.setFromAxisAngle(AZ, 0.6 * dt);
         this.q.multiply(_q);
+        // Against a wall it stops (its way into it is lost) and slides down the face: a burning wreck
+        // doesn't fly on through a tower.
+        if (this.vel.x !== 0 || this.vel.z !== 0) {
+          const out = this._wallOut || (this._wallOut = { x: 0, z: 0, hit: false });
+          const r = clamp(Math.min(this.hx, this.hz), 1, 2.5);
+          this.sys.physics.resolveCircle(this.pos, r, this.pos.y + 0.4, this.pos.y + Math.max(1.5, this.height), 0, out);
+          if (out.hit) {
+            const vn = this.vel.x * out.x + this.vel.z * out.z;
+            if (vn < 0) {
+              this.vel.x -= vn * out.x * 1.2;
+              this.vel.z -= vn * out.z * 1.2;
+            }
+            this.vel.x *= 0.6;
+            this.vel.z *= 0.6;
+          }
+        }
         if (this.pos.y <= g) {
           this.pos.y = g;
           this.vel.set(0, 0, 0);
@@ -1177,6 +1193,10 @@
         VH.events.emit('vehicle:impact', { v: this, other: null, speed: sp, slide: 0, x: _w.x, y: _w.y, z: _w.z, nx: 0, nz: 0 });
         if (sp > this.air.crashSpeed || (this.kind === 'heli' && sp > 11 && p[1] >= this.air.rotorY - 0.01)) {
           this.damage(5000, this.lastHitBy, 'crash');
+          // (It stops there: the wreck falls by what it hit, not on through it.)
+          this.pos.copy(this.prevPos);
+          this.vel.x *= 0.3;
+          this.vel.z *= 0.3;
           return;
         }
         this.damage(sp * sp * 1.3 + 40, null, 'crash');
@@ -1661,7 +1681,10 @@
       if (this._flown && !this.driver && this.flying && !this.wrecked) this._abandoned();
       this._flown = !!this.driver;
       if (this.driver) this._adrift = false;
-      this.rotorRpm = moveTowards(this.rotorRpm, powered ? 1 : 0, h / (powered ? A.spool : A.spool * 2));
+      // Nobody flying it, in the air: the air coming up through the rotor as it sinks keeps it turning
+      // (autorotation), so it runs down a third as fast as on the ground, and it settles (below).
+      const unflown = !this.driver && this.flying && !this.wrecked;
+      this.rotorRpm = moveTowards(this.rotorRpm, powered ? 1 : 0, h / (powered ? A.spool : A.spool * (unflown ? 6 : 2)));
       const lift = smoothstep(0.55, 0.95, this.rotorRpm);
       if (!this.driver) this.ctl.fwd = this.ctl.side = this.ctl.up = 0;
       const ground = this._groundAt(this.pos.x, this.pos.z, this.pos.y);
@@ -1680,9 +1703,15 @@
         vel.x *= Math.exp(-5 * h);
         vel.z *= Math.exp(-5 * h);
       } else if (this._adrift && !this.wrecked) {
-        // Unflown: it keeps its way, slowing a little, and the fading tail rotor lets it turn.
-        vel.x *= Math.exp(-0.15 * h);
-        vel.z *= Math.exp(-0.15 * h);
+        // Unflown: it eases off as a hovering one would, but to a slow drift away from where he jumped
+        // (not to a stop over him), less so as the rotor fades; the fading tail rotor lets it turn.
+        const k = 0.25 + 0.75 * lift;
+        const ax = clamp((this._driftX - vel.x) * A.resp, -A.acc, A.acc) * k;
+        const az = clamp((this._driftZ - vel.z) * A.resp, -A.acc, A.acc) * k;
+        vel.x += ax * h;
+        vel.z += az * h;
+        accF = ax * fx + az * fz;
+        accS = -ax * fz + az * fx;
         if (this._spin) this.hYaw = wrapAngle(this.hYaw + this._spin * lift * h);
       } else {
         const vmax = A.vmax * (this.ctl.boost ? A.boost : 1);
@@ -1701,6 +1730,9 @@
       let ay = -G;
       // Coming down: slower and slower near the ground, so holding "down" lands it.
       let tvy = this.ctl.up * A.climb;
+      // Unflown, it settles while the rotor can still hold it: one left hovering low comes down whole
+      // (from high up the rotor runs down before it is down, and it falls).
+      if (unflown) tvy = -5;
       if (tvy < 0) tvy = Math.max(tvy, -(1.2 + Math.max(0, this.pos.y - ground) * 0.6));
       if (lift > 0) ay += lift * (G + clamp((tvy - vel.y) * 2.2, -A.climbAcc, A.climbAcc));
       if (onGround && ay < 0) {
@@ -1742,8 +1774,10 @@
       const dx = this.pos.x - p.pos.x;
       const dz = this.pos.z - p.pos.z;
       const l = Math.hypot(dx, dz) || 1;
-      this.vel.x += (dx / l) * 4.5;
-      this.vel.z += (dz / l) * 4.5;
+      this._driftX = (dx / l) * 4.5; // (where it eases off to: _step)
+      this._driftZ = (dz / l) * 4.5;
+      this.vel.x += this._driftX;
+      this.vel.z += this._driftZ;
       this._spin = (Math.random() < 0.5 ? -1 : 1) * 0.5;
       this._adrift = true;
     }

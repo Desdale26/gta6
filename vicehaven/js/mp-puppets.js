@@ -629,6 +629,11 @@
       r.extra = n[12];
       r.health = n[14];
       r.vnid = n[15];
+      // Knocked about in a skydive (mp-session.js: the one record that carries it): the tumble or the swing.
+      if (n[9] & 8192 && r._knockAt !== n[0]) {
+        r._knockAt = n[0];
+        if (r.sky && (r.mode === 1 || r.mode === 10)) r.sky.knock(n[9] & 16384 ? -1 : 1);
+      }
     }
 
     _pose(r, dt, dist) {
@@ -642,6 +647,7 @@
       if (r.mode === 5 || r.mode === 6) {
         const v = r.vnid ? this.vehicles.get(r.vnid) : null;
         if (v) v.puppet.driven = r.mode === 5;
+        r._lastMode = r.mode; // (so a bail-out from here tumbles out of the door: _skyPose)
         this._dropCanopy(r);
         if (r.mode === 6) {
           // Riding along (stage 2): inside a car, on the back of a bike as its pillion.

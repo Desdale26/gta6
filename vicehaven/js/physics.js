@@ -24,7 +24,9 @@
 
   const BOX = 0;
   const RAMP = 1;
-  const FLAGS = { SOLID: 1, CAMERA: 2, SHOTS: 4, ALL: 7 };
+  // (NOFLOOR, with SOLID: a wall only, never a floor: groundHeight passes it by, so nobody lands or climbs onto
+  // its top: the bay's invisible walls, landmarks.js.)
+  const FLAGS = { SOLID: 1, CAMERA: 2, SHOTS: 4, ALL: 7, NOFLOOR: 8 };
 
   function clamp(v, lo, hi) {
     return v < lo ? lo : v > hi ? hi : v;
@@ -130,7 +132,7 @@
       let best = this.terrain(x, z);
       let bestCol = null;
       this.query(x, z, x, z, (col) => {
-        if (!(col.flags & FLAGS.SOLID)) return;
+        if (!(col.flags & FLAGS.SOLID) || col.flags & FLAGS.NOFLOOR) return;
         const dx = x - col.cx;
         const dz = z - col.cz;
         const lx = dx * col.cos - dz * col.sin;

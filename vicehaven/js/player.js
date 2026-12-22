@@ -115,6 +115,7 @@
       this.skyDoor = null; // the aircraft door he dived out of (skycine.js): { v, side, lx, ly, lz }
       this.skyOffset = new THREE.Vector3(); // where he is drawn, from where he is (out of the door)
       this.skyHold = false; // a cinematic is playing (skycine.js): the skydive's keys wait
+      this.skyKnocked = 0; // knocked about in a skydive (±1, the side): for the wire, mp-session.js clears it
       this._knockT = 0;
       this.dynamicResolver = null; // set by main.js: pushes Jay out of cars, reports being run over
       this.extraGround = null; // set by main.js: car roofs to stand on
@@ -171,6 +172,7 @@
       this.state = 'ground';
       this.climb = null;
       this._stepOffset = 0;
+      this._runOut = 0;
       this._sky.reset();
     }
 
@@ -216,6 +218,8 @@
       // The parachute key only counts in a skydive (Space in a helicopter climbs: not a queued opening).
       if (!this.parachute) this.input.discard('parachute');
       this.skyTurn = 0;
+      // (A flared landing's run-out is for the moment he touches down: off his feet, in a car or held, it is over.)
+      if (this._runOut > 0 && (this.state !== 'ground' || this.frozen)) this._runOut = 0;
 
       if (this.state === 'dead') {
         this._deadTimer += dt;
@@ -503,6 +507,7 @@
         dive: 0, bank: 0, steer: 0, brake: 0, cdive: 0, flare: 1, hold: 0, shutAt: -9, knockT: 0,
       };
       this._skyBail = !!bail;
+      this.skyKnocked = 0;
       this.skyAgl = this.pos.y - this._surfaceBelow(this.pos.x, this.pos.z, this.pos.y);
       this.input.discard('parachute');
       VH.events.emit('player:skydive', { bail: !!bail, height: this.skyAgl });
@@ -656,6 +661,10 @@
       }
       // In a scene (fixedUpdate: hands off) it opens itself, so he comes down gently.
       if (this._handsOff && !c.open && c.cool <= 0) this._openChute(true);
+      // Nobody at the keys (online the game runs on behind the pause menu, the map, the phone, photo mode
+      // and the chat; a card in the world): like a real skydiver's automatic opener, it fires low down
+      // (higher the faster he falls), so he is never left to hit the ground.
+      if ((!inp.enabled || inp.held) && !c.open && c.cool <= 0 && this.vel.y < -18 && this.skyAgl < 40 - this.vel.y * 2.4) this._openChute(true);
 
       // Tumbling out of the door, the controls come in over half a second (not while a cinematic plays);
       // knocked about in the air (knock), they come back as he rights himself.
@@ -980,7 +989,9 @@
       const vy0 = this._skyVy !== undefined ? this._skyVy : this.vel.y;
       this.vel.y = Math.min(vy0, 0) + Math.min(4, Math.max(0, this.vel.y));
       c.knockT = 1;
-      this._sky.knock(Math.random() < 0.5 ? -1 : 1);
+      const side = Math.random() < 0.5 ? -1 : 1;
+      this._sky.knock(side);
+      this.skyKnocked = side; // (online: the other players see it too, mp-session.js)
       this.damage(damage, source);
     }
 

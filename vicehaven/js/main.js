@@ -524,6 +524,7 @@
       if (this.combat) this.combat.stop(); // the minigun, fires, rockets in flight
       for (const s of this.systems || []) if (s.stop) s.stop();
       if (this.minimap) this.minimap.closeFull();
+      this._skyStop(); // (quit mid-cinematic: no muffle, wind or slow motion on the title)
       this.waypoint = null;
       this._wpRoute = null;
       this.state = 'title';
@@ -535,8 +536,16 @@
       document.body.classList.add('in-menu');
     },
 
+    /** A skydive cinematic gone, sound and all, and time back to normal speed. */
+    _skyStop() {
+      if (this.skyCine) this.skyCine.stop();
+      this._slowT = 0;
+      this.timeScale = 1;
+    },
+
     /** A fresh world: no leftovers from a previous session. */
     _resetWorld() {
+      this._skyStop();
       if (this.missions) this.missions.reset();
       this.dialogue.stop();
       this.police.reset();

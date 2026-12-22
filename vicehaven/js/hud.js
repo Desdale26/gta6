@@ -647,7 +647,9 @@
       const flareNow = flying && agl < 16;
       const key = (flareNow ? 2 : c.open ? 1 : 0) + (this.input.lastDevice === 'gamepad' ? 3 : 0);
       this._set('skyKey', key, () => {
-        this.skyKey.textContent = flareNow ? (key > 2 ? 'Stick ↓' : this.input.labelFor('moveBack')) : this.input.labelFor('parachute');
+        // (With the parachute unbound the Jump key does its job: player.js _chuteKey.)
+        const pb = this.input.bindings && this.input.bindings.parachute;
+        this.skyKey.textContent = flareNow ? (key > 2 ? 'Stick ↓' : this.input.labelFor('moveBack')) : this.input.labelFor(pb && (pb[0] || pb[1]) ? 'parachute' : 'jump');
         this.skyKeyLabel.textContent = flareNow ? 'Hold to flare' : c.open ? 'Close parachute' : 'Open parachute';
         this.skyKeyRow.classList.toggle('flare', flareNow);
       });
@@ -692,7 +694,10 @@
       VH.events.on('player:climb', () => this.tick('climb'));
       VH.events.on('interaction:used', () => this.tick('interact'));
       VH.events.on('settings:changed', (e) => {
-        if (e.path === 'controls.bindings' || e.path === '*') this._buildChecklist();
+        if (e.path === 'controls.bindings' || e.path === '*') {
+          this._buildChecklist();
+          delete this._cache.skyKey; // (rebound mid-skydive: the new key)
+        }
         if (e.path === 'gameplay.showHints' || e.path === '*') this._applyHintVisibility();
       });
     }

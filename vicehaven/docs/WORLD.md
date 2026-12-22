@@ -284,7 +284,11 @@ car can drive on needs a SOLID collider whose top is the surface (the ground
 itself is y = 0 everywhere on land; on water there is nothing).
 `VH.Landmarks.railing(world, ctx, x0, z0, x1, z1, y, { height, color })` and
 `VH.Landmarks.invisibleWall(world, x0, z0, x1, z1)` keep people out of the
-bay at quays and jetties: every edge over water needs one.
+bay at quays and jetties: every edge over water needs one. The invisible wall
+stands 12 m high (y −10..12): above any jump on foot or off a ramp, low enough
+that a parachute or a low aircraft passes over it into the bay. It is a wall
+only (`VH.COLLIDE.NOFLOOR`: `groundHeight` passes it by), so nobody lands or
+climbs onto its top.
 
 ### Props, signs, lights
 
