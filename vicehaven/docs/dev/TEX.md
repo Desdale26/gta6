@@ -51,3 +51,6 @@ He plays the single HTML file in **Edge** on an ordinary home PC (GPU unknown). 
 
 ## Notes discipline
 As COMMON.md: notes in docs/dev/notes/<KEY>.md after every step (what is done, file:line map, numbers, what is next). Reports also go to docs/dev/reports/<KEY>.md. Do not commit; the lead does. The lead edits VH.VERSION, What's new and README at the end.
+
+## Running alongside (lead, Dec 22, 6pm Sydney)
+The radio pass is finished and committed. The parachute pass (docs/dev/PARA.md, one agent at a time: PARA-BUILD, then PARA-CINE) now runs at the same time as TEX-CHECK and TEX-FIX. It edits player.js, the camera, main.js (slow-mo), the parachute parts of mp-session.js / mp-puppets.js, and adds a setting to settings.js and ui.js. Shared files: settings.js, ui.js, main.js: re-read right before each edit and keep edits small and local. One browser at a time: wait for the other agent's browser to finish before starting yours (pgrep -f chrom). Take GPU/frame timings only when no other browser runs, and pair before/after in one browser as before. Smoke failures in parachute code are not yours: note them and tell the lead in your report.

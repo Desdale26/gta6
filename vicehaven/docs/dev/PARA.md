@@ -42,7 +42,7 @@
 - **PARA-FIX** (fixer): verify and resolve every PARA-CHECK finding, including the lows; finish with the full checks.
 
 ## Running alongside
-The radio pass (docs/dev/RADIO.md, one agent) runs at the same time. Shared files: hud.js, settings.js, ui.js, index.html: re-read right before each edit and keep edits small and local.
+The radio pass is finished and committed (js/radio-hosts.js, js/data/radio-*.js; hosts talk while you drive: leave them be). The texture pass's tester (TEX-CHECK, read-only) and then its fixer (TEX-FIX, docs/dev/TEX.md) run at the same time as you. TEX-FIX edits settings.js, ui.js, renderer.js (LightPool, light skip), postfx.js, materials.js, textures.js and may touch feedback.js/police.js lights. Shared files with you: settings.js, ui.js, main.js, camera code: re-read right before each edit and keep edits small and local. Use one browser at a time and wait for the other agent's browser to finish before starting yours (pgrep -f chrom), as the texture agents do. Measure frame cost only when no other browser runs. The texture pass changes the presets: the user plays on High after it (Ultra before); judge your effects' cost on High at 1280x720 CSS @1.5.
 
 ## Notes discipline
 As COMMON.md: notes in docs/dev/notes/<KEY>.md after every step; reports also to docs/dev/reports/<KEY>.md. Do not commit; the lead does. The lead edits VH.VERSION, What's new and README at the end.
