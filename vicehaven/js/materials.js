@@ -39,12 +39,14 @@
     // amplify that into per-pixel noise.
     flat varying vec4 vFacade;
     varying vec3 vWPos;
+    varying float vWallUp; // how much the surface faces up (0 a wall, 1 a roof)
   `;
 
   const BUILDING_VERTEX_MAIN = /* glsl */ `
     vGrid = aGrid;
     vFacade = aFacade;
     vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+    vWallUp = abs(normalize(mat3(modelMatrix) * objectNormal).y);
   `;
 
   const BUILDING_FRAGMENT_PARS = /* glsl */ `
@@ -57,6 +59,7 @@
     varying vec2 vGrid;
     flat varying vec4 vFacade;
     varying vec3 vWPos;
+    varying float vWallUp;
 
     float vhHash(vec2 p) {
       p = fract(p * vec2(123.34, 456.21));
@@ -87,23 +90,29 @@
       // Texture tiers Medium and up: real wall surfaces (brick courses, precast panels, render),
       // two-scale weathering and roof membranes. All procedural or from one small detail map, in
       // world space, and faded to their average where a pixel covers more than the pattern.
-      vec3 vhN = cross(dFdx(vWPos), dFdy(vWPos));
-      float vhWall = 1.0 - step(0.7, abs(vhN.y) / max(length(vhN), 1e-6)); // a vertical surface
+      // (Cost: two samples of a 256 px map and a few dozen ALU ops near by; far pixels skip the
+      // patterns in branches that whole facades take together.)
+      float vhWall = 1.0 - step(0.7, vWallUp);                               // a vertical surface
       vec2 vhP = vec2(vWPos.x + vWPos.z, vWPos.y);                          // along the wall, up
       vec2 vhUV = style < -0.5 ? vWPos.xz : vhP;
-      float vhPix = max(max(fwidth(vhUV.x), fwidth(vhUV.y)), 1e-5);         // metres per pixel
+      vec2 vhDx = dFdx(vhUV);
+      vec2 vhDy = dFdy(vhUV);
+      vec2 vhFw = abs(vhDx) + abs(vhDy);                                     // (derivatives taken outside the branches)
+      vec2 vhGridFw = fwidth(vGrid);
+      float vhPix = max(max(vhFw.x, vhFw.y), 1e-5);                         // metres per pixel
       vec4 dB = texture2D(uWallDetail, vhUV * 0.05 + seed * 0.37);           // 20 m: blotches, streaks
-      vec4 dF = texture2D(uWallDetail, vhUV * 0.5 + seed * 0.11);            // 2 m: mottle, speckle
+      vec4 dF = vec4(0.5);                                                   // 2 m: mottle, speckle (its mean far off)
+      if (vhPix < 0.06) dF = mix(textureGrad(uWallDetail, vhUV * 0.5 + seed * 0.11, vhDx * 0.5, vhDy * 0.5), dF, smoothstep(0.03, 0.06, vhPix));
 
       if (style < -0.5) {
         // Roof: gravel or membrane, its own tint, patched sheets, broad stains; the gravel's
         // grain blends to its mean from the air (no moire).
         vec3 gravel = texture2D(uGravel, vWPos.xz * 0.25).rgb;
-        vec3 gMean = texture2D(uGravel, vWPos.xz * 0.25, 12.0).rgb;
-        gravel = mix(gravel, gMean, smoothstep(0.06, 0.3, vhPix));
-        vec2 rq = fract(seed * 3.3) > 0.5 ? vWPos.xz : vWPos.zx;
-        float rDet = 1.0 - smoothstep(0.04, 0.12, vhPix);
-        float seam = (1.0 - vhBand(fract(rq.x * 0.8), 0.015, 0.985, fwidth(rq.x * 0.8) + 0.002)) * rDet;
+        float seam = 0.0;
+        if (vhPix < 0.12) {
+          float rq = (fract(seed * 3.3) > 0.5 ? vWPos.x : vWPos.z) * 0.8;
+          seam = (1.0 - vhBand(fract(rq), 0.015, 0.985, vhPix * 0.8 + 0.002)) * (1.0 - smoothstep(0.04, 0.12, vhPix));
+        }
         float cellH = vhHash(floor(vWPos.xz / vec2(3.1, 2.3)) + seed * 7.0);
         float patchK = step(0.84, cellH) * (cellH - 0.9) * 1.6;
         float rk = fract(seed * 5.31);
@@ -120,27 +129,33 @@
         // Red and terracotta walls are brick, greys mostly precast panels, the rest render.
         // (Brick: red over green and blue, but not yellow, pink or purple.)
         float kind = base.r > base.g * 1.8 && base.g >= base.b * 0.9 && kh < 0.85 ? 1.0 : (bSat < 0.16 && kh < 0.6 ? 2.0 : 3.0);
-        if (kind < 1.5) {
+        if (style > 1.5 && style < 2.5) kind = 3.0; // curtain walls are glass all over: no brick or panels under it
+        float det = vhWall * (1.0 - smoothstep(0.012, 0.03, vhPix));
+        if (kind < 1.5 && det <= 0.0) {
+          diffuseColor.rgb = mix(base, vec3(0.30, 0.285, 0.26), 0.16); // brick far off: its mean with the mortar
+        } else if (kind < 1.5) {
           vec2 bp = vhP / vec2(0.24, 0.08);
           float row = floor(bp.y);
           bp.x += 0.5 * mod(row, 2.0);
           vec2 bf = fract(bp);
-          vec2 baa = fwidth(bp) * 0.75 + 0.002;
+          vec2 baa = vhFw / vec2(0.24, 0.08) * 0.75 + 0.002;
           float mortar = 1.0 - vhBand(bf.x, 0.045, 0.955, baa.x) * vhBand(bf.y, 0.11, 0.89, baa.y);
           float bt = vhHash(floor(bp) + seed);
           vec3 brick = base * (0.8 + 0.36 * bt) * (0.88 + 0.24 * dF.r);
           vec3 mortarC = vec3(0.30, 0.285, 0.26) * (0.85 + 0.3 * dF.a);
-          float det = (1.0 - smoothstep(0.012, 0.03, vhPix)) * vhWall;
           diffuseColor.rgb = mix(mix(base, mortarC, 0.16), mix(brick, mortarC, mortar), det);
         } else if (kind < 2.5) {
           // Precast panels: joints on the window grid (bay edges, floor lines), or every 3 m.
-          vec2 pg = ww > 0.0 ? vGrid : vhP / vec2(3.0, 3.4);
-          vec2 pf = fract(pg);
-          vec2 paa = fwidth(pg) * 0.75 + 0.001;
-          float joint = 1.0 - vhBand(pf.x, 0.006, 0.994, paa.x) * vhBand(pf.y, 0.008, 0.992, paa.y);
-          float det = (1.0 - smoothstep(0.03, 0.09, vhPix)) * vhWall;
-          float tone = 0.93 + 0.14 * vhHash(floor(pg) + seed * 3.0);
-          diffuseColor.rgb *= mix(1.0, tone * (1.0 - joint * 0.45), det) * (0.9 + 0.2 * dF.r);
+          float pDet = vhWall * (1.0 - smoothstep(0.03, 0.09, vhPix));
+          if (pDet > 0.0) {
+            vec2 pg = ww > 0.0 ? vGrid : vhP / vec2(3.0, 3.4);
+            vec2 pf = fract(pg);
+            vec2 paa = (ww > 0.0 ? vhGridFw : vhFw / vec2(3.0, 3.4)) * 0.75 + 0.001;
+            float joint = 1.0 - vhBand(pf.x, 0.006, 0.994, paa.x) * vhBand(pf.y, 0.008, 0.992, paa.y);
+            float tone = 0.93 + 0.14 * vhHash(floor(pg) + seed * 3.0);
+            diffuseColor.rgb *= mix(1.0, tone * (1.0 - joint * 0.45), pDet);
+          }
+          diffuseColor.rgb *= 0.9 + 0.2 * dF.r;
         } else {
           // Render: a fine trowelled mottle and speckle.
           diffuseColor.rgb *= 0.9 + 0.14 * dF.r + 0.06 * (dF.a - 0.5) * (1.0 - smoothstep(0.01, 0.04, vhPix));
@@ -262,7 +277,8 @@
           float gh = vhHash(floor(sp) + seed * 3.1);
           float goods = vhBand(sf.x, 0.08, 0.92, saa.x) * vhBand(sf.y, 0.12, 0.45 + 0.4 * gh, saa.y) * step(0.22, gh);
           goods *= vhBand(f.y, 0.12, 0.68, aa.y) * (1.0 - lod);
-          vec3 goodsC = 0.5 + 0.28 * cos(6.2831 * (vhHash(floor(sp) * 1.7 + seed) + vec3(0.0, 0.33, 0.67)));
+          float gk = fract(gh * 7.31);
+          vec3 goodsC = mix(mix(vec3(0.78, 0.36, 0.3), vec3(0.32, 0.52, 0.78), gk), vec3(0.82, 0.74, 0.32), step(0.66, fract(gh * 3.7)));
           vec3 wallC = mix(vec3(1.0, 0.86, 0.68), vec3(0.85, 0.92, 1.0), step(0.6, fract(seed * 4.7)));
           float counter = vhBand(f.y, 0.04, 0.2, aa.y) * (1.0 - lod);
           vhLitColor = mix(wallC, goodsC, goods) * (1.0 - counter * 0.55) * 0.9;
@@ -538,11 +554,11 @@
   // Texture tier Medium and up (textures.js): the ground materials sample a
   // world-space macro map as well, which hides the repeat of every ground map
   // (tarmac and grass blend in a second, larger and turned copy of their map;
-  // paving and concrete turn, flip and shift each repeat by whole slabs, so
-  // the joints still line up), adds broad light and dark stretches, tarmac
+  // paving and concrete give every slab its own tone), adds broad light and
+  // dark stretches, tarmac
   // repairs and oil stains, dry and lush lawn and mowing stripes, sand ripples
   // and pebbles on the plain `decal` ground, and puddles in the rain (uVhWet,
-  // weather.js) that catch the street light at night. 2-3 extra texture
+  // weather.js) that catch the street light at night. 1-2 extra texture
   // samples a ground pixel; no new materials or draw calls. Low: untouched.
   // Kinds: 0 tarmac, 1 paving, 2 grass, 3 concrete, 4 decal (sand, dirt, gravel).
   const GROUND_KIND = { road: 0, asphaltTop: 0, sidewalk: 1, plaza: 1, plazaTop: 1, grass: 2, grassTop: 2, concrete: 3, decal: 4 };
@@ -572,30 +588,27 @@
       return fract(p.x * p.y);
     }
   `;
-  // In place of three.js's map_fragment.
+  // In place of three.js's map_fragment. One macro sample carries every world-space feature
+  // (swiftshader showed each extra sample, and textureGrad above all, costing real fill time).
   const GROUND_MAP = /* glsl */ `
     vec2 vhW = vVhW.xz + vVhW.y * vec2(0.71, -0.53); // (walls of concrete: not one colour all the way up)
-    vec4 vhM = texture2D(uVhMacro, vhW * 0.0057 + 0.31);                                  // ~175 m a repeat
-    vec4 vhM2 = texture2D(uVhMacro, mat2(0.8, -0.6, 0.6, 0.8) * vhW * 0.0021 + 0.67);     // ~475 m, turned
-    float vhBig = vhM.r * 0.62 + vhM2.r * 0.38;
+    vec4 vhM = texture2D(uVhMacro, vhW * (1.0 / 230.0) + 0.31); // 230 m a repeat: r broad, g hollows, b spots, a patches
+    float vhBig = vhM.r;
     float vhPuddle = 0.0;
     #ifdef USE_MAP
+      vec4 sampledDiffuseColor = texture2D(map, vMapUv);
       #if VH_KIND == 0 || VH_KIND == 2
-        vec4 sampledDiffuseColor = texture2D(map, vMapUv);
-        vec4 vhB = texture2D(map, mat2(0.8, -0.6, 0.6, 0.8) * vMapUv * 0.37 + vec2(0.29, 0.53));
-        sampledDiffuseColor = mix(sampledDiffuseColor, vhB, smoothstep(0.35, 0.65, vhM.a * 0.65 + vhM2.g * 0.35));
+        // A second, larger and turned copy of the map shows through in patches: no visible repeat.
+        // Only within 60 m (further off the map is too fine to repeat visibly; the sample is skipped there).
+        float vhNear = 1.0 - smoothstep(40.0, 60.0, length(vVhW - cameraPosition));
+        if (vhNear > 0.0) {
+          vec4 vhB = texture2D(map, mat2(0.8, -0.6, 0.6, 0.8) * vMapUv * 0.37 + vec2(0.29, 0.53));
+          sampledDiffuseColor = mix(sampledDiffuseColor, vhB, smoothstep(0.35, 0.65, vhM.a) * vhNear);
+        }
       #else
-        // One of the eight turns and flips of the square per repeat, and a shift by whole slabs;
-        // textureGrad with the unbroken uv's derivatives, so there is no mip seam at the cell edges.
-        vec2 vhCell = floor(vMapUv);
-        float vhH = vhHash2(vhCell + 0.37);
-        float vhH2 = vhHash2(vhCell.yx + 5.13);
-        mat2 vhR = vhH < 0.25 ? mat2(1.0, 0.0, 0.0, 1.0) : vhH < 0.5 ? mat2(0.0, 1.0, -1.0, 0.0) : vhH < 0.75 ? mat2(-1.0, 0.0, 0.0, -1.0) : mat2(0.0, -1.0, 1.0, 0.0);
-        if (vhH2 > 0.5) vhR[0] = -vhR[0];
-        vec2 vhShift = floor(vec2(vhH2, fract(vhH * 7.3)) * VH_TILES) / VH_TILES;
-        vec2 vhUv = vhR * (fract(vMapUv) - 0.5) + 0.5 + vhShift;
-        vec4 sampledDiffuseColor = textureGrad(map, vhUv, vhR * dFdx(vMapUv), vhR * dFdy(vMapUv));
-        sampledDiffuseColor.rgb *= 0.95 + 0.1 * vhHash2(floor(vMapUv * VH_TILES) * 1.37 + 7.1); // each slab its own tone
+        // Paving and concrete: every slab its own tone, now and then a markedly lighter or darker one.
+        float vhS = vhHash2(floor(vMapUv * VH_TILES) * 1.37 + 7.1);
+        sampledDiffuseColor.rgb *= 0.93 + 0.14 * vhS + (vhS > 0.94 ? 0.1 : vhS < 0.05 ? -0.12 : 0.0);
       #endif
       diffuseColor *= sampledDiffuseColor;
     #endif
@@ -604,7 +617,6 @@
   const GROUND_SURFACE = /* glsl */ `
     #if VH_KIND == 0
       // Tarmac: broad lighter and darker stretches, rectangular repairs in some 9 m cells, oil stains.
-      vec4 vhM3 = texture2D(uVhMacro, vhW * 0.023 + 0.13);
       float vhK = 0.84 + 0.3 * vhBig;
       vec2 vhPc = floor(vhW / 9.0);
       float vhPh = vhHash2(vhPc + 3.7);
@@ -614,18 +626,18 @@
         float vhIn = 1.0 - smoothstep(-0.002, 0.002, max(vhQ.x, vhQ.y));
         vhK *= 1.0 - vhIn * (0.1 + 0.12 * fract(vhPh * 13.0));
       }
-      vhK *= 1.0 - 0.4 * vhM3.b;
+      vhK *= 1.0 - 0.4 * vhM.b;
       diffuseColor.rgb *= vhK;
-      float vhPm = vhM.g * 0.35 + vhM3.g * 0.65;
+      float vhPm = vhM.g;
     #elif VH_KIND == 1
       diffuseColor.rgb *= 0.9 + 0.2 * vhBig;
-      float vhPm = vhM.g * 0.6 + vhM2.a * 0.4;
+      float vhPm = vhM.g;
     #elif VH_KIND == 3
       diffuseColor.rgb *= (0.88 + 0.24 * vhBig) * (1.0 - 0.12 * smoothstep(0.55, 0.85, vhM.a));
-      float vhPm = vhM.g * 0.6 + vhM2.a * 0.4;
+      float vhPm = vhM.g;
     #elif VH_KIND == 2
       // Lawn: dry straw-coloured and lush dark stretches, and mowing stripes close by.
-      float vhDry = smoothstep(0.5, 0.8, vhM.g * 0.6 + vhM2.a * 0.4);
+      float vhDry = smoothstep(0.5, 0.8, vhM.g * 0.5 + vhM.r * 0.5);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.6, 1.25, 0.6), vhDry * 0.7);
       diffuseColor.rgb *= 0.82 + 0.34 * vhBig;
       float vhDist = length(vVhW - cameraPosition);
@@ -633,12 +645,11 @@
     #elif VH_KIND == 4
       // Sand (yellow colours): wind ripples and grain; dirt and gravel: pebbles and clumps. Painted marks keep clean.
       vec4 vhG = texture2D(uVhGrain, vhW * 0.5);
-      vec4 vhG2 = texture2D(uVhGrain, mat2(0.8, -0.6, 0.6, 0.8) * vhW * 0.137 + 0.4);
       float vhRb = (vColor.r - vColor.b) / max(vColor.r, 0.01);
       float vhSand = smoothstep(0.5, 0.62, vhRb) * (1.0 - smoothstep(0.82, 0.92, vhRb));
       float vhLum = dot(vColor.rgb, vec3(0.3, 0.59, 0.11));
-      float vhSandK = 0.9 + 0.16 * mix(vhG.g, vhG2.g, 0.4) + 0.14 * (vhG.r - 0.5) + 0.08 * (vhG2.a - 0.5);
-      float vhDirtK = 0.88 + 0.34 * (vhG.b - 0.5) + 0.14 * (vhG.r - 0.5) + 0.16 * (vhG2.a - 0.5);
+      float vhSandK = 0.9 + 0.18 * vhG.g + 0.14 * (vhG.r - 0.5) + 0.12 * (vhM.a - 0.5);
+      float vhDirtK = 0.88 + 0.34 * (vhG.b - 0.5) + 0.14 * (vhG.r - 0.5) + 0.12 * (vhG.a - 0.5) + 0.12 * (vhM.a - 0.5);
       float vhK = mix(vhDirtK, vhSandK, vhSand);
       vhK = mix(vhK, 1.0, smoothstep(0.45, 0.7, vhLum) * (1.0 - vhSand) * 0.7);
       diffuseColor.rgb *= mix(1.0, vhK * (0.92 + 0.16 * vhBig), smoothstep(0.2, 0.7, vVhUp) * 0.6 + 0.4);
@@ -729,12 +740,16 @@
       const detail = wallDetail(t.grime && t.grime.anisotropy);
       const foliage = createFoliageMaterial(shared, detail, false, tierNow);
       const palm = createFoliageMaterial(shared, detail, true, tierNow);
+      // Round trees and shrubs are closed blobs: front faces only (half the triangles rasterised, no
+      // back faces shaded and then hidden). Palm fronds and hedges (open tubes) stay double-sided.
+      const solid = createFoliageMaterial(shared, detail, false, tierNow);
+      solid.material.side = THREE.FrontSide;
       const building = createBuildingMaterial(t, shared, tierNow, detail);
       if (VH.events && VH.events.on) {
         VH.events.on('textures:tier', (e) => {
           if (!e || typeof e.tier !== 'number' || e.tier === tierNow.t) return;
           tierNow.t = e.tier;
-          for (const m of [building, foliage.material, palm.material]) m.needsUpdate = true;
+          for (const m of [building, foliage.material, palm.material, solid.material]) m.needsUpdate = true;
         });
       }
 
@@ -766,6 +781,7 @@
         foliage: foliage.material,
         foliageDepth: foliage.depth,
         foliagePalm: palm.material, // palms: the foliage material with leaflets and ring scars (uv on the fronds)
+        foliageSolid: solid.material, // round trees and shrubs (props.js): front faces only
         // Street-lamp bulbs: dim by day, bright at night (environment.js sets the colour).
         lampGlow: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 0.55, 0.45) }),
         // Traffic-signal lamps take their colour per instance (props.js).

@@ -46,6 +46,15 @@ Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scra
 - Step 5 O6 plants: materials.js LEAF_FRAGMENT via addSway(..., more): canopy mottle + bark fibres (wallDetail, local space);
   `foliagePalm` material (VH_PALM): leaflets, midrib, trunk ring scars from frond uv. props.js palmGeometry: GeometryBuilder
   {uv, uvScale 1000}, frond quads carry uv; palm/palmTall use M.foliagePalm. Shots: palms clearly better, canopies mottled.
+- Step 6 GPU cost: A/B tool (scratch tools/ab.mjs: same frame, my materials at the tier vs tier 0 via 'textures:tier',
+  min of 16 frames, High): first version +2..15% of a swiftshader frame (heli roofs worst). Cheapened: wall/roof normal from
+  a vertex varying (vWallUp) instead of dFdx cross, fine detail sample only near (textureGrad, derivatives hoisted out of
+  branches), brick/panel/seam work in branches far facades skip, no second gravel sample, curtain walls skip wall
+  patterns, cheaper goods colours. Now roughly +2..6% (very noisy: the other agent's browser shares the CPU).
+  Offset: `foliageSolid` (FrontSide) for tree/treeB/shrub (closed blobs: half the triangles rasterised, no hidden back
+  faces shaded); palms and hedges (open tubes) stay double-sided.
+- Census after the 19-view tour (with TEX-GROUND's current ground work): Medium sampled 103.5 MB (was 178.6), High 174.3
+  (was 184.1). Sign close-ups at Medium (80 px/m) read cleanly (scratch sg/).
 
 ## For the other builder (TEX-GROUND)
 - materials.js: I only edit the building section (BUILDING_* glsl, wallDetail(), createBuildingMaterial). Grime/gravel
@@ -56,3 +65,5 @@ Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scra
   `foliagePalm` in the list; Materials.create listens to 'textures:tier' for building/foliage/palm.
 
 ## Next
+- perf.mjs low/medium/high vs tex-baseline (calls must not rise), smoke, save-test, dry-run --dlc, report.
+- Not done: O3 per-chunk sign atlas (draw calls), O8 people cloth (humanoid parts include skin: needs care), O9 props.

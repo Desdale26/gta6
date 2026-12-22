@@ -293,11 +293,11 @@
         collider: { r: 0.3, h: 8 }, maxDistance: 800,
       },
       tree: {
-        parts: [{ geo: treeGeometry(5), far: treeGeometry(5, true), mat: M.foliage, depth: M.foliageDepth, shadow: true }],
+        parts: [{ geo: treeGeometry(5), far: treeGeometry(5, true), mat: M.foliageSolid || M.foliage, depth: M.foliageDepth, shadow: true }],
         collider: { r: 0.3, h: 3 }, maxDistance: 650, canopy: true,
       },
       treeB: {
-        parts: [{ geo: treeGeometry(77), far: treeGeometry(77, true), mat: M.foliage, depth: M.foliageDepth, shadow: true }],
+        parts: [{ geo: treeGeometry(77), far: treeGeometry(77, true), mat: M.foliageSolid || M.foliage, depth: M.foliageDepth, shadow: true }],
         collider: { r: 0.3, h: 3 }, maxDistance: 650, canopy: true,
       },
       bench: {
@@ -323,7 +323,7 @@
       planter: {
         parts: [
           { geo: planterGeometry(), mat: M.propMatte, shadow: true },
-          { geo: shrubGeometry(3), mat: M.foliage, depth: M.foliageDepth, shadow: true },
+          { geo: shrubGeometry(3), mat: M.foliageSolid || M.foliage, depth: M.foliageDepth, shadow: true },
         ],
         collider: { hx: 1.0, hz: 1.0, h: 0.7 }, maxDistance: 260,
       },

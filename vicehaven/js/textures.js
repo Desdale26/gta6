@@ -515,18 +515,20 @@
   }
 
   /**
-   * The world-space macro map (linear): R broad light/dark, G wet hollows and
-   * dry ground, B sparse soft spots (oil stains), A where the second copy of
-   * a ground map shows through. Sampled at a few hundred metres a repeat.
+   * The world-space macro map (linear), 230 m a repeat, one sample a ground
+   * pixel carries it all: R broad light and dark stretches (tens of metres),
+   * G hollows where puddles gather and lawns dry out (~10 m), B sparse soft
+   * spots a couple of metres across (oil stains), A patches where the second
+   * copy of a ground map shows through.
    */
   function macro(size, seed) {
-    const R = stretch(field(size, 4, 6, seed + 1), 1.9);
-    const G = stretch(field(size, 6, 5, seed + 2), 1.9);
-    const B = field(size, 20, 3, seed + 3);
-    const A = stretch(field(size, 10, 4, seed + 4), 1.9);
+    const R = stretch(field(size, 6, 5, seed + 1), 1.9);
+    const G = stretch(field(size, 24, 3, seed + 2), 1.7);
+    const B = field(size, 96, 2, seed + 3);
+    const A = stretch(field(size, 12, 4, seed + 4), 1.9);
     const { canvas, ctx, img, d } = surface(size);
     for (let p = 0, i = 0; p < R.length; p++, i += 4) {
-      const b = Math.min(1, Math.max(0, (B[p] - 0.66) / 0.1));
+      const b = Math.min(1, Math.max(0, (B[p] - 0.68) / 0.1));
       d[i] = R[p] * 255;
       d[i + 1] = G[p] * 255;
       d[i + 2] = b * b * (3 - 2 * b) * 255;
@@ -667,9 +669,10 @@
       ['concrete', 'Pouring concrete', (a) => toTexture(concrete(T.concrete, 0xc0c2).canvas, true, a)],
     ];
     if (T.detail) {
-      jobs.push(['macro', 'Weathering the streets', (a) => toTexture(macro(512, 0x3ac0).canvas, false, a)]);
-      jobs.push(['grain', 'Raking the sand', (a) => toTexture(grain(512, 0x96a1).canvas, false, a)]);
-      jobs.push(['waterNormal', 'Rippling the water', (a) => toTexture(waterNormal(256, 0x3a7e).canvas, false, a)]);
+      // (The macro map only holds soft shapes metres across: no anisotropic filtering needed.)
+      jobs.push(['macro', 'Weathering the streets', () => toTexture(macro(512, 0x3ac0).canvas, false, 1)]);
+      jobs.push(['grain', 'Raking the sand', (a) => toTexture(grain(512, 0x96a1).canvas, false, Math.min(a, 4))]);
+      jobs.push(['waterNormal', 'Rippling the water', (a) => toTexture(waterNormal(256, 0x3a7e).canvas, false, Math.min(a, 4))]);
     }
     if (T.normals) {
       for (const k of ['asphaltNormal', 'sidewalkNormal', 'plazaNormal']) jobs.push([k, null, (a) => toTexture(keep[k], false, a)]);
