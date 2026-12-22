@@ -20,3 +20,16 @@
 
 ## Next
 - vehicles.js _jumpOut + aircraft order (_abandoned needs p.parachute before heli _step), mp-world 1451, hud.js, camera.js, humanoid.js, missions chuteOpener/above, aircraft `flying` semantics for the pilotless 3D distance, settings migration/ui conflicts, save.
+
+## Resume (after the usage limit)
+- Re-read COMMON/PARA/reports. Verified by code:
+  1. CONFIRMED: Esc mid-cinematic -> skycine _press skips but 'pause' not discarded -> pause() same frame -> Quit to title: tick never runs (title case has no _simulate), audio._cineK stays ~1 -> cineLP 600 Hz + skyRoar 0.5 on the title (audio.js:212/232/238). Cleared on next game's first _simulate.
+  2. _runOut (player.js:741 set, only decremented in on-foot step 311): left by death/freeze/vehicle within 0.9 s -> he jogs forward by himself later. LOW.
+  3. CONFIRMED: online background() input.held (input.js:314/323/337), chat (mp-ui.js openChat input.enabled=false): no auto-open (only handsOff=frozen, player.js:248/670). vtBelly 53 -> (53-12)*8=328 dmg.
+  4. CONFIRMED: labelFor('parachute') with [null,null] -> keyLabel(null) '—' (core.js:317); setBinding(any other action,'Space') clears BOTH jump and parachute (settings.js setBinding SHARES only for the pair). Also HUD key label cached by _set('skyKey') -> stale after rebinding mid-skydive.
+- Checked fine: mp wire (packWire 1..289, old clients), aircraft _abandoned only with p.parachute within 9 m, goto `above` same as before without it, camera diff, combat gate.
+- New candidate: goto `above` passes mid-air (missions.js:2058-2060 no grounded check) -> "Land on the dome" met while passing 6 m over the dome top or in freefall.
+- Next: humanoid diff, skydive.js/skycine.js per-frame allocs, save (_autoSave in pause mid-air: what position is saved?), mp respawn, vehicles exit into aircraft while sky.
+- Also CONFIRMED: mp-puppets.js:775-776/798 `_lastMode` only set in _skyPose, which _pose never reaches in modes 5/6 (returns at 642-668): t.bail never true -> remote viewers get no bail-out tumble.
+- Checked fine (resume): humanoid T is per-call {} (no carry-over), skydive.js no per-frame allocs (geoCache, scratch), skycine allocs only per start (+ a small raycast options literal in _sweep), save (chutePack not saved, respawn clears it; mid-air pos save pre-existing), aircraft drift (police driver 'ai'; offline Jay always the pilot), combat gate, puppet canopy reuse (geometry cached).
+- Step 2 done. Report written to docs/dev/reports/PARA-REVIEW.md.
