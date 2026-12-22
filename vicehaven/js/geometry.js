@@ -49,6 +49,12 @@
       this.hasUv = !!opts.uv;
       this.hasGrid = !!opts.grid;
       this.hasFacade = !!opts.facade;
+      // widen: thin quads (painted lines) remember their partner corner across the stripe (aWiden), so the
+      // markings shader can keep a far line at least a pixel wide instead of breaking into dashes. (The
+      // stripe's direction is the normal crossed with that: no second attribute.)
+      this.hasWiden = !!opts.widen;
+      this.widenUpright = opts.widen === 'upright'; // (only standing faces: a kerb's 15 cm face)
+      this.wid = [];
       this.uvScale = opts.uvScale || 1;
       this.pos = [];
       this.nrm = [];
@@ -74,6 +80,7 @@
         const ff = f || NO_FACADE;
         this.fac.push(ff[0], ff[1], ff[2], ff[3]);
       }
+      if (this.hasWiden) this.wid.push(0, 0, 0);
       return this.count++;
     }
 
@@ -91,6 +98,25 @@
       const i3 = this.vertex(d[0], d[1], d[2], n[0], n[1], n[2], color,
         uvs && uvs[3][0], uvs && uvs[3][1], grids && grids[3][0], grids && grids[3][1], facade);
       this.idx.push(i0, i1, i2, i0, i2, i3);
+      if (this.hasWiden && !(this.widenUpright && Math.abs(n[1]) > 0.3)) this._widen(i0, [a, b, c, d]);
+    }
+
+    /** A long, thin quad (under 0.4 m across, 2.5 times as long): each corner's partner across it. */
+    _widen(i0, q) {
+      const len = (p, r) => Math.hypot(p[0] - r[0], p[1] - r[1], p[2] - r[2]);
+      const ab = len(q[0], q[1]);
+      const bc = len(q[1], q[2]);
+      const w = Math.min(ab, bc);
+      if (!(w > 0) || w > 0.4 || Math.max(ab, bc) < w * 2.5) return;
+      const partner = ab < bc ? [1, 0, 3, 2] : [3, 2, 1, 0];
+      for (let k = 0; k < 4; k++) {
+        const p = q[k];
+        const o = q[partner[k]];
+        const j = (i0 + k) * 3;
+        this.wid[j] = o[0] - p[0];
+        this.wid[j + 1] = o[1] - p[1];
+        this.wid[j + 2] = o[2] - p[2];
+      }
     }
 
     /**
@@ -262,6 +288,10 @@
       if (this.hasUv) copy(this.uv, other.uv);
       if (this.hasGrid) copy(this.grid, other.grid);
       if (this.hasFacade) copy(this.fac, other.fac);
+      if (this.hasWiden) {
+        if (other.hasWiden) copy(this.wid, other.wid);
+        else for (let i = 0; i < other.count; i++) this.wid.push(0, 0, 0);
+      }
       for (let i = 0; i < other.idx.length; i++) this.idx.push(base + other.idx[i]);
       this.count += other.count;
     }
@@ -274,6 +304,7 @@
       if (this.hasUv) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
       if (this.hasGrid) g.setAttribute('aGrid', new THREE.Float32BufferAttribute(this.grid, 2));
       if (this.hasFacade) g.setAttribute('aFacade', new THREE.Float32BufferAttribute(this.fac, 4));
+      if (this.hasWiden) g.setAttribute('aWiden', new THREE.Float32BufferAttribute(this.wid, 3));
       g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
       g.computeBoundingBox();
       g.computeBoundingSphere();

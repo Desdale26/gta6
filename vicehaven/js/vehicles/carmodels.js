@@ -725,6 +725,13 @@
 
   function atlasTexture() {
     if (cache.atlas) return cache.atlas;
+    // The texture tier's share of it (VH.Signs.fit: 1024 px on Ultra, 683 on Medium), following the menu.
+    cache.atlas = VH.Signs && VH.Signs.tierTexture ? VH.Signs.tierTexture(paintAtlas) : new THREE.CanvasTexture(paintAtlas());
+    cache.atlas.colorSpace = THREE.SRGBColorSpace;
+    return cache.atlas;
+  }
+
+  function paintAtlas() {
     const cv = document.createElement('canvas');
     cv.width = ATLAS.W;
     cv.height = ATLAS.H;
@@ -829,11 +836,7 @@
     g.fillStyle = '#e9e4d0';
     g.fillText('BULWARK SECURE', 660, 800);
 
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = VH.Signs ? VH.Signs.aniso() : 4; // the texture tier's (plates read at an angle)
-    cache.atlas = tex;
-    return tex;
+    return cv;
   }
 
   const RM_VERTEX = /* glsl */ `

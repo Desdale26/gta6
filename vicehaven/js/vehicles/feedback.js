@@ -39,7 +39,7 @@
       VH.LightPool.add(game.scene, this.sirenLight, 2); // (renderer.js LightPool: one shared point light)
       this.headlight = new THREE.SpotLight(0xfff1dc, 0, 80, 0.7, 0.5, 1.4);
       this.headlight.position.set(0, -100, 0);
-      VH.LightPool.add(game.scene, this.headlight, 1); // (one shared spot light; the helicopter's searchlight goes first)
+      VH.LightPool.add(game.scene, this.headlight, 1); // (two shared spot lights: renderer.js LightPool; with the helicopter's searchlight both shine)
       this._bindEvents();
     }
 

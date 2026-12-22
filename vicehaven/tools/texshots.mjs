@@ -236,6 +236,9 @@ try {
   await p.goto('file://' + file);
   await p.waitForFunction(() => (window.VH && VH.game && VH.game.state === 'title') || (window.VHBoot && VHBoot.fatalShown), null, { timeout: 400000, polling: 100 });
   result.bootToTitleS = +((Date.now() - t0) / 1000).toFixed(2);
+  // (Settings version 4 moves Ultra to High on built-in graphics, swiftshader included: put the asked-for preset back.)
+  const moved = await p.evaluate((q) => { const s = VH.settings; if (s && s.data.graphics.quality !== q && s.applyPreset) { s.applyPreset(q); return true; } return false; }, preset);
+  if (moved) await p.waitForFunction(() => !(VH.Textures && VH.Textures._busy), null, { timeout: 120000, polling: 200 });
   const ng = await p.evaluate(() => {
     const g = VH.game;
     g.freeze(true); g.noAutoStory = true; g.noAutoSave = true; g.input.requestLock = () => Promise.resolve(false);

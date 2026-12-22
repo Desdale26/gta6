@@ -150,48 +150,87 @@
       return fract((p3.x + p3.y) * p3.z);
     }
 
-    #ifdef VH_FXAA
-      // FXAA (the classic fast variant) on the linear HDR scene, edges found on a tone-compressed luma.
-      // Pixels on no edge (most of them) get a light sharpen from the same four taps instead: it keeps
-      // texture detail crisp through the FXAA and the stretch to the screen (only small differences
-      // there, so no halos).
-      uniform float uSharpen;
-      float fxLuma(vec3 c) { c = c / (1.0 + c); return dot(c, vec3(0.299, 0.587, 0.114)); }
-      vec3 fxaa(vec2 uv) {
-        vec2 px = 1.0 / uResolution;
-        vec3 rgbM = texture2D(tScene, uv).rgb;
-        vec3 cNW = texture2D(tScene, uv + vec2(-1.0, -1.0) * px).rgb;
-        vec3 cNE = texture2D(tScene, uv + vec2(1.0, -1.0) * px).rgb;
-        vec3 cSW = texture2D(tScene, uv + vec2(-1.0, 1.0) * px).rgb;
-        vec3 cSE = texture2D(tScene, uv + vec2(1.0, 1.0) * px).rgb;
-        float lNW = fxLuma(cNW), lNE = fxLuma(cNE), lSW = fxLuma(cSW), lSE = fxLuma(cSE);
-        float lM = fxLuma(rgbM);
-        float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
-        float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
-        if (lMax - lMin < max(0.0312, lMax * 0.125)) return max(rgbM + (rgbM - 0.25 * (cNW + cNE + cSW + cSE)) * uSharpen, 0.0);
-        vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
-        float reduce = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
-        dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + reduce), -8.0, 8.0) * px;
-        vec3 a = 0.5 * (texture2D(tScene, uv - dir * 0.1667).rgb + texture2D(tScene, uv + dir * 0.1667).rgb);
-        vec3 b = a * 0.5 + 0.25 * (texture2D(tScene, uv - dir * 0.5).rgb + texture2D(tScene, uv + dir * 0.5).rgb);
-        float lB = fxLuma(b);
-        return (lB < lMin || lB > lMax) ? a : b;
+    uniform float uFxaa;
+    // FXAA (the "quality" variant: it follows an edge up to ~12 pixels each way to find its ends, so long,
+    // nearly level edges such as railings, kerbs and car roofs blend smoothly instead of in steps, and
+    // blends sub-pixel detail such as far kerb lines into a steady line), on the linear HDR scene, with
+    // edges found on a tone-compressed luma (dark edges fainter than 0.0625, FXAA's "high quality" floor, are
+    // left as they are: below it grass and gravel texture set off the edge walk on much of the screen for no
+    // visible gain). Pixels on no edge (most of them, after five taps) get a light sharpen from the same taps
+    // instead: it keeps texture detail crisp through the FXAA and the stretch to the screen (only small
+    // differences there, so no halos; not the faint edges, where it would add shimmer).
+    uniform float uSharpen;
+    float fxLuma(vec3 c) { c = c / (1.0 + c); return dot(c, vec3(0.299, 0.587, 0.114)); }
+    float fxL(vec2 uv) { return fxLuma(texture2D(tScene, uv).rgb); }
+    vec3 fxaa(vec2 uv) {
+      vec2 px = 1.0 / uResolution;
+      vec3 cM = texture2D(tScene, uv).rgb;
+      vec3 cN = texture2D(tScene, uv + vec2(0.0, px.y)).rgb;
+      vec3 cS = texture2D(tScene, uv - vec2(0.0, px.y)).rgb;
+      vec3 cE = texture2D(tScene, uv + vec2(px.x, 0.0)).rgb;
+      vec3 cW = texture2D(tScene, uv - vec2(px.x, 0.0)).rgb;
+      float lM = fxLuma(cM), lN = fxLuma(cN), lS = fxLuma(cS), lE = fxLuma(cE), lW = fxLuma(cW);
+      float lMin = min(lM, min(min(lN, lS), min(lE, lW)));
+      float lMax = max(lM, max(max(lN, lS), max(lE, lW)));
+      float range = lMax - lMin;
+      if (range < max(0.0625, lMax * 0.125)) return max(cM + (cM - 0.25 * (cN + cS + cE + cW)) * (range < max(0.0312, lMax * 0.125) ? uSharpen : 0.0), 0.0);
+      float lNW = fxL(uv + vec2(-px.x, px.y)), lNE = fxL(uv + px), lSW = fxL(uv - px), lSE = fxL(uv + vec2(px.x, -px.y));
+      // Which way the edge runs, and which side of this pixel it lies on.
+      float eH = abs(lNW + lSW - 2.0 * lW) + 2.0 * abs(lN + lS - 2.0 * lM) + abs(lNE + lSE - 2.0 * lE);
+      float eV = abs(lNW + lNE - 2.0 * lN) + 2.0 * abs(lW + lE - 2.0 * lM) + abs(lSW + lSE - 2.0 * lS);
+      bool horz = eH >= eV;
+      float l1 = horz ? lS : lW, l2 = horz ? lN : lE;
+      float g1 = l1 - lM, g2 = l2 - lM;
+      bool steep1 = abs(g1) >= abs(g2);
+      float gScaled = 0.25 * max(abs(g1), abs(g2));
+      float stepLen = horz ? px.y : px.x;
+      float lAvgLocal = 0.5 * ((steep1 ? l1 : l2) + lM);
+      if (steep1) stepLen = -stepLen;
+      vec2 cuv = uv + (horz ? vec2(0.0, stepLen * 0.5) : vec2(stepLen * 0.5, 0.0));
+      vec2 off = horz ? vec2(px.x, 0.0) : vec2(0.0, px.y);
+      // Walk along the edge both ways until the luma leaves it.
+      vec2 uv1 = cuv - off, uv2 = cuv + off;
+      float e1 = fxL(uv1) - lAvgLocal, e2 = fxL(uv2) - lAvgLocal;
+      bool r1 = abs(e1) >= gScaled, r2 = abs(e2) >= gScaled;
+      if (!r1) uv1 -= off;
+      if (!r2) uv2 += off;
+      for (int i = 2; i < 8; i++) {
+        if (r1 && r2) break;
+        float q = i < 5 ? 1.0 : (i == 5 ? 1.5 : (i == 6 ? 2.0 : 4.0));
+        if (!r1) { e1 = fxL(uv1) - lAvgLocal; r1 = abs(e1) >= gScaled; if (!r1) uv1 -= off * q; }
+        if (!r2) { e2 = fxL(uv2) - lAvgLocal; r2 = abs(e2) >= gScaled; if (!r2) uv2 += off * q; }
       }
-    #endif
+      float d1 = horz ? uv.x - uv1.x : uv.y - uv1.y;
+      float d2 = horz ? uv2.x - uv.x : uv2.y - uv.y;
+      bool dir1 = d1 < d2;
+      float pixOff = 0.5 - min(d1, d2) / (d1 + d2);
+      bool correct = ((dir1 ? e1 : e2) < 0.0) != (lM < lAvgLocal);
+      float finalOff = correct ? pixOff : 0.0;
+      // Sub-pixel detail (a line thinner than a pixel): blend it with its neighbours.
+      float lAvg = (2.0 * (lN + lS + lE + lW) + lNW + lNE + lSW + lSE) / 12.0;
+      float sub = clamp(abs(lAvg - lM) / range, 0.0, 1.0);
+      sub = (-2.0 * sub + 3.0) * sub * sub;
+      finalOff = max(finalOff, sub * sub * 0.75);
+      return texture2D(tScene, uv + (horz ? vec2(0.0, finalOff * stepLen) : vec2(finalOff * stepLen, 0.0))).rgb;
+    }
 
     void main() {
-      #ifdef VH_FXAA
-        vec3 hdr = fxaa(vUv) + texture2D(tBloom, vUv).rgb * uBloom;
-      #else
-        vec3 hdr = texture2D(tScene, vUv).rgb + texture2D(tBloom, vUv).rgb * uBloom;
-      #endif
+      // (FXAA on or off is a uniform, not a define: switching it, as Auto quality does when it takes
+      // Ultra's MSAA away, never compiles a shader.)
+      vec3 hdr = texture2D(tBloom, vUv).rgb * uBloom;
+      if (uFxaa > 0.5) hdr += fxaa(vUv);
+      else hdr += texture2D(tScene, vUv).rgb;
       vec3 c = acesFilmic(hdr * (uExposure / 0.6));
 
-      // Grade: gentle contrast about mid-grey, saturation, split toning.
-      c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.0);
+      // Grade: gentle contrast about mid-grey, saturation, split toning. (The contrast is a curve, not a
+      // straight line through mid-grey, and the shadow tint is a share of the colour rather than an
+      // amount added: a straight line pushed every dark tone down by 0.025, and the blue tint on top
+      // turned black and near-black things, like tarmac in the shade, navy. Mid-tones and highlights
+      // are as they were.)
+      c = clamp(0.5 * pow(c * 2.0, vec3(uContrast)), 0.0, 1.0);
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = mix(vec3(l), c, uSaturation);
-      c += uShadowTint * (1.0 - smoothstep(0.0, 0.45, l)) + uHighlightTint * smoothstep(0.45, 1.0, l);
+      c = max(c * (1.0 + uShadowTint * (6.0 * (1.0 - smoothstep(0.0, 0.45, l)))), 0.0) + uHighlightTint * smoothstep(0.45, 1.0, l);
 
       // Night: raise the black level toward moonlit blue so shapes stay readable.
       c += vec3(0.022, 0.03, 0.055) * uNightLift * (1.0 - smoothstep(0.0, 0.35, l));
@@ -262,7 +301,7 @@
         uHighlightTint: { value: new THREE.Vector3(0.028, 0.012, -0.018) },
         uVignette: { value: 0.32 }, uGrain: { value: 0.025 }, uTime: { value: 0 },
         uResolution: { value: new THREE.Vector2(1, 1) }, uFlash: { value: 0 }, uFlashColor: { value: this.flashColor },
-        uSharpen: { value: 0.4 },
+        uSharpen: { value: 0.2 }, uFxaa: { value: 0 },
       });
 
       this.sceneRT = null;
@@ -284,11 +323,7 @@
       // an integrated GPU. Anti-aliasing otherwise is FXAA in the composite pass.
       this.msaa = g.antialias && g.msaa && level === 'high' ? 4 : 0;
       this.fxaa = !!(g.antialias && this.enabled && !this.msaa);
-      const defs = this.fxaa ? { VH_FXAA: '' } : {};
-      if (!!this.compMat.defines.VH_FXAA !== this.fxaa) {
-        this.compMat.defines = defs;
-        this.compMat.needsUpdate = true;
-      }
+      this.compMat.uniforms.uFxaa.value = this.fxaa ? 1 : 0;
       this._dispose();
       if (this.enabled) {
         this.mipCount = level === 'high' ? 5 : level === 'bare' ? 0 : 4; // ('bare': Auto quality, no glow)

@@ -1728,9 +1728,9 @@
 
   function buildSigns(k, mats) {
     const atlas = signAtlas(k.signs);
-    const tex = new THREE.CanvasTexture(VH.Signs && VH.Signs.fit ? VH.Signs.fit(atlas.canvas) : atlas.canvas); // texture tier's share
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = k.world.materials._anisotropy || 4;
+    // The texture tier's share of it; a Texture detail change in the menu paints it again (same layout).
+    const tex = VH.Signs.tierTexture(() => (atlas.canvas ? atlas.canvas : signAtlas(k.signs).canvas));
+    atlas.canvas = null; // (the full-size picture is not kept)
     const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.92, 0.92, 0.92), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     const b = new VH.GeometryBuilder({ uv: true }); // all of them in one mesh
     for (const it of atlas.items) {
@@ -2323,19 +2323,29 @@
     }
 
     // ------------------------------------------------------------ boards
-    _buildBoards() {
-      // Painted in 2048 x 1024 units onto a canvas sized for the texture tier.
-      const bk = [0.6, 0.75, 1, 1][VH.Signs && VH.Signs.tier ? Math.min(3, VH.Signs.tier()) : 2];
+    /** The boards' canvas, sized for the texture tier (painted in 2048 x 1024 units). */
+    _boardCanvas() {
+      const bk = [0.55, 0.65, 0.9, 1][VH.Signs && VH.Signs.tier ? Math.min(3, VH.Signs.tier()) : 2];
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(2048 * bk);
       canvas.height = Math.round(1024 * bk);
       this.boardCanvas = canvas;
       this.boardCtx = canvas.getContext('2d');
       this.boardCtx.scale(bk, bk);
-      const tex = new THREE.CanvasTexture(canvas);
+      return canvas;
+    }
+
+    _buildBoards() {
+      const tex = new THREE.CanvasTexture(this._boardCanvas());
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = (this.game.world.materials && this.game.world.materials._anisotropy) || 4;
       this.boardTex = tex;
+      // A Texture detail change in the menu: a new canvas for the new tier, painted again (VH.Signs.follow).
+      if (VH.Signs && VH.Signs.follow) VH.Signs.follow(tex, () => {
+        const c = this._boardCanvas();
+        this._drawBoards(true);
+        return c;
+      });
       const b = new VH.GeometryBuilder({ uv: true });
       const gateIx = {};
       (this.T.gates || []).forEach((gt, i) => (gateIx[gt.gate] = i));

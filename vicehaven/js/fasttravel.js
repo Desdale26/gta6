@@ -164,7 +164,12 @@
     g.stroke();
   }
 
+  /** The shared sign atlas, at the texture tier's share of its size (it follows the menu). */
   function paintAtlas() {
+    return VH.Signs.tierTexture(paintAtlasCanvas);
+  }
+
+  function paintAtlasCanvas() {
     const cv = document.createElement('canvas');
     cv.width = ATLAS.w;
     cv.height = ATLAS.h;
@@ -239,10 +244,7 @@
     g.fillStyle = '#ffffff';
     g.font = '900 92px Arial, sans-serif';
     g.fillText(BRAND.name + '  ' + BRAND.sub, ATLAS.w / 2, sy + 70);
-    const tex = new THREE.CanvasTexture(VH.Signs.fit(cv)); // the texture tier's share of it
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = VH.Signs.aniso();
-    return tex;
+    return cv;
   }
 
   /** The quads for one stop: [u0, v0, u1, v1, cx, cy, cz, faceYaw, w, h]. */

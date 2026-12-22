@@ -4185,7 +4185,11 @@
 
   /** Paint the hall's canvas once (when the world is built), every cabinet's art and the neon on it. */
   function paintArt() {
-    if (ART.tex) return ART.tex;
+    if (!ART.tex) ART.tex = VH.Signs.tierTexture(paintArtCanvas); // the texture tier's share of it (follows the menu)
+    return ART.tex;
+  }
+
+  function paintArtCanvas() {
     const cv = document.createElement('canvas');
     cv.width = ART.w;
     cv.height = ART.h;
@@ -4204,10 +4208,7 @@
       clip(ART.slots['marq_' + d.id], (gg, w, h) => paintMarquee(gg, w, h, d));
     });
     for (const k in HALL_ART) clip(ART.slots[k], HALL_ART[k]);
-    const tex = (ART.tex = new THREE.CanvasTexture(VH.Signs.fit(cv))); // the texture tier's share of it
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = VH.Signs.aniso();
-    return tex;
+    return cv;
   }
 
   /** A painted quad: slot, middle (x, y, z), the direction across it (rx, rz: to the right as you face it), size. */

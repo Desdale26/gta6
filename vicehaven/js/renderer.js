@@ -25,6 +25,36 @@
     C.lights_fragment_begin = s;
   })();
 
+  // Texture fixes: the soft shadow filter turned each of its 5 taps on a Vogel disk with its own cos and
+  // sin (10 trigonometric calls a shadowed pixel). Turning the 5 fixed points by one rotation gives the
+  // very same taps for 2 calls: the same shadows for less work on every pixel that receives them.
+  (function cheaperShadowTaps() {
+    const C = THREE.ShaderChunk;
+    let s = C.shadowmap_pars_fragment;
+    const phi = 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;';
+    const pts = [[0.316228, 0.0], [-0.403874, 0.369981], [0.061819, -0.704399], [0.509056, 0.663974], [-0.934181, -0.165244]];
+    if (!s || s.indexOf(phi) < 0) return; // (another three.js: leave it alone)
+    for (let i = 0; i < 5; i++) if (s.indexOf('vogelDiskSample( ' + i + ', 5, phi ) * radius') < 0) return;
+    s = s.split(phi).join(phi + '\n\t\t\t\tmat2 vhRot = mat2( cos( phi ), sin( phi ), -sin( phi ), cos( phi ) ) * radius;');
+    pts.forEach(([x, y], i) => {
+      s = s.split('vogelDiskSample( ' + i + ', 5, phi ) * radius').join('vhRot * vec2( ' + x.toFixed(6) + ', ' + y.toFixed(6) + ' )');
+    });
+    C.shadowmap_pars_fragment = s;
+  })();
+
+  // Texture fixes: on a rough surface (roads, pavements, grass, concrete, foliage: roughness over 0.84) the
+  // sky's reflection is blurred into just what the irradiance lookup already read, so take that instead
+  // of a second, two-sample lookup of the reflection map. Glossy things (glass, paint, water, wet roads)
+  // keep the real reflection. (Same picture to within a hair; one costly lookup less on most pixels.)
+  (function roughReflections() {
+    const C = THREE.ShaderChunk;
+    const s = C.lights_fragment_maps;
+    const call = 'vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );';
+    if (!s || s.split(call).length !== 2) return; // (another three.js: leave it alone)
+    C.lights_fragment_maps = s.replace(call,
+      '#if defined( ENVMAP_TYPE_CUBE_UV ) && defined( STANDARD )\n\t\tvec3 iblRadiance;\n\t\tif ( material.roughness > 0.84 ) iblRadiance = iblIrradiance * RECIPROCAL_PI;\n\t\telse iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );\n\t\t#else\n\t\t' + call + '\n\t\t#endif');
+  })();
+
   class Renderer {
     constructor(canvas, settings) {
       this.canvas = canvas;
@@ -143,6 +173,11 @@
       if (this.contextLost) return;
       const g = VH.game;
       if (this.auto) this.auto.frame(!!(g && !g.frozen && g.state === 'playing'));
+      if (this.settings.movedFromUltra && g && !g.frozen && g.state === 'playing') {
+        // (settings.js version 4: once, the first time the player is in the city.)
+        this.settings.movedFromUltra = false;
+        VH.events.emit('notify', { title: 'Graphics: Ultra → High', text: 'High now looks as good as the old Ultra and runs far smoother on built-in laptop graphics. Ultra is still in Settings → Graphics, for a separate graphics card.', icon: '⚙', duration: 9000 });
+      }
       this.renderer.info.reset();
       LightPool.resolve();
       if (this.post && this.post.enabled) this.post.render(scene, this.camera, dt);
@@ -222,11 +257,13 @@
 
   /**
    * The lights that come on now and then (an explosion's flash, the nearest siren, the club's light;
-   * the police helicopter's searchlight, the player's headlights) share ONE point and ONE spot light.
+   * the police helicopter's searchlight, the player's headlights) share ONE point and TWO spot lights.
    * three.js shades every light in the scene on every lit pixel even at intensity 0, and adding or
-   * removing a light recompiles every material (a freeze), so the scene keeps exactly these two.
+   * removing a light recompiles every material (a freeze), so the scene keeps exactly these three.
    * Owners keep their own THREE light, out of the scene, and set it as before; each frame the
-   * highest-priority source that is on drives the shared one (measured: 5 idle lights cost ~11%).
+   * highest-priority sources that are on drive the shared ones (measured: 5 idle lights cost ~11%;
+   * an idle shared light skips its block, skipIdleLights above). Two spots, so the searchlight
+   * over a night chase never puts out the player's headlights.
    */
   const LightPool = {
     sources: { point: [], spot: [] },
@@ -236,12 +273,15 @@
       if (!this.real || this.real.scene !== scene) {
         const point = new THREE.PointLight(0xffffff, 0, 30, 2);
         const spot = new THREE.SpotLight(0xffffff, 0, 80, 0.7, 0.5, 1.4);
+        const spot2 = new THREE.SpotLight(0xffffff, 0, 80, 0.7, 0.5, 1.4);
         point.name = 'shared point light';
         spot.name = 'shared spot light';
+        spot2.name = 'shared spot light 2';
         point.position.set(0, -100, 0);
         spot.position.set(0, -100, 0);
-        scene.add(point, spot, spot.target);
-        this.real = { scene, point, spot };
+        spot2.position.set(0, -100, 0);
+        scene.add(point, spot, spot.target, spot2, spot2.target);
+        this.real = { scene, point, spot, spot2, slots: { point: [point], spot: [spot, spot2] } };
         this.sources = { point: [], spot: [] };
       }
       const list = this.sources[light.isSpotLight ? 'spot' : 'point'];
@@ -253,29 +293,33 @@
       if (!this.real) return;
       for (let k = 0; k < 2; k++) {
         const kind = k === 0 ? 'point' : 'spot';
-        const dst = this.real[kind];
+        const slots = this.real.slots[kind];
         const list = this.sources[kind];
-        let src = null;
-        for (let i = 0; i < list.length; i++) {
-          if (list[i].light.intensity > 0) {
-            src = list[i].light;
-            break;
+        let i = 0;
+        for (let j = 0; j < slots.length; j++) {
+          const dst = slots[j];
+          let src = null;
+          for (; i < list.length; i++) {
+            if (list[i].light.intensity > 0) {
+              src = list[i++].light;
+              break;
+            }
           }
-        }
-        if (!src) {
-          dst.intensity = 0;
-          continue;
-        }
-        dst.color.copy(src.color);
-        dst.intensity = src.intensity;
-        dst.distance = src.distance;
-        dst.decay = src.decay;
-        dst.position.copy(src.position);
-        if (kind === 'spot') {
-          dst.angle = src.angle;
-          dst.penumbra = src.penumbra;
-          dst.target.position.copy(src.target.position);
-          dst.target.updateMatrixWorld();
+          if (!src) {
+            dst.intensity = 0;
+            continue;
+          }
+          dst.color.copy(src.color);
+          dst.intensity = src.intensity;
+          dst.distance = src.distance;
+          dst.decay = src.decay;
+          dst.position.copy(src.position);
+          if (kind === 'spot') {
+            dst.angle = src.angle;
+            dst.penumbra = src.penumbra;
+            dst.target.position.copy(src.target.position);
+            dst.target.updateMatrixWorld();
+          }
         }
       }
     },
@@ -294,9 +338,12 @@
   // the scene recompile (a freeze of seconds, just when the PC is struggling). So the last effects step keeps
   // the post-processing pass but drops the glow ('bare'), and 'off' shadows keep the map but stop drawing it
   // (environment.js applySettings).
+  // (FXAA on and off is a uniform in the post-processing: Ultra's first step loses its MSAA without a compile.)
+  // A step that would change nothing for the player's own settings (Medium has no MSAA and its shadows
+  // are low already) is passed over, so every step Auto takes removes real work.
   const TIERS = [
-    { effects: 'medium' }, // no MSAA, quarter-resolution glow
-    { effects: 'medium', shadows: 'low' },
+    { effects: 'medium', shadows: 'high' }, // no MSAA, smaller glow, no grain; Ultra's shadow map 3072 -> 2048
+    { effects: 'medium', shadows: 'low' }, // shadow map 1024 over a smaller area
     { effects: 'bare', shadows: 'low' }, // no glow
     { effects: 'bare', shadows: 'off' },
   ];
@@ -401,8 +448,8 @@
           this._pixelsNoHelp = true;
           this._setScale(1);
         }
-        if (this.tier < TIERS.length) {
-          this.tier++;
+        if (this._next(1) !== this.tier) {
+          this.tier = this._next(1);
           this._applyTier();
           this._settle = 2;
         } else if (noGain) {
@@ -432,12 +479,34 @@
         this._setScale(Math.min(1, this.scale + 0.05));
         this._upAt = t;
       } else if (this.tier > 0) {
-        this.tier--;
+        this.tier = this._next(-1);
         this._applyTier();
         this._upAt = t;
         this._settle = 2;
       }
       if (this.scale === 1 && this.tier === 0) this._pixelsNoHelp = false;
+    }
+
+    /** The next tier down (dir 1) or up (-1) that changes what is drawn; this.tier if there is none. */
+    _next(dir) {
+      const now = this._levels(this.tier);
+      for (let t = this.tier + dir; t >= 0 && t <= TIERS.length; t += dir) {
+        if (t === 0 || this._levels(t) !== now) return t;
+      }
+      return this.tier;
+    }
+
+    /** The effects and shadow levels in force at tier t, as one string (the caps put back after). */
+    _levels(t) {
+      const caps = this.settings.autoCaps;
+      const e = caps.effects, sh = caps.shadows;
+      const T = t > 0 ? TIERS[t - 1] : {};
+      caps.effects = T.effects || null;
+      caps.shadows = T.shadows || null;
+      const out = this.settings.effective('effects') + '/' + this.settings.effective('shadows');
+      caps.effects = e;
+      caps.shadows = sh;
+      return out;
     }
 
     _setScale(s) {

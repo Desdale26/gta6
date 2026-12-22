@@ -108,7 +108,11 @@
 
   // ------------------------------------------------------------ the signs
   function paintAtlas() {
-    if (atlasTex) return atlasTex;
+    if (!atlasTex) atlasTex = VH.Signs.tierTexture(paintAtlasCanvas); // the texture tier's share of it (follows the menu)
+    return atlasTex;
+  }
+
+  function paintAtlasCanvas() {
     const cv = document.createElement('canvas');
     cv.width = ATLAS.w;
     cv.height = ATLAS.h;
@@ -125,10 +129,7 @@
         g.restore();
       } else paintSign(g, x, y, ATLAS.cw, ATLAS.ch, lines, a, b);
     });
-    atlasTex = new THREE.CanvasTexture(VH.Signs.fit(cv)); // the texture tier's share of it
-    atlasTex.colorSpace = THREE.SRGBColorSpace;
-    atlasTex.anisotropy = VH.Signs.aniso();
-    return atlasTex;
+    return cv;
   }
 
   const hex = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0');

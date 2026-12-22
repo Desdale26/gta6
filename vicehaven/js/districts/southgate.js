@@ -211,45 +211,50 @@
       groups.get(key).specs.push(s);
     }
     const MAXW = 2048;
-    const tierK = [0.7, 0.8, 1, 1][VH.Signs.tier ? Math.min(3, VH.Signs.tier()) : 2]; // board sharpness by texture tier
     world.sgBoardMats = world.sgBoardMats || [];
     for (const grp of groups.values()) {
-      // Shelf packing, tallest first.
+      // Shelf packing, tallest first, at the full (Ultra) size; the canvas is the texture tier's share of it.
       const items = grp.specs.map((s) => {
-        const ppm = (s.ppm || 70) * tierK;
+        const ppm = s.ppm || 70;
         let w = Math.max(16, Math.round(s.w * ppm)), h = Math.max(8, Math.round(s.h * ppm));
-        const k = Math.min(1, (MAXW - 4) / w, 512 / h);
+        const k = Math.min(1, (MAXW - 6) / w, 512 / h);
         w = Math.round(w * k);
         h = Math.round(h * k);
         return { s, w, h };
       }).sort((a, b) => b.h - a.h);
       // As wide as the boards need (one row of a few boards needs far less than 2048).
-      const CW = Math.min(MAXW, items.reduce((n, it) => n + it.w + 2, 0));
+      const CW = Math.min(MAXW, items.reduce((n, it) => n + it.w + 3, 0));
       let x = 0, y = 0, rowH = 0;
       for (const it of items) {
-        if (x + it.w + 2 > CW) {
+        if (x + it.w + 3 > CW) {
           x = 0;
-          y += rowH + 2;
+          y += rowH + 3;
           rowH = 0;
         }
         it.px = x;
         it.py = y;
-        x += it.w + 2;
+        x += it.w + 3;
         rowH = Math.max(rowH, it.h);
       }
       const CH = Math.max(16, y + rowH);
-      const canvas = document.createElement('canvas');
-      canvas.width = CW;
-      canvas.height = CH;
-      const g = canvas.getContext('2d');
-      for (const it of items) {
-        const tex = VH.Signs.paint({ w: it.s.w, h: it.s.h, lines: it.s.lines, style: it.s.style, colors: it.s.colors }, 1);
-        g.drawImage(tex.image, it.px, it.py, it.w, it.h);
-        tex.dispose();
-      }
-      const map = new THREE.CanvasTexture(canvas);
+      // Board sharpness by texture tier (painted again at the new one after a change in the menu).
+      const paintBoards = () => {
+        const k = [0.55, 0.6, 0.85, 1][VH.Signs.tier ? Math.min(3, VH.Signs.tier()) : 2];
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(16, Math.round(CW * k));
+        canvas.height = Math.max(16, Math.round(CH * k));
+        const g = canvas.getContext('2d');
+        for (const it of items) {
+          const tex = VH.Signs.paint({ w: it.s.w, h: it.s.h, lines: it.s.lines, style: it.s.style, colors: it.s.colors }, 1);
+          g.drawImage(tex.image, it.px * k, it.py * k, it.w * k, it.h * k);
+          tex.dispose();
+        }
+        return canvas;
+      };
+      const map = new THREE.CanvasTexture(paintBoards());
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = world.materials._anisotropy || 4;
+      if (VH.Signs.follow) VH.Signs.follow(map, paintBoards);
       const mat = new THREE.MeshStandardMaterial({
         map, emissiveMap: map, emissive: new THREE.Color(0, 0, 0), roughness: 0.55, metalness: 0,
         polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,

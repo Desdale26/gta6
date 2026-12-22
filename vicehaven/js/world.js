@@ -48,7 +48,7 @@
   const SURFACES = {
     building: { opts: { grid: true, facade: true }, mat: 'building', cast: true, receive: true },
     road: { opts: { uv: true, uvScale: 6 }, mat: 'road', cast: false, receive: true },
-    marks: { opts: {}, mat: 'markings', cast: false, receive: true, minor: true },
+    marks: { opts: { widen: true }, mat: 'markings', cast: false, receive: true, minor: true },
     decal: { opts: {}, mat: 'decal', cast: false, receive: true, minor: true },
     sidewalk: { opts: { uv: true, uvScale: 3 }, mat: 'sidewalk', cast: false, receive: true },
     plaza: { opts: { uv: true, uvScale: 4 }, mat: 'plaza', cast: false, receive: true },
@@ -56,7 +56,7 @@
     grassTop: { opts: { uv: true, uvScale: 6 }, mat: 'grassTop', cast: false, receive: true },
     plazaTop: { opts: { uv: true, uvScale: 4 }, mat: 'plazaTop', cast: false, receive: true },
     asphaltTop: { opts: { uv: true, uvScale: 6 }, mat: 'asphaltTop', cast: false, receive: true },
-    concrete: { opts: { uv: true, uvScale: 4 }, mat: 'concrete', cast: true, receive: true },
+    concrete: { opts: { uv: true, uvScale: 4, widen: 'upright' }, mat: 'concrete', cast: true, receive: true },
     wood: { opts: { uv: true, uvScale: 2 }, mat: 'wood', cast: true, receive: true },
     prop: { opts: {}, mat: 'prop', cast: true, receive: true },
     propMatte: { opts: {}, mat: 'propMatte', cast: true, receive: true },

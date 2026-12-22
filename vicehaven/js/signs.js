@@ -176,8 +176,12 @@
 
   // ------------------------------------------------------- texture tiers
   // Sign and board canvases are most of the game's texture memory (hundreds of them), so their
-  // resolution follows the quality tier: pixels per metre of sign face, Low .. Ultra.
+  // resolution follows the quality tier: pixels per metre of sign face, Low .. Ultra, and the most
+  // pixels a sign may have across (a big sign is read from further off, so it needs fewer a metre:
+  // a 5 m shop sign keeps High's full 104 px/m; the 1024 px faces of the big signs went to 512,
+  // ~70 MB of the texture memory at High). The height may be half of that.
   const PPM = [64, 80, 104, 120];
+  const WIDEST = [320, 340, 512, 1024];
 
   /**
    * The texture tier: 0 Low, 1 Medium, 2 High, 3 Ultra: the graphics 'textures' setting (textures.js
@@ -228,29 +232,79 @@
     return tex;
   }
 
+  // Textures that follow a Texture detail change in the menu: each has a remake() that paints its
+  // picture again for the new tier. They are repainted in place, a few a frame (the same texture
+  // objects, so no material changes; the old picture's GPU memory is freed as each one goes).
+  const followers = new Set();
+
+  function follow(tex, remake) {
+    tex.userData.vhRemake = remake;
+    followers.add(tex);
+    tex.addEventListener('dispose', function gone() {
+      if (tex.userData.vhRemaking) return; // (our own dispose below, before the new picture)
+      followers.delete(tex);
+      tex.removeEventListener('dispose', gone);
+    });
+    return tex;
+  }
+
+  let repainting = null;
+  function repaintAll() {
+    const queue = [...followers];
+    const run = (repainting = {});
+    const step = () => {
+      if (repainting !== run) return; // (the tier changed again: a newer pass took over)
+      const end = performance.now() + 6;
+      while (queue.length && performance.now() < end) {
+        const tex = queue.pop();
+        if (!followers.has(tex)) continue;
+        const image = tex.userData.vhRemake();
+        tex.userData.vhRemaking = true;
+        tex.dispose();
+        tex.userData.vhRemaking = false;
+        tex.image = image;
+        if (tex.anisotropy > 1) tex.anisotropy = aniso();
+        tex.needsUpdate = true;
+      }
+      if (queue.length) setTimeout(step, 0);
+      else repainting = null;
+    };
+    step();
+  }
+  if (VH.events && VH.events.on) VH.events.on('textures:tier', repaintAll);
+
+  /** A texture of a canvas painted at full size by paintFull() and shrunk to the tier's share (fit), that follows the menu. */
+  function tierTexture(paintFull) {
+    const tex = new THREE.CanvasTexture(fit(paintFull()));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = aniso();
+    return follow(tex, () => fit(paintFull()));
+  }
+
   // Identical signs (a chain's many branches, repeated road signs) share one texture.
   const cache = new Map();
 
   function paint(spec, anisotropy) {
     // Painted only to be copied into an atlas (anisotropy 1): never shared, the caller disposes it.
-    if (anisotropy === 1) return paintFace(spec, anisotropy);
-    const key = [spec.style, spec.w, spec.h, anisotropy, tier(), JSON.stringify(spec.colors || 0), spec.lines.join('\n')].join('|');
+    if (anisotropy === 1) return texture(paintFace(spec), 1);
+    const key = [spec.style, spec.w, spec.h, JSON.stringify(spec.colors || 0), spec.lines.join('\n')].join('|');
     let tex = cache.get(key);
     if (!tex) {
-      tex = paintFace(spec, anisotropy);
+      tex = follow(texture(paintFace(spec), anisotropy), () => paintFace(spec));
       cache.set(key, tex);
     }
     return tex;
   }
 
-  function paintFace(spec, anisotropy) {
+  /** The canvas of a sign face, at the texture tier's resolution. */
+  function paintFace(spec) {
     // A spec may recolour its style (a shop chain's own colours): { colors: { bg: [...], fg } }.
     const style = spec.colors ? Object.assign({}, STYLES[spec.style] || STYLES.info, spec.colors) : STYLES[spec.style] || STYLES.info;
-    const ppm = spec.ppm || PPM[Math.max(0, Math.min(3, tier()))];
+    const t = Math.max(0, Math.min(3, tier()));
+    const ppm = spec.ppm || PPM[t];
     let W = Math.round(spec.w * ppm);
     let H = Math.round(spec.h * ppm);
-    const cap = ppm / 120; // the size caps scale with the tier too
-    const scale = Math.min(1, (1024 * cap) / W, (512 * cap) / H);
+    const scale = Math.min(1, WIDEST[t] / W, WIDEST[t] / 2 / H);
     W = Math.max(64, Math.round(W * scale));
     H = Math.max(32, Math.round(H * scale));
     const canvas = document.createElement('canvas');
@@ -265,7 +319,7 @@
     g.fillRect(0, 0, W, H);
     if (spec.style === 'road') {
       roadFace(g, W, H, spec.lines, style);
-      return texture(canvas, anisotropy);
+      return canvas;
     }
 
     const pad = Math.round(Math.min(W, H) * 0.08);
@@ -340,8 +394,8 @@
       }
     }
 
-    return texture(canvas, anisotropy);
+    return canvas;
   }
 
-  VH.Signs = { paint, STYLES, tier, scale, fit, aniso, PPM };
+  VH.Signs = { paint, STYLES, tier, scale, fit, aniso, follow, tierTexture, PPM };
 })();

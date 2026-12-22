@@ -88,8 +88,11 @@
   /** owned: null while it's for sale, else { tier, takings, next: { name, cost } | null }. */
   function drawSign(c, p, owned) {
     const g = c.getContext('2d');
-    const W = c.width;
-    const H = c.height;
+    // Painted in 512 x 288 units on a canvas sized for the texture tier (signSize).
+    const k = c.width / 512;
+    g.setTransform(k, 0, 0, k, 0, 0);
+    const W = 512;
+    const H = 288;
     const font = (w, s) => w + ' ' + s + "px 'Bahnschrift', 'Arial Narrow', 'Segoe UI', sans-serif";
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -144,12 +147,19 @@
     }
   }
 
+  /** A sale board's canvas, as sharp as the texture tier asks (a 1.9 m board: 512 px on Ultra, 256 on Low). */
+  function signCanvas() {
+    const k = [0.5, 0.625, 0.75, 1][VH.Signs && VH.Signs.tier ? Math.min(3, VH.Signs.tier()) : 2];
+    const c = document.createElement('canvas');
+    c.width = Math.round(512 * k);
+    c.height = Math.round(288 * k);
+    return c;
+  }
+
   function buildSign(p) {
     const grp = new THREE.Group();
     grp.name = 'sale-sign-' + p.id;
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 288;
+    const c = signCanvas();
     const tex = new THREE.CanvasTexture(c);
     if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = VH.Signs ? VH.Signs.aniso() : 4;
@@ -189,6 +199,8 @@
         p.view = buildSign(p);
         drawSign(p.view.canvas, p, false);
         p.view.tex.needsUpdate = true;
+        // A Texture detail change in the menu: a canvas for the new tier, painted as it stands now.
+        if (VH.Signs && VH.Signs.follow) VH.Signs.follow(p.view.tex, () => { p.view.canvas = signCanvas(); this._refresh(p); return p.view.canvas; });
         game.scene.add(p.view.grp);
         if (game.world && game.world.farDraw) game.world.farDraw(p.view.grp, 450); // (a few pixels further off)
         game.interaction.register({ id: 'property_' + p.id, kind: 'property', propertyId: p.id, x: p.stand.x, y: p.sign.y + 1, z: p.stand.z, radius: 2.4, label: 'Buy ' + p.name, price: p.price });

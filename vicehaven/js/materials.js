@@ -101,8 +101,9 @@
       vec2 vhGridFw = fwidth(vGrid);
       float vhPix = max(max(vhFw.x, vhFw.y), 1e-5);                         // metres per pixel
       vec4 dB = texture2D(uWallDetail, vhUV * 0.05 + seed * 0.37);           // 20 m: blotches, streaks
-      vec4 dF = vec4(0.5);                                                   // 2 m: mottle, speckle (its mean far off)
-      if (vhPix < 0.06) dF = mix(textureGrad(uWallDetail, vhUV * 0.5 + seed * 0.11, vhDx * 0.5, vhDy * 0.5), dF, smoothstep(0.03, 0.06, vhPix));
+      // 2 m: mottle, speckle (its mean far off). An ordinary sample outside any branch: a textureGrad
+      // inside one cost ~10% of the frame wherever walls filled the view (shop fronts on foot).
+      vec4 dF = mix(texture2D(uWallDetail, vhUV * 0.5 + seed * 0.11), vec4(0.5), smoothstep(0.03, 0.06, vhPix));
 
       if (style < -0.5) {
         // Roof: gravel or membrane, its own tint, patched sheets, broad stains; the gravel's
@@ -315,7 +316,7 @@
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.generateMipmaps = true;
     tex.needsUpdate = true;
-    tex.anisotropy = anisotropy || 4;
+    tex.anisotropy = Math.min(4, anisotropy || 4); // (soft mottle: more only costs, at grazing angles)
     tex.name = 'wallDetail';
     return tex;
   }
@@ -599,21 +600,37 @@
     #endif
     float vhBig = vhM.r;
     float vhPuddle = 0.0;
+    float vhDist = length(vVhW - cameraPosition);
+    vec2 vhWfw = fwidth(vhW); // metres a pixel (for the hard-edged patterns below: no shimmer far off)
     #ifdef USE_MAP
-      vec4 sampledDiffuseColor = texture2D(map, vMapUv);
+      #if VH_KIND == 0 || VH_KIND == 2
+        // (Tarmac's aggregate and the grass blades are fine noise: a little LOD bias keeps them from
+        // sparkling as the view moves; close by, where the map is magnified, nothing changes.)
+        vec4 sampledDiffuseColor = texture2D(map, vMapUv, 0.4);
+      #else
+        vec4 sampledDiffuseColor = texture2D(map, vMapUv);
+      #endif
       #if VH_KIND == 0 || VH_KIND == 2
         // A second, larger and turned copy of the map shows through in patches: no visible repeat.
-        // Only within 60 m (further off the map is too fine to repeat visibly; the sample is skipped there).
+        // Only within 45 m (further off the map is too fine to repeat visibly; the sample is skipped there).
         // (Also skipped outside the patches, where it would be mixed in at nothing.)
-        float vhMix = smoothstep(0.35, 0.65, vhM.a) * (1.0 - smoothstep(40.0, 60.0, length(vVhW - cameraPosition)));
+        // Tarmac on High and up only (VH_TILE2): on grass, and at Medium, it cost 5-10% of the frame on
+        // lawns and in the countryside (a second filtered sample of a 1024 map over most of the screen)
+        // for a small difference; the macro map already breaks the grass up.
+        #ifdef VH_TILE2
+        float vhMix = smoothstep(0.35, 0.65, vhM.a) * (1.0 - smoothstep(30.0, 45.0, vhDist));
         if (vhMix > 0.0) {
           vec4 vhB = texture2D(map, mat2(0.8, -0.6, 0.6, 0.8) * vMapUv * 0.37 + vec2(0.29, 0.53));
           sampledDiffuseColor = mix(sampledDiffuseColor, vhB, vhMix);
         }
+        #endif
       #else
-        // Paving and concrete: every slab its own tone, now and then a markedly lighter or darker one.
+        // Paving and concrete: every slab its own tone, now and then a markedly lighter or darker one
+        // (fading to the average where a slab gets near a pixel across, which would flicker).
         float vhS = vhHash2(floor(vMapUv * VH_TILES) * 1.37 + 7.1);
-        sampledDiffuseColor.rgb *= 0.93 + 0.14 * vhS + (vhS > 0.94 ? 0.1 : vhS < 0.05 ? -0.12 : 0.0);
+        vec2 vhSfw = fwidth(vMapUv) * VH_TILES;
+        float vhSk = 0.93 + 0.14 * vhS + (vhS > 0.94 ? 0.1 : vhS < 0.05 ? -0.12 : 0.0);
+        sampledDiffuseColor.rgb *= mix(vhSk, 1.0, smoothstep(0.15, 0.4, max(vhSfw.x, vhSfw.y)));
       #endif
       diffuseColor *= sampledDiffuseColor;
     #endif
@@ -625,10 +642,11 @@
       float vhK = 0.84 + 0.3 * vhBig;
       vec2 vhPc = floor(vhW / 9.0);
       float vhPh = vhHash2(vhPc + 3.7);
+      float vhE = max(0.002, (vhWfw.x + vhWfw.y) * (0.6 / 9.0)); // (the repair's edge: soft over about a pixel)
       if (vhPh > 0.82) {
         vec2 vhPl = fract(vhW / 9.0) - (vec2(vhHash2(vhPc + 1.1), vhHash2(vhPc + 2.3)) * 0.3 + 0.35);
         vec2 vhQ = abs(vhPl) - (vec2(vhHash2(vhPc + 4.9), vhHash2(vhPc + 6.1)) * 0.2 + 0.1);
-        float vhIn = 1.0 - smoothstep(-0.002, 0.002, max(vhQ.x, vhQ.y));
+        float vhIn = 1.0 - smoothstep(-vhE, vhE, max(vhQ.x, vhQ.y));
         vhK *= 1.0 - vhIn * (0.1 + 0.12 * fract(vhPh * 13.0));
       }
       vhK *= 1.0 - 0.32 * vhM.b;
@@ -638,7 +656,6 @@
       float vhDry = smoothstep(0.5, 0.8, vhM.g * 0.5 + vhM.r * 0.5);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.6, 1.25, 0.6), vhDry * 0.7);
       diffuseColor.rgb *= 0.82 + 0.34 * vhBig;
-      float vhDist = length(vVhW - cameraPosition);
       diffuseColor.rgb *= 1.0 + clamp(sin(vhW.x * 1.5708) * 3.0, -1.0, 1.0) * 0.05 * smoothstep(90.0, 25.0, vhDist);
     #elif VH_KIND == 4
       // Sand (yellow colours): wind ripples and grain; dirt and gravel: pebbles and clumps. Painted marks keep clean.
@@ -655,9 +672,9 @@
     #if VH_KIND == 0
       // Puddles in the hollows of the tarmac when it rains, growing as it gets wetter (flat ground only).
       if (uVhWet > 0.25) { // (dry: skipped)
-        float vhT = 0.86 - uVhWet * 0.2;
-        vhPuddle = smoothstep(vhT, vhT + 0.03, vhM.g) * smoothstep(0.25, 0.6, uVhWet) * smoothstep(0.8, 0.95, vVhUp);
-        diffuseColor.rgb *= 1.0 - 0.3 * vhPuddle;
+        float vhT = 0.8 - uVhWet * 0.25;
+        vhPuddle = smoothstep(vhT, vhT + 0.04, vhM.g) * smoothstep(0.25, 0.6, uVhWet) * smoothstep(0.8, 0.95, vVhUp);
+        diffuseColor.rgb *= 1.0 - 0.45 * vhPuddle;
       }
     #endif
   `;
@@ -670,6 +687,7 @@
       shader.defines = shader.defines || {};
       shader.defines.VH_KIND = kind;
       shader.defines.VH_TILES = GROUND_TILES[key] || '1.0';
+      if (VH.Textures.tier >= 2 && kind === 0) shader.defines.VH_TILE2 = 1;
       shader.uniforms.uVhMacro = sh.uVhMacro;
       shader.uniforms.uVhGrain = sh.uVhGrain;
       shader.uniforms.uVhWet = sh.uVhWet;
@@ -677,6 +695,14 @@
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\n' + GROUND_VERTEX_PARS)
         .replace('#include <project_vertex>', '#include <project_vertex>\n' + GROUND_VERTEX_MAIN);
+      if (kind === 3) {
+        // Kerb faces (15 cm tall) far off are thinner than a pixel and break into dashes without MSAA:
+        // the same widening as the painted lines (MARK_VERTEX_MAIN), the face keeping its own colour.
+        shader.uniforms.uVhViewport = Materials.shared.uVhViewport;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\n' + MARK_VERTEX_PARS)
+          .replace('#include <project_vertex>', '#include <project_vertex>\n' + MARK_VERTEX_MAIN);
+      }
       let frag = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + GROUND_FRAGMENT_PARS)
         .replace('#include <map_fragment>', GROUND_MAP)
@@ -684,9 +710,13 @@
       if (kind === 0) {
         frag = frag
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.04, vhPuddle);')
-          .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1.0 - vhPuddle) * (1.0 - 0.5 * uVhWet);'))
+          // The normal map's cracks and grain fade out by 40 m (further off they only sparkle as the view
+          // moves) and are not even sampled beyond.
+          .replace('#include <normal_fragment_maps>', 'float vhNf = 1.0 - smoothstep(16.0, 40.0, vhDist);\nif (vhNf > 0.0) {\n' +
+            THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * vhNf * (1.0 - vhPuddle) * (1.0 - 0.5 * uVhWet);') + '\n}')
           // Wet ground at night: lamp and shop light glints in the puddles, strongest at a low angle.
-          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (uVhWet > 0.0 && uVhNight > 0.0) totalEmissiveRadiance += vec3(1.0, 0.7, 0.42) * uVhNight * (vhPuddle * 1.1 + uVhWet * 0.08) * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0) * (0.4 + 0.6 * vhBig);');
+          // (Also a sheen over the whole wet road, stronger in its damp hollows, so it reads wet between the puddles.)
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (uVhWet > 0.0 && uVhNight > 0.0) { float vhFr = 1.0 - saturate(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(1.0, 0.7, 0.42) * uVhNight * (vhPuddle * (0.35 + 0.6 * vhM.b) + uVhWet * (0.1 + 0.2 * smoothstep(0.45, 0.8, vhM.g))) * vhFr * vhFr * (0.4 + 0.6 * vhBig); }');
       }
       if (kind === 0) {
         // Tarmac in the shade is lit by the blue sky alone, and the colour grade turned it navy: take most
@@ -695,7 +725,7 @@
       }
       shader.fragmentShader = frag;
     };
-    mat.customProgramCacheKey = () => 'vh-ground-v1-k' + kind + '-t' + ((VH.Textures && VH.Textures.tier >= 1 && Materials.shared.uVhMacro.value) ? 1 : 0);
+    mat.customProgramCacheKey = () => 'vh-ground-v6-k' + kind + '-t' + ((VH.Textures && VH.Textures.tier >= 1 && Materials.shared.uVhMacro.value) ? (VH.Textures.tier >= 2 && kind === 0 ? 2 : 1) : 0);
   }
 
   /** Put a tier's ground textures (textures.js) on the materials; called again when the tier changes. */
@@ -722,6 +752,67 @@
     }
   }
 
+  // ------------------------------------------------------------ markings
+  // Painted lines far off are thinner than a pixel: without MSAA they break into dashes. Each corner of
+  // a thin stripe knows its partner across it (aWiden, geometry.js); a stripe less than 1.4 pixels
+  // across on screen is widened to that, and its paint thinned in the same ratio towards the tarmac
+  // under it (what MSAA's coverage would give): a steady, faint line instead of dots. Vertex work only.
+  const MARK_VERTEX_PARS = /* glsl */ `
+    attribute vec3 aWiden;
+    uniform vec2 uVhViewport;
+    varying float vVhCov;
+  `;
+  // (The stripe's thickness on screen is measured square to its own direction there: seen at a
+  // grazing angle, the partner across it can lie a few pixels away along the line while the line is
+  // only a fraction of a pixel thick.)
+  const MARK_VERTEX_MAIN = /* glsl */ `
+    vVhCov = 1.0;
+    vec3 vhAl = cross(objectNormal, aWiden); // (along the stripe: its face's normal crossed with across it)
+    if (dot(vhAl, vhAl) > 1e-8) {
+      // (from project_vertex's mvPosition: offsets turn by the model-view's 3x3, no matrix product per vertex)
+      mat3 vhMv = mat3(modelViewMatrix);
+      vec4 vhP = projectionMatrix * vec4(mvPosition.xyz + vhMv * aWiden, 1.0);
+      // (a point a metre along it: a long line's far corner may be behind the camera)
+      vec4 vhL = projectionMatrix * vec4(mvPosition.xyz + vhMv * normalize(vhAl), 1.0);
+      if (vhP.w > 0.0 && vhL.w > 0.0 && gl_Position.w > 0.0) {
+        vec2 vhS = gl_Position.xy / gl_Position.w * 0.5 * uVhViewport;
+        vec2 vhA = vhS - vhP.xy / vhP.w * 0.5 * uVhViewport;                 // from the partner, px
+        vec2 vhT = vhL.xy / vhL.w * 0.5 * uVhViewport - vhS;                 // along the stripe, px
+        float vhTl = length(vhT);
+        if (vhTl > 1e-4) {
+          vec2 vhN = vec2(-vhT.y, vhT.x) / vhTl;
+          float vhW = dot(vhA, vhN);                                        // thickness here, signed
+          if (abs(vhW) < 1.4) {
+            gl_Position.xy += vhN * sign(vhW + 1e-6) * (1.4 - abs(vhW)) * 0.5 / (0.5 * uVhViewport) * gl_Position.w;
+            vVhCov = abs(vhW) / 1.4;
+          }
+        }
+      }
+    }
+  `;
+  function markingsPatch(mat, also) {
+    const viewport = Materials.shared.uVhViewport.value;
+    const size = new THREE.Vector2();
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uVhViewport = Materials.shared.uVhViewport;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\n' + MARK_VERTEX_PARS)
+        .replace('#include <project_vertex>', '#include <project_vertex>\n' + MARK_VERTEX_MAIN);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vVhCov;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(0.1), diffuseColor.rgb, vVhCov);');
+    };
+    mat.customProgramCacheKey = () => 'vh-markings-v3';
+    // The size of what is being drawn into (the post-processing target, or the screen), every frame.
+    const track = (renderer) => {
+      const t = renderer.getRenderTarget();
+      if (t) viewport.set(t.width, t.height);
+      else viewport.copy(renderer.getDrawingBufferSize(size));
+    };
+    mat.onBeforeRender = track;
+    if (also) also.onBeforeRender = track;
+  }
+
   // ------------------------------------------------------------- factory
   const Materials = {
     shared: null,
@@ -731,6 +822,7 @@
       const shared = (this.shared = createSharedUniforms());
       // Ground and water detail maps by texture tier (applyGround), and how wet the ground is (weather.js).
       Object.assign(shared, { uVhMacro: { value: null }, uVhGrain: { value: null }, uVhWaterN: { value: null }, uVhWet: { value: 0 } });
+      shared.uVhViewport = { value: new THREE.Vector2(1280, 720) }; // (what is drawn into: markingsPatch keeps it)
       const t = textures;
       const std = (opts) => new THREE.MeshStandardMaterial(opts);
       // Texture tier (0 Low .. 3 Ultra; signs.js): Low keeps the v3.1 buildings and plants exactly.
@@ -799,6 +891,7 @@
         emissiveScreen: new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
       };
       for (const key of Object.keys(GROUND_KIND)) groundPatch(this.list[key], key);
+      markingsPatch(this.list.markings, this.list.concrete);
       applyGround(this.list, t);
       return this.list;
     },

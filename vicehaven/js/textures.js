@@ -11,10 +11,11 @@
  * VH.Textures.tierName). The ground maps of Ultra are High's.
  *   low     512 ground maps, anisotropy 4, the plain ground shaders
  *   medium  1024 roads and grass, a world-space "macro" map and a sand/dirt
- *           grain map (materials.js ground shader: no visible repeat,
+ *           grain map (materials.js ground shader: broad variation,
  *           patches, oil, puddles when wet), water ripples, anisotropy 8
- *   high    1024 everywhere, a normal map for tarmac, the
- *           device's best anisotropy (up to 16)
+ *   high    1024 everywhere, a normal map for tarmac, a second turned copy
+ *           of the road map against repeats, the device's best anisotropy
+ *           (up to 16)
  * Changing the tier in the menu repaints the tier-dependent maps in small
  * steps and swaps them into the materials ('textures:tier' is emitted).
  */

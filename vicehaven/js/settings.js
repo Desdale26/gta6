@@ -18,8 +18,9 @@
   /**
    * Quality presets. Each one fills the whole graphics block except fov/showFps.
    * (Texture pass: anti-aliasing is a cheap FXAA in the post-processing except on Ultra, whose 4x MSAA
-   * (msaa) is for a separate graphics card; Ultra's pixel ratio is capped at 1.5 and its shadow map is
-   * 3072. High now costs well under the old Ultra on an integrated GPU: docs/dev/reports/TEX-GROUND.md.)
+   * (msaa) is for a separate graphics card; Ultra's pixel ratio is capped at 1.25 like High's (on a high-DPI
+   * screen the sharpness comes from the textures and the MSAA, not from more pixels) and its shadow map is
+   * 3072. High now costs well under the old Ultra on an integrated GPU: docs/dev/reports/TEX-FIX.md.)
    */
   const PRESETS = {
     low: {
@@ -35,7 +36,7 @@
       antialias: true, msaa: false, propDensity: 1.0, effects: 'high', textures: 'high',
     },
     ultra: {
-      renderScale: 1.0, maxPixelRatio: 1.5, shadows: 'ultra', drawDistance: 1400,
+      renderScale: 1.0, maxPixelRatio: 1.25, shadows: 'ultra', drawDistance: 1400,
       antialias: true, msaa: true, propDensity: 1.0, effects: 'high', textures: 'ultra',
     },
   };
@@ -90,6 +91,11 @@
     debug: ['F8', null],
   };
 
+  /** Built-in graphics (a laptop's Intel chip, a phone's or tablet's), from the GPU string in lower case; not a separate Arc card. */
+  function builtInGpu(gpu) {
+    return /intel|uhd|iris|mali|adreno|swiftshader|llvmpipe|microsoft basic/.test(gpu) && !/arc(\(tm\))? [ab]\d{3}/.test(gpu);
+  }
+
   /** Actions that may share a key (never live at the same time: on the ground, in the air). */
   const SHARES = { jump: 'parachute', parachute: 'jump' };
   /** True if no saved action other than `only` uses `code`. */
@@ -138,7 +144,7 @@
 
   function defaults() {
     return {
-      version: 3,
+      version: 4,
       // auto: Auto quality (renderer.js AutoQuality) keeps the frame rate up by itself; off unless turned on (v3.1.1).
       graphics: Object.assign({ quality: 'high', fov: 65, showFps: true, nightBrightness: 1, filmGrain: 'light', auto: false }, PRESETS.high),
       gameplay: {
@@ -256,7 +262,19 @@
           if (p) Object.assign(merged.graphics, p);
           merged.version = 3;
         }
+        // Version 4 (texture fixes): Ultra is for a separate graphics card. On a laptop's built-in graphics it
+        // costs about twice what High does, and High now looks as good as the Ultra of v3.1, so a player on
+        // Ultra there is moved to High once. Ultra stays in the menu for anyone who picks it again. Anyone
+        // else on Ultra gets its new pixel ratio.
+        if (merged.version < 4) {
+          if (merged.graphics.quality === 'ultra' && builtInGpu(String((VH.features && VH.features.gpu) || '').toLowerCase())) {
+            Object.assign(merged.graphics, PRESETS.high, { quality: 'high' });
+            this.movedFromUltra = true;
+          } else if (merged.graphics.quality === 'ultra') Object.assign(merged.graphics, PRESETS.ultra);
+          merged.version = 4;
+        }
         this.data = merged;
+        if (this.movedFromUltra) this.save(); // (once: the move is kept)
       } catch (err) {
         console.warn('[settings] could not read saved settings, using defaults', err);
         this.data = defaults();
@@ -268,10 +286,12 @@
       const f = VH.features;
       const gpu = String(f.gpu || '').toLowerCase();
       let preset = 'high';
-      const integrated = /intel|uhd|iris|mali|adreno|swiftshader|llvmpipe|microsoft basic/.test(gpu);
+      const integrated = builtInGpu(gpu);
       if (/swiftshader|llvmpipe|microsoft basic/.test(gpu)) preset = 'low';
       // Intel Arc and Iris Xe laptops run the retuned High (texture pass); older integrated graphics get Medium.
-      else if (/\barc\b|iris/.test(gpu) && !(f.deviceMemory && f.deviceMemory <= 4)) preset = 'high';
+      // Core Ultra laptops whose graphics are not branded Arc (Meteor and Arrow Lake U, single-channel memory)
+      // say just "Intel(R) Graphics" (device 0x7Dxx, Lunar Lake 0x64xx): the same Xe graphics, so High too.
+      else if (/intel/.test(gpu) && /\barc\b|iris|intel(\(r\))? graphics|\(0x00007d[0-9a-f]{2}\)|\(0x000064[0-9a-f]{2}\)/.test(gpu) && !(f.deviceMemory && f.deviceMemory <= 4)) preset = 'high';
       else if (integrated || (f.deviceMemory && f.deviceMemory <= 4) || f.cores <= 4) preset = 'medium';
       this.applyPreset(preset, true);
     }

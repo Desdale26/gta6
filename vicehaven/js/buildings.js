@@ -65,8 +65,17 @@
     b.box(x1 - t, y, z0 + t, x1, y + h, z1 - t, color);
   }
 
-  function cornice(b, x0, z0, x1, z1, y, h, out, color) {
-    b.box(x0 - out, y, z0 - out, x1 + out, y + h, z1 + out, color, { bottom: true });
+  // `roofed`: a roof quad sits on the cornice's top (roof() at y + h). The box then leaves its top face out
+  // and tops only the rim that sticks out around the roof ('rim'), or nothing when the roof covers it all
+  // ('all'): two faces at one height fight for the depth and show as stripes from the air.
+  function cornice(b, x0, z0, x1, z1, y, h, out, color, roofed) {
+    b.box(x0 - out, y, z0 - out, x1 + out, y + h, z1 + out, color, { bottom: true, skip: roofed ? { top: true } : null });
+    if (roofed !== 'rim') return;
+    const t = y + h;
+    b.topRect(x0 - out, z0 - out, x1 + out, z0, t, color);
+    b.topRect(x0 - out, z1, x1 + out, z1 + out, t, color);
+    b.topRect(x0 - out, z0, x0, z1, t, color);
+    b.topRect(x1, z0, x1 + out, z1, t, color);
   }
 
   function waterTank(b, cx, cz, y, rng) {
@@ -213,7 +222,7 @@
       facadeWalls(b, sx0, y, sz0, sx1, y + h, sz1, F);
       y += h;
       // A slim spandrel band at each setback.
-      cornice(b, sx0, sz0, sx1, sz1, y, 0.8, 0.25, VH.colMul(frame, 0.8));
+      cornice(b, sx0, sz0, sx1, sz1, y, 0.8, 0.25, VH.colMul(frame, 0.8), 'all');
       roof(b, sx0 - 0.25, sz0 - 0.25, sx1 + 0.25, sz1 + 0.25, y + 0.8, pick(rng, pal.roofs), seed);
       addCollider(ctx, sx0, sz0, sx1, sz1, y + 0.8);
       y += 0.8;
@@ -271,7 +280,7 @@
     const accent = pick(rng, pal.accents, 0.05);
     // A band between shops and offices, and a cornice at the top.
     cornice(b, r.x0, r.z0, r.x1, r.z1, KERB + groundH - 0.1, 0.45, 0.2, accent);
-    cornice(b, r.x0, r.z0, r.x1, r.z1, top, 0.7, 0.35, accent);
+    cornice(b, r.x0, r.z0, r.x1, r.z1, top, 0.7, 0.35, accent, 'rim');
     roof(b, r.x0, r.z0, r.x1, r.z1, top + 0.7, pick(rng, pal.roofs), seed);
     parapet(b, r.x0, r.z0, r.x1, r.z1, top + 0.7, 0.8, 0.3, VH.colMul(wall, 0.9));
     rooftopClutter(b, rng, r.x0, r.z0, r.x1, r.z1, top + 0.7, { tanks: lot.district.id === 'oldmarket' ? 0.4 : 0.1 });
@@ -295,7 +304,7 @@
     const top = KERB + groundH + (floors - 1) * F.floorH;
     if (floors > 1) facadeWalls(b, r.x0, KERB + groundH, r.z0, r.x1, top, r.z1, F, sideModes(lot, inset));
     const trim = pick(rng, pal.accents, 0.05);
-    cornice(b, r.x0, r.z0, r.x1, r.z1, top, 0.6, 0.3, trim);
+    cornice(b, r.x0, r.z0, r.x1, r.z1, top, 0.6, 0.3, trim, 'rim');
     roof(b, r.x0, r.z0, r.x1, r.z1, top + 0.6, pick(rng, pal.roofs), seed);
     parapet(b, r.x0, r.z0, r.x1, r.z1, top + 0.6, 0.9, 0.3, VH.colMul(wall, 0.92));
     rooftopClutter(b, rng, r.x0, r.z0, r.x1, r.z1, top + 0.6, { tanks: 0.55 });
@@ -346,7 +355,7 @@
     const top = KERB + groundH + (floors - 1) * F.floorH;
     facadeWalls(b, r.x0, KERB + groundH, r.z0, r.x1, top, r.z1, F, sideModes(lot, inset));
     const trim = pick(rng, pal.accents, 0.04);
-    cornice(b, r.x0, r.z0, r.x1, r.z1, top, 0.5, 0.25, trim);
+    cornice(b, r.x0, r.z0, r.x1, r.z1, top, 0.5, 0.25, trim, 'rim');
     roof(b, r.x0, r.z0, r.x1, r.z1, top + 0.5, pick(rng, pal.roofs), seed);
     parapet(b, r.x0, r.z0, r.x1, r.z1, top + 0.5, 1.0, 0.25, VH.colMul(wall, 0.95));
     rooftopClutter(b, rng, r.x0, r.z0, r.x1, r.z1, top + 0.5, { tanks: 0.3 });
@@ -415,7 +424,7 @@
       }
     }
     cornice(b, r.x0, r.z0, r.x1, r.z1, KERB + groundH - 0.2, 0.5, 0.6, accent);
-    cornice(b, r.x0, r.z0, r.x1, r.z1, top, 0.9, 0.3, accent);
+    cornice(b, r.x0, r.z0, r.x1, r.z1, top, 0.9, 0.3, accent, 'rim');
     roof(b, r.x0, r.z0, r.x1, r.z1, top + 0.9, pick(rng, pal.roofs), seed);
     // Stepped crown.
     const cw = (r.x1 - r.x0) * 0.4;
@@ -744,7 +753,7 @@
     const F = { wall, style: 4, ww: rng.range(0.55, 0.75), wh: 0.62, bay: rng.range(3.4, 4.4), floorH, seed };
     facadeWalls(b, r.x0, KERB, r.z0, r.x1, top, r.z1, F);
     const trim = pick(rng, pal.accents, 0.05);
-    cornice(b, r.x0, r.z0, r.x1, r.z1, top, 0.5, 0.25, trim);
+    cornice(b, r.x0, r.z0, r.x1, r.z1, top, 0.5, 0.25, trim, 'rim');
     roof(b, r.x0, r.z0, r.x1, r.z1, top + 0.5, pick(rng, pal.roofs), seed);
     parapet(b, r.x0, r.z0, r.x1, r.z1, top + 0.5, 0.6, 0.25, VH.colMul(wall, 0.92));
     if (rng.chance(0.4)) rooftopClutter(b, rng, r.x0, r.z0, r.x1, r.z1, top + 0.5, { tanks: 0.2 });
