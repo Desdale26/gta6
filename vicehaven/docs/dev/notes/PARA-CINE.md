@@ -39,3 +39,46 @@
   the bottom -> look lower, rising with the canopy; lines: canopy cut at the top -> 10 m, look J+3.4, fov 60.
   The abandoned helicopter falls (game behaviour) and can pass Jay; 600 m is all haze (fog): test at 250-300 m.
   Montage (ImageMagick) for contact sheets: PIL is broken here.
+- Step 5 (11:30): sequences heli 250 m sets 0/1, plane 300 m sets 1/2 looked at: door shots good (crouch, push off,
+  dive, swept back on a plane); wide shot reworked (along the aircraft's line, behind a plane, out 2.2, 5.6 m: Jay
+  clear of the aircraft) and brought closer; sweep good; opening good (boots -> lines -> high after the snatch).
+  Draw calls in the cines 113-600 (normal freefall after ~510-560): no costlier. Diagnostic c3 (programs per frame):
+  the canopy (vh-canopy), its lines and the streaks were warmed at load in the TITLE's variant (srgb, tone mapping 4)
+  and compiled AGAIN in-game (srgb-linear, postfx) on the opening's first frame / first fast fall = a hitch. Fix:
+  Canopy.warm()/Streaks.warm() hold one in-game frame (folded/opacity 0), called on vehicle:enter of an aircraft
+  (player.js) as well as at load. canopyQuat(heading, out, dt): the canopy lags a turn (dampAngle 6) + slow drift.
+- Step 6 (11:42): para-test 38/38 (28 PARA-BUILD + 10 cinematics). c3 re-run: no new shader program at the jump,
+  the first fast fall or the opening any more (one world material, uv standard, on the first side view of the city in
+  a fresh boot: not the cinematic's). JS per frame 2-6 ms; the bail frame ~15-20 ms in headless (the vehicle exit;
+  tick+apply < 1 ms). Online: skycine.tick never slows time when mp.active (even mid-cine). Help text (ui.js Flying) mentions it.
+- Step 7 (11:55): shots are records now (c.sA/c.sB swapped: id, dur, beat, t0, anchor, mirror, heading; c.cur/c.prev);
+  plan entries [id, dur, beat, glide s]: the jump's sweep GLIDES in from the wide shot (0.45 s slow, 0.3 s fast), the
+  rest cut on beats. u always from the planned duration (no jump when the snatch moves the cut). The out-of-door
+  direction (c.Ox/Oz) is fixed at the first shot. Waiting on TEX-FIX's run12/run13 for the browser.
+- Step 8 (12:15): mp-test --only 3,35: 23/23 (incl. the new online-cine check). Night+storm over the bay (Warden):
+  fine, dark but readable; the abandoned Warden FALLS past Jay and the high shot went into it -> _clearOfAircraft /
+  _inAircraft (yaw-only hull box +0.6, rotor disc slab, probe spheres r 1.34, plane wing slab): the shot pulled in
+  toward Jay (instant in, eased out), the door shot skips its own aircraft. Airliner (Albatross) has no side door
+  (stairs): c1.mjs enters it as dry-run does. Set 2 (low door shot) and heli wide looked at: fine.
+- Step 9 (12:30): chain1 (12:05-12:18): frames, mp-test 3,35 23/23, para-test 38/38, smoke 73/73 (787 calls),
+  save-test all passed; validate-story 0 problems. Then para-test 37/38: one 1.9 m camera jump in the opening = the
+  new aircraft pull-in (the abandoned Sparrow falling past). Fix: aircraft avoidance damped (in 10/s, out 3/s) and
+  predictive (the aircraft 0.4 s * timeScale ahead too), separate from the instant wall pull; _sweep is world-only
+  now (no car boxes up here); apply(cam, player, dt) (camera.js passes dt). Re-running chain2 (airliner, warden, para-test).
+- Step 10 (12:40): chain2b: para-test 38/38 with the final code (jump worst 0.43 m/frame, opening 0.39, no jumps);
+  Albatross 400 m over the airport (front door, swept back along the fuselage, wide from below/behind, opening over the
+  airport) and Warden set 2 at night/storm over the bay looked at: good. TEX-FIX's own smoke/save/mp(3,16,27)/solidity
+  on this code all passed. Final mp-test --only 3,35 queued. Then report.
+- Step 11 (12:45): final mp-test --only 3,35 23/23 (73 s). Report written to docs/dev/reports/PARA-CINE.md. PARA-CINE DONE.
+
+## Code map (mine)
+- js/skycine.js: PLANS (shot plans [id, real s, beat, glide s]), _onSkydive/_onChute (triggers), _door (sill per aircraft),
+  _start/_nextShot/_end/_stop/skip/_press/_padCheck, tick (time scale, hold, discard), _eval (door/wide/sweep/boots/lines/high),
+  _sweep (world ray), _clearOfAircraft/_inAircraft, apply (glide, pulls, floor, jolt, blend with the normal view), overlay, _sound.
+- main.js:220 create, :1673 tick -> timeScale. camera.js:398 cine.apply(cam, player, dt). settings.js:160, ui.js:76 + Flying help.
+- audio.js:93 cineLP, :259 cine(k). css/hud.css .vh-skycine (end of file). skydive.js movePitch/SkyVisual.move, shader billow,
+  slackLine, Canopy/Streaks warm(), canopyQuat(heading, out, dt). humanoid.js k.jump. player.js skyDoor/skyOffset/skyHold, warm on vehicle:enter.
+
+## Left for PARA-CHECK
+- GPU frame time on the laptop; radial blur not done (CSS vignette); Jay small in some wide shots; the normal camera can clip a
+  falling abandoned aircraft; bail frame ~10 ms JS headless (vehicle exit).
