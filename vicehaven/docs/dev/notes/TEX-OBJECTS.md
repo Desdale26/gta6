@@ -64,6 +64,12 @@ Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scra
 - materials.js: I also own the foliage section (addSway now takes an optional `more(shader)`, key may be a function) and
   `foliagePalm` in the list; Materials.create listens to 'textures:tier' for building/foliage/palm.
 
+- Step 7 checks: perf.mjs low/medium/high (scratch perf/tex-objects.*) vs tex-baseline: calls per spot flat on average
+  (Low +6, Medium -5, High -18); the hooked-frame owner tables for onfoot/drive show no increase (their median rise is route
+  variance under load). render.gpu (swiftshader) median ratio Low 1.00, Medium 1.71, High 1.81: my own A/B is +2..6% of
+  a High frame, so most of that is elsewhere (ground shaders, anisotropy 16 on a software rasteriser): for TEX-GROUND/lead.
+  smoke 73/73, save-test pass, validate-story 0 problems, dry-run --dlc 51/51. Report written.
+
 ## Next
 - perf.mjs low/medium/high vs tex-baseline (calls must not rise), smoke, save-test, dry-run --dlc, report.
 - Not done: O3 per-chunk sign atlas (draw calls), O8 people cloth (humanoid parts include skin: needs care), O9 props.

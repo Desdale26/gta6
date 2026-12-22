@@ -13,7 +13,7 @@
  *   medium  1024 roads and grass, a world-space "macro" map and a sand/dirt
  *           grain map (materials.js ground shader: no visible repeat,
  *           patches, oil, puddles when wet), water ripples, anisotropy 8
- *   high    1024 everywhere, normal maps for tarmac and paving, the
+ *   high    1024 everywhere, a normal map for tarmac, the
  *           device's best anisotropy (up to 16)
  * Changing the tier in the menu repaints the tier-dependent maps in small
  * steps and swaps them into the materials ('textures:tier' is emitted).
@@ -31,7 +31,7 @@
   TIERS.ultra = TIERS.high;
   const TIER_NAMES = ['low', 'medium', 'high', 'ultra'];
   // The maps that depend on the tier (the rest are painted once).
-  const TIERED = ['asphalt', 'sidewalk', 'plaza', 'grass', 'concrete', 'macro', 'grain', 'waterNormal', 'asphaltNormal', 'sidewalkNormal', 'plazaNormal'];
+  const TIERED = ['asphalt', 'sidewalk', 'plaza', 'grass', 'concrete', 'macro', 'grain', 'waterNormal', 'asphaltNormal'];
 
   function makeCanvas(size) {
     const c = document.createElement('canvas');
@@ -305,7 +305,7 @@
    * `tones`, tone and tilt, bevelled edges, dirt in the joints, stains,
    * aggregate, chipped corners, the odd hairline crack and chewing gum.
    */
-  function paving(size, seed, opts, wantHeight) {
+  function paving(size, seed, opts) {
     const rnd = rand32(seed);
     const s = size / 512;
     const tiles = opts.tiles;
@@ -325,7 +325,6 @@
     const speck = field(size, tiles * 32, 2, seed + 2);
     const J = 1.6 * s; // joint half-width (px)
     const B = 4 * s; //   bevel
-    const height = wantHeight ? new Float32Array(size * size) : null;
     const { canvas, ctx, img, d } = surface(size);
     for (let y = 0, p = 0, i = 0; y < size; y++) {
       const ty = Math.floor(y / tile);
@@ -340,18 +339,14 @@
         let m = tone[t] + (lx / tile - 0.5) * tiltX[t] + (ly / tile - 0.5) * tiltY[t];
         m += (stain[p] - 0.5) * 0.16 + (speck[p] - 0.5) * 0.1 + (grain - 0.5) * 0.07;
         if (grain > 0.992) m *= 1.1;
-        let h = 1;
         if (edge < J) {
           m *= 0.5; // joint
-          h = 0;
         } else if (edge < B) {
           const k = (edge - J) / (B - J);
           m *= 0.8 + 0.2 * k; // bevel
-          h = k;
         } else {
           m *= 1 - 0.1 * Math.exp(-(edge - B) / (5 * s)) * (0.5 + stain[p]); // dirt creeping from the joints
         }
-        if (height) height[p] = h * 0.8 + (speck[p] - 0.5) * 0.2;
         d[i] = base[0] * m;
         d[i + 1] = base[1] * m;
         d[i + 2] = base[2] * m;
@@ -412,7 +407,7 @@
       ctx.ellipse(x, y, r, r * (0.7 + rnd() * 0.3), rnd() * 3, 0, Math.PI * 2);
       ctx.fill();
     }
-    return { canvas, height };
+    return { canvas };
   }
 
   /**
@@ -528,7 +523,7 @@
     const A = stretch(field(size, 12, 4, seed + 4), 1.9);
     const { canvas, ctx, img, d } = surface(size);
     for (let p = 0, i = 0; p < R.length; p++, i += 4) {
-      const b = Math.min(1, Math.max(0, (B[p] - 0.68) / 0.1));
+      const b = Math.min(1, Math.max(0, (B[p] - 0.75) / 0.08));
       d[i] = R[p] * 255;
       d[i + 1] = G[p] * 255;
       d[i + 2] = b * b * (3 - 2 * b) * 255;
@@ -655,16 +650,9 @@
         if (r.height) keep.asphaltNormal = normalMap(r.height, T.asphalt, T.asphalt / 64);
         return toTexture(r.canvas, true, a);
       }],
-      ['sidewalk', 'Laying pavements', (a) => {
-        const r = paving(T.paving, 0x51de, SIDEWALK, T.normals);
-        if (r.height) keep.sidewalkNormal = normalMap(r.height, T.paving, T.paving / 96, 512);
-        return toTexture(r.canvas, true, a);
-      }],
-      ['plaza', 'Tiling the plaza', (a) => {
-        const r = paving(T.paving, 0x91a2, PLAZA, T.normals);
-        if (r.height) keep.plazaNormal = normalMap(r.height, T.paving, T.paving / 96, 512);
-        return toTexture(r.canvas, true, a);
-      }],
+      // (Paving has no normal map: measured, it cost more fill time than its joints were worth.)
+      ['sidewalk', 'Laying pavements', (a) => toTexture(paving(T.paving, 0x51de, SIDEWALK).canvas, true, a)],
+      ['plaza', 'Tiling the plaza', (a) => toTexture(paving(T.paving, 0x91a2, PLAZA).canvas, true, a)],
       ['grass', 'Growing grass', (a) => toTexture(grass(T.grass, 0x6a55).canvas, true, a)],
       ['concrete', 'Pouring concrete', (a) => toTexture(concrete(T.concrete, 0xc0c2).canvas, true, a)],
     ];
@@ -675,7 +663,7 @@
       jobs.push(['waterNormal', 'Rippling the water', (a) => toTexture(waterNormal(256, 0x3a7e).canvas, false, Math.min(a, 4))]);
     }
     if (T.normals) {
-      for (const k of ['asphaltNormal', 'sidewalkNormal', 'plazaNormal']) jobs.push([k, null, (a) => toTexture(keep[k], false, a)]);
+      jobs.push(['asphaltNormal', null, (a) => toTexture(keep.asphaltNormal, false, a)]);
     }
     return jobs;
   }

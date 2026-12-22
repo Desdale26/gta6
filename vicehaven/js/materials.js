@@ -563,7 +563,7 @@
   // Kinds: 0 tarmac, 1 paving, 2 grass, 3 concrete, 4 decal (sand, dirt, gravel).
   const GROUND_KIND = { road: 0, asphaltTop: 0, sidewalk: 1, plaza: 1, plazaTop: 1, grass: 2, grassTop: 2, concrete: 3, decal: 4 };
   const GROUND_TILES = { sidewalk: '2.0', plaza: '4.0', plazaTop: '4.0', concrete: '1.0' };
-  const GROUND_NORMALS = { road: ['asphaltNormal', 0.8], asphaltTop: ['asphaltNormal', 0.8], sidewalk: ['sidewalkNormal', 0.7], plaza: ['plazaNormal', 0.7], plazaTop: ['plazaNormal', 0.7] };
+  const GROUND_NORMALS = { road: ['asphaltNormal', 0.8], asphaltTop: ['asphaltNormal', 0.8] };
 
   const GROUND_VERTEX_PARS = /* glsl */ `
     varying vec3 vVhW;
@@ -626,7 +626,7 @@
         float vhIn = 1.0 - smoothstep(-0.002, 0.002, max(vhQ.x, vhQ.y));
         vhK *= 1.0 - vhIn * (0.1 + 0.12 * fract(vhPh * 13.0));
       }
-      vhK *= 1.0 - 0.4 * vhM.b;
+      vhK *= 1.0 - 0.32 * vhM.b;
       diffuseColor.rgb *= vhK;
       float vhPm = vhM.g;
     #elif VH_KIND == 1
@@ -686,7 +686,7 @@
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.04, vhPuddle);')
           .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1.0 - vhPuddle) * (1.0 - 0.5 * uVhWet);'))
           // Wet ground at night: lamp and shop light glints in the puddles, strongest at a low angle.
-          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.7, 0.42) * uVhNight * (vhPuddle * 0.5 + uVhWet * 0.06) * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0) * (0.4 + 0.6 * vhBig);');
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.7, 0.42) * uVhNight * (vhPuddle * 1.1 + uVhWet * 0.08) * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0) * (0.4 + 0.6 * vhBig);');
       }
       if (kind === 0) {
         // Tarmac in the shade is lit by the blue sky alone, and the colour grade turned it navy: take most
