@@ -1,0 +1,83 @@
+{
+ "summary": "I finished the texture check: 13 findings. The full report is at /home/user/gta6/vicehaven/docs/dev/reports/TEX-CHECK.md and my notes at /home/user/gta6/vicehaven/docs/dev/notes/TEX-CHECK.md.\n\n**What I measured.** I compared the texture pass (committed c87a5c1; the texture files are unchanged up to HEAD e9f3a6b) with the v3.1 source, measured back to back. Because the parachute builder's unfinished edits are on disk, I measured HEAD unpacked to scratch instead of the live source.\n- **Shots:** all 19 poses at Low, Medium and High (docs/dev/perf/tex-shots/check/). I looked at all 57 before/after pairs. I also shot Ultra with a texture-memory count.\n- **perf.mjs, all 33 spots:** Low (docs/dev/perf/tex-check.*), Medium (tex-check-mh.*) and High (tex-check-h.*, the run that was missing).\n- **Paired GPU timing at his screen:** 1280\u00d7720 at pixel ratio 1.5, 8 poses, old and new alternating in one browser.\n- **Also:** paired CPU timing, first-view hitch, Auto quality steps, motion flicker, and the smoke, save, multiplayer and solidity checks.\n\n**Goal 2 (60 fps) is not met.**\n- **Ultra, his preset:** only 1.2% cheaper (aim about 40%), and the settings migration keeps him on Ultra.\n- **Medium:** only 5.6% cheaper.\n- **High against old High:** 14.7% cheaper. Against old Ultra it is 40.2% cheaper, which only just meets the target.\n- **Texture memory:** High 286 MB (aim 200), Medium 177 MB (aim 110), Ultra 349 MB; before, every tier was 376 MB.\n\n**Visual problems:**\n- High has no MSAA, so thin edges alias.\n- The ground shimmers in motion on High.\n- Roofs seen from the helicopter show stripes at Medium and High. The cause is roof quads coplanar with cornice tops in buildings.js; Ultra's MSAA hides them.\n- The headlights go dark under the police helicopter.\n- Tarmac in shade is still navy.\n- Rain at Medium has no wet look.\n\n**Smaller problems:**\n- Auto quality on Ultra compiles a shader on its first step.\n- Autodetect sends plain \"Intel(R) Graphics\" laptops to Medium.\n- A live Texture detail change repaints only the ground.\n\n**What passed.**\n- **Counts:** draw calls and triangles are flat, and Low is about 30% cheaper.\n- **CPU, paired:** High unchanged, Medium +4%.\n- **Load time:** boot is not slower, there is no first-view hitch, and Auto quality still recovers.\n- **Looks:** many views look better (palms, sand, apron joints, window frames, shop goods, water), number plates are original and nothing looks like a real brand.\n- **Checks:** smoke 73/73, save-test passed, mp-test 3,16,27 passed 23/23, and the solidity spot was clean.\n\nThe new High run's milliseconds are unreliable: the other agent's browser overlapped both ends of it, so its counts and my paired figures are what to trust. Its game-logic times rose from 0.3 to 0.5-0.7 ms in the second half, which is that contention. I saw no failures in the parachute code.",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "Goal 2 not met on Ultra, the preset he plays (-1.2% vs aim ~-40%)",
+   "file": "js/settings.js",
+   "detail": "Paired GPU proxy at his screen (1280x720 CSS @ DPR 1.5, sum of 8 pose medians, old/new alternating in one browser, scratch TEX-CHECK/out/pairUU): old Ultra 10670 -> new Ultra 10546 ms (-1.2%). road_grazing 1144 -> 1396 (+22%), airport_apron 1210 -> 1275 (+5%). Ultra still renders full 1920x1080 with 4x MSAA (settings.js:37-39 maxPixelRatio 1.5 = same pixels at DPR 1.5). The version-3 migration (settings.js:241-244) re-applies his preset's new values, so he stays on Ultra and gets nothing unless he picks High himself. Ultra texture memory: 349.1 MB, every texture (607 textures, scratch TEX-CHECK/ultra/census.json)."
+  },
+  {
+   "severity": "high",
+   "title": "Goal 2 not met on Medium (-5.6%; several ground views slower)",
+   "file": "js/postfx.js",
+   "detail": "Paired proxy (out/pairMM): old Medium 3689 -> new 3482 (-5.6%), where TEX.md wants a bigger cut than High's. road_grazing 354 -> 374 (+6%). perf.mjs Medium (docs/dev/perf/tex-check-mh.*, back to back): render.gpu sum 13257 -> 12746 (-4%). Spots slower: onfoot 339.6 -> 396.0 (+17%), palomacove 304.8 -> 358.9 (+18%; +46% in the High run too), lantern 343 -> 394 (+15%; +22% on High), airport +11%, palmcrescent +10%."
+  },
+  {
+   "severity": "high",
+   "title": "High vs old High only -14.7% (aim ~-40%); vs old Ultra -40.2%, which only just meets the target",
+   "file": "js/settings.js",
+   "detail": "Paired proxy: old High 7115 -> new High 6067 (-14.7%); road_grazing 731 -> 784 (+7%) although MSAA is gone. Old Ultra -> new High 10783 -> 6445 (-40.2%), but per pose downtown_foot -34%, road_grazing -33%, funfair_night -37% and plaza -37% fall short of -40%. perf.mjs High (tex-check-h.*): render.gpu -6.6% in sum, first-half spots -5..-35%. Its ms are unreliable because the other agent's browser overlapped both ends of the run (game.simulate time rises from 0.3 to 0.5-0.7 ms in the second half). Counts: max calls 888 -> 893, triangles +0.1%, lights 7 -> 4."
+  },
+  {
+   "severity": "high",
+   "title": "Texture memory over the per-tier budget",
+   "file": "js/signs.js",
+   "detail": "Brief formula (every texture, w*h*4*1.33), three.js census after the 19-pose tour: Low 117.4, Medium 176.7 (aim ~110), High 286.1 (aim ~200), Ultra 349.1 MB; v3.1 was 375.7 at every tier. Sign/board canvases alone (signs.js PPM 64/80/104/120 at :180): 84 MB at Medium and 142 MB at High (461 textures). Only the GPU-sampled tour figure is within budget (65 / 104 / 172 MB), and uploads are never freed."
+  },
+  {
+   "severity": "medium",
+   "title": "High lost MSAA: thin geometry aliases (kerb lines, railings, car edges)",
+   "file": "js/postfx.js",
+   "detail": "postfx.js:285 enables MSAA only when the preset sets msaa (Ultra). In the shop_fronts shot at High (crop around 960,380 x3, scratch TEX-CHECK/crops/line_h.png) the kerb-side white line breaks into dots, and railings and bumper edges are stair-stepped; FXAA does not recover sub-pixel lines. TEX.md requires High to look at least as good as today's Ultra."
+  },
+  {
+   "severity": "medium",
+   "title": "The ground shimmers in motion on High (sharpen, aniso 16, asphalt normal map)",
+   "file": "js/postfx.js",
+   "detail": "Motion probe (9 frames, camera steps of 0.03 m, film grain off). Flicker metric v3.1 -> now on High: road_grazing 1.81 -> 7.08 (pixels that pop 1.1% -> 11.0%), park_lawn 1.95 -> 5.10, downtown_foot 3.99 -> 5.85. On a ground crop, flicker relative to detail went 0.048 -> 0.084 (road) and 0.097 -> 0.163 (lawn). Split on the road crop: now 2.09 -> sharpen off 1.80 -> plus no asphalt normal map 1.67 -> plus aniso 4 1.57 (v3.1: 1.05). Medium: road 1.79 -> 3.02, lawn 1.93 -> 3.90."
+  },
+  {
+   "severity": "medium",
+   "title": "Roofs seen from the helicopter show stripes at Medium and High: the cornice top is coplanar with the roof quad",
+   "file": "js/buildings.js",
+   "detail": "heli_rooftops at High and Medium shows screen-horizontal bands on flat roofs; v3.1 and the new Ultra (MSAA) show clean roofs (scratch TEX-CHECK/crops/heli_hu_full.png, out/heli_grid.png). The bands stay with uSharpen 0 and with receiveShadow off on every mesh, so they are neither the sharpen nor shadow acne. Cause: cornice() is b.box(..., y + h) whose top face (geometry.js:169 topRect) covers the whole roof plus its outset, and roof() puts its quad at exactly the same height. See buildings.js:274-275 (cornice top..top+0.7, roof at top+0.7), and 216-217, 298-299, 349-350, 418-419, 747-748. The texture pass gave the roof quad its own tint, membrane and gravel, so the z-fight now shows."
+  },
+  {
+   "severity": "medium",
+   "title": "Headlights go dark under the police helicopter (one shared spot light)",
+   "file": "js/renderer.js",
+   "detail": "LightPool (renderer.js:231-283) drives one scene spot light from the highest-priority source that is on. heliSpot has priority 2 (police.js:323) and intensity 400 + 2600 x night the whole time the helicopter is up (police.js:990); the headlight has priority 1 (vehicles/feedback.js:42). Probe at night, in a car, police level 4: the pool spot = 3000 (the helicopter) and the headlight pool on the road is gone; in v3.1 both lit the road (scratch TEX-CHECK/out/headlight_grid.png)."
+  },
+  {
+   "severity": "medium",
+   "title": "Tarmac in shade is still navy at Medium and High",
+   "file": "js/textures.js",
+   "detail": "road_grazing road crop (900x200+100+500) average RGB: v3.1 0,6,37 -> now 0,12,43 (Medium) and 4,17,45 (High); Low is a neutral 88,88,94. Only sunlit tarmac was fixed (downtown_foot 39,51,76 -> 69,72,84). Shots: docs/dev/perf/tex-shots/check/{medium,high}/road_grazing.png."
+  },
+  {
+   "severity": "low",
+   "title": "Rain at Medium shows no wet look or puddles",
+   "file": "js/materials.js",
+   "detail": "rain_night at Medium shows no visible puddles or sheen on the road (scratch TEX-CHECK/crops/rain_mh.png); High shows only a few glints far down the road plus crack highlights from the normal map. TEX.md goal 1 asks for a wet look in rain where cheap."
+  },
+  {
+   "severity": "low",
+   "title": "Auto quality on Ultra compiles a shader on its first step (a 4.4 s swiftshader frame)",
+   "file": "js/postfx.js",
+   "detail": "Auto quality's first step on Ultra (effects high -> medium) drops MSAA, which turns VH_FXAA on (postfx.js:286-291), so the composite recompiles: 1 new program, and that frame took 4401 ms against 569-754 ms around it (scratch TEX-CHECK/out/autoU). renderer.js:293 says no step changes a shader. On High the first two steps now remove almost nothing (no MSAA left; bloom mips 5 -> 4)."
+  },
+  {
+   "severity": "low",
+   "title": "Autodetect sends plain 'Intel(R) Graphics' (Meteor Lake U-series) to Medium",
+   "file": "js/settings.js",
+   "detail": "settings.js:261 picks High only for /\\barc\\b|iris/. Meteor Lake U-series chips such as the one in his Portege X30W-M may report plain 'Intel(R) Graphics', which falls to the integrated branch (:262) and gets Medium, although the brief wants High there if the proxies support it."
+  },
+  {
+   "severity": "low",
+   "title": "A live Texture detail change repaints only the ground; signs and atlases keep their size until a reload",
+   "file": "js/signs.js",
+   "detail": "Only materials.js listens to 'textures:tier' (grep across js/). Signs, boards and atlases read the tier once at build time (signs.js:186-198), so lowering Texture detail in the menu does not free their memory (84-142 MB) until a reload, and Auto quality cannot lower it either."
+  }
+ ]
+}
