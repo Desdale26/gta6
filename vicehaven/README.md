@@ -29,7 +29,14 @@ buying the city block by block with money Jay once helped steal.
 - **28 road vehicles and five motorbikes, 23 weapons, police with five heat
   levels and a helicopter, traffic that obeys the lights, crowds that run,
   three radio stations.**
-- **New in v3.2 (Freefall update):** skydiving. Jump out of anything that
+- **New in v3.2.1:** bailing out plays at the door. Close-ups of Jay
+  opening the door and stepping onto the sill, then a slow-motion circle
+  round him as he leaps (online: a quick one-second version). Every
+  speaking character is cast to a natural voice that fits them, and the
+  radio hosts have their own. Every car is rebuilt: see-through glass with
+  an interior, mirrors on the doors, clean open doors, rounded chrome, and
+  real lamps on buses, vans and bikes.
+- **v3.2 (Freefall update):** skydiving. Jump out of anything that
   flies, dive or flatten out, and open and shut the parachute as often as
   you like, with slow-motion jump and opening cinematics (Full, Short or
   Off); online too. Sharper textures on the roads, walls, shop windows,
@@ -116,7 +123,11 @@ Edge has natural-sounding voices on Windows 10 and 11. Every main character
 gets their own voice, lines are delivered the way their stage directions say
 (shouted, whispered, breathless, close to tears), and the subtitles move on
 only when the voice has finished. Turn voices off under
-**Settings → Gameplay → Voiced dialogue**; subtitles are always available.
+**Settings → Gameplay → Voiced dialogue**; subtitles are always available. Since v3.2.1
+every speaking character is cast to a natural voice that suits their age and
+who they are (robotic desktop voices are only a last resort). **Settings →
+Gameplay → Voices** lists the natural voices found and has a Test voices
+button.
 **Settings → Accessibility → Strong language** bleeps the swearing.
 
 **If you see "Your browser can't run 3D graphics right now":** open
@@ -219,8 +230,10 @@ a cliff once an aircraft has given you a parachute)
 | **Space** | Open the parachute | Close it again (open and shut as often as you like) |
 | **Mouse** | Look | Look and aim |
 
-Jump out low down and the parachute opens by itself. The jump and the
-opening play as slow-motion films; any key skips them, and **Settings →
+Jump out low down and the parachute opens by itself. High up, Jay first
+opens the door and steps out onto the sill (close-ups, then a slow-motion
+circle round him as he leaps). If the aircraft is about to hit something,
+he jumps at once. The jump and the opening play as slow-motion films; any key skips them, and **Settings →
 Gameplay → Skydive cinematics** sets Full, Short or Off.
 
 **The tank**
@@ -1071,7 +1084,9 @@ World conventions: metres and seconds; +Y is up, +X is east, −Z is north.
 - [ ] Wait a couple of minutes in free roam: a street encounter (pulsing !) starts nearby; ignore it and it goes away
 - [ ] Find the cash stash on the Civic Plaza terrace near the start: a chime as you get close, then the CASH STASH pop
 - [ ] Upgrade a business at its sign with E: the sign shows a star and the payday note itemises the upgrade
-- [ ] The title screen says v3.2 · Freefall update, What's new lists skydiving, the jump cinematics, the textures, the graphics settings, online level and guns and the radio hosts, then Online, Across the Bay, Airport Havoc and the older updates, and a few seconds into play a one-time notice says what's new in 3.2
+- [ ] The title screen says v3.2.1 · Freefall update, What's new lists Out of the door, Voices and Every car rebuilt, then Also new in v3.2 (skydiving, the jump cinematics, the textures, the graphics settings, online level and guns, the radio hosts), Online, Across the Bay, Airport Havoc and the older updates, and a few seconds into play a one-time notice says what's new in 3.2.1
+- [ ] Bail out of the Sparrow, Skylark, Warden, Talon and Albatross high up: close-ups at the door, a slow-motion circle on the leap, any key skips to the leap, Esc pauses with him still aboard
+- [ ] Settings → Gameplay → Voices lists the natural voices and Test voices plays them; story characters and radio hosts sound different from each other
 - [ ] Vicehaven International: walk in from the kerb through the sliding doors, check-in, security (a gun sets the arch off), the concourse, a gate and down a jet bridge to the plane's door, back out through baggage reclaim; watch a plane taxi in, unload, board, push back and take off; travellers queue, sit, board and collect bags
 - [ ] In the terminal: shoot a pane of glass (it shatters, walk through), a board (static, then dark), a planter and a case on the belt (clothes everywhere); the alarm, amber lights, the PA and Delayed/Cancelled boards; people run out of the doors dropping cases; the security officers draw; two minutes later "the alert is over"
 - [ ] Drive at the terminal's front doors at speed: the bollards go flat, the doors smash and the car is in the hall
