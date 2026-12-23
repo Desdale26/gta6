@@ -2248,11 +2248,14 @@
       const p = game.player;
       // Scenes happen on foot.
       if (p.inVehicle) {
+        if (p.doorBeat) p.endDoorBeat(false); // (at an aircraft's door: back in his seat, not leaping under the fade)
         game.hud.setFade(1, 400);
         await this._sleep(0.45, run);
         const v = p.vehicle;
-        v.vel.set(0, 0, 0);
-        game.vehicles.exitVehicle();
+        if (v) {
+          v.vel.set(0, 0, 0);
+          game.vehicles.exitVehicle();
+        }
         game.hud.setFade(0, 500);
       }
       const place = this._place(sc.at) || p.pos;

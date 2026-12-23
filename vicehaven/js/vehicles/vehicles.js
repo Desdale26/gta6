@@ -656,6 +656,7 @@
       };
       p.frozen = true;
       p.enteringVehicle = true;
+      if (p.parachute) p._endSky(); // (nothing of a skydive left on him aboard)
       if (occupied) {
         v.controller = v.controller && v.controller.onJacked ? v.controller.onJacked(v) || null : null;
         v.input.accel = 0;

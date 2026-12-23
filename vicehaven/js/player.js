@@ -530,6 +530,8 @@
         out: 0, //    how far out onto the sill he was drawn, and how far open the door
         door: 0,
         skip: false,
+        n: 0, //      fixed steps (every third: the way ahead clear still?)
+        shown: true, // drawn at all (not through a door still shut)
         pose: { w: 1, hand: 'R', seat: 0, duck: 0, push: 0, step: -1, brace: 0, look: 0, crouch: 0, wind: 0, t: 0 },
       });
       db.feet.copy(db.sill);
@@ -547,6 +549,14 @@
         return;
       }
       db.t += dt;
+      // Something in its way before he would be out and clear after all (it moved, a helicopter drifting, a turn): out
+      // now, as a skip is.
+      const sc = VH.game.skyCine;
+      if (sc && ++db.n % 3 === 0 && sc.courseBlocked(v, Math.max(0, db.plan.leap - db.t) + 0.8)) {
+        sc.skip();
+        if (this.doorBeat) this.leapNow();
+        return;
+      }
       if (!db.clunk && db.t >= db.plan.open[0]) {
         db.clunk = true;
         VH.events.emit('vehicle:door', { v, open: true });
@@ -572,6 +582,7 @@
       this.skyDoor = { v, side: db.side, lx: f.x, ly: f.y, lz: f.z, beat: true, reach: db.reach };
       if (db.skip) g.vehicles.entry.holdDoor(v, db.side, Math.max(db.door, 0.75)); // (out of his way)
       this.model.showOnly(null);
+      this.model.joints.hipL.visible = this.model.joints.hipR.visible = true;
       g.vehicles._jumpOut(v); // (out of db.side's door)
       this.doorBeat = null;
       g.vehicles.entry.letGo(v, db.side, true);
@@ -586,6 +597,7 @@
       this.doorBeat = null;
       this.skyOffset.set(0, 0, 0);
       this.model.showOnly(null);
+      this.model.joints.hipL.visible = this.model.joints.hipR.visible = true;
       const E = VH.game && VH.game.vehicles && VH.game.vehicles.entry;
       if (E && !db.v.removed) E.letGo(db.v, db.side, !!open);
       VH.events.emit('player:doorBeat', { v: db.v, side: db.side, phase: 'end' });
@@ -646,6 +658,7 @@
       const armOnly = !db.canopy && out < 0.04;
       // (Not even that through a door still shut, but round a sliding door's front edge, where his fingers show.)
       if (armOnly && k < 0.06 && D.kind !== 'slide') root.visible = false;
+      db.shown = root.visible; // (skycine.js apply keeps it so)
       this._packMesh.visible = this.chutePack && !armOnly;
       this.model.showOnly(armOnly ? 'shoulder' + db.hand : null);
       DOOR_ANIM.door = pz;
@@ -679,6 +692,14 @@
       else W.a.applyAxisAngle(SKYV.up, -v.renderYaw);
       db.feet.copy(W.a);
       this.skyOffset.subVectors(W.pos, this.renderPos);
+      // (His legs while his hips are still in the doorway: the cabins have no insides, so the doorway is a picture
+      // on the hull and his knees would poke through it. They come out with him.)
+      if (!db.canopy) {
+        W.b.setFromMatrixPosition(J.pelvis.matrixWorld).sub(v.renderPos);
+        if (v.renderQ) W.b.applyQuaternion(W.q2.copy(v.renderQ).invert());
+        else W.b.applyAxisAngle(SKYV.up, -v.renderYaw);
+        J.hipL.visible = J.hipR.visible = s * (W.b.x - D.x) > -0.1;
+      }
       // His front hand on the door's handle as he pushes it, then on the frame's front edge.
       if (pz.push > 0.01 && E.grip(v, s, W.h)) this.model.reach(db.hand, W.h, pz.push);
       if (pz.brace > 0.01) {

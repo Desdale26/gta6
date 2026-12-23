@@ -772,6 +772,144 @@ try {
   await p.evaluate(() => VH.game.vehicles.exitVehicle());
   await until((q) => q.state !== 'air', 120, 0.5);
 
+  // ------------------------------------------------------------ DOOR-CHECK's and DOOR-REVIEW's findings, fixed (DOOR-FIX)
+  // Aboard an aircraft put up at (x, z, y) heading yaw at speed (o), no key pressed yet.
+  const aboardAt = async (type, o) => {
+    await p.evaluate(({ q, type }) => {
+      const g = VH.game;
+      const pl = g.player;
+      T.release();
+      if (pl.state === 'dead') pl.respawn();
+      if (pl.parachute) pl._endSky();
+      pl.health = pl.maxHealth;
+      pl._sinceDamage = 99;
+      if (window.AIR && !window.AIR.removed && window.AIR !== pl.vehicle) g.vehicles.remove(window.AIR);
+      pl.teleport(q.x + 2.3, q.z, Math.PI / 2);
+      window.AIR = g.vehicles.spawn(type, q.x + 4.6, q.z, 0, { y: g.world.physics.groundHeight(q.x + 4.6, q.z, pl.pos.y + 3) });
+      window.AIR_UP = false;
+      const t = g.vehicles.findEnterable(pl.pos.x, pl.pos.z, 8);
+      if (t) g.vehicles.beginEnter(t);
+    }, { q: spot, type });
+    await adv(3);
+    await p.evaluate((o) => {
+      const g = VH.game;
+      const v = g.player.vehicle;
+      if (!v) throw new Error('not aboard');
+      v.place(o.x, o.z, o.yaw, o.y);
+      v.flying = true;
+      if (v.kind === 'heli') v.rotorRpm = 1;
+      else v.throttle = 0.8;
+      v.vel.set(Math.sin(o.yaw) * o.speed, 0, Math.cos(o.yaw) * o.speed);
+      if (v.q) v.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), o.yaw);
+      g.player.pos.copy(v.pos);
+      g.cameraRig.yaw = o.yaw;
+    }, o);
+    await play(2 / 60);
+  };
+  // A tower near the spot (95 m+ tall), and where to fly at it from, `d` m short of its face.
+  const tall = await p.evaluate((q) => {
+    const ph = VH.game.world.physics;
+    let best = null;
+    ph.query(q.x - 1200, q.z - 1200, q.x + 1200, q.z + 1200, (c) => {
+      if (!(c.flags & VH.COLLIDE.SOLID) || c.hx < 5 || c.hz < 5 || !(c.maxY > 0)) return;
+      const base = ph.terrain(c.cx, c.cz);
+      if (c.maxY - base < 100) return;
+      const d = Math.hypot(c.cx - q.x, c.cz - q.z);
+      if (!best || d < best.d) best = { x: c.cx, z: c.cz, top: c.maxY, base, d, r: Math.hypot(c.hx, c.hz) };
+    });
+    return best;
+  }, spot);
+  // (Out low over the ground, he must open it as soon as he can, as a player would.)
+  const pullChute = async (sec) => {
+    for (let t = 0; t < sec; t += 0.2) {
+      await play(0.2);
+      await p.evaluate(() => {
+        const pl = VH.game.player;
+        if (pl.state === 'air' && pl.parachute && !pl.parachute.open && !VH.game.skyCine.c) T.press('parachute');
+      });
+    }
+  };
+  const at = (d) => {
+    // (From the spot's side of it, toward its middle: its corner within r, so from r + d out.)
+    const l = Math.hypot(spot.x - tall.x, spot.z - tall.z) || 1;
+    const ux = (spot.x - tall.x) / l;
+    const uz = (spot.z - tall.z) / l;
+    return { x: tall.x + ux * (tall.r + d), z: tall.z + uz * (tall.r + d), yaw: Math.atan2(-ux, -uz), y: tall.base + 80, speed: 45 };
+  };
+  if (tall) {
+    // F with a tower 100 m ahead (DOOR-CHECK 1: the Full beat held its course into it and he died in his seat).
+    await aboardAt('skylark', at(100));
+    await p.evaluate(() => T.press('vehicle'));
+    await play(2 / 60);
+    const cr0 = await p.evaluate(() => ({ c: VH.game.skyCine.c ? VH.game.skyCine.c.kind : null, db: !!VH.game.player.doorBeat, st: VH.game.player.state }));
+    await pullChute(6);
+    const cr1 = await p.evaluate(() => ({ st: VH.game.player.state, hp: Math.round(VH.game.player.health), wrecked: !!window.AIR.wrecked }));
+    record('F with a tower ahead: no door beat holding course into it (out at once, as with the setting Off), and he lives', !cr0.db && cr0.st === 'air' && cr1.st !== 'dead' && cr1.hp > 0, { tall, cr0, cr1 });
+    await until((q) => q.state !== 'air', 120, 0.5);
+    // Clear when it starts, then turned at it 65 m off mid-beat (a turn, a drift: in its way before he would be out): he
+    // leaps at once.
+    await aboardAt('skylark', at(400));
+    await p.evaluate(() => T.press('vehicle'));
+    await play(0.4);
+    const ib0 = await p.evaluate(() => ({ c: VH.game.skyCine.c ? VH.game.skyCine.c.kind : null, db: !!VH.game.player.doorBeat }));
+    await p.evaluate((o) => {
+      const v = window.AIR;
+      v.place(o.x, o.z, o.yaw, o.y);
+      v.vel.set(Math.sin(o.yaw) * o.speed, 0, Math.cos(o.yaw) * o.speed);
+      if (v.q) v.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), o.yaw);
+      if (VH.game.player.doorBeat) VH.game.player.doorBeat.heading = o.yaw;
+    }, at(65));
+    await play(0.25);
+    const ib1 = await p.evaluate(() => ({ st: VH.game.player.state, db: !!VH.game.player.doorBeat }));
+    await pullChute(6);
+    const ib2 = await p.evaluate(() => ({ st: VH.game.player.state, hp: Math.round(VH.game.player.health) }));
+    record('a tower coming up mid-beat: he leaps at once and lives', ib0.db && ib1.st === 'air' && !ib1.db && ib2.st !== 'dead' && ib2.hp > 0, { ib0, ib1, ib2 });
+    await until((q) => q.state !== 'air', 120, 0.5);
+  } else record('F with a tower ahead (no tower near the spot to try it on)', false, { tall });
+  // The pause key mid-door (DOOR-CHECK 3): the menu over him still aboard, the beat carrying on afterwards.
+  await bailFrom('sparrow', 600, 0, true);
+  await play(0.6);
+  await p.keyboard.press('Escape');
+  await play(2 / 60);
+  const pz = await p.evaluate(() => ({ gs: VH.game.state, st: VH.game.player.state, db: !!VH.game.player.doorBeat }));
+  await p.evaluate(() => VH.game.resume());
+  await play(0.4);
+  const pz2 = await p.evaluate(() => ({ gs: VH.game.state, st: VH.game.player.state, db: VH.game.player.doorBeat ? +VH.game.player.doorBeat.t.toFixed(2) : -1 }));
+  record('the pause key mid-door: paused with him still aboard (not thrown out under the menu), the beat carries on after', pz.gs === 'paused' && pz.st === 'vehicle' && pz.db && pz2.gs === 'playing' && (pz2.st === 'air' || pz2.db > 0.6), { pz, pz2 });
+  await play(2.5); // (out of the door by now)
+  await until((q) => q.state !== 'air', 120, 0.5);
+  // The key mashed (DOOR-CHECK 9): out on the second press, never back into the hovering helicopter.
+  await bailFrom('sparrow', 600, 0, true);
+  for (let i = 0; i < 8; i++) {
+    await play(0.1);
+    await p.evaluate(() => T.press('vehicle'));
+  }
+  await play(1.5);
+  const mash = await p.evaluate(() => ({ st: VH.game.player.state, inV: VH.game.player.inVehicle, entering: !!VH.game.vehicles.entering }));
+  record('the vehicle key mashed through the beat: out, and never back into the hovering helicopter in mid-air', mash.st === 'air' && !mash.inV && !mash.entering, mash);
+  await until((q) => q.state !== 'air', 120, 0.5);
+  // Its guns while he is at the door (DOOR-REVIEW 1): quiet, with fire held from before the key.
+  await aboardAt('talon', { x: spot.x, z: spot.z, yaw: 0, y: 600, speed: 85 });
+  await p.evaluate(() => {
+    const v = window.AIR;
+    window.FIRED = 0;
+    const f = v.fireWeapon.bind(v);
+    v.fireWeapon = (c, inp, held, pressed, dt) => {
+      if (held || pressed) window.FIRED++;
+      return f(c, inp, held, pressed, dt);
+    };
+    T.hold('fire');
+  });
+  await play(0.2);
+  const g0 = await p.evaluate(() => window.FIRED);
+  await p.evaluate(() => T.press('vehicle'));
+  await play(1.5);
+  const g1 = await p.evaluate(() => ({ fired: window.FIRED, db: !!VH.game.player.doorBeat }));
+  await p.evaluate(() => T.release('fire'));
+  record('the jet\'s guns are quiet while he is at the door (fire held from before the key)', g0 > 0 && g1.db && g1.fired === g0, { before: g0, g1 });
+  await play(2); // (out of the door by now)
+  await until((q) => q.state !== 'air', 120, 0.5);
+
   // ------------------------------------------------------------ PARA-CHECK's findings, fixed (PARA-FIX)
   // The jump's close shots out of a hovering helicopter (every set): never in his body (PARA-CHECK: 0.2–0.4 m).
   const sets = [];

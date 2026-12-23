@@ -80,7 +80,7 @@
   const DOOR_SETS = {
     full: [
       [['handle', 'mid'], ['doorOut', 'step1'], ['sill', 'look1'], ['face', 'leap']],
-      [['doorOut', 'stepH'], ['grip', 'look1'], ['over', 'leap']],
+      [['doorOut', 'step1'], ['grip', 'look1'], ['over', 'leap']],
       [['handle', 'let'], ['doorOut', 'step1'], ['over', 'leap']],
     ],
     short: [[['doorOut', 'step1'], ['face', 'leap']], [['handle', 'mid'], ['doorOut', 'leap']], [['doorOut', 'step1'], ['grip', 'leap']]],
@@ -114,6 +114,8 @@
   const _h = new THREE.Vector3();
   const _h2 = new THREE.Vector3();
   const _o = new THREE.Vector3();
+  const _cp = new THREE.Vector3(); // (courseBlocked)
+  const _cv = new THREE.Vector3();
   // Behind him in the frame (m past him, away from the camera): an aircraft there hides him in its shape.
   const BEHIND = [1.5, 3, 5, 8, 12];
 
@@ -229,10 +231,52 @@
       const agl = v.pos.y - p._surfaceBelow(v.pos.x, v.pos.z, v.pos.y);
       if (agl < 45 || v.vel.y < -12) return false;
       const kind = (g.mp && g.mp.active) || this._hurried() ? 'quick' : mode === 'short' || agl < 70 ? 'short' : 'full';
+      // (Not while it flies on into a building or a hill: it holds its course while he is aboard. Out at once then,
+      // as ever: the jump before the crash, as far from it as he can be.)
+      if (this.courseBlocked(v, VH.Player.DOOR_BEAT[kind].leap + 0.8)) return false;
       if (!p.startDoorBeat(v, kind)) return false;
       this.lastAir = v;
       this._start(kind === 'full' ? 'door' : kind === 'short' ? 'doorShort' : 'doorQuick', { air: v });
       return true;
+    }
+
+    /**
+     * Would the aircraft, flying on as it is (and levelled out, as the door beat holds it), run into a wall, a
+     * roof or the ground within secs game seconds? A ray from each of its collision probes (aircraft.js
+     * _hitWorld) along its way, and the ground under that way (a hill rising ahead).
+     */
+    courseBlocked(v, secs) {
+      const A = v.air;
+      if (!A || !A.probes) return false;
+      for (let pass = 0; pass < 2; pass++) {
+        _cv.copy(v.vel);
+        if (pass) {
+          if (Math.abs(_cv.y) < 1) break;
+          _cv.y = 0; // (and as it will be, levelled out)
+        }
+        const sp = _cv.length();
+        if (sp < 0.5) continue;
+        if (this._blockedAlong(v, A, sp, sp * secs)) return true;
+      }
+      return false;
+    }
+
+    _blockedAlong(v, A, sp, len) {
+      const ph = this.game.physics;
+      _cv.divideScalar(sp);
+      for (const pr of A.probes) {
+        _cp.set(pr[0], pr[1], pr[2]);
+        if (v.q) _cp.applyQuaternion(v.q);
+        else _cp.applyAxisAngle(UP, v.yaw);
+        _cp.add(v.pos);
+        const o = this._rayOpts || (this._rayOpts = { inflate: 0.6, flags: VH.COLLIDE.SOLID, ground: true, ignoreInside: true });
+        if (ph.raycast(_cp.x, _cp.y, _cp.z, _cv.x, _cv.y, _cv.z, len, o)) return true;
+      }
+      for (let i = 1; i <= 4; i++) {
+        const f = (len * i) / 4;
+        if (ph.terrain(v.pos.x + _cv.x * f, v.pos.z + _cv.z * f) > v.pos.y + _cv.y * f - 1.5) return true;
+      }
+      return false;
     }
 
     _onSkydive(e) {
@@ -317,12 +361,19 @@
         const db = p.doorBeat;
         const c0air = o.air;
         const shots = [];
+        // (High over the sea, or very high anywhere, the look down past him is only haze: his hand on the frame, the
+        // doorway and the hull instead, or his face.)
+        const wf = g.layout && g.layout.waterfront;
+        const agl = c0air ? c0air.pos.y - p._surfaceBelow(c0air.pos.x, c0air.pos.z, c0air.pos.y) : 0;
+        const haze = !!c0air && (agl > 450 || (agl > 250 && !!wf && c0air.pos.x > wf.seawallX));
         for (const [id, cue] of sets[this.doorSet++ % sets.length]) {
           // (Not from over his shoulder under a high wing, out of a cockpit or down onto a stub wing under the door
           // (the Warden's: a helicopter wider than its doorway): his face, his hand on the frame. Not his hand on an
           // airliner's handle, inside it, or on the Talon's canopy, under the glass: the door from outside from the start.)
           const wing = db && c0air && c0air.kind === 'heli' && c0air.hx - Math.abs(db.D.x) > 0.25;
-          const swap = id === 'over' && db && (db.canopy || db.stoop > 0.3 || wing) ? (db.canopy || wing ? 'face' : 'grip') : id;
+          let swap = id === 'over' && db && (db.canopy || db.stoop > 0.3 || wing) ? (db.canopy || wing ? 'face' : 'grip') : id;
+          if (swap === 'over' && haze) swap = 'grip';
+          if (swap !== id && shots.length && shots[shots.length - 1][0] === swap) swap = swap === 'face' ? 'grip' : 'face'; // (not the same shot twice)
           if (id === 'handle' && db && (db.D.kind === 'plug' || db.canopy)) continue;
           shots.push([swap, 9, cue]);
         }
@@ -624,7 +675,10 @@
       // The press only skips: Space must not open (or shut) the parachute on the way.
       const input = this.game.input;
       const acts = input.codeToActions && input.codeToActions.get(code);
-      if (acts) for (const a of acts) if (a !== 'pause') input.discard(a);
+      // (Not the pause key: the menu stops the film, as losing the window does, and at the door he is back in his
+      // seat, not thrown out under the menu.)
+      if (acts && acts.indexOf('pause') >= 0) return;
+      if (acts) for (const a of acts) input.discard(a);
       this._skipped();
       this.skip();
     }
@@ -633,8 +687,8 @@
     _padCheck() {
       const pad = this.game.input.pad;
       const n = pad && pad.connected ? pad.down.size : 0;
-      if (n > this._padPrev && this.c && this.c.out < 0 && this.c.rt >= 0.15) {
-        for (const a of pad.down) if (a !== 'pause') this.game.input.discard(a);
+      if (n > this._padPrev && this.c && this.c.out < 0 && this.c.rt >= 0.15 && !pad.down.has('pause')) {
+        for (const a of pad.down) this.game.input.discard(a);
         this._skipped();
         this.skip();
       }
@@ -957,12 +1011,15 @@
           const s = c.side;
           if (D.kind === 'canopy') this._airPoint(air, s * 0.3, D.y0 + 0.28, D.z1 - 0.1, _h);
           else this._airPoint(air, D.x + s * 0.03, Math.min(D.y1 - 0.12, D.y0 + 1.2), D.z1 - 0.05, _h);
-          const k = c.big;
+          // (The Talon's: his hand is down on the windscreen's arch, he stands tall on the spine: from higher and further
+          // out, up to his middle, or it is only his legs.)
+          const can = D.kind === 'canopy';
+          const k = c.big * (can ? 1.45 : 1);
           const d = (1.3 - 0.18 * e) * k;
-          out.pos.set(_h.x + c.Ox * d + c.Fx * 0.75 * k, _h.y + 0.18 + 0.25 * (k - 1), _h.z + c.Oz * d + c.Fz * 0.75 * k);
+          out.pos.set(_h.x + c.Ox * d + c.Fx * 0.75 * k, _h.y + 0.18 + 0.25 * (k - 1) + (can ? 0.5 : 0), _h.z + c.Oz * d + c.Fz * 0.75 * k);
           out.pos.y = Math.min(out.pos.y, air.renderPos.y + c.ceil);
-          out.look.lerpVectors(_h, J, 0.4);
-          out.fov = 46;
+          out.look.lerpVectors(_h, J, can ? 0.75 : 0.4);
+          out.fov = can ? 50 : 46;
           out.roll = -0.04;
           break;
         }
@@ -1299,8 +1356,9 @@
         cam.fov = fov;
         cam.updateProjectionMatrix();
       }
-      // (The normal camera hides him when it is right up against him; the shot never is.)
-      player.model.setVisible(true);
+      // (The normal camera hides him when it is right up against him; the shot never is. At the door, as the beat
+      // drew him: nothing through a door still shut.)
+      player.model.setVisible(player.doorBeat ? player.doorBeat.shown : true);
       player.model.setHeadVisible(true);
       return true;
     }

@@ -963,7 +963,7 @@
       if (g.metal) add(g.metal, M.metal);
       if (g.matte) add(g.matte, M.matte);
       if (g.lit) add(g.lit, M.cabin);
-      if (g.glass) add(g.glass, M.glass);
+      this.glassMesh = g.glass ? add(g.glass, M.glass) : null; // (the Talon's canopy lifts from it: entry.js)
       this.gear = g.gear ? add(g.gear, this.paint) : null;
       const spinner = (part) => {
         const grp = new THREE.Group();

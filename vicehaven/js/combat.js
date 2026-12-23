@@ -1139,6 +1139,14 @@
       p.scoped = scoped;
       this._updateCrosshair(w, p);
 
+      // (Not at an aircraft's door either, the door beat: his hands are on the door, and its guns quiet.)
+      if (p.doorBeat) {
+        p.aiming = false;
+        g.cameraRig._driveby = false;
+        inp.discard('fire');
+        if (this._cool < 0) this._cool = 0;
+        return;
+      }
       // (Nor in freefall: both arms are flying him, player.js skyFree. Under the canopy he can.)
       if (g.state !== 'playing' || p.state === 'dead' || p.state === 'knocked' || p.frozen || p.skyFree || (this.wheel && this.wheel.isOpen)) {
         inp.discard('fire');

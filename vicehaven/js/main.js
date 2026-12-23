@@ -1077,9 +1077,11 @@
         if (padUse) {
           // handled by the interaction system
         } else if (p.inVehicle) this.vehicles.exitVehicle(true);
-        else if (!this.vehicles.entering && (p.state === 'ground' || p.state === 'air') && !p.frozen) {
+        else if (!this.vehicles.entering && (p.state === 'ground' || (p.state === 'air' && !p.parachute)) && !p.frozen) {
           const t = this.vehicles.findEnterable(p.pos.x, p.pos.z, 3.2);
-          if (t) this.vehicles.beginEnter(t);
+          // (From a jump, only level with it: not a helicopter hovering over him, nor back in in mid-air. A skydive
+          // never: that is out, above.)
+          if (t && (p.state === 'ground' || (p.pos.y > t.v.pos.y - 2.5 && p.pos.y < t.v.pos.y + (t.v.height || 2) + 1.5))) this.vehicles.beginEnter(t);
         }
       }
       // In a car R changes the station, unless Jay is aiming a drive-by (then it
