@@ -102,6 +102,19 @@
   };
 
   // ------------------------------------------------------------ materials
+  /** Tinted glass you see into (over a hollow body with seats in it), turning to a mirror at grazing angles. */
+  function seeGlass() {
+    const m = new THREE.MeshStandardMaterial({ color: 0x3a4a58, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.42, depthWrite: false });
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        'diffuseColor.a = mix(diffuseColor.a, 1.0, 0.8 * pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.0));\n#include <opaque_fragment>'
+      );
+    };
+    m.customProgramCacheKey = () => 'vh-fleet-glass-v1';
+    return m;
+  }
+
   let M = null;
   function mats() {
     if (M) return M;
@@ -109,6 +122,7 @@
     M = {
       trim: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 }),
       glass: new THREE.MeshStandardMaterial({ color: 0x1c2833, roughness: 0.08, metalness: 0.6 }),
+      glassSee: seeGlass(),
       tyre: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }),
       headOn: hdr(5, 4.8, 4.2),
       headOff: new THREE.MeshStandardMaterial({ color: 0xd8dcdf, roughness: 0.2, metalness: 0.5 }),
@@ -432,15 +446,34 @@
       T.strut([0, 0.92, -1.45], [0, 1.0, 1.45], 0.06, DARK); //                                   driveshaft
       // The body: tub, cab, bed walls (paint).
       P.box(2.2, 0.62, 4.9, 0, 2.08, 0, WHITE);
-      P.slab([[-0.9, 2.38], [0.95, 2.38], [0.55, 3.26], [-0.8, 3.29]], -1.0, 1.0, WHITE, 'zy');
+      // The cab, hollow behind its glass: a band under the windows, the roof, side walls round the side
+      // windows, the windscreen pillars, the back wall round the back window; inside, a dark floor, the
+      // dash, the wheel on its column and a bench seat.
+      P.slab([[-0.9, 2.38], [0.95, 2.38], [0.9, 2.49], [-0.888, 2.49]], -1.0, 1.0, WHITE, 'zy');
+      P.slab([[-0.814, 3.16], [0.595, 3.16], [0.55, 3.26], [-0.8, 3.29]], -1.0, 1.0, WHITE, 'zy');
+      for (const s of [1, -1]) {
+        const xa = s > 0 ? 0.95 : -1.0, xb = s > 0 ? 1.0 : -0.95;
+        P.slab([[0.37, 2.49], [0.9, 2.49], [0.595, 3.16], [0.37, 3.16]], xa, xb, WHITE, 'zy');
+        P.slab([[-0.888, 2.49], [-0.73, 2.49], [-0.73, 3.16], [-0.814, 3.16]], xa, xb, WHITE, 'zy');
+        P.box(0.05, 0.07, 1.1, s * 0.975, 2.525, -0.18, WHITE);
+        P.slab([[0.83, 2.49], [0.9, 2.49], [0.595, 3.16], [0.525, 3.16]], s > 0 ? 0.9 : -1.0, s > 0 ? 1.0 : -0.9, WHITE, 'zy');
+        P.slab([[-0.865, 2.7], [-0.8, 2.7], [-0.8, 3.16], [-0.814, 3.16]], s > 0 ? 0.8 : -1.0, s > 0 ? 1.0 : -0.8, WHITE, 'zy');
+      }
+      P.slab([[-0.888, 2.49], [-0.8, 2.49], [-0.8, 2.7], [-0.865, 2.7]], -1.0, 1.0, WHITE, 'zy');
+      T.box(1.9, 0.02, 1.62, 0, 2.5, 0.0, 0x2a2c30);
+      T.box(1.8, 0.22, 0.26, 0, 2.6, 0.72, 0x1c1d20);
+      T.cyl(0.17, 0.17, 0.03, 14, 0.45, 2.84, 0.5, BLACK, -0.9);
+      T.strut([0.45, 2.66, 0.66], [0.45, 2.83, 0.51], 0.03, BLACK);
+      T.box(1.7, 0.14, 0.45, 0, 2.6, -0.32, 0x2a2c30);
+      T.box(1.7, 0.5, 0.1, 0, 2.88, -0.6, 0x2a2c30, 0.12);
       for (const s of [1, -1]) P.box(0.08, 0.38, 1.52, s * 1.06, 2.58, -1.66, WHITE);
       P.box(2.2, 0.38, 0.08, 0, 2.58, -2.41, WHITE);
       T.box(2.04, 0.04, 1.5, 0, 2.4, -1.66, BLACK); //                                             bed liner
-      T.box(2.21, 0.06, 4.91, 0, 1.8, 0, BLACK); //                                                rocker line
+      T.box(2.21, 0.06, 4.91, 0, 1.81, 0, BLACK); //                                               rocker line (its foot clear of the tub's)
       // Glass.
       Gl.box(1.84, 0.88, 0.04, 0, 2.82, 0.77, 0xffffff, -0.43);
       for (const s of [1, -1]) Gl.box(0.03, 0.6, 1.1, s * 1.005, 2.86, -0.18, 0xffffff);
-      Gl.box(1.6, 0.5, 0.03, 0, 2.95, -0.915, 0xffffff);
+      Gl.box(1.6, 0.5, 0.03, 0, 2.95, -0.85, 0xffffff, 0.11); // (on the cab's sloping back)
       // Face: grille, a chrome tube bumper front and back, a roof light bar, a roll bar, stacks.
       T.box(1.4, 0.38, 0.04, 0, 2.08, 2.465, 0x1c1d20);
       for (let i = 0; i < 4; i++) T.box(1.36, 0.03, 0.05, 0, 1.96 + i * 0.08, 2.47, CHROME);
@@ -454,41 +487,83 @@
       T.strut([0.9, 3.16, -1.15], [-0.9, 3.16, -1.15], 0.05, CHROME);
       T.strut([0.9, 3.16, -1.15], [0.9, 2.4, -2.2], 0.045, CHROME);
       T.strut([-0.9, 3.16, -1.15], [-0.9, 2.4, -2.2], 0.045, CHROME);
-      for (const s of [1, -1]) T.cyl(0.07, 0.08, 1.15, 10, s * 0.92, 3.05, -1.0, CHROME, -HALF);
+      for (const s of [1, -1]) T.cyl(0.07, 0.08, 1.3, 10, s * 0.92, 2.98, -0.97, CHROME, -HALF); // stacks, up from the tub against the cab
       // Flames: orange tongues with yellow cores licking back from the nose, both sides.
+      // (Each colour stands 6 mm proud of the one under it: overlapping tongues on one plane flickered.)
       for (const s of [1, -1]) {
-        const a = s > 0 ? 1.1 : -1.12;
-        const b = s > 0 ? 1.12 : -1.1;
-        const flame = (pts, c) => T.slab(pts, a, b, c, 'zy');
-        flame([[2.42, 1.86], [2.42, 2.32], [0.35, 2.18]], 0xff6a10);
-        flame([[2.42, 1.8], [1.6, 1.92], [-0.35, 1.9]], 0xff6a10);
-        flame([[2.42, 2.05], [2.42, 2.36], [-0.95, 2.3]], 0xffa020);
-        flame([[2.42, 1.95], [2.42, 2.12], [0.9, 2.06]], 0xffe04a);
-        flame([[2.42, 2.22], [2.42, 2.33], [0.2, 2.3]], 0xffe04a);
+        const flame = (pts, c, d) => T.slab(pts, s > 0 ? 1.1 : -1.12 - d, s > 0 ? 1.12 + d : -1.1, c, 'zy');
+        flame([[2.42, 1.86], [2.42, 2.32], [0.35, 2.18]], 0xff6a10, 0);
+        flame([[2.42, 1.8], [1.6, 1.92], [-0.35, 1.9]], 0xff6a10, 0);
+        flame([[2.42, 2.05], [2.42, 2.36], [-0.95, 2.3]], 0xffa020, 0.006);
+        flame([[2.42, 1.95], [2.42, 2.12], [0.9, 2.06]], 0xffe04a, 0.012);
+        flame([[2.42, 2.22], [2.42, 2.33], [0.2, 2.3]], 0xffe04a, 0.012);
       }
       return {
         wheels: [[0.85, 0.74, 1.28, 1.65, true, 'monster'], [0.85, 0.74, -1.28, 1.65, true, 'monster'], [0.85, 0.74, 1.28, -1.65, false, 'monster'], [0.85, 0.74, -1.28, -1.65, false, 'monster']],
         head: [[0.75, 2.2, 2.48, 0.3, 0.18], [-0.75, 2.2, 2.48, 0.3, 0.18], [0.62, 3.43, 0.42, 0.2, 0.15], [0.22, 3.43, 0.42, 0.2, 0.15], [-0.22, 3.43, 0.42, 0.2, 0.15], [-0.62, 3.43, 0.42, 0.2, 0.15]],
         tail: [[0.85, 2.58, -2.46, 0.22, 0.2], [-0.85, 2.58, -2.46, 0.22, 0.2]],
         seat: [0.45, 2.7, -0.1],
+        seeThrough: true,
       };
     },
 
     // The city bus: a long box with a window band and pillars, wheel gaps, two sets of doors, an
     // amber destination board, a blue livery band.
     bus(P, T, Gl) {
-      P.slab([[-6.0, 1.08], [6.0, 1.08], [6.0, 2.92], [5.86, 3.12], [-5.88, 3.12], [-6.0, 2.97]], -1.275, 1.275, WHITE, 'zy');
+      // A hollow saloon behind the glass: the panel under the windows, the roof (chamfered over the
+      // windscreen), short walls at the ends of the window band, the windscreen's pillars, the back wall
+      // round the rear window, and a well for the dash behind the windscreen's foot.
+      P.box(2.55, 0.45, 11.6, 0, 1.305, -0.2, WHITE);
+      P.box(2.55, 0.09, 0.4, 0, 1.125, 5.8, WHITE);
+      for (const s of [1, -1]) {
+        P.box(0.1, 0.36, 0.4, s * 1.225, 1.35, 5.8, WHITE);
+        P.box(0.1, 1.62, 0.1, s * 1.225, 1.98, 5.95, WHITE);
+        P.box(0.1, 1.1, 0.2, s * 1.225, 2.08, 5.8, WHITE);
+        P.box(0.1, 1.1, 0.5, s * 1.225, 2.08, -5.75, WHITE);
+        P.box(0.225, 0.66, 0.1, s * 1.1625, 2.3, -5.95, WHITE);
+      }
+      P.box(2.55, 0.45, 0.1, 0, 1.75, -5.95, WHITE);
+      P.slab([[-6.0, 2.63], [5.75, 2.63], [6.0, 2.79], [6.0, 2.92], [5.86, 3.12], [-5.88, 3.12], [-6.0, 2.97]], -1.275, 1.275, WHITE, 'zy');
       for (const [z, len] of [[4.875, 2.25], [0, 4.9], [-4.875, 2.25]]) P.box(2.55, 0.78, len, 0, 0.69, z, WHITE);
+      // Inside: a dark floor, a pale ceiling, the dash and the wheel, the driver's seat, rows of double seats
+      // (none where the doors open), seen through the glass.
+      T.box(2.43, 0.012, 11.5, 0, 1.536, -0.15, 0x2a2c30);
+      T.box(2.43, 0.012, 11.8, 0, 2.62, 0, 0xc9cbc6);
+      T.box(2.3, 0.43, 0.36, 0, 1.385, 5.78, 0x1c1d20);
+      T.cyl(0.22, 0.22, 0.035, 16, 0.75, 1.78, 5.42, BLACK, -0.95);
+      T.strut([0.75, 1.5, 5.7], [0.75, 1.77, 5.44], 0.035, BLACK); //       its column, out of the dash
+      T.box(0.5, 0.12, 0.5, 0.75, 1.66, 4.95, 0x2a2c30);
+      T.box(0.5, 0.62, 0.1, 0.75, 2.0, 4.68, 0x2a2c30, 0.12);
+      for (let z = 3.9; z > -5.6; z -= 0.8) {
+        for (const x of [0.68, -0.68]) {
+          if (x < 0 && z < 1.55 && z > 0.0) continue;
+          T.box(0.9, 0.1, 0.42, x, 1.93, z, 0x2a4a7a);
+          T.box(0.9, 0.52, 0.08, x, 2.2, z - 0.24, 0x2a4a7a, 0.1);
+          T.box(0.05, 0.4, 0.05, x * 1.6 - Math.sign(x) * 0.7, 1.74, z, 0x8a9097);
+        }
+      }
+      // Round the wheel openings: the panel down to a semicircle over each wheel (they were square holes).
+      for (const zc of [3.1, -3.1]) {
+        const r = 0.6, n = 8;
+        for (let i = 0; i < n; i++) {
+          const a0 = (i / n) * Math.PI, a1 = ((i + 1) / n) * Math.PI;
+          const z0 = zc + Math.cos(a0) * r, z1 = zc + Math.cos(a1) * r;
+          P.slab([[z0, 0.5 + Math.sin(a0) * r], [z1, 0.5 + Math.sin(a1) * r], [z1, 1.12], [z0, 1.12]], -1.275, 1.275, WHITE, 'zy');
+        }
+        for (const s of [1, -1]) P.slab([[zc + s * 0.6, 0.3], [zc + s * 0.66, 0.3], [zc + s * 0.66, 1.12], [zc + s * 0.6, 1.12]], -1.275, 1.275, WHITE, 'zy');
+      }
       wells(T, [[3.1, 1.3], [-3.1, 1.3]], 0.3, 1.08, 0.62, 1.3);
-      T.box(2.565, 0.16, 11.7, 0, 0.38, 0, 0x34373b); //                    skirt
+      T.box(2.565, 0.17, 11.7, 0, 0.375, 0, 0x34373b); //                   skirt (its foot clear of the body's)
       for (const z of [6.03, -6.03]) T.box(2.5, 0.3, 0.12, 0, 0.46, z, 0x2b2d30); // bumpers
       // The livery: a blue band under the windows, a yellow pinstripe.
       T.box(2.57, 0.26, 11.96, 0, 1.24, 0, 0x1e4f9a);
       T.box(2.572, 0.05, 11.96, 0, 1.42, 0, 0xffc83d);
       // Windows down both sides, black pillars over them, the windscreen and the back window.
-      Gl.box(2.57, 1.1, 11.2, 0, 2.08, 0.1, 0xffffff);
-      for (let z = -5.15; z < 4.4; z += 1.32) T.box(2.585, 1.1, 0.1, 0, 2.08, z, BLACK);
-      T.box(2.585, 0.08, 11.2, 0, 2.66, 0.1, BLACK);
+      for (const s of [1, -1]) {
+        Gl.box(0.02, 1.1, 11.2, s * 1.278, 2.08, 0.1, 0xffffff);
+        for (let z = -5.15; z < 4.4; z += 1.32) T.box(0.06, 1.1, 0.1, s * 1.2625, 2.08, z, BLACK);
+        T.box(0.06, 0.08, 11.2, s * 1.2625, 2.66, 0.1, BLACK);
+      }
       Gl.box(2.36, 1.62, 0.05, 0, 1.98, 6.0, 0xffffff);
       T.box(2.3, 0.3, 0.06, 0, 2.95, 6.0, BLACK);
       T.box(1.7, 0.13, 0.07, 0, 2.95, 6.0, 0xffa020); //                    destination board
@@ -499,7 +574,7 @@
       // Mirrors on stalks.
       for (const s of [1, -1]) {
         T.strut([s * 1.1, 2.7, 5.95], [s * 1.42, 2.55, 6.15], 0.03, BLACK);
-        T.box(0.08, 0.36, 0.18, s * 1.44, 2.32, 6.15, BLACK);
+        T.box(0.08, 0.36, 0.18, s * 1.44, 2.4, 6.15, BLACK); // (the stalk ends inside it)
       }
       // Doorways on the kerb side (the car's right, -X): dark openings the doors close over.
       for (const [z, len] of [[5.22, 1.0], [0.8, 1.2]]) {
@@ -518,6 +593,7 @@
       }
       return {
         doors: [lead.geometry(), trail.geometry()],
+        seeThrough: true,
         wheels: [[0.5, 0.34, 1.07, 3.1, true, 'white'], [0.5, 0.34, -1.07, 3.1, true, 'white'], [0.5, 0.56, 0.96, -3.1, false, 'white'], [0.5, 0.56, -0.96, -3.1, false, 'white']],
         head: [[0.92, 0.72, 6.04, 0.36, 0.18], [-0.92, 0.72, 6.04, 0.36, 0.18]],
         tail: [[1.05, 1.0, -6.04, 0.22, 0.36], [-1.05, 1.0, -6.04, 0.22, 0.36]],
@@ -529,7 +605,15 @@
     // kerb side, icing drips and sprinkles, a giant cone on the roof.
     icecream(P, T, Gl) {
       P.slab([[1.55, 0.85], [2.75, 0.85], [2.82, 1.0], [2.72, 1.22], [1.55, 1.3]], -1.0, 1.0, WHITE, 'zy'); // bonnet
-      P.slab([[0.9, 1.25], [1.62, 1.25], [1.22, 2.12], [0.9, 2.16]], -1.0, 1.0, WHITE, 'zy'); //              cab
+      // The cab, hollow behind its glass: a band under the windows, the roof, the windscreen pillars down
+      // the slope and a strip over the side windows; inside, the dash, the wheel, two seats.
+      P.slab([[0.9, 1.25], [1.62, 1.25], [1.546, 1.41], [0.9, 1.41]], -1.0, 1.0, WHITE, 'zy');
+      P.slab([[0.9, 1.98], [1.284, 1.98], [1.22, 2.12], [0.9, 2.16]], -1.0, 1.0, WHITE, 'zy');
+      for (const s of [1, -1]) P.slab([[1.5, 1.41], [1.546, 1.41], [1.284, 1.98], [1.24, 1.98]], s > 0 ? 0.95 : -1.0, s > 0 ? 1.0 : -0.95, WHITE, 'zy');
+      T.box(1.8, 0.16, 0.14, 0, 1.5, 1.37, 0x1c1d20);
+      T.cyl(0.15, 0.15, 0.03, 14, 0.5, 1.74, 1.28, BLACK, -0.9);
+      T.strut([0.5, 1.55, 1.38], [0.5, 1.73, 1.29], 0.025, BLACK);
+      for (const x of [0.5, -0.5]) T.box(0.5, 0.1, 0.34, x, 1.48, 1.18, 0x2a2c30);
       P.slab([[-2.8, 0.85], [1.0, 0.85], [1.0, 2.78], [0.88, 2.88], [-2.68, 2.88], [-2.8, 2.78]], -1.06, 1.06, WHITE, 'zy');
       for (const [z, len] of [[2.55, 0.5], [0, 2.3], [-2.55, 0.5]]) P.box(z > 2 ? 2.0 : 2.12, 0.45, len, 0, 0.62, z, WHITE);
       wells(T, [[1.75, 1.1], [-1.75, 1.1]], 0.4, 0.86, 0.7, 1.1);
@@ -550,7 +634,7 @@
         }
       }
       // The hatch on the kerb side: glass, a counter, the striped awning; menu boards either side.
-      Gl.box(0.03, 0.8, 1.7, -1.072, 1.8, -0.75, 0xffffff);
+      T.box(0.03, 0.8, 1.7, -1.072, 1.8, -0.75, 0x22303c); //                (dark: the box is solid behind it)
       T.box(0.03, 0.9, 1.84, -1.068, 1.8, -0.75, 0xfdfbf6);
       T.box(0.3, 0.06, 1.9, -1.2, 1.36, -0.75, 0xfdfbf6);
       for (let i = 0; i < 6; i++) T.box(0.55, 0.035, 0.32, -1.3, 2.34, -1.55 + i * 0.32, i % 2 ? 0xfdfbf6 : 0xff7aa8, 0, 0, 0.32);
@@ -561,9 +645,9 @@
       T.box(0.03, 0.9, 1.6, 1.07, 1.8, -0.9, 0xfff1b8); //                 the far side's picture board
       for (let i = 0; i < 6; i++) T.sphere(0.12, 0.3, 1, 1, 1.08, 1.95 - Math.floor(i / 3) * 0.35, -1.45 + (i % 3) * 0.5, SPR[i % SPR.length], 8, 6);
       // Glass: windscreen, cab sides, the back windows.
-      Gl.box(1.9, 0.82, 0.04, 0, 1.7, 1.42, 0xffffff, -0.43);
-      for (const s of [1, -1]) Gl.box(0.03, 0.62, 0.55, s * 1.005, 1.72, 1.2, 0xffffff);
-      for (const s of [1, -1]) Gl.box(0.7, 0.55, 0.03, s * 0.5, 2.0, -2.81, 0xffffff);
+      Gl.box(1.9, 0.66, 0.04, 0, 1.69, 1.43, 0xffffff, -0.43); // (between the band and the roof)
+      for (const s of [1, -1]) Gl.slab([[1.0, 1.41], [1.5, 1.41], [1.24, 1.98], [1.0, 1.98]], s > 0 ? 0.985 : -1.015, s > 0 ? 1.015 : -0.985, 0xffffff, 'zy');
+      for (const s of [1, -1]) T.box(0.7, 0.55, 0.03, s * 0.5, 2.0, -2.81, 0x22303c); // (dark: the box is solid behind them)
       T.box(1.9, 0.1, 0.04, 0, 0.95, 2.8, 0x2b2d30); //                    grille
       // The cone on the roof: wafer, two scoops, a cherry, a chocolate stick; loudspeakers.
       T.cyl(0.32, 0.04, 0.8, 14, 0, 3.3, 0.0, 0xd9a35c, -HALF);
@@ -576,6 +660,7 @@
       for (const s of [1, -1]) T.cyl(0.09, 0.05, 0.22, 10, s * 0.45, 2.98, 0.75, 0xe8e8e4, 0, s * 0.3);
       return {
         sign: 'ices',
+        seeThrough: true,
         wheels: [[0.4, 0.25, 0.88, 1.75, true, 'white'], [0.4, 0.25, -0.88, 1.75, true, 'white'], [0.4, 0.27, 0.88, -1.75, false, 'white'], [0.4, 0.27, -0.88, -1.75, false, 'white']],
         head: [[0.72, 1.06, 2.79, 0.3, 0.15], [-0.72, 1.06, 2.79, 0.3, 0.15]],
         tail: [[0.88, 1.15, -2.83, 0.18, 0.3], [-0.88, 1.15, -2.83, 0.18, 0.3]],
@@ -616,7 +701,27 @@
     // The rubbish lorry: a flat-fronted cab, the compactor body, side lockers, the sloped tailgate
     // with hazard chevrons, a bin lifter at the back (its own mesh), two amber beacons.
     bintruck(P, T, Gl) {
-      P.slab([[2.75, 1.15], [4.3, 1.15], [4.33, 2.85], [4.15, 2.97], [2.0, 2.97], [2.0, 1.15]], -1.24, 1.24, WHITE, 'zy');
+      // The cab, hollow behind its glass: the band under the windows, the roof, walls round the side
+      // windows, the windscreen pillars, the back wall; inside, the dash, the wheel, the driver's seat and
+      // the crew bench.
+      P.slab([[2.0, 1.15], [4.3, 1.15], [4.308, 1.62], [2.0, 1.62]], -1.24, 1.24, WHITE, 'zy');
+      P.slab([[2.0, 2.78], [4.329, 2.78], [4.33, 2.85], [4.15, 2.97], [2.0, 2.97]], -1.24, 1.24, WHITE, 'zy');
+      for (const s of [1, -1]) {
+        P.box(0.05, 1.16, 0.16, s * 1.215, 2.2, 4.23, WHITE);
+        P.box(0.05, 1.16, 0.85, s * 1.215, 2.2, 2.425, WHITE);
+        P.box(0.05, 0.235, 1.3, s * 1.215, 1.7375, 3.5, WHITE);
+        P.box(0.05, 0.075, 1.3, s * 1.215, 2.7425, 3.5, WHITE);
+        P.box(0.09, 1.16, 0.08, s * 1.195, 2.2, 4.29, WHITE);
+      }
+      P.box(2.48, 1.16, 0.06, 0, 2.2, 2.03, WHITE);
+      T.box(2.3, 0.02, 2.2, 0, 1.63, 3.15, 0x2a2c30);
+      T.box(2.3, 0.3, 0.32, 0, 1.78, 4.12, 0x1c1d20);
+      T.cyl(0.2, 0.2, 0.03, 14, 0.6, 2.08, 3.86, BLACK, -0.95);
+      T.strut([0.6, 1.85, 4.05], [0.6, 2.07, 3.87], 0.03, BLACK);
+      for (const [x, w] of [[0.6, 0.55], [-0.45, 1.05]]) {
+        T.box(w, 0.12, 0.5, x, 1.8, 3.35, 0x2a2c30);
+        T.box(w, 0.6, 0.1, x, 2.12, 3.07, 0x2a2c30, 0.12);
+      }
       P.box(2.48, 0.8, 1.5, 0, 0.75, 3.55, WHITE); //                      the cab's front, below the windscreen
       P.slab([[-4.0, 1.18], [1.95, 1.18], [1.95, 2.75], [-4.0, 2.75]], -1.22, 1.22, WHITE, 'zy');
       // The compactor body's rounded top, and the ribs down its sides.
@@ -636,15 +741,15 @@
       T.box(2.1, 0.5, 0.12, 0, 1.28, -4.38, 0x0d0e10); //                  the loading mouth
       for (let i = 0; i < 8; i++) T.box(0.26, 0.2, 0.04, -0.91 + i * 0.26, 0.66, -4.42, i % 2 ? 0xf2c500 : BLACK);
       for (const s of [1, -1]) {
-        T.box(0.5, 0.05, 0.3, s * 0.85, 0.42, -4.5, 0x8a9097);
+        T.box(0.5, 0.05, 0.3, s * 0.85, 0.53, -4.5, 0x8a9097); //             crew steps, hung off the tailgate's foot
         T.strut([s * 1.12, 1.0, -4.2], [s * 1.12, 2.3, -4.05], 0.025, CHROME);
       }
       // Glass: the windscreen, the cab's side windows (both sides, one box).
       Gl.box(2.3, 1.15, 0.04, 0, 2.2, 4.32, 0xffffff);
-      Gl.box(2.5, 0.85, 1.3, 0, 2.28, 3.5, 0xffffff);
+      for (const s of [1, -1]) Gl.box(0.03, 0.85, 1.3, s * 1.235, 2.28, 3.5, 0xffffff);
       for (const s of [1, -1]) {
         T.strut([s * 1.12, 2.7, 4.2], [s * 1.42, 2.55, 4.4], 0.03, BLACK);
-        T.box(0.08, 0.38, 0.18, s * 1.44, 2.3, 4.4, BLACK);
+        T.box(0.08, 0.38, 0.18, s * 1.44, 2.4, 4.4, BLACK); // (the stalk ends inside it)
       }
       // The bin lifter: a frame with two combs, pivoting at the back of the hopper.
       const lift = kit();
@@ -662,6 +767,7 @@
         lifter: lift.geometry(),
         bin: bin.geometry(),
         beacons: [[0.7, 3.04, 3.9], [-0.7, 3.04, 3.9]],
+        seeThrough: true,
         wheels: [[0.52, 0.32, 1.0, 2.25, true, 'truck'], [0.52, 0.32, -1.0, 2.25, true, 'truck'], [0.52, 0.56, 0.92, -2.25, false, 'truck'], [0.52, 0.56, -0.92, -2.25, false, 'truck']],
         head: [[0.95, 0.85, 4.37, 0.3, 0.18], [-0.95, 0.85, 4.37, 0.3, 0.18]],
         tail: [[1.05, 0.95, -4.44, 0.2, 0.32], [-1.05, 0.95, -4.44, 0.2, 0.32]],
@@ -715,7 +821,7 @@
   function signMaterial(kind) {
     if (SIGNS[kind]) return SIGNS[kind];
     const c = document.createElement('canvas');
-    c.width = 512;
+    c.width = kind === 'ices' ? 512 : 1024; // (the bin lorry's panel is 4:1 on the truck: drawn at that shape, the ring is round)
     c.height = 256;
     const g = c.getContext('2d');
     g.textAlign = 'center';
@@ -745,28 +851,35 @@
       g.fillStyle = '#fff6c8';
       g.fillText('ICE CREAM', 256, 194);
     } else {
-      // A green panel: a white leaf in a ring, CITY CLEANSING, and the slogan underneath.
+      // A green panel: a white leaf in a ring, CITY CLEANSING, and the slogan underneath (each line
+      // fitted to the space right of the ring, so the ring never runs into the C).
       g.fillStyle = '#2a6a3a';
-      g.fillRect(0, 0, 512, 256);
+      g.fillRect(0, 0, 1024, 256);
       g.strokeStyle = '#ffffff';
-      g.lineWidth = 9;
+      g.lineWidth = 11;
       g.beginPath();
-      g.arc(70, 128, 48, 0, Math.PI * 2);
+      g.arc(120, 128, 78, 0, Math.PI * 2);
       g.stroke();
       g.fillStyle = '#ffffff';
       g.beginPath();
-      g.moveTo(52, 156);
-      g.quadraticCurveTo(44, 96, 96, 92);
-      g.quadraticCurveTo(100, 146, 52, 156);
+      g.moveTo(90, 174);
+      g.quadraticCurveTo(76, 76, 162, 70);
+      g.quadraticCurveTo(168, 158, 90, 174);
       g.fill();
       g.fillStyle = '#2a6a3a';
-      g.fillRect(54, 120, 34, 4);
-      g.fillStyle = '#ffffff';
-      g.font = 'bold 58px "Trebuchet MS", "Segoe UI", sans-serif';
-      g.fillText('CITY CLEANSING', 300, 104);
-      g.font = 'italic 34px "Trebuchet MS", "Segoe UI", sans-serif';
-      g.fillStyle = '#d8f0c8';
-      g.fillText('Keep Vicehaven tidy', 300, 168);
+      g.fillRect(94, 122, 54, 6);
+      const fit = (text, px, style, maxW, x, y, col) => {
+        let size = px;
+        g.font = style + ' ' + size + 'px "Trebuchet MS", "Segoe UI", sans-serif';
+        while (g.measureText(text).width > maxW && size > 20) {
+          size -= 2;
+          g.font = style + ' ' + size + 'px "Trebuchet MS", "Segoe UI", sans-serif';
+        }
+        g.fillStyle = col;
+        g.fillText(text, x, y);
+      };
+      fit('CITY CLEANSING', 92, 'bold', 740, 610, 100, '#ffffff');
+      fit('Keep Vicehaven tidy', 52, 'italic', 600, 610, 176, '#d8f0c8');
     }
     const tex = new THREE.CanvasTexture(c);
     if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
@@ -812,7 +925,7 @@
     const G = geoFor(type);
     m.paintMesh = m.mesh(G.paint, m.paint);
     m.mesh(G.trim, mats().trim);
-    if (G.glass.attributes.position.count) m.mesh(G.glass, mats().glass).castShadow = false;
+    if (G.glass.attributes.position.count) m.mesh(G.glass, G.seeThrough ? mats().glassSee : mats().glass).castShadow = false;
     for (const w of G.wheels) m.wheel(w[0], w[1], w[2], w[3], w[4], w[5]);
     m.head = m.lamps(G.head, 0.2, 0.12, mats().headOff, m.anchors.headlights);
     m.tail = m.lamps(G.tail, 0.2, 0.12, mats().tailOff, m.anchors.taillights);

@@ -146,7 +146,7 @@
     k.tyre(r, w, 0, 0, 0, 0x161616, 18);
     if (knobbly) for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
-      k.box(w * 1.05, 0.035, 0.05, 0, Math.cos(a) * (r - 0.01), Math.sin(a) * (r - 0.01), 0x1c1c1c, a);
+      k.box(w * 0.86, 0.035, 0.05, 0, Math.cos(a) * (r - 0.01), Math.sin(a) * (r - 0.01), 0x1c1c1c, a); // (within the tread: wider, their ends stood off the shoulders)
     }
     k.cyl(r * 0.6, r * 0.6, w * 0.5, 14, 0, 0, 0, rim, 0, HALF);
     k.cyl(r * 0.16, r * 0.16, w * 0.9, 10, 0, 0, 0, 0x6c7178, 0, HALF);
@@ -184,26 +184,28 @@
         f.strut([x, R, zR], [x, 0.44, -0.12], 0.03, DARK); //               swingarm
         f.strut([x * 1.25, 0.8, 0.5], [x * 1.25, 0.52, -0.14], 0.035, ALLOY); // beam frame
       }
-      f.strut([0, 0.45, -0.26], [0, 0.76, -0.2], 0.03, 0xd8a01c); //        shock
+      f.strut([0, 0.43, -0.26], [0, 0.8, -0.2], 0.03, 0xd8a01c); //         shock, from a brace across the swingarm up under the tail
+      f.box(0.23, 0.035, 0.05, 0, 0.43, -0.26, ALLOY);
       f.strut([-0.08, 0.3, 0.28], [-0.12, 0.3, -0.28], 0.04, ALLOY); //      header
       f.cyl(0.06, 0.075, 0.48, 10, -0.15, 0.48, -0.5, ALLOY, -0.38); //     silencer
-      f.box(0.5, 0.03, 0.04, 0, 0.38, -0.24, ALLOY); //                     footpegs
+      f.box(0.5, 0.03, 0.04, 0, 0.4, -0.24, ALLOY); //                      footpegs, on the swingarm pivots
       f.box(0.24, 0.07, 0.4, 0, 0.87, -0.2, SEAT); //                       seat
       f.box(0.2, 0.05, 0.22, 0, 0.94, -0.52, SEAT); //                      pillion pad
       f.box(0.2, 0.16, 0.02, 0, 0.98, 0.7, 0x22303c, -0.95); //             screen
       f.box(0.16, 0.12, 0.02, 0, 0.62, -0.84, BLACK, 0.4); //               number plate
-      f.strut([0, 0.7, -0.6], [0, 0.6, -0.82], 0.015, BLACK);
+      f.strut([0, 0.85, -0.56], [0, 0.67, -0.815], 0.015, BLACK); //          its hanger, from under the tail
       p.loft([{ z: 0.46, w: 0.1, h: 0.07, y: 0.86 }, { z: 0.32, w: 0.17, h: 0.11, y: 0.88 }, { z: 0.08, w: 0.16, h: 0.09, y: 0.88 }, { z: -0.04, w: 0.1, h: 0.05, y: 0.86 }], W); // tank
       p.loft([{ z: -0.1, w: 0.12, h: 0.05, y: 0.82 }, { z: -0.42, w: 0.11, h: 0.08, y: 0.88 }, { z: -0.78, w: 0.04, h: 0.04, y: 0.95 }], W); // tail
-      p.loft([{ z: 0.97, w: 0.05, h: 0.05, y: 0.86 }, { z: 0.86, w: 0.12, h: 0.1, y: 0.83, n: 2.4 }, { z: 0.62, w: 0.17, h: 0.15, y: 0.79, n: 2.4 }, { z: 0.36, w: 0.17, h: 0.22, y: 0.64, n: 2.4 }, { z: 0.15, w: 0.15, h: 0.2, y: 0.55, n: 2.4 }], W); // fairing
+      // (A sharp nose and flatter flanks: rounder, it read as a white blob.)
+      p.loft([{ z: 0.98, w: 0.04, h: 0.035, y: 0.84 }, { z: 0.88, w: 0.1, h: 0.075, y: 0.83, n: 2.2 }, { z: 0.66, w: 0.15, h: 0.13, y: 0.8, n: 3 }, { z: 0.4, w: 0.16, h: 0.2, y: 0.66, n: 3.4 }, { z: 0.18, w: 0.14, h: 0.17, y: 0.57, n: 3.4 }], W); // fairing
       p.loft([{ z: 0.32, w: 0.15, h: 0.08, y: 0.3 }, { z: -0.08, w: 0.11, h: 0.05, y: 0.3 }], W); // belly pan
       // Forks (gold), the yoke and clip-on bars, the front mudguard.
       for (const x of [0.085, -0.085]) fr.strut([x, R, 0], [x, 0.9, -0.27], 0.028, 0xc89a2a);
       fr.box(0.22, 0.04, 0.08, 0, 0.9, -0.27, ALLOY);
       fr.box(0.62, 0.03, 0.03, 0, 0.9, -0.3, BLACK);
       fr.box(0.12, 0.03, 0.4, 0, R + 0.08, 0.02, BLACK, 0.1);
-      out.head = [[0, 0.85, 0.96]];
-      out.headSize = [0.16, 0.06];
+      out.head = [[0, 0.845, 0.93]];
+      out.headSize = [0.13, 0.05];
       out.tail = [[0, 0.93, -0.79]];
       out.wheels = [[R, 0.13, zF, true, 0x2a2c30], [R, 0.18, zR, false, 0x2a2c30]];
     } else if (type === 'roadhog') {
@@ -248,7 +250,8 @@
         f.strut([x, R, zR], [x, 0.5, -0.1], 0.025, ALLOY);
         f.strut([x, 0.92, 0.45], [x, 0.42, 0.1], 0.025, BLACK);
       }
-      f.strut([0, 0.5, -0.2], [0, 0.88, -0.25], 0.03, 0xd8a01c);
+      f.strut([0, 0.48, -0.2], [0, 0.93, -0.25], 0.03, 0xd8a01c); //       shock, from a brace across the swingarm up under the seat
+      f.box(0.19, 0.035, 0.05, 0, 0.48, -0.2, ALLOY);
       f.strut([-0.12, 0.62, 0.0], [-0.14, 0.86, -0.6], 0.045, DARK); //     high pipe
       f.box(0.44, 0.03, 0.05, 0, 0.42, -0.1, ALLOY);
       f.box(0.2, 0.07, 0.72, 0, 0.95, -0.2, SEAT); //                       long seat
@@ -257,11 +260,12 @@
       p.loft([{ z: -0.5, w: 0.09, h: 0.03, y: 0.93 }, { z: -0.95, w: 0.07, h: 0.03, y: 1.02 }], W); // rear mudguard
       for (const x of [0.07, -0.07]) fr.strut([x, R, 0], [x, 1.02, -0.32], 0.03, 0xc89a2a);
       fr.box(0.2, 0.05, 0.08, 0, 1.0, -0.32, ALLOY);
-      fr.box(0.82, 0.03, 0.03, 0, 1.08, -0.36, ALLOY); //                   wide bars
-      fr.box(0.22, 0.2, 0.03, 0, 0.98, -0.18, 0xf2f2ee, -0.3); //            number board
-      fr.box(0.12, 0.025, 0.5, 0, 0.8, 0.08, 0xf2f2ee, 0.12); //            high mudguard
+      fr.box(0.82, 0.03, 0.03, 0, 1.08, -0.36, ALLOY); //                   wide bars, on two risers
+      for (const x of [0.06, -0.06]) fr.box(0.03, 0.07, 0.03, x, 1.045, -0.35, ALLOY);
+      fr.box(0.22, 0.2, 0.03, 0, 0.98, -0.255, 0xf2f2ee, -0.3); //           number board, against the fork legs
+      fr.box(0.12, 0.025, 0.56, 0, 0.8, 0.03, 0xf2f2ee, 0.12); //           high mudguard, off the lower crown
       out.headFront = true;
-      out.head = [[0, 0.96, -0.15]];
+      out.head = [[0, 0.96, -0.225]];
       out.headSize = [0.1, 0.07];
       out.tail = [[0, 1.02, -0.96]];
       out.wheels = [[R, 0.1, zF, true, ALLOY, true], [R, 0.13, zR, false, ALLOY, true]];
@@ -269,7 +273,7 @@
       // A scooter: small wheels, a step-through floor, a shield up front, a round rump.
       f.box(0.3, 0.05, 0.5, 0, 0.3, 0.12, 0x3a3d42); //                     floorboard
       f.box(0.24, 0.08, 0.5, 0, 0.82, -0.32, SEAT); //                      seat
-      f.strut([-0.1, 0.25, -0.2], [-0.12, 0.28, -0.72], 0.04, ALLOY); //    little exhaust
+      f.strut([0.04, 0.26, -0.58], [-0.12, 0.27, -0.84], 0.04, ALLOY); //   little exhaust, out of the engine
       f.box(0.1, 0.18, 0.18, 0.08, 0.3, zR, 0x3a3d42); //                   engine and swingarm
       p.loft([{ z: -0.02, w: 0.12, h: 0.12, y: 0.48 }, { z: -0.25, w: 0.2, h: 0.24, y: 0.55, n: 2.2 }, { z: -0.6, w: 0.19, h: 0.22, y: 0.56, n: 2.2 }, { z: -0.82, w: 0.08, h: 0.1, y: 0.62 }], W); // rump
       p.loft([{ z: 0.36, w: 0.04, h: 0.36, y: 0.62, n: 3 }, { z: 0.44, w: 0.2, h: 0.36, y: 0.64, n: 3 }, { z: 0.52, w: 0.22, h: 0.32, y: 0.66, n: 3 }, { z: 0.56, w: 0.12, h: 0.25, y: 0.68, n: 3 }], W); // leg shield
@@ -286,11 +290,12 @@
       // The quad: four fat tyres, mudguards over each pair, racks fore and aft, a bar to hold.
       f.box(0.36, 0.28, 0.6, 0, 0.5, 0.0, DARK); //                         engine, chassis
       f.box(0.28, 0.1, 0.62, 0, 0.86, -0.15, SEAT); //                      seat
-      f.box(0.98, 0.04, 0.05, 0, 0.36, 0.0, ALLOY); //                      footboards' rail
+      for (const x of [0.3, -0.3]) f.box(0.24, 0.03, 0.46, x, 0.375, -0.02, ALLOY); // footboards, off the chassis
       for (const z of [0.68, -0.72]) {
-        f.box(0.75, 0.03, 0.03, 0, 0.98, z, BLACK); //                      racks
-        for (const x of [0.36, -0.36]) f.box(0.03, 0.03, 0.34, x, 0.98, z, BLACK);
-        f.box(0.03, 0.03, 0.34, 0, 0.98, z, BLACK);
+        const y = z > 0 ? 0.935 : 0.955; //                                   racks, down on the mudguards
+        f.box(0.75, 0.03, 0.03, 0, y, z, BLACK);
+        for (const x of [0.36, -0.36]) f.box(0.03, 0.03, 0.34, x, y, z, BLACK);
+        f.box(0.03, 0.03, 0.34, 0, y, z, BLACK);
       }
       f.box(0.74, 0.08, 0.06, 0, 0.42, 0.94, BLACK); //                     front bumper
       for (const z of [0.62, -0.62]) f.box(0.85, 0.05, 0.05, 0, 0.34, z, BLACK); // axles
@@ -462,7 +467,8 @@
         m.castShadow = false;
         return m;
       };
-      this.head = G.headFront ? lamp(G.head, G.headSize, mm.headOff, this.steerPivot, zF) : lamp(G.head, G.headSize, mm.headOff);
+      // (A lamp on the forks is given in the forks' own frame, as they are: it was moved back by the wheelbase too.)
+      this.head = G.headFront ? lamp(G.head, G.headSize, mm.headOff, this.steerPivot) : lamp(G.head, G.headSize, mm.headOff);
       this.tail = lamp(G.tail, [0.12, 0.06], mm.tailOff);
       this.stand = G.stand ? this.mesh(G.stand, mm.frame) : null;
       // Where Jay's feet go when he sits astride (player.js puts his root here).

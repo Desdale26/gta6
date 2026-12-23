@@ -157,7 +157,7 @@
     },
     fishing(b, l, o) {
       b.hull(2.2, 1.0, -1.1, 1.2, -6, 2.5, 6.5, o.hull || 0xb8412c, 0x8a7a64);
-      b.box(-2.22, 0.9, -6.02, 2.22, 1.2, 2.6, 0xf4f2ec);
+      b.box(-2.22, 0.9, -6.02, 2.22, 1.19, 2.6, 0xf4f2ec); // (its top just under the deck: level with it, they flickered)
       b.box(-1.3, 1.2, -0.5, 1.3, 3.6, 2.4, 0xf4f2ec); // the wheelhouse
       b.box(-1.32, 2.5, -0.2, 1.32, 3.2, 2.1, 0x1d2832);
       b.box(-0.08, 1.2, -1.2, 0.08, 8, -1.0, 0xd8b04a); // the mast

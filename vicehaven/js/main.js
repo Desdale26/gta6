@@ -1076,7 +1076,7 @@
         const padUse = inp.lastDevice === 'gamepad' && !p.inVehicle && this.interaction.current;
         if (padUse) {
           // handled by the interaction system
-        } else if (p.inVehicle) this.vehicles.exitVehicle();
+        } else if (p.inVehicle) this.vehicles.exitVehicle(true);
         else if (!this.vehicles.entering && (p.state === 'ground' || p.state === 'air') && !p.frozen) {
           const t = this.vehicles.findEnterable(p.pos.x, p.pos.z, 3.2);
           if (t) this.vehicles.beginEnter(t);

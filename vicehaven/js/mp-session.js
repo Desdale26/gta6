@@ -557,6 +557,10 @@
       V.onRemove = (v) => this._onRemove(v);
       on('vehicle:enter', (e) => this._onEnter(e.v));
       on('vehicle:exit', (e) => this._onExit(e.v, e));
+      // Up at the door to jump (player.js's door beat): it opens on every screen as on getting in ('en', as ever).
+      on('player:doorBeat', (e) => {
+        if (this.active && e.phase === 'start' && e.v && e.v.netId && !e.v.puppet) this._ev(['en', e.v.netId, e.side || 1, 0]);
+      });
       on('combat:ray', (e) => this._onRay(e));
       on('explosion', (e) => this._onExplosion(e));
       on('vehicle:smash', (e) => this._onSmash(e));

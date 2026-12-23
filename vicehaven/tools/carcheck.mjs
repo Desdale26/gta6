@@ -317,7 +317,8 @@ function install(CONTOUR_SRC) {
   }
 
   /** Boundary edges of the triangles in `set` (welded vertex ids). */
-  function openEdges(P, tv, set) {
+  // holes: the window openings cut from a cabin (CarModel._B.holes, plane volumes): their rims are not cracks.
+  function openEdges(P, tv, set, holes) {
     const e = new Map();
     for (const t of set) for (let k = 0; k < 3; k++) {
       const a = tv[t * 3 + k], b = tv[t * 3 + ((k + 1) % 3)];
@@ -330,9 +331,13 @@ function install(CONTOUR_SRC) {
     for (const t of set) for (let k = 0; k < 3; k++) vpos.set(tv[t * 3 + k], [P[t * 9 + k * 3], P[t * 9 + k * 3 + 1], P[t * 9 + k * 3 + 2]]);
     for (const [key, c] of e) {
       if (c !== 1) continue;
-      open++;
       const [a, b] = key.split('_').map(Number);
       const pa = vpos.get(a), pb = vpos.get(b);
+      if (holes) {
+        const m = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2];
+        if (holes.some((H) => H.every((pl) => pl[0] * m[0] + pl[1] * m[1] + pl[2] * m[2] + pl[3] > -0.003))) continue;
+      }
+      open++;
       len += Math.hypot(pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]);
       if (where.length < 6) where.push(pa.map((q) => +q.toFixed(2)));
     }
@@ -460,6 +465,14 @@ function install(CONTOUR_SRC) {
       let worst = 0, at = null;
       for (const p of c.pts) {
         const z = p[0];
+        const keyedAt = (ks) => {
+          if (z <= ks[0][0]) return ks[0][1];
+          for (let i = 1; i < ks.length; i++) if (z <= ks[i][0]) {
+            const t = clamp((z - ks[i - 1][0]) / (ks[i][0] - ks[i - 1][0]), 0, 1);
+            return lerp(ks[i - 1][1], ks[i][1], t * t * (3 - 2 * t));
+          }
+          return ks[ks.length - 1][1];
+        };
         const pm = d.plan ? (() => {
           let ks = d.plan;
           if (z <= ks[0][0]) return ks[0][1];
@@ -471,7 +484,7 @@ function install(CONTOUR_SRC) {
         })() : 1;
         const tb = d.tumble ? 1 - d.tumble[2] * (c.y0 > d.tumble[1] ? 1 : c.y0 < d.tumble[0] ? 0 : (c.y0 - d.tumble[0]) / (d.tumble[1] - d.tumble[0])) : 1;
         const bodyHalf = (d.W / 2) * pm * tb;
-        const cabHalf = c.width / 2;
+        const cabHalf = (c.width / 2) * (c.plan ? keyedAt(c.plan) : 1); // (the cabin's own plan narrows it too)
         if (cabHalf - bodyHalf > worst) {
           worst = cabHalf - bodyHalf;
           at = z;
@@ -729,7 +742,7 @@ function install(CONTOUR_SRC) {
     res.openLen = 0;
     res.openAt = [];
     for (const sh of shells) {
-      const oe = openEdges(T.P, C.tv, sh.tris);
+      const oe = openEdges(T.P, C.tv, sh.tris, M && M._B ? M._B.holes : null);
       res.open += oe.open;
       res.openLen += oe.len;
       res.openAt.push(...oe.where);
@@ -948,9 +961,9 @@ function install(CONTOUR_SRC) {
     if (D && D.body) res.profile = profileChecks(D);
     // Glass and interior.
     if (isCar) {
-      const tm = M.trimMesh.material;
+      const tm = (M.glassMesh || M.trimMesh).material;
       res.glassOpaque = !tm.transparent;
-      res.interior = false;
+      res.interior = !!(M._B && M._B.interior);
       M.root.traverse((o) => { if (o.name === 'cabin' && o.visible) res.interior = true; });
     }
     res.ms = Math.round(performance.now() - t0);

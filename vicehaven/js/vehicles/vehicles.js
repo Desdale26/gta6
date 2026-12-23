@@ -160,6 +160,14 @@
     _playerControls(v, dt) {
       const inp = this.game.input;
       const pad = inp.pad;
+      // Jay is up at the door to jump (player.js's door beat): the aircraft flies on steadily.
+      const beat = this.player.doorBeat;
+      if (beat && beat.v === v && v.holdSteady) {
+        v.holdSteady(beat.heading, beat.fwd);
+        inp.discard('jump');
+        inp.discard('crouch');
+        return;
+      }
       // Aircraft and tanks read the controls their own way.
       if (v.playerControls) {
         v.playerControls(inp, dt, this.game);
@@ -727,15 +735,21 @@
       VH.events.emit('vehicle:enter', { v, jacked: e.jacked });
     }
 
-    /** Get out (F). Bails out when moving fast. */
-    exitVehicle() {
+    /** Get out (F: byKey). Bails out when moving fast. */
+    exitVehicle(byKey) {
       const p = this.player;
       if (p.passengerOf) return this.game.mp.world.exitPassenger(); // (Multiplayer: out of someone else's car, without touching it)
       const v = p.vehicle;
       if (!v) return false;
       const ph = this.physics;
-      // Out of an aircraft in the air: jump, and the parachute opens.
-      if (v.flying && v.pos.y - ph.groundHeight(v.pos.x, v.pos.z, v.pos.y + 0.5) > 4) return this._jumpOut(v);
+      // Out of an aircraft in the air: jump, and the parachute opens. With F high up, first he gets up, opens the
+      // door and leaps (player.js's door beat, filmed by skycine.js); F again, or any other way out, is at once.
+      if (v.flying && v.pos.y - ph.groundHeight(v.pos.x, v.pos.z, v.pos.y + 0.5) > 4) {
+        if (p.doorBeat) return p.leapNow();
+        if (byKey && this.game.skyCine && this.game.skyCine.doorBeat(v)) return true;
+        return this._jumpOut(v);
+      }
+      if (p.doorBeat) p.endDoorBeat(false); // (landed meanwhile: an ordinary getting out)
       const fast = v.speed > 9;
       // Find a free spot: driver door, passenger door, behind, on the roof.
       const tries = [[v.hx + 0.75, 0.2], [-(v.hx + 0.75), 0.2], [v.hx + 0.75, -v.hz * 0.6], [0, -(v.hz + 0.9)], [0, v.hz + 0.9]];
@@ -790,7 +804,9 @@
       v.horn = false;
       v.role = 'abandoned';
       v.persistent = !!(v.missionOwned || v.keep);
-      const side = v.localToWorld(v.hx + 1.6, 0, {});
+      // (Out of the door he went through in the door beat, or the left one.)
+      const ds = p.doorBeat && p.doorBeat.v === v ? p.doorBeat.side : 1;
+      const side = v.localToWorld(ds * (v.hx + 1.6), 0, {});
       p.state = 'air';
       p.grounded = false;
       p.model.setVisible(true);
@@ -800,8 +816,8 @@
       p.heading = p.prevHeading = v.yaw;
       p._fallStartY = p.pos.y;
       if (p.openParachute) p.openParachute();
-      VH.events.emit('vehicle:door', { v, open: true });
-      VH.events.emit('vehicle:exit', { v, bail: true, air: true });
+      if (!(p.doorBeat && p.doorBeat.clunk)) VH.events.emit('vehicle:door', { v, open: true }); // (the beat opened it)
+      VH.events.emit('vehicle:exit', { v, bail: true, air: true, side: ds });
       return true;
     }
 

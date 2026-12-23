@@ -50,6 +50,19 @@
   };
 
   // ------------------------------------------------------------ materials
+  /** Tinted glass you see into (over a hollow cab), turning to a mirror at grazing angles (as fleet.js's). */
+  function seeGlass() {
+    const m = new THREE.MeshStandardMaterial({ color: 0x3a4a58, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.42, depthWrite: false });
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        'diffuseColor.a = mix(diffuseColor.a, 1.0, 0.8 * pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.0));\n#include <opaque_fragment>'
+      );
+    };
+    m.customProgramCacheKey = () => 'vh-fleet-glass-v1';
+    return m;
+  }
+
   let M = null;
   function mats() {
     if (M) return M;
@@ -65,6 +78,7 @@
       amberOn: hdr(6, 2.7, 0.35),
       lampOff: new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.3, metalness: 0.3 }),
       glass: new THREE.MeshStandardMaterial({ color: 0x22303c, roughness: 0.1, metalness: 0.5 }),
+      glassSee: seeGlass(),
       tyre: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }),
     };
     return M;
@@ -92,13 +106,29 @@
     const DARK = 0x2a2d31;
     const GREY = 0x8a9097;
     k.box(2.5, 0.5, 9.1, 0, 0.78, 0, DARK); //                        chassis
-    k.box(2.5, 2.0, 2.2, 0, 1.95, 3.45, RED); //                      cab
+    // The cab, hollow behind its glass: the panel under the windows, the roof band, walls round the side
+    // windows and the windscreen, the back wall; inside, the dash, the wheel and two seats.
+    k.box(2.5, 0.98, 2.2, 0, 1.44, 3.45, RED); //                     cab
+    k.box(2.5, 0.17, 2.2, 0, 2.865, 3.45, RED);
+    for (const s of [1, -1]) {
+      k.box(0.05, 0.85, 0.25, s * 1.225, 2.355, 4.425, RED);
+      k.box(0.05, 0.85, 0.65, s * 1.225, 2.355, 2.675, RED);
+      k.box(0.15, 0.85, 0.05, s * 1.175, 2.355, 4.525, RED);
+    }
+    k.box(2.5, 0.85, 0.05, 0, 2.355, 2.375, RED);
+    k.box(2.3, 0.02, 2.0, 0, 1.94, 3.45, DARK);
+    k.box(2.3, 0.3, 0.32, 0, 2.08, 4.34, 0x1c1d20);
+    k.cyl(0.2, 0.2, 0.03, 14, 0.55, 2.32, 4.05, 0x111214, -0.95);
+    for (const x of [0.55, -0.55]) {
+      k.box(0.55, 0.12, 0.5, x, 2.05, 3.35, DARK);
+      k.box(0.55, 0.6, 0.1, x, 2.37, 3.07, DARK, 0.12);
+    }
     k.box(2.52, 0.22, 2.24, 0, 2.98, 3.45, 0xf1f2ef); //             white cab roof
     k.box(2.55, 2.25, 6.6, 0, 2.03, -1.1, RED); //                    body
     k.box(2.62, 0.2, 9.05, 0, 1.32, 0.05, 0xf2c61f); //              the yellow band
     k.box(2.6, 0.06, 6.62, 0, 2.6, -1.1, 0xf1f2ef); //               a thin white line
     for (const s of [1, -1]) {
-      for (const z of [1.25, -0.35, -1.95, -3.55]) k.box(0.04, 1.45, 1.42, s * 1.29, 2.0, z, GREY); // roller shutters
+      for (const z of [1.25, -0.35, -1.95, -3.55]) k.box(0.04, 1.28, 1.42, s * 1.29, 2.07, z, GREY); // roller shutters (above the band: on it they flickered)
       k.box(0.06, 0.08, 6.4, s * 1.3, 3.0, -1.1, 0xb4b9bf); //       grab rails
     }
     k.box(2.56, 0.08, 6.5, 0, 3.17, -1.1, GREY); //                  roof deck
@@ -147,10 +177,10 @@
       return m;
     }
 
-    /** A pair (or more) of lamps as one mesh: boxes of size (w, h) at [x, y, z]. */
-    lamps(list, w, h, mat) {
+    /** A pair (or more) of lamps as one mesh: boxes of size (w, h, d: 6 cm deep unless given) at [x, y, z]. */
+    lamps(list, w, h, mat, d) {
       const k = new VH.AircraftKit();
-      for (const [x, y, z] of list) k.box(w, h, 0.06, x, y, z, 0xffffff);
+      for (const [x, y, z] of list) k.box(w, h, d || 0.06, x, y, z, 0xffffff);
       const m = this.mesh(k.geometry(), mat);
       m.castShadow = false;
       return m;
@@ -240,7 +270,7 @@
       const m = new KitCarModel('bagtug', spec);
       const G = VH.Airside.gseGeometry;
       m.paintMesh = m.mesh(G('bagtug'), m.paint);
-      m.head = m.lamps([[0.5, 0.75, 1.32], [-0.5, 0.75, 1.32]], 0.22, 0.14, mats().headOff);
+      m.head = m.lamps([[0.5, 0.75, 1.32], [-0.5, 0.75, 1.32]], 0.26, 0.16, mats().headOff);
       m.tail = m.lamps([[0.55, 0.7, -1.32], [-0.55, 0.7, -1.32]], 0.16, 0.12, mats().tailOff);
       m.beacon = m.mesh(new THREE.SphereGeometry(0.13, 8, 6), mats().lampOff);
       m.beacon.position.set(0, 2.08, -0.4);
@@ -256,8 +286,8 @@
       const sc = m.mesh(G('scissor'), m.paint);
       sc.position.set(0, 0.98, -0.6);
       sc.scale.y = 0.02;
-      m.head = m.lamps([[0.8, 0.95, 3.88], [-0.8, 0.95, 3.88]], 0.3, 0.18, mats().headOff);
-      m.tail = m.lamps([[0.95, 0.8, -3.72], [-0.95, 0.8, -3.72]], 0.22, 0.2, mats().tailOff);
+      m.head = m.lamps([[0.8, 0.95, 3.88], [-0.8, 0.95, 3.88]], 0.38, 0.22, mats().headOff);
+      m.tail = m.lamps([[0.95, 0.8, -3.72], [-0.95, 0.8, -3.72]], 0.26, 0.26, mats().tailOff);
       m.beacon = m.mesh(new THREE.SphereGeometry(0.15, 8, 6), mats().lampOff);
       m.beacon.position.set(0, 2.55, 3.4);
       m.anchors.driverSeat.set(0.5, 1.45, 2.9);
@@ -269,13 +299,15 @@
       const gl = new VH.AircraftKit();
       gl.box(2.2, 0.85, 0.05, 0, 2.35, 4.56, 0xffffff); // windscreen
       for (const s of [1, -1]) gl.box(0.05, 0.75, 1.3, s * 1.26, 2.38, 3.65, 0xffffff);
-      const glass = m.mesh(gl.geometry(), mats().glass);
+      const glass = m.mesh(gl.geometry(), mats().glassSee); // (see-through: the cab is hollow)
       glass.castShadow = false;
       m.head = m.lamps([[0.85, 1.12, 4.6], [-0.85, 1.12, 4.6]], 0.38, 0.22, mats().headOff);
-      m.tail = m.lamps([[1.05, 1.05, -4.46], [-1.05, 1.05, -4.46]], 0.26, 0.34, mats().tailOff);
-      const red = m.lamps([[0.55, 3.24, 3.7]], 0.85, 0.2, mats().lampOff);
-      const blue = m.lamps([[-0.55, 3.24, 3.7]], 0.85, 0.2, mats().lampOff);
-      red.scale.z = blue.scale.z = 5; // (a bar, not a sliver)
+      // (On the body's back, over the chassis end: lower down they were inside the chassis.)
+      m.tail = m.lamps([[1.0, 1.65, -4.42], [-1.0, 1.65, -4.42]], 0.26, 0.34, mats().tailOff);
+      // The light bar's two halves sit in its base on the cab roof (built at their real depth: scaling the
+      // mesh also scaled their baked-in position, and the bar hung 18 m ahead of the truck).
+      const red = m.lamps([[0.55, 3.24, 3.7]], 0.85, 0.2, mats().lampOff, 0.28);
+      const blue = m.lamps([[-0.55, 3.24, 3.7]], 0.85, 0.2, mats().lampOff, 0.28);
       m.bar = [red, blue];
       for (const [z, front] of [[3.2, true], [-1.8, false], [-3.1, false]]) for (const s of [1, -1]) m.wheel(0.55, 0.42, s * 1.05, z, front);
       m.anchors.driverSeat.set(0.55, 1.75, 3.5);
@@ -288,12 +320,14 @@
       const m = VH.CarModels.build('mesa', { color: spec.palette[0], seed: opts && opts.seed });
       const h = VH.CarModels.TYPES.mesa.height;
       const sign = new THREE.Mesh(VH.Airside.gseGeometry('sign'), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }));
-      sign.position.set(0, h + 0.05, -0.4);
+      // The board's foot and the flashers sit on the flat of the roof (they stood clear of it, the flashers
+      // out over the windscreen's slope).
+      sign.position.set(0, h + 0.005, -0.4);
       sign.rotation.y = HALF;
       m.body.add(sign);
       const bar = [0.45, -0.45].map((x) => {
         const b = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), mats().lampOff);
-        b.position.set(x, h + 0.08, 0.4);
+        b.position.set(x, h + 0.085, 0.05);
         m.body.add(b);
         return b;
       });

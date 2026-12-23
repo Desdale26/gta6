@@ -22,6 +22,8 @@
  *   entry.abort(e)        the car was wrecked or removed midway
  *   entry.exitDoor(v, side)  getting out: the door swings open, then shut
  *   entry.update(dt)      every frame: doors swinging
+ *   entry.doorway(v, side) / holdDoor(v, side, k) / grip(v, side, out) / letGo(v, side, open)
+ *                         an aircraft's door as Jay opens it in flight to jump (player.js's door beat)
  *
  * An airliner (door 'plug'): its front door is a plug door with a stair that
  * folds down from under it (VH.PlugDoor, models/albatross.js). Jay walks to
@@ -68,7 +70,7 @@
     followme: { len: 1.05, climb: 0.22, low: 0, jack: 'drag' },
     firetruck: { len: 1.0, climb: 0.85, low: 0, jack: 'drag', openT: 0.5, inT: 0.75, y0: 1.0, y1: 2.75 },
     // Aircraft and the tank: x/z place the door on the model, y0/y1 its height.
-    skylark: { door: 'gull', len: 1.05, open: 1.35, climb: 0.45, low: 0.2, y0: 0.95, y1: 1.95, openT: 0.55, inT: 0.6 },
+    skylark: { door: 'gull', len: 1.8, open: 1.35, climb: 0.45, low: 0.2, y0: 0.92, y1: 2.12, openT: 0.55, inT: 0.6 }, // (as painted: models/skylark.js)
     albatross: { door: 'plug', climb: 0, low: 0, jack: 'plug', inT: 2.4 },
     talon: { door: 'canopy', len: 1.9, open: 0.85, climb: 1.9, low: 0.3, openT: 0.9, inT: 0.8 },
     sparrow: { door: 'slide', len: 1.2, climb: 0.35, low: 0.25, y0: 0.55, y1: 1.85, openT: 0.45, inT: 0.55 },
@@ -91,6 +93,12 @@
   function trimMat() {
     if (!TRIM) TRIM = new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.6, metalness: 0.2 });
     return TRIM;
+  }
+  // An aircraft's open doorway (the cabins have no insides): dark, over the door painted on the body.
+  let HOLE = null;
+  function holeMat() {
+    if (!HOLE) HOLE = new THREE.MeshBasicMaterial({ color: 0x07090c });
+    return HOLE;
   }
 
   /** Local-space spots on a vehicle: the door's hinge line, the seat. */
@@ -144,7 +152,7 @@
     pivot.add(panel);
     // The body's paint; a livery (the colours painted into the body) gets its main colour.
     let paint = m.paintMesh ? m.paintMesh.material : trimMat();
-    if (m.livery && m.color !== undefined) {
+    if ((m.livery || (!m.paintMesh && m.paint)) && m.color !== undefined) { // (an aircraft's: its colour, not trim)
       paint = new THREE.MeshStandardMaterial({ color: m.color, vertexColors: true, roughness: 0.35, metalness: 0.4 });
     }
     const add = (geo, mat, x, y, z) => {
@@ -162,6 +170,9 @@
     const len = L.len || pr.len;
     const T = 0.06;
     let parent = m.root;
+    let hole = null;
+    // Where a hand pushes it open from inside (the panel's frame): the door beat (player.js).
+    const grip = new THREE.Vector3();
     if (pr.door === 'hatch') {
       // A round hatch on the turret roof, hinged on its back edge.
       const turret = m.turret || m.root;
@@ -177,17 +188,27 @@
       dome.scale(1.1, 0.8, len);
       add(dome, glassMat(), 0, 0, len * 0.5);
       add(new THREE.TorusGeometry(0.55, 0.035, 6, 20, Math.PI), trimMat(), 0, 0, len * 0.5).rotation.set(0, Math.PI / 2, 0);
+      grip.set(side * 0.36, -0.03, len * 0.55);
     } else {
       const y0 = L.y0;
       const belt = L.belt;
       const y1 = L.y1;
       // Hinge on the front edge (a gull door's on the top edge).
       const front = L.midZ + len / 2;
+      if (pr.door === 'gull' || pr.door === 'slide') {
+        // (An aircraft's: the doorway behind it, shown while it is open.)
+        hole = new THREE.Mesh(new THREE.BoxGeometry(0.02, y1 - y0 - 0.04, len - 0.04), holeMat());
+        hole.position.set(L.x + side * 0.012, (y0 + y1) / 2, L.midZ);
+        hole.visible = false;
+        m.root.add(hole);
+      }
       if (pr.door === 'gull') {
         pivot.position.set(L.x, y1, L.midZ);
         add(new THREE.BoxGeometry(T, belt - y0, len), paint, 0, (y0 + belt) / 2 - y1, 0);
         add(new THREE.BoxGeometry(T * 0.6, y1 - belt - 0.05, len - 0.12), glassMat(), 0, (belt + y1) / 2 - y1, 0);
+        grip.set(-side * 0.05, (y0 - y1) * 0.55, len * 0.22);
       } else {
+        grip.set(-side * 0.05, belt - 0.05, -0.1);
         pivot.position.set(L.x, 0, front);
         add(new THREE.BoxGeometry(T, belt - y0, len), paint, 0, (y0 + belt) / 2, -len / 2);
         if (y1 > belt + 0.15) {
@@ -203,7 +224,7 @@
     }
     pivot.visible = false;
     parent.add(pivot);
-    return { v, side, pr, pivot, painted, angle: 0, target: 0, closeIn: 0 };
+    return { v, side, pr, pivot, painted, angle: 0, target: 0, closeIn: 0, hole, grip };
   }
 
   class VehicleEntry {
@@ -245,6 +266,7 @@
       else {
         if (!p.visible && a > 0.004 && m && m.paintMesh && !m.livery) for (const mesh of d.painted) mesh.material = m.paintMesh.material;
         p.visible = a > 0.004;
+        if (d.hole) d.hole.visible = p.visible;
       }
       const pr = d.pr;
       const s = d.side;
@@ -266,6 +288,7 @@
       for (const [key, d] of this.doors) {
         if (d.v.removed || !d.v.model) {
           if (d.pivot.parent && !d.real) d.pivot.parent.remove(d.pivot);
+          if (d.hole) d.hole.removeFromParent();
           this.doors.delete(key);
           continue;
         }
@@ -294,6 +317,94 @@
       this._poseDoor(d);
     }
 
+    // ------------------------------------- the door beat (player.js, skycine.js)
+    /**
+     * An aircraft's door as an opening, in its own frame (x left, y up from its base, z ahead): x the door's
+     * plane, y0 the sill, y1 the top, z0..z1 its back and front edges; kind as the profile (or 'plug').
+     */
+    doorway(v, side, out) {
+      const pr = profileFor(v);
+      out = out || {};
+      out.kind = pr.door;
+      out.side = side;
+      if (pr.door === 'plug') {
+        // (The airliner's front door: its sill, as its rig has it; 0.84 by 1.8 m, as painted.)
+        const S = VH.PlugDoor ? VH.PlugDoor.SILL : { x: v.hx, y: 3, z: v.doorZ || 0 };
+        out.x = side * Math.abs(S.x);
+        out.y0 = S.y;
+        out.y1 = S.y + 1.8;
+        out.z0 = S.z - 0.42;
+        out.z1 = S.z + 0.42;
+        return out;
+      }
+      const L = layout(v, side, pr);
+      const len = L.len || pr.len;
+      if (pr.door === 'canopy') {
+        // (Over the cockpit: the sill is its rim, where the canopy sits, as wide as the canopy built below.)
+        const c = v.cockpit || { z: 2, y: 2.4 };
+        out.x = side * 0.58;
+        out.y0 = c.y + 0.02;
+        out.y1 = c.y + 0.42;
+        out.z0 = c.z - len * 0.55;
+        out.z1 = c.z + len * 0.4;
+        return out;
+      }
+      out.x = L.x;
+      out.y0 = L.y0;
+      out.y1 = L.y1;
+      out.z0 = L.midZ - len / 2;
+      out.z1 = L.midZ + len / 2;
+      return out;
+    }
+
+    /** That door held at k (0 shut .. 1 open) from now on, whoever pushes it (built now if it never opened). */
+    holdDoor(v, side, k) {
+      if (profileFor(v).door === 'plug') {
+        const rig = VH.PlugDoor && VH.PlugDoor.rig(v.model);
+        if (rig) {
+          rig.want('bail', k, 0);
+          rig.set(k, 0);
+        }
+        return;
+      }
+      const d = this.door(v, side);
+      if (!d) return;
+      d.angle = d.target = clamp(k, 0, 1);
+      d.closeIn = 0;
+      this._poseDoor(d);
+    }
+
+    /** Where a hand pushes that door from inside, as it is posed now (world), into out; null if it has none. */
+    grip(v, side, out) {
+      if (profileFor(v).door === 'plug') {
+        const rig = VH.PlugDoor && VH.PlugDoor.rig(v.model);
+        if (!rig || !rig.panel) return null;
+        rig.panel.updateWorldMatrix(true, false);
+        return rig.panel.localToWorld(out.set(-side * 0.08, -0.05, -0.3));
+      }
+      const d = this.door(v, side);
+      if (!d || !d.grip) return null;
+      d.pivot.updateWorldMatrix(true, false);
+      return d.pivot.localToWorld(out.copy(d.grip));
+    }
+
+    /** Let go of it: left open (an aircraft he has jumped out of) or eased shut (the beat called off). */
+    letGo(v, side, open) {
+      if (profileFor(v).door === 'plug') {
+        const rig = VH.PlugDoor && VH.PlugDoor.rig(v.model);
+        if (rig) {
+          if (open) rig.want('bail', 1, 0);
+          else rig.drop('bail');
+          this._plugRig(v); // (stepped from now on: shut it, or keep it open until someone flies it)
+        }
+        return;
+      }
+      const d = this.doors.get(v.id + ':' + side);
+      if (!d || d.v !== v) return;
+      d.target = open ? 1 : 0;
+      d.closeIn = 0;
+    }
+
     // ------------------------------------------------- an airliner's stair
     /** The door and stair rig of an airliner (stepped every frame from now on), or null. */
     _plugRig(v) {
@@ -318,6 +429,8 @@
           this.plugs.delete(id);
           continue;
         }
+        // Left open by his jump (the door beat): shut once someone flies it again.
+        if (t.rig.req.bail && v.driver) t.rig.drop('bail');
         // Left down for Jay after he got out: up again once he's gone (or the plane moves).
         if (t.rig.req.exit && !(this.exiting && this.exiting.v === v)) {
           const far = p.inVehicle || Math.hypot(p.pos.x - v.pos.x, p.pos.z - v.pos.z) > 45;

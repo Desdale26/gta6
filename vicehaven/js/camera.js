@@ -244,6 +244,11 @@
         this._air = !!v.airCamera;
         if (this._air) this._updateAir(dt, v);
         else this._updateCar(dt, v);
+        // (The door beat before a skydive is filmed while he is still aboard: skycine.js.)
+        if (this.cine && this.cine.w > 0) {
+          this.cine.apply(this.camera, player, dt);
+          this.camera.updateMatrixWorld();
+        }
         return;
       }
       this._air = false;

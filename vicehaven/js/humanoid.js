@@ -329,6 +329,8 @@
 
       // Skydiving (skydive.js SkyVisual.pose): the freefall body and the hang under a canopy.
       if (s.sky && (s.sky.free > 0.001 || s.sky.canopy > 0.001)) this._skyPose(T, s.sky);
+      // Up out of his seat and out of an aircraft's door to jump (player.js's door beat).
+      if (s.door && s.door.w > 0.001) this._doorPose(T, s.door);
 
       // Landing: a knee dip proportional to the impact.
       const land = s.land || 0;
@@ -729,6 +731,168 @@
       T.headPitch = L(T.headPitch, 0.28 + brake * 0.1, c);
       T.headYaw = L(T.headYaw, -steer * 0.35, c);
     }
+  };
+
+  // The leap's crouch on the sill: the first pose of the dive out of a door (_skyPose's k.jump at 0), so the
+  // door beat hands over to it with nothing moving.
+  const LEAP_CROUCH = {
+    hipL: 1.45, hipR: 1.35, kneeL: 2.0, kneeR: 1.9, ankleL: -0.75, ankleR: -0.7, shoulderL: -0.55, shoulderR: -0.5, splay: 0.2,
+    splayDL: 0, splayDR: 0, elbowL: 0.4, elbowR: 0.45, legSplay: 0.12, lean: 0.45, twist: 0, headPitch: -0.35, headYaw: 0, pelvisY: 0.97, roll: 0,
+  };
+
+  /**
+   * Getting up and out of an aircraft's door to jump (player.js's door beat), blended over the standing body by
+   * k.w: k.seat sitting (the Talon's cockpit), k.duck bent under a low door frame, k.push the front arm (k.hand,
+   * the one nearer the front of the doorway) out to the door, k.step 0..1 through two steps out onto the sill,
+   * k.brace that arm out to the frame, k.look down past the sill, k.crouch the leap's crouch, k.wind the slipstream
+   * shaking him, k.t time. The hands' last few centimetres are reach() (onto the handle, the frame).
+   */
+  Humanoid.prototype._doorPose = function (T, k) {
+    const L = VH.math.lerp;
+    const w = k.w;
+    const f = k.hand === 'L' ? 'L' : 'R';
+    const o = f === 'L' ? 'R' : 'L';
+    const t = k.t || 0;
+    // Standing ready, knees soft, the other hand by his chest strap.
+    T.hipL = L(T.hipL, 0.14, w);
+    T.hipR = L(T.hipR, 0.14, w);
+    T.kneeL = L(T.kneeL, 0.28, w);
+    T.kneeR = L(T.kneeR, 0.28, w);
+    T.ankleL = L(T.ankleL, -0.12, w);
+    T.ankleR = L(T.ankleR, -0.12, w);
+    T.lean = L(T.lean, 0.1, w);
+    T.pelvisY = L(T.pelvisY, 0.955, w);
+    T.twist = L(T.twist, 0, w);
+    T.headYaw = L(T.headYaw, 0, w);
+    T.headPitch = L(T.headPitch, 0.05, w);
+    T['shoulder' + o] = L(T['shoulder' + o], 0.55, w);
+    T['elbow' + o] = L(T['elbow' + o], 1.5, w);
+    T['shoulder' + f] = L(T['shoulder' + f], 0.3, w);
+    T['elbow' + f] = L(T['elbow' + f], 0.6, w);
+    T.splay = L(T.splay, 0.14, w);
+    const seat = (k.seat || 0) * w;
+    if (seat > 0) {
+      T.hipL = L(T.hipL, 1.5, seat);
+      T.hipR = L(T.hipR, 1.5, seat);
+      T.kneeL = L(T.kneeL, 1.45, seat);
+      T.kneeR = L(T.kneeR, 1.45, seat);
+      T.ankleL = L(T.ankleL, 0.1, seat);
+      T.ankleR = L(T.ankleR, 0.1, seat);
+      T.lean = L(T.lean, 0.04, seat);
+      T['shoulder' + o] = L(T['shoulder' + o], 0.7, seat);
+      T['elbow' + o] = L(T['elbow' + o], 1.15, seat);
+    }
+    const duck = (k.duck || 0) * w;
+    if (duck > 0) {
+      T.hipL += 0.55 * duck;
+      T.hipR += 0.5 * duck;
+      T.kneeL += 1.0 * duck;
+      T.kneeR += 0.95 * duck;
+      T.ankleL -= 0.48 * duck;
+      T.ankleR -= 0.46 * duck;
+      T.pelvisY -= 0.17 * duck;
+      T.lean += 0.4 * duck;
+      T.headPitch -= 0.3 * duck; // (looking ahead out of the stoop)
+    }
+    // Two steps out over the sill, the front foot first.
+    const st = k.step === undefined ? -1 : k.step;
+    if (st > 0 && st < 1) {
+      const a = Math.sin(Math.PI * clamp(st * 2, 0, 1)) * w;
+      const b = Math.sin(Math.PI * clamp(st * 2 - 1, 0, 1)) * w;
+      T['hip' + f] += 0.7 * a;
+      T['knee' + f] += 1.1 * a;
+      T['ankle' + f] += 0.25 * a;
+      T['hip' + o] += 0.7 * b;
+      T['knee' + o] += 1.1 * b;
+      T['ankle' + o] += 0.25 * b;
+    }
+    const push = (k.push || 0) * w;
+    if (push > 0) {
+      T['shoulder' + f] = L(T['shoulder' + f], 1.2, push);
+      T['elbow' + f] = L(T['elbow' + f], 0.55, push);
+      T.twist += 0.18 * push * (f === 'L' ? 1 : -1);
+    }
+    const brace = (k.brace || 0) * w;
+    if (brace > 0) {
+      // (Out to the side to the frame's front edge; the splay of that side alone.)
+      T['shoulder' + f] = L(T['shoulder' + f], 1.45, brace);
+      T['elbow' + f] = L(T['elbow' + f], 0.35, brace);
+      T['splayD' + f] = L(T['splayD' + f] || 0, 0.85, brace);
+    }
+    const look = (k.look || 0) * w;
+    if (look > 0) {
+      // Leaning out on that hand to look straight down past the sill, the other arm out for balance.
+      T.headPitch = L(T.headPitch, 0.75, look);
+      T.headYaw = L(T.headYaw, 0.15 * (f === 'L' ? -1 : 1), look);
+      T.lean = L(T.lean, 0.32, look);
+      T['shoulder' + o] = L(T['shoulder' + o], 0.75, look);
+      T['elbow' + o] = L(T['elbow' + o], 0.45, look);
+      T['splayD' + o] = L(T['splayD' + o] || 0, 0.55, look);
+    }
+    // The slipstream tugging at his arms, legs and head once the door is open.
+    const fl = (k.wind || 0) * w * 0.05;
+    if (fl > 0) {
+      T.shoulderL += Math.sin(t * 13.1) * fl;
+      T.shoulderR += Math.sin(t * 12.3 + 1.3) * fl;
+      T.elbowL += Math.sin(t * 15.7) * fl;
+      T.elbowR += Math.sin(t * 14.9 + 2) * fl;
+      T.kneeL += Math.sin(t * 9.3 + 1) * fl * 0.5;
+      T.kneeR += Math.sin(t * 9.9 + 3) * fl * 0.5;
+      T.headYaw += Math.sin(t * 7.7) * fl * 0.8;
+      T.headPitch += Math.sin(t * 9.1 + 0.4) * fl * 0.6;
+    }
+    // Into the leap's crouch: arms back, everything else as the dive out of the door starts.
+    const cr = (k.crouch || 0) * w;
+    if (cr > 0) for (const n in LEAP_CROUCH) T[n] = L(T[n] === undefined ? 0 : T[n], LEAP_CROUCH[n], cr);
+  };
+
+  /**
+   * Only what hangs off that joint drawn (an arm reaching out of a dark doorway: player.js's door beat), or, with
+   * null, everything it hid back on. Done on a change only, never per frame.
+   */
+  Humanoid.prototype.showOnly = function (joint) {
+    if ((this._only || null) === (joint || null)) return;
+    if (this._hid) for (const m of this._hid) m.visible = true;
+    this._hid = null;
+    this._only = joint || null;
+    if (!joint) return;
+    const keep = this.joints[joint];
+    this._hid = [];
+    this.root.traverse((o) => {
+      if (!o.isMesh || !o.visible) return;
+      for (let q = o.parent; q; q = q.parent) if (q === keep) return;
+      o.visible = false;
+      this._hid.push(o);
+    });
+  };
+
+  const _ik = new THREE.Vector3();
+  /**
+   * The arm on that side ('L' or 'R') reaching for P (a world point: a door's handle, its frame) by w, over the
+   * pose animate() has set: a two-bone solve, the shoulder swinging and splaying, the elbow bending. Call it
+   * after the rig is placed (player.js's door beat); out of reach, the hand goes as far as it can that way.
+   */
+  Humanoid.prototype.reach = function (side, P, w) {
+    if (!(w > 0.001)) return;
+    const J = this.joints;
+    const sh = J['shoulder' + side];
+    const el = J['elbow' + side];
+    sh.parent.updateWorldMatrix(true, false);
+    const p = sh.parent.worldToLocal(_ik.copy(P)).sub(sh.position);
+    const lu = Math.abs(el.position.y);
+    const lf = 0.3; // (the hand's middle below the elbow)
+    const d = clamp(p.length(), 0.1, lu + lf - 0.01);
+    p.setLength(d);
+    const th = -Math.acos(clamp((d * d - lu * lu - lf * lf) / (2 * lu * lf), -1, 1));
+    const hy = -lu - lf * Math.cos(th);
+    const hz = -lf * Math.sin(th);
+    const b = Math.asin(clamp(-p.x / hy, -1, 1));
+    const a = Math.atan2(p.z, p.y) - Math.atan2(hz, hy * Math.cos(b));
+    const r = sh.rotation;
+    r.x += VH.math.angleDelta(r.x, a) * w;
+    r.z += VH.math.angleDelta(r.z, b) * w;
+    el.rotation.x += (th - el.rotation.x) * w;
+    sh.updateMatrixWorld(true);
   };
 
   /** Shared see-through material for the challenge ghost. */

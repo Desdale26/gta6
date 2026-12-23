@@ -53,7 +53,7 @@
       air: {
         span: 11, stall: 22, top: 64, thrust: 6.2, pitchRate: 1.35, rollRate: 2.3, yawRate: 0.6, turnK: 2.3, align: 3.2,
         taxiTurn: 1.1, rollRes: 0.35, brakeDecel: 5, crashVs: 6.5, crashSpeed: 24, fixedGear: true,
-        camDist: 15, camLift: 1.6, camUp: 1.2, cockpit: { z: 0.9, y: 2.05 }, doorZ: 0.6,
+        camDist: 15, camLift: 1.6, camUp: 1.2, cockpit: { z: 0.9, y: 2.05 }, doorZ: 1.34, // (the door painted on its model: models/skylark.js)
         voice: 'prop', voiceRef: 22,
         probes: [[0, 1.25, 4.3], [5.5, 2.35, 0.6], [-5.5, 2.35, 0.6], [0, 2.4, -4.1], [0, 2.3, 1.2]],
       },
@@ -87,7 +87,7 @@
       palette: [0xf2f2ee, 0xd8262e, 0xf2c500, 0x1d4fb8],
       air: {
         span: 10.5, rotorY: 3.1, rotorZ: 0.4, vmax: 38, boost: 1.5, climb: 9, climbAcc: 9, acc: 7, resp: 1.4, yawFollow: 3.2, spool: 3.2, crashVs: 7,
-        camDist: 16, camLift: 1.8, camUp: 1.4, cockpit: { z: 1.9, y: 1.9 }, doorZ: 1.0,
+        camDist: 16, camLift: 1.8, camUp: 1.4, cockpit: { z: 1.9, y: 1.9 }, doorZ: 0.4, // (its front door, as painted: models/sparrow.js)
         voiceRef: 30,
         probes: [[5.25, 3.1, 0.4], [-5.25, 3.1, 0.4], [0, 3.1, 5.65], [0, 3.1, -4.85], [0, 1.4, 2.6], [0, 2.0, -6.2]],
       },
@@ -1416,6 +1416,16 @@
       this._instruct(cam, c);
     }
 
+    /** Jay up out of his seat to jump (player.js's door beat): she flies on level, same heading, same throttle. */
+    holdSteady(heading) {
+      this.burner = 0;
+      if (!this.flying) return;
+      const h = this._holdView || (this._holdView = { yaw: 0, pitch: 0 });
+      h.yaw = heading;
+      h.pitch = clamp(-this.vel.y * 0.02, -0.08, 0.08); // (and stops any climb or sink)
+      this._instruct(h, this.ctl);
+    }
+
     _instruct(cam, c) {
       const cp = Math.cos(cam.pitch);
       _d.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
@@ -1670,6 +1680,15 @@
       }
       if (turn) cam.yaw = wrapAngle(cam.yaw + turn * 1.5 * dt);
       this._camYaw = cam.yaw;
+    }
+
+    /** Jay up out of his seat to jump (player.js's door beat): a hover holds, a helicopter on the move holds its course. */
+    holdSteady(heading, fwd) {
+      const c = this.ctl;
+      c.fwd = fwd;
+      c.side = c.up = 0;
+      c.boost = false;
+      this._camYaw = heading;
     }
 
     _step(h) {

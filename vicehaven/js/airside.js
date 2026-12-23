@@ -577,7 +577,7 @@
         k.box(0.5, 0.25, 0.5, -0.7, 1.32, -2.3, C.dark); // exhaust housing
         k.box(0.16, 0.16, 1.7, 0, 0.5, 3.6, C.grey); //   the towbar
         k.box(0.5, 0.22, 0.3, 0, 0.5, 4.4, C.dark);
-        wheels(0.58, 0.46, 1.12, [1.9, -1.9]);
+        wheels(0.58, 0.46, 1.15, [1.9, -1.9]); // (proud of the slab's sides: flush, the tyres flickered with them)
         break;
       }
       case 'bagtug': {
@@ -3763,10 +3763,11 @@
       ex.fm = car('mesa', 0xf2c61f, FM_SLOT[0], FM_SLOT[1], PI);
       if (ex.fm) {
         const sign = gseMesh('sign');
-        sign.position.set(0, VH.CarModels.TYPES.mesa.height + 0.05, -0.4);
+        sign.position.set(0, VH.CarModels.TYPES.mesa.height + 0.005, -0.4);
         sign.rotation.y = HALF;
         ex.fm.root.add(sign);
-        ex.fm.bar = [[0.45, VH.CarModels.TYPES.mesa.height + 0.02, 0.4], [-0.45, VH.CarModels.TYPES.mesa.height + 0.02, 0.4]];
+        // (As vehicles/airsidecars.js's drivable one: on the flat of the roof.)
+        ex.fm.bar = [[0.45, VH.CarModels.TYPES.mesa.height - 0.015, 0.05], [-0.45, VH.CarModels.TYPES.mesa.height - 0.015, 0.05]];
         ex.fm.state = 'home';
         ex.fm.home = [FM_SLOT[0], FM_SLOT[1], PI];
       }

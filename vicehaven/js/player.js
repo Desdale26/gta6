@@ -113,6 +113,7 @@
       this.skyView = { on: false, free: 0, canopy: 0, speed: 0, speedK: 0, turn: 0 }; // for camera.js
       this.skyAudio = { wind: 0, canopy: 0, flap: 0, warn: 0 }; // for audio.js
       this.skyDoor = null; // the aircraft door he dived out of (skycine.js): { v, side, lx, ly, lz }
+      this.doorBeat = null; // up out of his seat and out of the door before that dive (startDoorBeat; skycine.js films it)
       this.skyOffset = new THREE.Vector3(); // where he is drawn, from where he is (out of the door)
       this.skyHold = false; // a cinematic is playing (skycine.js): the skydive's keys wait
       this.skyKnocked = 0; // knocked about in a skydive (±1, the side): for the wire, mp-session.js clears it
@@ -220,6 +221,8 @@
       this.skyTurn = 0;
       // (A flared landing's run-out is for the moment he touches down: off his feet, in a car or held, it is over.)
       if (this._runOut > 0 && (this.state !== 'ground' || this.frozen)) this._runOut = 0;
+      // (The door beat is over the moment he is not aboard that aircraft any more: killed, thrown out, teleported.)
+      if (this.doorBeat && !(this.state === 'vehicle' && this.vehicle === this.doorBeat.v)) this.endDoorBeat(false);
 
       if (this.state === 'dead') {
         this._deadTimer += dt;
@@ -237,6 +240,7 @@
         this.prevHeading = v.prevYaw;
         this.grounded = true;
         this.sprinting = false;
+        if (this.doorBeat) this._doorBeatStep(dt);
         return;
       }
       if (this.state === 'knocked') {
@@ -485,6 +489,200 @@
       if (this._land > 0) this._land = Math.max(0, this._land - dt * 3.2);
       if (this._stagger > 0) this._stagger -= dt;
       if (this.pos.y < -25) this._fellOutOfWorld();
+    }
+
+    // ------------------------------------------------------------ the door beat
+    /**
+     * F high up in a plane or helicopter (skycine.js doorBeat decides): before the dive he gets up, opens the
+     * aircraft's own door (entry.js), steps out onto the sill with a hand on the frame, looks down, crouches and
+     * leaps, and the dive out of the door (skydive.js) carries on from that crouch. He is aboard until the leap
+     * (state 'vehicle'), so if it is called off he is still in his seat; meanwhile the aircraft flies on steadily
+     * (vehicles._playerControls). kind: 'full', 'short' or 'quick' (DOOR_BEAT).
+     */
+    startDoorBeat(v, kind) {
+      const E = VH.game && VH.game.vehicles && VH.game.vehicles.entry;
+      if (!E || this.doorBeat || this.vehicle !== v) return false;
+      // (Its one door, or the one he got in by: built then, so nothing is built now.)
+      const side = v.doorSide || (E.doors.has(v.id + ':-1') && !E.doors.has(v.id + ':1') ? -1 : 1);
+      const D = E.doorway(v, side, {});
+      const A = v.air || {};
+      // Head room out on the sill: a high wing over it (the Skylark's) keeps him stooped.
+      let room = 9;
+      if (v.kind === 'plane' && A.probes) for (const p of A.probes) if (Math.abs(p[0]) > 3 && p[1] > D.y0) room = Math.min(room, p[1] - D.y0);
+      const canopy = D.kind === 'canopy';
+      const zm = (D.z0 + D.z1) / 2;
+      const fwd = v.vel.x * Math.sin(v.yaw) + v.vel.z * Math.cos(v.yaw);
+      const db = (this.doorBeat = {
+        v, side, D, kind, canopy,
+        plan: DOOR_BEAT[kind] || DOOR_BEAT.full,
+        t: 0, //  game seconds since F (fixed steps)
+        heading: v.yaw, // (what the aircraft holds meanwhile)
+        fwd: v.kind === 'heli' && A.vmax ? clamp(fwd / A.vmax, -1, 1) : 0,
+        hand: side > 0 ? 'R' : 'L', // facing out of the left door, the front of the doorway is on his right
+        stoop: clamp((1.95 - room) / 0.6, 0, 1),
+        // (Stooped inside under a low door frame.)
+        low: canopy ? 0 : clamp((1.9 - (D.y1 - D.y0)) / 0.45, 0, 1.4),
+        sill: new THREE.Vector3(canopy ? side * (Math.abs(D.x) + 0.06) : D.x + side * 0.06, D.y0, canopy ? zm + 0.1 : zm),
+        feet: new THREE.Vector3(), // where his feet were drawn (the aircraft's frame): the leap starts from there
+        out: 0, //    how far out onto the sill he was drawn, and how far open the door
+        door: 0,
+        skip: false,
+        pose: { w: 1, hand: 'R', seat: 0, duck: 0, push: 0, step: -1, brace: 0, look: 0, crouch: 0, wind: 0, t: 0 },
+      });
+      db.feet.copy(db.sill);
+      db.pose.hand = db.hand;
+      VH.events.emit('player:doorBeat', { v, side, phase: 'start' });
+      return true;
+    }
+
+    _doorBeatStep(dt) {
+      const db = this.doorBeat;
+      const v = db.v;
+      // Wrecked, gone, or down meanwhile: off (he is still in his seat).
+      if (v.removed || v.wrecked || !v.flying) {
+        this.endDoorBeat(false);
+        return;
+      }
+      db.t += dt;
+      if (!db.clunk && db.t >= db.plan.open[0]) {
+        db.clunk = true;
+        VH.events.emit('vehicle:door', { v, open: true });
+      }
+      if (db.t >= db.plan.leap) this._leap();
+    }
+
+    /** Out at once (F again, a skip, any other way out while it plays): the leap from where he has got to. */
+    leapNow() {
+      const db = this.doorBeat;
+      if (!db) return false;
+      db.skip = true;
+      return this._leap();
+    }
+
+    _leap() {
+      const db = this.doorBeat;
+      const v = db.v;
+      const g = VH.game;
+      // From where he was drawn crouched on the sill (not out there yet: a skip, from the sill), so the dive
+      // carries on from that very pose (player.js _updateSky; skycine.js keeps it).
+      const f = db.out > 0.5 ? db.feet : db.sill;
+      this.skyDoor = { v, side: db.side, lx: f.x, ly: f.y, lz: f.z, beat: true };
+      if (db.skip) g.vehicles.entry.holdDoor(v, db.side, Math.max(db.door, 0.75)); // (out of his way)
+      this.model.showOnly(null);
+      g.vehicles._jumpOut(v); // (out of db.side's door)
+      this.doorBeat = null;
+      g.vehicles.entry.letGo(v, db.side, true);
+      VH.events.emit('player:doorBeat', { v, side: db.side, phase: 'leap', skip: db.skip });
+      return true;
+    }
+
+    /** Called off (a cutscene, the aircraft wrecked or landed): he is in his seat, the door shuts (open: left open). */
+    endDoorBeat(open) {
+      const db = this.doorBeat;
+      if (!db) return;
+      this.doorBeat = null;
+      this.skyOffset.set(0, 0, 0);
+      this.model.showOnly(null);
+      const E = VH.game && VH.game.vehicles && VH.game.vehicles.entry;
+      if (E && !db.v.removed) E.letGo(db.v, db.side, !!open);
+      VH.events.emit('player:doorBeat', { v: db.v, side: db.side, phase: 'end' });
+    }
+
+    /**
+     * Drawn at the door, in the aircraft's frame: inside by it (out of sight in the cabin, or seated under the
+     * Talon's canopy), the door pushed open, out onto the sill and the frame, then into the leap's crouch, turned
+     * and placed as the dive out of the door will be (skydive.js applyRoot), feet on the sill, hands on the door.
+     */
+    _doorBeatVisual(dt, alpha) {
+      const db = this.doorBeat;
+      const v = db.v;
+      const P = db.plan;
+      const D = db.D;
+      const s = db.side;
+      const W = DBV;
+      const E = VH.game.vehicles.entry;
+      const t = Math.max(0, db.t - (1 - alpha) / 60); // (the fixed steps' time, as drawn)
+      // The door: pushed open, swinging on by itself once he lets go of it.
+      const k = smoothstep(P.open[0], P.open[1], t);
+      db.door = k;
+      E.holdDoor(v, s, k);
+      // Inside by the door, turned toward its handle (or in the Talon's seat), then out onto the sill.
+      const out = smoothstep(P.step[0], P.step[1], t);
+      db.out = out;
+      const zm = (D.z0 + D.z1) / 2;
+      let ix, iy, iz, yawIn;
+      if (db.canopy) {
+        ix = 0;
+        iy = D.y0 - 1.8; // (sitting: the seat a little under the rim, legs out ahead)
+        iz = zm - 0.2;
+        yawIn = 0;
+      } else {
+        ix = D.x - s * 0.34;
+        iy = D.y0;
+        iz = Math.min(zm + 0.12, D.z1 - 0.4);
+        yawIn = s * (Math.PI / 2 - 0.4);
+      }
+      const S = db.sill;
+      const up = db.canopy ? smoothstep(0, 0.75, out) : out;
+      W.feet.set(lerp(ix, S.x, out), lerp(iy, S.y, up) + Math.sin(Math.PI * out) * (db.canopy ? 0.3 : 0.05), lerp(iz, S.z, out));
+      const yaw = lerpAngle(yawIn, s * Math.PI / 2, smoothstep(P.step[0] - 0.12, P.step[0] + 0.3, t));
+      // The pose (humanoid.js _doorPose).
+      const pz = db.pose;
+      pz.t += dt;
+      pz.seat = db.canopy ? 1 - smoothstep(P.step[0] - 0.08, P.step[0] + 0.3, t) : 0;
+      pz.duck = lerp(db.low, db.stoop, out) * (1 - pz.seat);
+      pz.push = smoothstep(P.grip - 0.24, P.grip, t) * (1 - smoothstep(P.let, P.let + 0.2, t));
+      pz.step = t > P.step[0] && t < P.step[1] ? (t - P.step[0]) / (P.step[1] - P.step[0]) : -1;
+      pz.brace = smoothstep(P.step[0] + 0.05, P.step[1] - 0.05, t) * (1 - smoothstep(P.crouch[0], P.crouch[1] - 0.05, t));
+      pz.look = smoothstep(P.look - 0.08, P.look + 0.22, t) * (1 - smoothstep(P.crouch[0], P.crouch[1], t));
+      pz.crouch = smoothstep(P.crouch[0], P.crouch[1], t);
+      pz.wind = smoothstep(0.05, 0.5, k) * (0.4 + 0.6 * smoothstep(4, 40, Math.hypot(v.vel.x, v.vel.z)));
+      const root = this.model.root;
+      root.visible = true;
+      // (Still in the cabin, which has no inside: only his arm, out of the dark doorway to the door.)
+      const armOnly = !db.canopy && out < 0.04;
+      this._packMesh.visible = this.chutePack && !armOnly;
+      this.model.showOnly(armOnly ? 'shoulder' + db.hand : null);
+      DOOR_ANIM.door = pz;
+      this.model.animate(dt, DOOR_ANIM);
+      // Turned with the aircraft (which pitches and rolls a little) and, into the crouch, by its heading alone,
+      // as the dive will turn him; about his middle, as it does.
+      const qa = W.qa;
+      if (v.renderQ) qa.copy(v.renderQ);
+      else qa.setFromAxisAngle(SKYV.up, v.renderYaw);
+      W.qy.setFromAxisAngle(SKYV.up, v.renderYaw !== undefined ? v.renderYaw : v.yaw);
+      qa.slerp(W.qy, pz.crouch);
+      W.q.setFromAxisAngle(SKYV.up, yaw).multiply(W.q2.setFromAxisAngle(DBV.ax, 0.25 * pz.crouch));
+      root.quaternion.multiplyQuaternions(qa, W.q);
+      W.pos.copy(W.feet);
+      if (v.renderQ) W.pos.applyQuaternion(v.renderQ);
+      else W.pos.applyAxisAngle(SKYV.up, v.renderYaw);
+      W.pos.add(v.renderPos);
+      W.a.set(0, 1, 0).applyQuaternion(root.quaternion);
+      root.position.set(W.pos.x - W.a.x, W.pos.y + 1 - W.a.y, W.pos.z - W.a.z);
+      // Feet down on the sill (or the cabin floor): the body raised or lowered to meet it.
+      root.updateMatrixWorld(true);
+      const J = this.model.joints;
+      const fy = Math.min(W.a.setFromMatrixPosition(J.ankleL.matrixWorld).y, W.b.setFromMatrixPosition(J.ankleR.matrixWorld).y) - 0.05;
+      const dy = (W.pos.y - fy) * (db.canopy ? smoothstep(0.3, 0.9, out) : 1);
+      root.position.y += dy;
+      W.pos.y += dy;
+      root.updateMatrixWorld(true);
+      // Where that leaves his feet in the aircraft's frame (the leap starts there), and for the camera (skycine.js).
+      W.a.subVectors(W.pos, v.renderPos);
+      if (v.renderQ) W.a.applyQuaternion(W.q2.copy(v.renderQ).invert());
+      else W.a.applyAxisAngle(SKYV.up, -v.renderYaw);
+      db.feet.copy(W.a);
+      this.skyOffset.subVectors(W.pos, this.renderPos);
+      // His front hand on the door's handle as he pushes it, then on the frame's front edge.
+      if (pz.push > 0.01 && E.grip(v, s, W.h)) this.model.reach(db.hand, W.h, pz.push);
+      if (pz.brace > 0.01) {
+        if (db.canopy) W.h.set(s * 0.3, D.y0 + 0.28, D.z1 - 0.1);
+        else W.h.set(D.x + s * 0.03, Math.min(D.y1 - 0.12, D.y0 + 1.2), D.z1 - 0.05);
+        if (v.renderQ) W.h.applyQuaternion(v.renderQ);
+        else W.h.applyAxisAngle(SKYV.up, v.renderYaw);
+        this.model.reach(db.hand, W.h.add(v.renderPos), pz.brace);
+      }
     }
 
     // ------------------------------------------------------------ skydiving
@@ -1121,8 +1319,10 @@
       // Out of a skydive some other way (knocked down, killed): nothing left to see or hear of it.
       if (this.skyView.on && (this.state === 'vehicle' || this.state === 'knocked' || this.state === 'dead')) this._skyQuiet();
       if (this.state === 'vehicle') {
-        // Astride a bike (vehicles/bikes.js) he's on show; in a car, he's out of sight.
-        if (this.vehicle && this.vehicle.poseRider) this.vehicle.poseRider(this, dt, lookPitch);
+        // Astride a bike (vehicles/bikes.js) he's on show; in a car, he's out of sight; up at an aircraft's
+        // door to jump, there.
+        if (this.doorBeat && this.vehicle === this.doorBeat.v) this._doorBeatVisual(dt, alpha);
+        else if (this.vehicle && this.vehicle.poseRider) this.vehicle.poseRider(this, dt, lookPitch);
         else root.visible = false;
         return rp;
       }
@@ -1368,6 +1568,22 @@
 
   // No keys (a scene that starts in a skydive: fixedUpdate).
   const NO_MOVE = { x: 0, y: 0 };
+
+  // The door beat (startDoorBeat), in game seconds from F: his hand to the handle (grip), the door pushed open over
+  // `open` (swinging on by itself once he lets go at `let`), out onto the sill over `step`, looking down from `look`,
+  // into the leap's crouch over `crouch`, and the leap. Short: the setting; quick: online, or wanted or hurt.
+  const DOOR_BEAT = {
+    full: { grip: 0.36, let: 0.7, open: [0.38, 1.0], step: [0.95, 1.38], look: 1.38, crouch: [1.72, 2.0], leap: 2.02 },
+    short: { grip: 0.16, let: 0.42, open: [0.16, 0.62], step: [0.56, 0.86], look: 0.84, crouch: [0.9, 1.12], leap: 1.14 },
+    quick: { grip: 0.08, let: 0.28, open: [0.08, 0.42], step: [0.34, 0.58], look: 0.56, crouch: [0.58, 0.78], leap: 0.8 },
+  };
+  Player.DOOR_BEAT = DOOR_BEAT;
+  // What the body is told while he is at the door (Humanoid.animate; .door is the beat's pose), and scratch.
+  const DOOR_ANIM = { speed: 0, grounded: true, vy: 0, crouch: 0, aim: 0, reload: 0, climb: -1, pose: null, sprint: false, backwards: false, land: 0, lookPitch: 0, door: null };
+  const DBV = {
+    feet: new THREE.Vector3(), pos: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), h: new THREE.Vector3(),
+    q: new THREE.Quaternion(), q2: new THREE.Quaternion(), qa: new THREE.Quaternion(), qy: new THREE.Quaternion(), ax: new THREE.Vector3(1, 0, 0),
+  };
 
   // Scratch vectors for placing the canopy (no allocation per frame).
   const SKYV = {
