@@ -420,28 +420,45 @@ try {
    * beat first, DOOR-BUILD) or at once, as every other way out does (the jump's own film).
    */
   const bailFrom = async (type, h, speed, key) => {
-    await p.evaluate(({ q, type }) => {
+    await p.evaluate(({ q, type, h, speed }) => {
       const g = VH.game;
       const pl = g.player;
       T.release();
       if (pl.state === 'dead') pl.respawn();
       if (pl.parachute) pl._endSky();
       pl.health = pl.maxHealth;
+      pl._sinceDamage = 99; // (a bump on the last landing is not "hurt": skycine.js _hurried)
       // (The last one, flying on or falling without him, out of the way.)
       if (window.AIR && !window.AIR.removed && window.AIR !== pl.vehicle) g.vehicles.remove(window.AIR);
       pl.teleport(q.x + 2.3, q.z, Math.PI / 2);
-      const v = g.vehicles.spawn(type, q.x + 4.6, q.z, 0, { y: g.world.physics.groundHeight(q.x + 4.6, q.z, pl.pos.y + 3) });
+      // (The airliner does not fit here on the ground: it is met up there, flying, and he is put in its seat.)
+      const big = type === 'albatross';
+      const v = g.vehicles.spawn(type, q.x + 4.6, q.z, 0, { y: g.world.physics.groundHeight(q.x + 4.6, q.z, pl.pos.y + 3) + (big ? h : 0) });
       window.AIR = v;
+      window.AIR_UP = big;
+      if (big) {
+        v.flying = true;
+        v.throttle = 0.8;
+        v.vel.set(Math.sin(v.yaw) * speed, 0, Math.cos(v.yaw) * speed);
+        g.vehicles.beginEnter({ v, side: v.doorSide || 1, x: pl.pos.x, z: pl.pos.z });
+        g.vehicles._finishEnter();
+        return;
+      }
       const t = g.vehicles.findEnterable(pl.pos.x, pl.pos.z, 8);
       if (t) g.vehicles.beginEnter(t);
-    }, { q: spot, type });
+    }, { q: spot, type, h, speed });
     await adv(3);
     await p.evaluate(({ h, speed }) => {
       const g = VH.game;
       const v = g.player.vehicle;
+      if (!v) throw new Error('not aboard: ' + JSON.stringify({ st: g.player.state, entering: !!g.vehicles.entering, beat: !!g.player.doorBeat, cine: g.skyCine.c && g.skyCine.c.kind, air: window.AIR && window.AIR.type, hp: g.player.health }));
       v.flying = true;
-      v.pos.y += h;
-      v.prevPos.y += h;
+      if (v.kind === 'heli') v.rotorRpm = 1; // (up there it is flying: its rotor at speed, a plane's engine at cruise)
+      else v.throttle = 0.8;
+      if (!window.AIR_UP) {
+        v.pos.y += h;
+        v.prevPos.y += h;
+      }
       v.vel.set(Math.sin(v.yaw) * speed, 0, Math.cos(v.yaw) * speed);
       g.cameraRig.yaw = v.yaw;
     }, { h, speed });
@@ -455,6 +472,7 @@ try {
     const shots = [];
     let lo = 1;
     let jumps = 0;
+    const jumpAt = []; // (the first few: shot, metres, real s)
     let worst = 0;
     let end = -1;
     let wall = 0;
@@ -478,11 +496,11 @@ try {
         const d = Math.hypot(f.rx - q.rx, f.ry - q.ry, f.rz - q.rz);
         if (!cut && (f.w > 0.01 || q.w > 0.01)) {
           worst = Math.max(worst, d);
-          if (d > 1.2) jumps++;
+          if (d > 1.2 && jumps++ < 4) jumpAt.push([f.shot, +d.toFixed(2), +f.rt.toFixed(2)]);
         }
       }
     }
-    return { shots: shots.join(' > '), lo: +lo.toFixed(2), real: end < 0 ? -1 : +(end / 60).toFixed(2), jumps, worst: +worst.toFixed(2), maxTimeStep: +dts.toFixed(3), wall, inAir, low: +low.toFixed(1) };
+    return { shots: shots.join(' > '), lo: +lo.toFixed(2), real: end < 0 ? -1 : +(end / 60).toFixed(2), jumps, jumpAt, worst: +worst.toFixed(2), maxTimeStep: +dts.toFixed(3), wall, inAir, low: +low.toFixed(1) };
   };
 
   await setCine('full', true);
@@ -598,6 +616,7 @@ try {
     let arc = 0;
     let prevAz = null;
     let ia = 0;
+    const iaAt = []; // (the first few: shot, real s, its weight, the beat's time)
     let end = -1;
     let leapRt = -1;
     let yaw0 = null;
@@ -621,11 +640,12 @@ try {
           }
           yawDev = Math.max(yawDev, Math.abs(Math.atan2(Math.sin(f.ayaw - yaw0), Math.cos(f.ayaw - yaw0))));
           spdDev = Math.max(spdDev, Math.abs(f.aspd - spd0));
-          vyMax = Math.max(vyMax, Math.abs(f.avy));
+          if (f.db > 0.8) vyMax = Math.max(vyMax, Math.abs(f.avy)); // (any climb or sink he got up in levelled out by then)
         }
       } else {
         if (leapRt < 0 && k > 0 && L[k - 1].db >= 0) leapRt = f.rt;
-        if (f.kind && f.shot && post[post.length - 1] !== f.shot) post.push(f.shot);
+        // (The frame he leaps on still shows the close shot it began in, his pose carried on: the orbit cuts in next.)
+        if (f.kind && f.shot && post[post.length - 1] !== f.shot && !(CLOSE.includes(f.shot) && f.rt - leapRt < 0.05)) post.push(f.shot);
       }
       if (f.shot === 'orbit' && !f.out && f.az !== null) {
         if (prevAz !== null) arc += Math.atan2(Math.sin(f.az - prevAz), Math.cos(f.az - prevAz));
@@ -634,14 +654,14 @@ try {
       }
       // (The close shots are on the aircraft, just outside its side: never inboard of the door's plane. The orbit and
       // the shots after it: never inside the box skycine.js keeps them out of, wings and rotor included.)
-      if (f.w > 0.01 && (CLOSE.includes(f.shot) ? f.cin : f.ia)) ia++;
+      if (f.w > 0.01 && (CLOSE.includes(f.shot) ? f.cin : f.ia) && ia++ < 3) iaAt.push([f.shot, +f.rt.toFixed(2), +f.w.toFixed(2), f.db]);
       if (end < 0 && k > 0 && !f.kind && L[k - 1].kind) end = k;
     }
     const s = sum(L);
     return {
       kind: L[0] ? L[0].kind : '', aboard: +aboard.toFixed(2), door: +door.toFixed(2), pre: pre.join(' > '), post: post.join(' > '), preLo: +preLo.toFixed(2),
-      orbLo: +orbLo.toFixed(2), arc: Math.round(Math.abs(arc) * 180 / Math.PI), inAir: ia, real: end < 0 ? -1 : +(end / 60).toFixed(2), leapRt: +leapRt.toFixed(2),
-      jumps: s.jumps, worst: s.worst, wall: s.wall, low: s.low, maxTimeStep: s.maxTimeStep, yawDev: +yawDev.toFixed(3), spdDev: +spdDev.toFixed(2), vyMax: +vyMax.toFixed(2),
+      orbLo: +orbLo.toFixed(2), arc: Math.round(Math.abs(arc) * 180 / Math.PI), inAir: ia, iaAt, real: end < 0 ? -1 : +(end / 60).toFixed(2), leapRt: +leapRt.toFixed(2),
+      jumps: s.jumps, jumpAt: s.jumpAt, worst: s.worst, wall: s.wall, low: s.low, maxTimeStep: s.maxTimeStep, yawDev: +yawDev.toFixed(3), spdDev: +spdDev.toFixed(2), vyMax: +vyMax.toFixed(2),
       closeOnly: pre.length > 0 && pre.every((q) => CLOSE.includes(q)), pilot,
     };
   };
@@ -675,7 +695,7 @@ try {
     films.every((q) => q.kind === 'door' && q.door > 0.98 && q.closeOnly && q.arc >= 180 && q.inAir === 0 && q.jumps === 0 && q.after.state === 'air' && q.real >= 5 && q.real <= 7),
     films.map((q) => ({ type: q.type, set: q.set, door: q.door, pre: q.pre, post: q.post, arc: q.arc, inAir: q.inAir, jumps: q.jumps, worst: q.worst, real: q.real })));
   const pl = films.filter((q) => q.type !== 'sparrow' && q.type !== 'warden');
-  record('a plane flies on level at its speed while he is at the door (heading within 0.05 rad, speed within 4 m/s, no climb or sink over 2.5 m/s)',
+  record('a plane flies on level at its speed while he is at the door (heading within 0.05 rad, speed within 4 m/s, levelled out: no climb or sink over 2.5 m/s)',
     pl.every((q) => q.yawDev < 0.05 && q.spdDev < 4 && q.vyMax < 2.5), pl.map((q) => ({ type: q.type, yawDev: q.yawDev, spdDev: q.spdDev, vyMax: q.vyMax })));
   // A skip mid-door (any key): out at once from where he got to, the door left open, the camera gliding back.
   await bailFrom('sparrow', 600, 0, true);

@@ -472,8 +472,9 @@ try {
       const u = await p.evaluate(() => CS.userPeregrine());
       if (u) {
         const dir = path.join(outRoot, 'peregrine');
-        write(path.join(dir, 'user-front.jpg'), await p.evaluate(() => CS.shoot('user-front', [0.3, 1.75, 6.2], [0, 0.55, 0.6], 50, true)));
-        write(path.join(dir, 'user-side.jpg'), await p.evaluate(() => CS.shoot('user-side', [-5.4, 1.7, 0.4], [0, 0.55, 0.1], 50, true)));
+        // (As his screenshots frame it: close and from above, his side view from the car's left, nose to the left.)
+        write(path.join(dir, 'user-front.jpg'), await p.evaluate(() => CS.shoot('user-front', [0.25, 2.4, 5.4], [0, 0.45, 0.2], 42, true)));
+        write(path.join(dir, 'user-side.jpg'), await p.evaluate(() => CS.shoot('user-side', [4.6, 2.6, 0.9], [0, 0.5, -0.1], 46, true)));
         write(path.join(dir, 'user-top.jpg'), await p.evaluate(() => CS.shoot('user-top', [0.3, 5.6, 3.2], [0, 0.4, -0.25], 46, true)));
         run.user = u;
         console.log('  user    peregrine at ' + JSON.stringify(u));

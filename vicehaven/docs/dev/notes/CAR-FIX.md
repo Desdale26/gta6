@@ -63,3 +63,15 @@ Tools reused: scratch CAR-CHECK/nodecar.mjs + mir2.mjs (node build of carmodels.
   carcheck's lod2 % moves a pixel with each state's own bounding box; the fixed-box node sil.cjs is same or better for every
   car except lowrider rear (no far windshield: clear near, so a silhouette, not a visible pop).
 - Queued after qfinal: qafter.sh (carshots fix3 door/night views of vans etc, carcheck fix-b for cars).
+- [x] perf car-fix-perf (v3.2.0 then src, High+Medium, 6 spots) and car-fix-perf2 (src then v3.2.0, High): High medians within
+  0.0-0.6 ms (src 10.4-12.4 vs 10.2-12.2; reversed 10.4-11.8 vs 10.4-11.6), draw calls 1-4 % lower, tris +2-4 %. Medium mixed
+  (palm/southgate faster, downtown +0.4). smoke 73/73 (777 calls), mp-test 3,5,16,18,29 33/33, save-test 26/26, story 0 problems
+  (all on the build before the floor/frit/mirror-centre edits below; rerun queued in q3.sh).
+- [x] fix3/fix4 looked at: porter door-open (mirror rides the door), halcyon door-open, bus night brake red, mesa glass (white
+  back strip gone). Floor rework after a node exposure test (floorout.cjs: floor visible from straight above = pokes out of
+  the cabin): the wsFoot/rwFoot widening and z0 = zr0+1cm poked it out behind the rear glass and at the screen's corners ->
+  dropped; floor now: starts where the cabin stands 10 cm over the deck (scan from zr0), width at the deck's height + 1.5 cm
+  minus 1.5 cm, pulled in while the cabin from above is not 1.2 cm over the deck, cosine rows (dense at both ends).
+  Exposure now equal to the pre-fix build except sovereign 12 / limo 10 / drifter 19 (vs 2 / 2 / 15) at the C-pillar foot,
+  seen through the rear side glass (fix4 sovereign sheet: nothing shows). Windscreen foot corners: frit 7 cm deep along the
+  foot (r0/r1), the hole there still cut flush.

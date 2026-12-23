@@ -119,9 +119,10 @@
     const hdr = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
     M = {
       headOn: hdr(5, 4.8, 4.2),
-      headOff: new THREE.MeshStandardMaterial({ color: 0xd8dcdf, roughness: 0.2, metalness: 0.5 }),
-      tailOn: hdr(5, 0.15, 0.08),
-      tailRun: hdr(1.4, 0.04, 0.02),
+      headOff: new THREE.MeshStandardMaterial({ color: 0xc4ccd4, roughness: 0.06, metalness: 0.8 }), // (a glassy lens over a reflector)
+      // Tail reds that stay red through the tone curve at night (as the cars' lamps, carmodels.js E).
+      tailOn: hdr(0.9, -0.03, 0.02), // (a touch less than no green, as the cars' brake: at 1.1 it read orange)
+      tailRun: hdr(0.45, 0, 0.012),
       tailOff: new THREE.MeshStandardMaterial({ color: 0x5a0d0b, roughness: 0.3 }),
       frame: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.45 }),
       tyre: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }),
@@ -191,7 +192,7 @@
       f.box(0.5, 0.03, 0.04, 0, 0.4, -0.24, ALLOY); //                      footpegs, on the swingarm pivots
       f.box(0.24, 0.07, 0.4, 0, 0.87, -0.2, SEAT); //                       seat
       f.box(0.2, 0.05, 0.22, 0, 0.94, -0.52, SEAT); //                      pillion pad
-      f.box(0.2, 0.16, 0.02, 0, 0.98, 0.7, 0x22303c, -0.95); //             screen
+      f.box(0.2, 0.16, 0.02, 0, 0.95, 0.7, 0x2a3a48, -0.95); //             screen (its foot 1.4 cm into the fairing's top: higher, it stood off it)
       f.box(0.16, 0.12, 0.02, 0, 0.62, -0.84, BLACK, 0.4); //               number plate
       f.strut([0, 0.85, -0.56], [0, 0.67, -0.815], 0.015, BLACK); //          its hanger, from under the tail
       p.loft([{ z: 0.46, w: 0.1, h: 0.07, y: 0.86 }, { z: 0.32, w: 0.17, h: 0.11, y: 0.88 }, { z: 0.08, w: 0.16, h: 0.09, y: 0.88 }, { z: -0.04, w: 0.1, h: 0.05, y: 0.86 }], W); // tank
@@ -204,8 +205,9 @@
       fr.box(0.22, 0.04, 0.08, 0, 0.9, -0.27, ALLOY);
       fr.box(0.62, 0.03, 0.03, 0, 0.9, -0.3, BLACK);
       fr.box(0.12, 0.03, 0.4, 0, R + 0.08, 0.02, BLACK, 0.1);
-      out.head = [[0, 0.845, 0.93]];
-      out.headSize = [0.13, 0.05];
+      f.box(0.09, 0.06, 0.04, 0, 0.842, 0.965, BLACK); //                   the headlamp's bezel, its lens 1.5 cm proud of it
+      out.head = [[0, 0.842, 0.975]]; // (the lamp is the nose's tip, 2 cm proud of it: further back it was buried in the fairing)
+      out.headSize = [0.075, 0.045];
       out.tail = [[0, 0.93, -0.79]];
       out.wheels = [[R, 0.13, zF, true, 0x2a2c30], [R, 0.18, zR, false, 0x2a2c30]];
     } else if (type === 'roadhog') {

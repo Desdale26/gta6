@@ -52,7 +52,7 @@
   // ------------------------------------------------------------ materials
   /** Tinted glass you see into (over a hollow cab), turning to a mirror at grazing angles (as fleet.js's). */
   function seeGlass() {
-    const m = new THREE.MeshStandardMaterial({ color: 0x3a4a58, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.42, depthWrite: false });
+    const m = new THREE.MeshStandardMaterial({ color: 0x0f161c, roughness: 0.03, metalness: 0.25, transparent: true, opacity: 0.62, depthWrite: false }); // (tinted, a little darker than the cars' glass: a bus's big panes over its bright cabin read as no glass)
     m.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
@@ -69,9 +69,10 @@
     const hdr = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
     M = {
       headOn: hdr(5, 4.8, 4.2),
-      headOff: new THREE.MeshStandardMaterial({ color: 0xd8dcdf, roughness: 0.2, metalness: 0.5 }),
-      tailOn: hdr(5, 0.15, 0.08),
-      tailRun: hdr(1.4, 0.04, 0.02),
+      headOff: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.7 }), // (a glassy lens; lamps() paints its reflector in)
+      // Tail reds that stay red through the tone curve at night (as the cars' lamps, carmodels.js E).
+      tailOn: hdr(0.9, -0.03, 0.02), // (a touch less than no green, as the cars' brake: at 1.1 it read orange)
+      tailRun: hdr(0.45, 0, 0.012),
       tailOff: new THREE.MeshStandardMaterial({ color: 0x5a0d0b, roughness: 0.3 }),
       redOn: hdr(7, 0.3, 0.15),
       blueOn: hdr(0.3, 0.6, 8),
@@ -139,6 +140,7 @@
     k.cyl(0.36, 0.42, 0.3, 14, 0, 3.32, 1.35, GREY, -HALF); //       the monitor's turret
     k.cyl(0.08, 0.12, 1.5, 10, 0, 3.62, 2.0, 0xb4b9bf, -0.32); //     its nozzle, aimed up ahead
     k.box(2.0, 0.35, 0.05, 0, 0.98, -4.42, DARK); //                 rear step
+    for (const x of [0.85, -0.85]) k.box(0.43, 0.27, 0.05, x, 1.12, 4.59, 0x1c1d20); // the headlamps' dark bezels (firetruck())
     GEO.fire = k.geometry();
     return GEO.fire;
   }
@@ -177,10 +179,14 @@
       return m;
     }
 
-    /** A pair (or more) of lamps as one mesh: boxes of size (w, h, d: 6 cm deep unless given) at [x, y, z]. */
+    /** A pair (or more) of lamps as one mesh: boxes of size (w, h, d: 6 cm deep unless given) at [x, y, z]. A headlamp's lens shows a dark reflector in it by day. */
     lamps(list, w, h, mat, d) {
       const k = new VH.AircraftKit();
-      for (const [x, y, z] of list) k.box(w, h, d || 0.06, x, y, z, 0xffffff);
+      const head = mat === mats().headOff;
+      for (const [x, y, z] of list) {
+        k.box(w, h, d || 0.06, x, y, z, head ? 0xc4ccd4 : 0xffffff);
+        if (head) k.box(w * 0.5, h * 0.55, 0.008, x, y, z + Math.sign(z) * ((d || 0.06) / 2 + 0.003), 0x4a5058);
+      }
       const m = this.mesh(k.geometry(), mat);
       m.castShadow = false;
       return m;

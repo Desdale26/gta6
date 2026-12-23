@@ -1320,7 +1320,9 @@
     const c = new THREE.Color(hex);
     const sum = c.r + c.g + c.b, sat = Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
     const light = sum > 1.9; // very pale colours read grey when too metallic
-    const p = { color: hex, vertexColors: true, metalness: light ? 0.22 : 0.5, roughness: light ? 0.3 : 0.35, clearcoat: 1, clearcoatRoughness: 0.08 };
+    // (The paint gives way by a depth step or two to whatever lies on it: lamps, glass and liveries a few mm proud
+    // z-fought with it far off, where a depth step is a centimetre or more.)
+    const p = { color: hex, vertexColors: true, metalness: light ? 0.22 : 0.5, roughness: light ? 0.3 : 0.35, clearcoat: 1, clearcoatRoughness: 0.08, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 };
     // Whites: a solid colour a shade under paper white (it shapes in the sun instead of burning out flat),
     // the clearcoat giving the gloss. Silvers and greys: metal flake.
     if (light) Object.assign(p, { color: c.clone().multiplyScalar(0.84), metalness: 0.04, roughness: 0.42, clearcoatRoughness: 0.05 });
@@ -1717,6 +1719,7 @@
       this.liftGroup = null; // (clear(): the lift the layers of one detail share)
       this.bodyCol = def.livery ? VH.col(hex) : [1, 1, 1];
       this.anchors = { headlights: [], taillights: [], exhaust: [], siren: null };
+      this.whole = { paint: [], trim: [] }; // triangle ranges a door never cuts (each mirror: it goes whole, with the door or the body)
     }
     col(c) {
       if (c === 'body') return this.bodyCol;
@@ -1736,7 +1739,8 @@
       }
       // (Lettering keeps lod 0's wrap far off: on lod 1's chamfered shoulder it would fold over the top.)
       const wrap = o.wrap === undefined ? WRAP_COS[o.uv ? 0 : this.lod] : o.wrap;
-      const off = o.off === undefined ? 0.004 : o.off, thick = this.lod ? 0 : o.thick || 0;
+      // (Far off, lod 1, the glass stands 1.2 cm proud: a few mm sank into the coarse cabin's depth there, a pale band.)
+      const off = Math.max(o.off === undefined ? 0.004 : o.off, this.lod && o.part === 'glass' ? 0.012 : 0), thick = this.lod ? 0 : o.thick || 0;
       let f2 = face, map2 = map;
       if (o.mirror) {
         if (face === 'left') f2 = 'right';
@@ -1981,6 +1985,7 @@
       const xc = h.p.x + reach + wid / 2, yc = y + 0.05;
       const m = new THREE.Matrix4();
       for (const sg of [1, -1]) {
+        const p0 = this.paint.tris, t0 = this.trim.tris;
         m.makeRotationY(sg * 0.12).setPosition(sg * xc, yc, z);
         this.add(part, roundBox(wid, sy, dep, r, this.lod).applyMatrix(m), col, RM.gloss); // (lod 1: a plain box, so they do not pop)
         const g = new MeshData();
@@ -1992,6 +1997,8 @@
         const ha = this.hit('left', z, y + 0.03), xs = ha && ha.p.x < h.p.x && ha.p.x > h.p.x - 0.15 ? ha.p.x : h.p.x;
         const x0 = xs - 0.02, x1 = h.p.x + reach + 0.03;
         this.add(part, roundBox(x1 - x0, Math.min(0.04, sy * 0.45), Math.min(0.05, dep * 0.8), 0.012, 1).at(sg * (x0 + x1) / 2, y + 0.03, z + 0.01, 0, 0, 0), col, RM.gloss);
+        this.whole.paint.push([p0, this.paint.tris, sg * xc, yc, z]); // (with the mirror's middle: its parts go one way)
+        this.whole.trim.push([t0, this.trim.tris, sg * xc, yc, z]);
       }
     }
     exhaust(xs, y, r, o) {
@@ -2116,11 +2123,25 @@
    */
   function tidyCut(md) {
     const P = md.p, nv = P.length / 3, cell = new Map(), rep = new Int32Array(nv);
+    // (Points under 0.06 mm apart weld, found in the neighbouring cells too: two a hair apart either side of a
+    // cell's edge stayed apart and left a needle triangle.)
     for (let v = 0; v < nv; v++) {
-      const k = Math.round(P[v * 3] * 1e4) + ',' + Math.round(P[v * 3 + 1] * 1e4) + ',' + Math.round(P[v * 3 + 2] * 1e4);
-      const r = cell.get(k);
-      if (r === undefined) cell.set(k, (rep[v] = v));
-      else rep[v] = r;
+      const ix = Math.floor(P[v * 3] * 1e4), iy = Math.floor(P[v * 3 + 1] * 1e4), iz = Math.floor(P[v * 3 + 2] * 1e4);
+      let r = -1;
+      for (let dx = -1; dx <= 1 && r < 0; dx++) for (let dy = -1; dy <= 1 && r < 0; dy++) for (let dz = -1; dz <= 1 && r < 0; dz++) {
+        const list = cell.get(ix + dx + ',' + (iy + dy) + ',' + (iz + dz));
+        if (list) for (const u of list) if (Math.hypot(P[u * 3] - P[v * 3], P[u * 3 + 1] - P[v * 3 + 1], P[u * 3 + 2] - P[v * 3 + 2]) < 6e-5) {
+          r = u;
+          break;
+        }
+      }
+      if (r < 0) {
+        const k = ix + ',' + iy + ',' + iz;
+        if (!cell.has(k)) cell.set(k, []);
+        cell.get(k).push(v);
+        r = v;
+      }
+      rep[v] = r;
     }
     const area2 = (a, b, c) => {
       const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2];
@@ -2172,7 +2193,10 @@
     return md;
   }
 
-  const GLASS_RIM = 0.028; // the black frit band round each window, under the glass; the opening is cut inside it
+  const GLASS_RIM = 0.028; // the black frit band round each window, under the glass
+  // The opening is cut 1 cm under the frit's inner edge: cut flush with it, the paint showed under the frit's lip
+  // (it stands 3 mm off the cabin) as a broken white line along the screen's top and pillars.
+  const GLASS_CUT = GLASS_RIM - 0.01;
 
   function addGlass(ctx, target, g) {
     const d = ctx.def;
@@ -2223,11 +2247,14 @@
         // The opening: GLASS_RIM inside the glass all round, no deeper than 15 cm under it; the frit round it.
         const L = l, rb = GLASS_RIM / L;
         const O = [[-hb0, t0], [hb0, t0], [hb1, t1], [-hb1, t1]];
-        const I = [[-(hb0 - GLASS_RIM), t0 + rb], [hb0 - GLASS_RIM, t0 + rb], [hb1 - GLASS_RIM, t1 - rb], [-(hb1 - GLASS_RIM), t1 - rb]];
+        // (Along the foot the frit is 7 cm deep: the glass's corners there lie over the body's top, beyond the cabin's
+        // rounded corners, and showed it white through the glass.)
+        const rf = 0.07 / L, r0 = sign > 0 ? rf : rb, r1 = sign > 0 ? rb : rf;
+        const I = [[-(hb0 - GLASS_RIM), t0 + r0], [hb0 - GLASS_RIM, t0 + r0], [hb1 - GLASS_RIM, t1 - r1], [-(hb1 - GLASS_RIM), t1 - r1]];
         ctx.patch(face, quadRingMap(O, I), { color: COL.black, rm: RM.gloss, nu: 48, nv: 1, off: 0.003, wrap: -1 });
         const ez = (p1[0] - p0[0]) / L, ey = (p1[1] - p0[1]) / L, k0 = p0[0] * ez + p0[1] * ey;
-        const s0 = (t0 + rb) * L, s1 = (t1 - rb) * L;
-        const B = (hb1 - hb0) / ((t1 - t0) * L), A = hb0 - B * t0 * L - GLASS_RIM;
+        const s0 = t0 * L + (sign > 0 ? GLASS_RIM : GLASS_CUT), s1 = t1 * L - (sign > 0 ? GLASS_CUT : GLASS_RIM); // (at the foot, flush: deeper it cut into the cabin's base)
+        const B = (hb1 - hb0) / ((t1 - t0) * L), A = hb0 - B * t0 * L - GLASS_CUT;
         holes.push([
           [0, ey, ez, -k0 - s0],
           [0, -ey, -ez, k0 + s1],
@@ -2240,6 +2267,7 @@
     };
     if (g.ws) {
       const ws = line(g.ws, 1, g.wsT ? g.wsT[0] : 0.05, g.wsT ? g.wsT[1] : 0.9, inset);
+      ctx.wsFoot = ws.hb0; // (addInterior: the floor stays this wide under the glass's foot)
       // Wipers: two blades lying on the glass along its foot.
       if (!ctx.lod && g.wipers !== false) {
         const b = (g.wsT ? g.wsT[0] : 0.05) + 0.07;
@@ -2251,7 +2279,7 @@
         }
       }
     }
-    if (g.rw) line(g.rw, -1, g.rwT ? g.rwT[0] : 0.08, g.rwT ? g.rwT[1] : 0.92, g.rwInset || inset);
+    if (g.rw) ctx.rwFoot = line(g.rw, -1, g.rwT ? g.rwT[0] : 0.08, g.rwT ? g.rwT[1] : 0.92, g.rwInset || inset).hb1; // (and the rear glass's)
     // Side windows: quads in (z, y) on the left side, mirrored.
     const xCut = d.cabin ? d.cabin.width * 0.22 : d.W * 0.3;
     for (const w of g.side || []) {
@@ -2261,12 +2289,12 @@
       const O = [[zf(b), b], [zr(b), b], [zr(t), t], [zf(t), t]];
       ctx.quad('left', O[0], O[1], O[2], O[3], { part: 'glass', color: COL.glass, rm: RM.glass, nu: 4, nv: 2, off: 0.005, mirror: true, wrap: -1 });
       if (holes) {
-        const I = insetPoly(O, GLASS_RIM);
+        const I = insetPoly(O, GLASS_RIM), IC = insetPoly(O, GLASS_CUT);
         ctx.patch('left', quadRingMap(O, I), { color: COL.black, rm: RM.gloss, nu: 24, nv: 1, off: 0.003, mirror: true, wrap: -1 });
-        const planes = I.map((a, i) => {
-          const c = I[(i + 1) % 4];
+        const planes = IC.map((a, i) => {
+          const c = IC[(i + 1) % 4];
           let nz = -(c[1] - a[1]), ny = c[0] - a[0];
-          const m = I[(i + 2) % 4];
+          const m = IC[(i + 2) % 4];
           if (nz * (m[0] - a[0]) + ny * (m[1] - a[1]) < 0) {
             nz = -nz;
             ny = -ny;
@@ -2327,10 +2355,36 @@
     const zb = g && g.ws ? (d.cabin && g.wsT ? lerp(g.ws[0][0], g.ws[1][0], g.wsT[0]) : g.ws[0][0]) : c.pts[1][0];
     const zr0 = c.base === undefined ? c.pts[c.pts.length - 2][0] : c.base;
     // The floor: the body's top under the cabin, from inside (a van's cab box has its own floor).
+    // It reaches out to the lining, just inside the cabin's skin at its foot (found by rays at each z), or a strip
+    // of the body's top showed white along each side inside, under the lining's lower edge, through the glass. At
+    // the back it starts where the cabin stands 10 cm over the deck (nearer its foot it would poke out of it).
     if (d.cabin) {
-      const hw = c.width / 2 - 0.06;
-      const low = new Surface([lower]);
-      const floor = projectPatch(low, 'top', rectMap(0, (zb - 0.04 + zr0 + 0.06) / 2, hw * 2, zb - 0.04 - zr0 - 0.06, 0.15), 3, 5, 0.006, 0);
+      const low = new Surface([lower]), cs = new Surface([cabMesh]);
+      let z0 = zr0 + 0.01;
+      for (; z0 < zr0 + 0.3; z0 += 0.01) {
+        const ct = cs.cast(0, 5, z0, 0, -1, 0), dk = low.cast(0, 5, z0, 0, -1, 0);
+        if (ct && dk && ct.p.y > dk.p.y + 0.1) break;
+      }
+      const z1 = zb - 0.04, n = 12, hws = [];
+      const zAtV = (v) => lerp(z0, z1, 0.5 - 0.5 * Math.cos(Math.PI * v)); // (closer toward the ends, where the cabin's corners round off)
+      for (let k = 0; k <= n; k++) {
+        // (at the deck's height there, which on a low car is above the cabin's own foot, buried in the body)
+        const z = zAtV(k / n), dk = low.cast(c.width * 0.3, 5, z, 0, -1, 0);
+        const h = cs.cast(5, Math.max(c.y0, dk ? dk.p.y : c.y0) + 0.015, z, -1, 0, 0);
+        let hw = h && h.p.x > 0.2 ? h.p.x - 0.015 : c.width / 2 - 0.06;
+        // ...and under the cabin's skin seen from above (its foot rounds in: a floor on a higher deck poked out).
+        for (let j = 0; j < 10; j++, hw -= 0.01) {
+          const top = cs.cast(hw, 5, z, 0, -1, 0), deck = low.cast(hw, 5, z, 0, -1, 0);
+          if (top && (!deck || top.p.y > deck.p.y + 0.012)) break;
+        }
+        hws.push(hw);
+      }
+      cs.dispose();
+      const map = (u, v) => {
+        const t = v * n, k = Math.min(n - 1, Math.floor(t));
+        return [Math.sin((u - 0.5) * Math.PI) * lerp(hws[k], hws[k + 1], t - k), zAtV(v)]; // (columns closer at the sides, where the top rounds off)
+      };
+      const floor = projectPatch(low, 'top', map, 8, n, 0.006, 0); // (cells of about 20 cm: a coarse floor sagged into the deck)
       low.dispose();
       if (floor) ctx.inside.add(floor, 0x17181b, RM.rubber);
     }
@@ -2448,7 +2502,10 @@
     // show in the clearcoat there). (Never under maxSeg: the cap's rim must not be split.)
     const endZ = d.L / 2 - (d.endLen || 0.5) - 0.35;
     const capEdge = q.capEnds ? (z) => (Math.abs(z) > endZ ? q.capEnds : q.capEdge) : q.capEdge;
-    const lower = extrude(contour(pts, q.segs, q.maxSeg), d.W, d.bevel, q.bevelSegs, q.steps, capEdge);
+    // Far off (lod 1) the deck still gets a ring down its middle, or the nose's rounding and the dip between
+    // the wings only bent the sides, and the far body's nose came out short and high (the Peregrine's popped).
+    const steps = lod && (d.nose || d.dip) ? 2 : q.steps;
+    const lower = extrude(contour(pts, q.segs, q.maxSeg), d.W, d.bevel, q.bevelSegs, steps, capEdge);
     deform(lower, bodyDeform(d));
     const parts = [lower];
     let cab = null;
@@ -2496,6 +2553,8 @@
       lights: ctx.lights.build(),
       wheels,
       anchors: ctx.anchors,
+      whole: ctx.whole,
+      arches: d.noRearArch ? [[zF, d.R, raF]] : [[zF, d.R, raF], [zR, d.R, raR]], // (the doors leave the liners on the body)
       tris: ctx.paint.tris + ctx.trim.tris + ctx.inside.tris + ctx.lights.tris + ctx.glass.tris,
       trackF: xF * 2,
       trackR: xR * 2,
@@ -2577,7 +2636,7 @@
     ]);
     ctx.handles([0.18, -0.72], 0.8, o.chrome === false ? COL.black : undefined);
     ctx.rect('left', 0, 0.255, 1.9, 0.05, { round: 0.5, color: COL.plastic, rm: RM.plastic, nu: 8, off: 0.003, thick: 0.01, mirror: true });
-    ctx.mirrors(0.6, 0.965, { color: o.mirrorColor || 'body' });
+    ctx.mirrors(0.6, 0.86, { color: o.mirrorColor || 'body' }); // the arm 4 cm into the shoulder (at 0.965 it hung 8 cm above it)
     ctx.rect('left', 1.9, 0.62, 0.07, 0.03, { part: 'lights', round: 0.7, color: COL.amber, rm: RM.lens, light: G.AMBER, nu: 2, off: 0.004, mirror: true, lod0: true });
   }
 
@@ -2687,14 +2746,14 @@
     ctx.seams([{ z: 0.8, y0: 0.24, y1: 0.93 }, { z: -0.29, y0: 0.24, y1: 0.96 }, { z: -0.9, y0: 0.52, y1: 0.97, lean: 0.02 }]);
     ctx.handles([0.1, -0.65], 0.81, COL.black);
     ctx.rect('left', -0.05, 0.25, 1.6, 0.05, { round: 0.5, color: COL.plastic, rm: RM.plastic, nu: 6, off: 0.003, thick: 0.008, mirror: true });
-    ctx.mirrors(0.72, 0.955, { color: beater ? COL.black : 'body', sy: 0.09, sz: 0.15 });
+    ctx.mirrors(0.72, 0.86, { color: beater ? COL.black : 'body', sy: 0.09, sz: 0.15 }); // arm into the shoulder
     // Roof spoiler over the hatch.
     const y = ctx.roofY(-1.55, 0);
     ctx.box('paint', 0, y + 0.015, -1.62, 1.28, 0.04, 0.2, 0.018, 'body', null, { rx: 0.18 });
     if (beater) {
       // Mismatched primer door, rust, a dented rear quarter (see dents below).
       // (Primer is flat grey: trim, not the clearcoated paint, and 4 mm proud so the door never shows through.)
-      ctx.quad('left', [0.79, 0.27], [-0.27, 0.27], [-0.27, 0.95], [0.79, 0.94], { color: 0x6c6d68, rm: [0.9, 0.0], nu: 4, nv: 3, off: 0.004 }); // (mid grey: the sky lifts it)
+      ctx.quad('left', [0.79, 0.27], [-0.27, 0.27], [-0.27, 0.95], [0.79, 0.94], { color: 0x92816f, rm: [0.9, 0.0], nu: 4, nv: 3, off: 0.004 }); // (a warm putty grey: the sky's blue light turned a neutral grey slate blue on every palette)
       for (const [z, yy, s] of [[1.64, 0.46, 0.12], [-0.1, 0.28, 0.1], [1.1, 0.75, 0.08]]) {
         ctx.rect('left', z, yy, s * 1.3, s, { round: 1, color: 0x5b3a22, rm: [0.95, 0.1], nu: 3, nv: 2, off: 0.0045, mirror: z < 0 });
       }
@@ -2913,7 +2972,7 @@
         // The door shut lines where the real door is cut (doorShape).
         ctx.seams([{ z: 0.823, y0: 0.47, y1: 1.27 }, { z: -0.09, y0: 0.47, y1: 1.29 }]);
         ctx.handles([0.35, -0.5], 1.12, COL.black);
-        ctx.mirrors(0.78, 1.38, { reach: 0.16, sx: 0.07, sy: 0.2, sz: 0.2, color: COL.black });
+        ctx.mirrors(0.78, 1.3, { reach: 0.16, sx: 0.07, sy: 0.2, sz: 0.2, color: COL.black }); // arm into the shoulder
       },
     };
   })();
@@ -3076,7 +3135,7 @@
         ctx.rect('left', 0.02, 0.42, 1.55, 0.14, { round: 0.3, color: COL.plastic, rm: RM.plastic, nu: 6, off: 0.003, thick: 0.01, mirror: true });
         ctx.seams([{ z: 0.93, y0: 0.4, y1: 1.1 }, { z: -0.32, y0: 0.36, y1: 1.14 }, { z: -1.06, y0: 0.82, y1: 1.14, lean: 0.03 }]);
         ctx.handles([0.35, -0.72], 1.0);
-        ctx.mirrors(0.72, 1.14, { reach: 0.12, sy: 0.12, sz: 0.19 });
+        ctx.mirrors(0.72, 1.03, { reach: 0.12, sy: 0.12, sz: 0.19 }); // arm into the shoulder
         // Roof rails.
         for (const x of [0.62]) {
           const y = ctx.roofY(-1.0, x);
@@ -3123,7 +3182,7 @@
         ctx.seams([{ z: 1.33, y0: 0.26, y1: 0.98 }, { z: -0.3, y0: 0.25, y1: 1.0 }, { z: -1.22, y0: 0.62, y1: 1.02, lean: 0.03 }]);
         ctx.handles([0.55, -0.95], 0.84);
         ctx.rect('left', 0, 0.36, 4.2, 0.025, { color: COL.chrome, rm: RM.chrome, nu: 10, off: 0.003, mirror: true });
-        ctx.mirrors(0.92, 1.03, { color: 'body', sz: 0.19 });
+        ctx.mirrors(0.92, 0.91, { color: 'body', sz: 0.19 }); // arm into the shoulder
       },
     };
   })();
@@ -3246,7 +3305,7 @@
         ctx.rect('left', 0, 0.19, 1.74, 0.075, { round: 0.3, color: 0x0d0e0f, rm: RM.satin, nu: 10, off: 0.003, thick: 0.022, mirror: true });
         ctx.seams([{ z: 0.567, y0: 0.22, y1: 0.83 }, { z: -0.59, y0: 0.24, y1: 0.85 }]); // where doorShape cuts the door
         ctx.handles([-0.55], 0.74, COL.black);
-        ctx.mirrors(0.55, 0.81, { reach: 0.035, sx: 0.085, sy: 0.075, sz: 0.15 }); // arm on the shoulder
+        ctx.mirrors(0.55, 0.81, { reach: -0.05, sx: 0.085, sy: 0.075, sz: 0.15 }); // the housing over the wide shoulder's edge, so the arm is short
         for (const x of [0.66, 0.45]) ctx.taillight('rear', x, 0.76, 0.14, 0.14, { round: 1, bezel: COL.black, rev: x < 0.5 ? { w: 0.05, h: 0.05, round: 1 } : null });
         ctx.rect('rear', 0, 0.3, 1.5, 0.2, { round: 0.4, color: 0x0d0e0f, rm: RM.satin, nu: 12, nv: 3, off: 0.004, thick: 0.012 });
         ctx.plate('rear', 0.56, { w: 0.4, h: 0.1 });
@@ -3373,7 +3432,7 @@
       ctx.handles([1.8, -2.2], 0.84);
       ctx.rect('left', -0.3, 0.36, 6.7, 0.025, { color: COL.chrome, rm: RM.chrome, nu: 16, off: 0.003, mirror: true });
       ctx.rect('left', -0.3, 0.99, 6.4, 0.02, { color: COL.chrome, rm: RM.chrome, nu: 16, off: 0.003, mirror: true });
-      ctx.mirrors(2.17, 1.03, { color: 'body', sz: 0.19 });
+      ctx.mirrors(2.17, 0.91, { color: 'body', sz: 0.19 }); // arm into the shoulder
       // A raised roof panel over the stretch, and a little aerial at the back.
       const ry = ctx.roofY(-0.3, 0);
       ctx.box('paint', 0, ry + 0.03, -0.3, 1.36, 0.07, 2.9, 0.035, 'body');
@@ -3460,20 +3519,32 @@
       P.push([x, z + s * reach * e, z - s * under]);
     }
     const md = new MeshData(), y0 = y - t / 2, y1 = y + t / 2;
-    const T = [], Bt = [], O0 = [], O1 = [];
+    // The outer face is rounded (a deep bar bulges out by up to 3.5 cm, its normals turning from up to down),
+    // so chrome catches a highlight along it instead of reading as a flat pale strip; a thin blade barely bulges.
+    const rows = t > 0.05 ? (ctx.lod ? 2 : 4) : 1, A = 1.15, bulge = rows > 1 ? Math.min(0.035, t * 0.3, reach * 0.7) : 0;
+    const T = [], Bt = [], O = [];
     for (let k = 0; k <= n; k++) {
       const [x, zo, zi] = P[k];
       const a = P[Math.max(0, k - 1)], b = P[Math.min(n, k + 1)];
-      const nx = -s * (b[1] - a[1]), nz = s * (b[0] - a[0]);
+      let nx = -s * (b[1] - a[1]), nz = s * (b[0] - a[0]);
+      const nl = Math.hypot(nx, nz) || 1;
+      nx /= nl;
+      nz /= nl;
       T.push([md.v(x, y1, zo, 0, 1, 0), md.v(x, y1, zi, 0, 1, 0)]);
       Bt.push([md.v(x, y0, zo, 0, -1, 0), md.v(x, y0, zi, 0, -1, 0)]);
-      O1.push(md.v(x, y1, zo, nx, 0, nz));
-      O0.push(md.v(x, y0, zo, nx, 0, nz));
+      const col = [];
+      for (let j = 0; j <= rows; j++) {
+        const ang = rows > 1 ? lerp(-A, A, j / rows) : 0, c = Math.cos(ang), sn = Math.sin(ang);
+        const e = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs((k / n) * 2 - 1), 6))); // (no bulge at the ends: they meet the end caps)
+        const yy = rows > 1 ? y + (t / 2) * (sn / Math.sin(A)) : j ? y1 : y0, out = (e * bulge * (c - Math.cos(A))) / (1 - Math.cos(A));
+        col.push(rows > 1 ? md.v(x + nx * out, yy, zo + nz * out, nx * c, sn, nz * c) : md.v(x, yy, zo, nx, 0, nz));
+      }
+      O.push(col);
     }
     for (let k = 0; k < n; k++) {
       md.quad(T[k][0], T[k + 1][0], T[k + 1][1], T[k][1]);
       md.quad(Bt[k][0], Bt[k + 1][0], Bt[k + 1][1], Bt[k][1]);
-      md.quad(O0[k], O0[k + 1], O1[k + 1], O1[k]);
+      for (let j = 0; j < rows; j++) md.quad(O[k][j], O[k + 1][j], O[k + 1][j + 1], O[k][j + 1]);
     }
     for (const k of [0, n]) {
       const [x, zo, zi] = P[k], sx = k ? 1 : -1;
@@ -3658,8 +3729,11 @@
   /**
    * Split a geometry: the triangles (clipped to the planes) inside each
    * door → doors[side], the rest → body. Every attribute is interpolated.
+   * whole: triangle ranges [from, to, x, y, z] that go uncut (the mirrors: with the door whose outline holds
+   * x, y, z, else the body); arches: [z, y, r] circles
+   * whose liners and blocker discs stay on the body.
    */
-  function splitGeometry(geo, sides) {
+  function splitGeometry(geo, sides, whole, arches) {
     const src = geo.index ? geo.toNonIndexed() : geo;
     const names = Object.keys(src.attributes);
     const sizes = names.map((n) => src.attributes[n].itemSize);
@@ -3708,20 +3782,28 @@
       }
       return [inn, out];
     };
+    // A mirror (a whole range) goes uncut: with the door whose outline holds its middle (a van's), else it
+    // stays on the body (a car's, on the pillar's foot).
+    const wholeSide = (whole || []).map((r) => sides.findIndex((planes) => planes.every((pl) => dist(pl, [r[2], r[3], r[4]]) >= 0)));
     for (let i = 0; i < count; i += 3) {
       let poly = [vert(i), vert(i + 1), vert(i + 2)];
       let placed = false;
+      const w = whole ? whole.findIndex((r) => i / 3 >= r[0] && i / 3 < r[1]) : -1;
+      if (w >= 0) {
+        emit(wholeSide[w] >= 0 ? doors[wholeSide[w]] : body, poly);
+        continue;
+      }
       for (let s = 0; s < sides.length && !placed; s++) {
         const planes = sides[s];
         // Wholly outside one plane: not this door.
         if (planes.some((pl) => dist(pl, poly[0]) < 0 && dist(pl, poly[1]) < 0 && dist(pl, poly[2]) < 0)) continue;
-        // Flat faces (the top of the body under the window, arch liners, the
-        // underside) stay with the body: the door is its upright skin.
-        const ax = poly[1][0] - poly[0][0], ay = poly[1][1] - poly[0][1], az = poly[1][2] - poly[0][2];
-        const bx = poly[2][0] - poly[0][0], by = poly[2][1] - poly[0][1], bz = poly[2][2] - poly[0][2];
-        const fy = az * bx - ax * bz;
-        const fl = Math.hypot(ay * bz - az * by, fy, ax * by - ay * bx) || 1;
-        if (Math.abs(fy / fl) > 0.72) continue;
+        // The door is all of the skin inside its outline, the shoulder's top and its fold under the belt
+        // too (leaving the flat-ish faces on the body tore the door of a car whose side tucks in). The arch
+        // liners and blocker discs stay on the body (a van's door runs over its front wheel).
+        if (arches) {
+          const cy = (poly[0][1] + poly[1][1] + poly[2][1]) / 3, cz = (poly[0][2] + poly[1][2] + poly[2][2]) / 3;
+          if (arches.some((a) => Math.hypot(cz - a[0], cy - a[1]) < a[2] + 0.005)) break;
+        }
         let inside = poly;
         for (const pl of planes) {
           const [inn, out] = clip(inside, pl);
@@ -3762,7 +3844,7 @@
       // (the cabin's furniture is not cut: it stays with the body)
       const src = part === 'trim' ? B.trimShell || B.trim : B[part];
       if (!src) continue;
-      const r = splitGeometry(src, sides);
+      const r = splitGeometry(src, sides, B.whole && B.whole[part], B.arches);
       out.body[part] = part === 'trim' && B.interior ? concatGeometry([r.body, B.interior]) : r.body;
       out.doors[0][part] = r.doors[0];
       out.doors[1][part] = r.doors[1];
@@ -3771,7 +3853,7 @@
     out.hinge = [1, -1].map((side, k) => {
       const pos = out.doors[k].paint.attributes.position;
       let mx = d.W / 2 - 0.05;
-      for (let i = 0; i < pos.count; i++) mx = Math.max(mx, pos.getX(i) * side);
+      for (let i = 0; i < pos.count; i++) mx = Math.max(mx, Math.min(d.W / 2, pos.getX(i) * side)); // (a mirror on the door is not its edge)
       return new THREE.Vector3(side * mx, shape.belt, shape.hingeZ);
     });
     out.interior = interiorGeometry(d, shape);
@@ -3860,12 +3942,13 @@
     if (out) return out;
     // The trim without the cabin's furniture, the glass (opaque here: nothing shows through it that far
     // off) and the wheels at rest (the low-detail body, setFar level 2, goes with the low-detail wheels).
-    const shell = B.trimShell || B.trim;
+    // (An open car's windshield is left out: opaque, it stood up as a dark slab where the near one is clear.)
+    const shell = B.trimShell || B.trim, glass = DEFS[model.id].openGlass ? null : B.glass;
     const parts = [shell];
-    if (B.glass) parts.push(B.glass);
+    if (glass) parts.push(glass);
     parts.push(wheelSet(model.id, B));
     out = concatGeometry(parts);
-    if (B.glass) glassFar(out, shell.attributes.position.count, B.glass.attributes.position.count);
+    if (glass) glassFar(out, shell.attributes.position.count, glass.attributes.position.count);
     farTrims.set(B.trim, out);
     return out;
   }

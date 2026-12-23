@@ -745,7 +745,10 @@
       // Out of an aircraft in the air: jump, and the parachute opens. With F high up, first he gets up, opens the
       // door and leaps (player.js's door beat, filmed by skycine.js); F again, or any other way out, is at once.
       if (v.flying && v.pos.y - ph.groundHeight(v.pos.x, v.pos.z, v.pos.y + 0.5) > 4) {
-        if (p.doorBeat) return p.leapNow();
+        if (p.doorBeat) {
+          if (this.game.skyCine) this.game.skyCine.skip(); // (as any key: out at once, the camera gliding back)
+          return p.doorBeat ? p.leapNow() : true;
+        }
         if (byKey && this.game.skyCine && this.game.skyCine.doorBeat(v)) return true;
         return this._jumpOut(v);
       }

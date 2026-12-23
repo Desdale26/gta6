@@ -90,7 +90,7 @@
   // the leap (a touch slow), lo: from it.
   const LEAP_PLANS = {
     full: {
-      slow: { pre: 0.85, lo: 0.3, shots: [['orbit', 1.75], ['wide', 0.85, null, 0.6], ['sweep', 0.75, null, 0.4]] },
+      slow: { pre: 0.85, lo: 0.3, shots: [['orbit', 1.75], ['wide', 0.85, null, 0.6], ['sweep', 0.8, null, 0.55]] },
       fast: { pre: 1, lo: 1, shots: [['orbit', 1.0], ['wide', 0.7, null, 0.45], ['sweep', 0.6, null, 0.3]] },
     },
     short: { slow: { pre: 0.9, lo: 0.5, shots: [['orbit', 1.35]] }, fast: { pre: 1, lo: 1, shots: [['orbit', 0.9]] } },
@@ -121,10 +121,11 @@
    * Into out: k of the way from A to B round J (a glide between two shots, or back to the normal view):
    * the bearing, the height angle and the distance eased together, so a glide from one side of him to
    * the other swings round him instead of passing through him. The bearing turns the way it began
-   * (sign, kept by the caller through the glide), so it never flips to the other way round mid-glide.
-   * Returns the sign it turned.
+   * (last: the turn it took last frame, kept by the caller through the glide; none at its start): each frame
+   * the turn nearest that one, so it never flips to the other way round mid-glide, nor jumps as the two
+   * ends swing round him. Returns the turn it took.
    */
-  function arc(J, A, B, k, sign, out) {
+  function arc(J, A, B, k, last, out) {
     const ax = A.x - J.x;
     const ay = A.y - J.y;
     const az = A.z - J.z;
@@ -135,12 +136,12 @@
     const hb = Math.hypot(bx, bz);
     const ya = Math.atan2(ax, az);
     let d = VH.math.angleDelta(ya, Math.atan2(bx, bz));
-    if (sign && d * sign < 0 && Math.abs(d) > 1.2) d += sign * Math.PI * 2;
+    if (Number.isFinite(last)) d += Math.round((last - d) / (Math.PI * 2)) * Math.PI * 2; // (DOOR-BUILD: was a sign, flipping past 1.2 rad)
     const yaw = ya + d * k;
     const el = lerp(Math.atan2(ay, ha), Math.atan2(by, hb), k);
     const r = lerp(Math.hypot(ha, ay), Math.hypot(hb, by), k);
     out.set(J.x + Math.sin(yaw) * Math.cos(el) * r, J.y + Math.sin(el) * r, J.z + Math.cos(yaw) * Math.cos(el) * r);
-    return sign || (d < 0 ? -1 : 1);
+    return d;
   }
 
   /** 0..1 with zero speed at both ends and a gentle middle (a camera move's ease). */
@@ -446,7 +447,7 @@
         if (sh.id === 'door' && c.rt > sh.t0 + 0.35 && this._camJ > 9.5) due = true;
         if (sh.beat === 'snatch') due = c.snatchAt >= 0 ? c.rt >= c.snatchAt + 0.32 && c.rt >= sh.t0 + 0.35 : c.rt >= sh.t0 + sh.dur + 0.8;
         // (A close shot of the door beat: until the beat passes its moment; the last one until the leap.)
-        else if (sh.beat) due = (!aboard || p.doorBeat.t >= this._cue(p.doorBeat.plan, sh.beat)) && c.rt >= sh.t0 + 0.2;
+        else if (sh.beat) due = !aboard || (p.doorBeat.t >= this._cue(p.doorBeat.plan, sh.beat) && c.rt >= sh.t0 + 0.2); // (out: on to the orbit now)
         if (due) {
           if (c.i < c.shots.length - 1) this._nextShot();
           else this._end(OUT_TIME);
@@ -526,7 +527,7 @@
       c.prev = c.cur;
       c.cur = sh;
       c.glide = plan[3] || 0;
-      c.gSign = 0;
+      c.gSign = NaN;
       if (!c.glide) c.prev = null;
       sh.id = plan[0];
       sh.dur = plan[1];
@@ -550,12 +551,16 @@
       sh.heading = sh.id === 'wide' && c.air ? (c.air.renderYaw !== undefined ? c.air.renderYaw : c.air.yaw) : p.heading;
       sh.mirror = 1;
       if (sh.id === 'orbit') this._planOrbit(sh);
+      // (The wide shot after the leap's orbit, out of a hovering helicopter: at the end of it the orbit came round to, so the
+      // glide there does not cross along under its hull.)
+      if (sh.id === 'wide' && c.orbit && c.air && c.air.kind === 'heli' && c.air.speed < 5 && c.kind.startsWith('door')) sh.mirror = -c.orbit.dir * c.flip;
+      const m0 = sh.mirror;
       // The side it is taken from: the one that keeps walls and aircraft out of the camera's way, and
       // aircraft from between it and him or right behind him, over the whole move (this side if both do).
       const s1 = this._shotScore(sh);
       if (s1 < 0.99) {
-        sh.mirror = -1;
-        if (this._shotScore(sh) <= s1) sh.mirror = 1;
+        sh.mirror = -m0;
+        if (this._shotScore(sh) <= s1) sh.mirror = m0;
       }
       if (!c.glide) this._cut = true;
     }
@@ -566,7 +571,7 @@
       if (!c || c.out >= 0) return;
       c.out = 0;
       c.outTime = time;
-      c.oSign = 0;
+      c.oSign = NaN;
       // (Off the door shot: the camera lets go of the aircraft, which flies on, and glides back from
       // where it is, relative to him.)
       const J = this._focus(_g);
@@ -688,7 +693,10 @@
       o.a0 = c.flip * 1.0;
       o.a1 = -c.flip * 2.6;
       if (!v || v.removed) return;
-      const J0 = this._focus(_g); // (on the sill, as he leaps)
+      // (On the sill, as he leaps: where he is drawn from this frame on, not last frame's drawing, a game step behind.)
+      const sd = p.skyDoor;
+      const J0 = sd && sd.v === v ? this._airPoint(v, sd.lx, sd.ly, sd.lz, _g) : this._focus(_g);
+      if (sd && sd.v === v && p._sky) J0.y += p._sky.pivotY;
       const slow = c.lo < 1 && this._slowOk() ? c.lo : 1;
       const vy = Math.min(2, v.vel.y * 0.35);
       let best = 1e9;
@@ -704,8 +712,8 @@
         const e1 = E1 + (wide ? 0.25 : 0);
         for (const dir of [c.flip, -c.flip]) {
           let bad = 0;
-          for (let i = 0; i <= 10; i++) {
-            const u = i / 10;
+          for (let i = 0; i <= 24; i++) {
+            const u = i / 24; // (fine enough not to step over a wing's tip as he drops back past it)
             // (Game time by then: the time scale eases down from the leap's over its first 0.3 s, as tick has it.)
             const rt = u * sh.dur;
             const from = slow < 1 ? Math.min(1, c.leapFrom) : 1;
@@ -723,7 +731,7 @@
             const r = lerp(r0, r1, kk);
             const ch = Math.cos(el) * r;
             _e2.set(_h.x + (c.Ox * Math.cos(az) + c.Fx * Math.sin(az)) * ch, _h.y + Math.sin(el) * r, _h.z + (c.Oz * Math.cos(az) + c.Fz * Math.sin(az)) * ch);
-            _e2.y = Math.min(_e2.y, v.renderPos.y + _o.y + c.rceil - 0.25);
+            _e2.y = Math.min(_e2.y, v.renderPos.y + _o.y + c.rceil - 0.6);
             if (this._inAircraftAt(_e2, v, _o.x, _o.y, _o.z)) bad += 2;
             else if (this._sightBlocked(_h, _e2, v, _o, false)) bad += 1;
           }
@@ -968,7 +976,7 @@
           const r = lerp(o.r0, o.r1, k);
           const ch = Math.cos(el) * r;
           out.pos.set(J.x + (c.Ox * Math.cos(az) + c.Fx * Math.sin(az)) * ch, J.y + Math.sin(el) * r, J.z + (c.Oz * Math.cos(az) + c.Fz * Math.sin(az)) * ch);
-          if (air && !air.removed) out.pos.y = Math.min(out.pos.y, air.renderPos.y + c.rceil - 0.25); // (well under a rotor's disc)
+          if (air && !air.removed) out.pos.y = Math.min(out.pos.y, air.renderPos.y + c.rceil - 0.6); // (well under a rotor's disc)
           out.look.set(J.x, J.y - 0.15 * k, J.z);
           out.fov = 56;
           out.roll = 0.07 * Math.sin(Math.PI * k) * o.dir;

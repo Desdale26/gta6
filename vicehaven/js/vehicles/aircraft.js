@@ -712,7 +712,8 @@
     if (MATS) return MATS;
     const hdr = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
     MATS = {
-      glass: new THREE.MeshStandardMaterial({ color: 0x4d6a82, roughness: 0.12, metalness: 0.55 }),
+      // Tinted, glossy glass (the sky and the apron in it): the old pale blue read as painted panels.
+      glass: new THREE.MeshStandardMaterial({ color: 0x1b2631, roughness: 0.05, metalness: 0.65 }),
       red: hdr(5, 0.25, 0.18),
       green: hdr(0.25, 5, 0.6),
       white: hdr(5, 5, 4.6),

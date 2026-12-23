@@ -104,7 +104,7 @@
   // ------------------------------------------------------------ materials
   /** Tinted glass you see into (over a hollow body with seats in it), turning to a mirror at grazing angles. */
   function seeGlass() {
-    const m = new THREE.MeshStandardMaterial({ color: 0x3a4a58, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.42, depthWrite: false });
+    const m = new THREE.MeshStandardMaterial({ color: 0x0f161c, roughness: 0.03, metalness: 0.25, transparent: true, opacity: 0.62, depthWrite: false }); // (tinted, a little darker than the cars' glass: a bus's big panes over its bright cabin read as no glass)
     m.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
@@ -125,9 +125,11 @@
       glassSee: seeGlass(),
       tyre: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }),
       headOn: hdr(5, 4.8, 4.2),
-      headOff: new THREE.MeshStandardMaterial({ color: 0xd8dcdf, roughness: 0.2, metalness: 0.5 }),
-      tailOn: hdr(5, 0.15, 0.08),
-      tailRun: hdr(1.4, 0.04, 0.02),
+      headOff: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.7 }), // (a glassy lens; lamps() paints its reflector in)
+      // Tail reds that stay red through the tone curve at night (as the cars' lamps, carmodels.js E): hotter, the
+      // running lights read orange and the brake lights near white.
+      tailOn: hdr(0.9, -0.03, 0.02), // (a touch less than no green, as the cars' brake: at 1.1 it read orange)
+      tailRun: hdr(0.45, 0, 0.012),
       tailOff: new THREE.MeshStandardMaterial({ color: 0x5a0d0b, roughness: 0.3 }),
       amberOn: hdr(6, 2.7, 0.35),
       lampOff: new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.3, metalness: 0.3 }),
@@ -303,11 +305,13 @@
       return m;
     }
 
-    /** Lamps as one mesh: boxes (w, h) at [x, y, z], facing along Z. */
+    /** Lamps as one mesh: boxes (w, h) at [x, y, z], facing along Z. A headlamp's lens shows a dark reflector in it by day. */
     lamps(list, w, h, mat, anchors) {
       const k = kit();
+      const head = mat === mats().headOff;
       for (const [x, y, z, ww, hh] of list) {
-        k.box(ww || w, hh || h, 0.06, x, y, z, 0xffffff);
+        k.box(ww || w, hh || h, 0.06, x, y, z, head ? 0xc4ccd4 : 0xffffff);
+        if (head) k.box((ww || w) * 0.5, (hh || h) * 0.55, 0.008, x, y, z + 0.033, 0x4a5058);
         if (anchors) anchors.push(new THREE.Vector3(x, y, z));
       }
       const m = this.mesh(k.geometry(), mat);
@@ -406,6 +410,8 @@
     const T = kit();
     const Gl = kit();
     const extra = SHAPES[type](P, T, Gl);
+    // Each headlamp sits in a dark bezel, its lens 1.5 cm proud of it (a bare box read as a flat pale block).
+    if (extra && extra.head) for (const [x, y, z, w, h] of extra.head) T.box((w || 0.2) + 0.05, (h || 0.12) + 0.05, 0.05, x, y, z - 0.01, 0x1c1d20);
     GEO[type] = Object.assign({ paint: P.geometry(), trim: T.geometry(), glass: Gl.geometry() }, extra || {});
     return GEO[type];
   }
