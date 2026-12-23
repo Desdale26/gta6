@@ -1,0 +1,3 @@
+# Car pass shots: only the contact sheets are kept in git (the single frames stay local for the builders and the checker)
+docs/dev/perf/car-shots/**/*.jpg
+!docs/dev/perf/car-shots/**/*sheet*

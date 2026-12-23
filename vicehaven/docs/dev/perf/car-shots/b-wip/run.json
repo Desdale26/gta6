@@ -1,0 +1,68 @@
+{
+ "label": "b-wip",
+ "preset": "high",
+ "target": "src",
+ "spot": "runway",
+ "size": [
+  1024,
+  640
+ ],
+ "date": "2026-12-23T01:05:58.679Z",
+ "sets": [
+  "day"
+ ],
+ "models": {
+  "peregrine": {
+   "kind": "fleet",
+   "group": "cars",
+   "id": "peregrine",
+   "box": [
+    [
+     -1.06,
+     -0.03,
+     -2.6
+    ],
+    [
+     1.06,
+     1.1,
+     2.46
+    ]
+   ],
+   "dist": 6.27,
+   "wheel": [
+    0.817,
+    0.355,
+    1.45,
+    0.355
+   ],
+   "counts": {
+    "calls": 7,
+    "tris": 6964
+   },
+   "stats": {
+    "triangles": 6964,
+    "buildMs": 211.30000000074506,
+    "drawCalls": 7
+   },
+   "color": "#f2f2ee",
+   "palette": [
+    1316378,
+    15921902,
+    16738816,
+    880222,
+    7999262,
+    13222576
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "gull"
+  }
+ },
+ "version": "3.2.0",
+ "user": {
+  "x": -378.65,
+  "z": 118,
+  "color": 15921902
+ },
+ "errors": []
+}
