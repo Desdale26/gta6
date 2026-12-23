@@ -37,3 +37,43 @@ little movement, 2-3 varied sets; THE LEAP: slow motion with one continuous orbi
 then the trimmed wide + sweep. Your Step 0 decisions above still stand (he stays aboard during the beat, F only, the
 aircraft holds steady, entry.js door helpers, the cabins have no interiors so the close-ups are shot from outside or in the
 doorway). Only the camera plan changes: close-up shots first, the orbit only on the leap.
+
+## Step 1 plan (restart, Dec 23 after the lead's note): the code layout
+- Trigger: main.js _vehicleInput -> vehicles.exitVehicle(true); exitVehicle(byKey) asks skyCine.doorBeat(v) (mode, agl >= 45,
+  not falling fast, not blocked, online short) before _jumpOut. Every other caller: out at once (unchanged).
+- player.js owns the beat: p.doorBeat { v, side, kind, t (game s, fixedUpdate), plan {open, step, look, crouch, leap}, vt
+  (render clock) }. He stays aboard (state 'vehicle'); updateVisual draws him at the doorway (aircraft frame, renderQ) with
+  humanoid door poses (s.door -> Humanoid._doorPose) and a contact fix (root shifted so the hand meets the handle/frame and
+  the feet the sill). At plan.leap: skyDoor = his last root in the aircraft frame, vehicles._jumpOut(v) -> the existing
+  jump move carries on from the crouch (its tau 0 pose = the beat's last pose, same root transform).
+- entry.js (small): doorway(v, side) (the door's opening from layout/profile, or the plug's SILL), holdDoor(v, side, k),
+  handlePoint(v, side, out) (on the panel as posed), letGo(v, side); a dark doorway panel behind slide/gull doors.
+- aircraft.js (small): Plane.holdSteady / Heli.holdSteady (level, heading, speed; heli hover); vehicles._playerControls
+  calls it while a beat runs.
+- skycine.js: kind 'door' (Full), 'doorShort', 'doorFast' (online / hurried): close-up shots cut on the beat's cues
+  (handle, doorOut, boots, face, over, grip; 3 sets, mirrored), time 0.85 before the leap, then at the leap 0.3 and the
+  'orbit' shot (one eased arc, >= 180 deg, 2.5-5 m, outside the open side, chosen from candidates swept against the aircraft
+  over its whole move), glide to a trimmed 'wide' and 'sweep', out. camera.js: the cine hook also in the vehicle view.
+
+## Step 1 done (Dec 23): code written, first film plays end to end (Sparrow, Full: 6.25 s real, no errors)
+File map (my hunks):
+- js/vehicles/entry.js: header lines; HOLE material (holeMat); buildDoor: `hole` (dark doorway behind gull/slide
+  doors) and `grip` (panel-frame point a hand pushes), aircraft panels painted in m.color; _poseDoor shows the hole;
+  update() removes it; new doorway / holdDoor / grip / letGo (after exitDoor); _plugTick drops 'bail' once flown;
+  BY_TYPE.skylark door matched to its model (len 1.8, y0 0.92, y1 2.12).
+- js/vehicles/aircraft.js: SPECS skylark doorZ 0.6 -> 1.34, sparrow doorZ 1.0 -> 0.4 (their models' painted doors);
+  Plane.holdSteady(heading), Heli.holdSteady(heading, fwd).
+- js/vehicles/vehicles.js: _playerControls (holdSteady while p.doorBeat), exitVehicle(byKey) (leapNow / skyCine.doorBeat
+  / _jumpOut; endDoorBeat if landed), _jumpOut (door side from the beat, side in vehicle:exit, no 2nd door sound).
+- js/main.js _vehicleInput: exitVehicle(true).  js/camera.js update(): cine.apply in the vehicle view.
+- js/humanoid.js: animate calls _doorPose (s.door); LEAP_CROUCH (= _skyPose jump crouch at tau 0); _doorPose; reach (IK).
+- js/player.js: doorBeat field; fixedUpdate (validity check before the dead return; _doorBeatStep in the vehicle
+  branch); updateVisual vehicle branch -> _doorBeatVisual; section "the door beat" (startDoorBeat, _doorBeatStep,
+  leapNow, _leap, endDoorBeat, _doorBeatVisual); DOOR_BEAT / DOOR_ANIM / DBV constants.
+- js/skycine.js: header; DOOR_SETS, LEAP_PLANS, CLOSE; doorSet; doorBeat(v); _onSkydive guard; _start door plans and
+  fields (pre, leapAt, leapFrom, D, side, Fx/Fz, big, ceil, orbit); tick (aboard, leap detection, cues, time, sound);
+  _cue; _nextShot (no Ox for door films, _planOrbit); _end (doorRel for CLOSE); skip (leapNow); _shotScore; _dp;
+  _planOrbit; _eval cases handle/doorOut/boots/face/over/grip/orbit; apply (own = CLOSE).
+Scratch: scratchpad DOOR-BUILD/film.mjs (TYPE H SPEED MODE NIGHT SET N NAME SEA SLOW SKIPAT FRAMES LOG), shots/.
+Next: fix from the first film (handle too tight on the skid strut, boots looking up from under the cabin, head through
+the roof inside -> deeper stoop, black panels -> painted), then every aircraft, then para-test, mp.

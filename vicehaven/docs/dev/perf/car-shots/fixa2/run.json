@@ -1,0 +1,109 @@
+{
+ "label": "fixa2",
+ "preset": "high",
+ "target": "src",
+ "spot": "runway",
+ "size": [
+  1024,
+  640
+ ],
+ "date": "2026-12-23T01:13:49.673Z",
+ "sets": [
+  "day"
+ ],
+ "models": {
+  "halcyon": {
+   "kind": "car",
+   "group": "cars",
+   "id": "halcyon",
+   "box": [
+    [
+     -1.01,
+     -0.06,
+     -2.43
+    ],
+    [
+     1.01,
+     1.46,
+     2.36
+    ]
+   ],
+   "dist": 6.07,
+   "wheel": [
+    0.769,
+    0.335,
+    1.4,
+    0.335
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 7106
+   },
+   "stats": {
+    "triangles": 7106,
+    "buildMs": 209.90000000223517,
+    "drawCalls": 5
+   },
+   "color": "#efefea",
+   "palette": [
+    12106944,
+    1912402,
+    6034464,
+    15724522,
+    13352348,
+    3816770,
+    2048048
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "tern": {
+   "kind": "car",
+   "group": "cars",
+   "id": "tern",
+   "box": [
+    [
+     -1.12,
+     -0.07,
+     -2.46
+    ],
+    [
+     1.12,
+     1.76,
+     2.38
+    ]
+   ],
+   "dist": 6.3,
+   "wheel": [
+    0.815,
+    0.37,
+    1.425,
+    0.37
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 8824
+   },
+   "stats": {
+    "triangles": 8824,
+    "buildMs": 280.0999999977648,
+    "drawCalls": 5
+   },
+   "color": "#eeeeea",
+   "palette": [
+    15658730,
+    2830133,
+    8028808,
+    7215642,
+    2837102,
+    5069370
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  }
+ },
+ "version": "3.2.0",
+ "errors": []
+}
