@@ -120,3 +120,10 @@ the roof inside -> deeper stoop, black panels -> painted), then every aircraft, 
   jolt at 90 m/s); _planOrbit also tries a 1.25x wider, higher arc; the orbit is kept under a rotor's disc (c.rceil;
   the Warden's orbit ran 0.4 m under its blades, inside _inAircraftAt's rotor slab).
 - Next: orbit2 probe (Warden/Talon box frames), then para-test, mp-test --only 3,35, smoke, save-test, dry-run, validate.
+
+## Step 4 (Dec 23, resumed ~09:30 UTC after the limit)
+- orbit probe (scratch orbit8.mjs, orbitall.sh): the planner's J0 came from last frame's drawing (_focus), a game step
+  behind (6 m at the Talon's 90 m/s), so its predicted arc missed the wing tip it then passed 1.1 m from (3 frames in
+  _inAircraftAt). skycine.js _planOrbit: J0 from p.skyDoor (the sill he is drawn from), 25 samples instead of 11.
+  orbitall: warden x3, sparrow x2, skylark x2, talon x2, albatross x2: 0 box frames, 0 errors.
+- Next: para-test, mp-test --only 3,35, smoke, save-test, dry-run --dlc, validate-story, report.

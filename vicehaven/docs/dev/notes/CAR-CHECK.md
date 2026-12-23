@@ -42,3 +42,32 @@ Started Dec 23 (UTC ~2026-12-23). Reviewer: read-only apart from these notes, do
   slab vs see-through near.
 - F8 LOW carshots --user side/front are not his framings (opposite flank, further, flatter) — tool only.
 - Queued: q2 (other models day+night, colours), q3 (perf v3.2.0 vs src high+medium 6 spots, mp-test 3,5,16,18,29, smoke, save-test).
+
+## Dec 23 ~09:40 UTC — resumed after the 5-hour limit (machine rebooted, no browser running)
+- q1 done (carcheck + car shots day/night/user). q2: other-model shots crashed at icecream (browser closed, day set only up to bus);
+  colours never ran. q3 (perf, mp-test, smoke, save) never ran. git tree clean at 14dcb8b; car code unchanged.
+- Rerunning now (bg): other models day+night (log shots-other2.log), then colours (shots-colours.log); run.json copies in scratch
+  run-cars.json / run-other.json / run-colours.json. Then q3.
+- ~10:00 other-model day set done (check/<id>/sheet-day.jpg). Looked at bus, monster, firetruck, icecream, followme, kestrel (+night).
+  F9 LOW fleet kit headlights are flat pale boxes (fleet.js lamps() :307, headOff :128): bus/firetruck/icecream nose shots, no lens/bezel
+  (unchanged since before). F10 LOW-MED kestrel headlight now buried in the new fairing (bikes.js head z .93 vs fairing nose z .98):
+  day-nose white bump, night-nose a thin crescent; screen still a dark slab standing ~3-4 cm off the fairing (day-wheel).
+  Bus windscreen reads as no glass (day-nose: clear, no tint/reflection) - low.
+- q4.sh (bg) chained: spray.mjs (SHOTS_DIR scratch/spray) then q3 (perf, mp-test, smoke, save).
+- ~10:20 other models day+night and car colours done (check/<id>/sheet-{day,night,colours}.jpg; no errors). Colours: peregrine fine in
+  every colour; beater primer door blue-grey on every palette (F7 stands). F11 LOW fleet/bike tail lamps at night orange (running) and
+  near-white (brake), not red: fleet.js tailOn/tailRun :129-130 (bus night-tail*, kestrel night tail), same as before (pre-existing).
+- spray.mjs: respray, damage, far levels, livery rebuild, police refuse all behave (state json in spray.log, 0 page errors); photo mode
+  opens (spray/cc-photo). (Its F-to-enter step did not seat Jay: script, not reported.)
+- perf running (q3): v3.2.0 high drive 11.6 ms, 652 calls, 679k tris.
+- perf high (v32 -> src): drive 11.6->11.7 ms (calls 652->639), downtown 13.6->15.6, downtown_night 14.3->15.8, palmcrescent
+  13.6->16.1 (render 11.3->13.45; tris +2-3 %, calls same). Needs a reversed-order rerun to rule out noise (queued after q3).
+- F12 LOW aircraft glass opaque (aircraft.js:715 glass MeshStandard 0x4d6a82, no cockpit): check/sparrow/day-glass-side.jpg. Never in a
+  builder's half (audit called aircraft clean).
+- perf high src halcyon 11.6->14.6 ms, southgate 12.6->16.7 (sim also 2.0->2.7). Machine idle apart from my run (ps). Queued:
+  q5 (perf2: src first then v32, high, 5 spots) and q6 (perf3: scratch ng/ = src with car glass opaque vs src) to see if the
+  see-through glass is the cost.
+- perf done: docs/dev/perf/car-check-perf.{md,json}. Medium: src faster at palmcrescent/southgate, slower at downtown (11.2->15.9) -
+  noisy (software rendering). Car calls per spot down (high drive 51->36), car tris up (downtown 43k->62k, southgate 43k->61k).
+- mp-test --only 3,5,16,18,29: 33/33 passed, no page errors. Puppet car (mpshots/mp-5-car-B-800.png) looks like the local car.
+- smoke running, then save-test, then perf2 (reversed order), perf3 (opaque glass).

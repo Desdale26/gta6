@@ -35,3 +35,5 @@
 ## Next: review cast sheet by eye (ages/accents), then smoke, save-test, validate-story, dry-run --dlc, mp-test --only 3.
 - Step 4: ages (AGES) + DLC old men/hosts recast; voice-test 85/85 again, VOICE-CAST.md regenerated. Next: full checks.
 - smoke all passed; validate-story 0 problems; dry-run 51/51; save-test ok. Next: mp-test --only 3.
+- mp-test --only 3: 16/16 passed (57 s), no page errors. Next: report.
+- voice-test rerun 85/85 on final tree; report written to docs/dev/reports/VOICE-BUILD.md. DONE.
