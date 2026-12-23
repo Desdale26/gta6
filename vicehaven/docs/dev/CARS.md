@@ -7,6 +7,15 @@
 
 His two screenshots are in docs/dev/perf/car-user/ (peregrine-front.png, peregrine-side.png): look at them first. He and his friends judge it at close range in daylight (since Dec 21 the game is for him and his adult friends), so every model must look clean from every angle, close up. "DONT CUT CORNERS".
 
+## His third screenshot (Dec 23, 1:45pm Sydney, while CAR-FIX-A/B work): "also fix this"
+docs/dev/perf/car-user/peregrine-top.png: the same white Peregrine (v3.2.0) from **above and behind**, as the chase camera or a high view sees it. Look at it before your next shots. It shows, from the top:
+- four black ovals on the bonnet (the two flat vents and the two front tyres showing through it, as CAR-AUDIT found);
+- the windscreen and roof glass a black hole with jagged white shards through it (the cabin poking through the glass);
+- thin rods sticking straight out to both sides at the A-pillars with white blobs on the ends (the mirror stalks), and a thin rod standing up off the rear deck in the middle;
+- the rear wing a flat black slab wider than the car; the splitter a dark plate sticking out past the nose all round; the headlights thin slits;
+- the paint blotchy and faceted, with bluish patches down the flanks.
+So the **top-down view** counts as much as the side and front: every model must look clean from above and behind at the chase camera's height (carshots' high view, and add a straight-down one if it helps). CAR-CHECK: compare this exact view before and after (carshots `--user` can add it).
+
 ## Starting point (lead, Dec 23)
 - The texture pass and the parachute pass are finished and released as **v3.2.0** (commit 9c56917 for the textures, then the release commit). Build on that; nothing else is in flight. carmodels.js already carries the texture pass's changes (number plates, tyre tread in `TYRE_FRAGMENT`, the atlas through `VH.Signs.tierTexture(paintAtlas)`, anisotropy by tier): keep them working.
 - Perf baseline for "no slower": v3.2.0 itself (docs/dev/perf/tex-fix-high.md and tex-fix-medium.md are its numbers against v3.1). He plays on **High** at 1080p on Intel built-in graphics (Core Ultra), so High is the preset that matters most; Medium second.
