@@ -127,3 +127,19 @@ the roof inside -> deeper stoop, black panels -> painted), then every aircraft, 
   _inAircraftAt). skycine.js _planOrbit: J0 from p.skyDoor (the sill he is drawn from), 25 samples instead of 11.
   orbitall: warden x3, sparrow x2, skylark x2, talon x2, albatross x2: 0 box frames, 0 errors.
 - Next: para-test, mp-test --only 3,35, smoke, save-test, dry-run --dlc, validate-story, report.
+- para-test's door section run for the first time (10:20 UTC on): fixes from it:
+  - test harness: bailFrom resets _sinceDamage (a bump on the last landing made every later film the hurried
+    doorQuick), a helicopter's rotor at speed and a plane's throttle at cruise up there, the Albatross met in the air
+    (it does not fit on the ground at the spot: wrecked); a plane's climb/sink judged once levelled (db > 0.8);
+    the leap frame's close shot not counted as "after the leap"; diagnostics jumpAt / iaAt.
+  - skycine.js: tick: a close shot ends as soon as he is out (was: 0.2 s at least); full sweep 0.8 s, glide 0.55
+    (a 1.37 m/frame whip from the wide); the wide after the orbit out of a HOVERING helicopter is taken at the end
+    the orbit came round to (it crossed under the Sparrow's skid); arc() keeps the turn nearest last frame's (was a
+    sign that wrapped by 2 pi once the turn passed 1.2 rad the other way: a 1.84 m one-frame jump in the sweep's
+    glide; pre-existing PARA-CINE helper, gSign/oSign now NaN at a glide's start); orbit ceiling rceil - 0.6 (was
+    0.25: the Warden's rotor-tip probe grazed).
+  - vehicles.exitVehicle: F again mid-door goes through skyCine.skip() (the camera glides back, as any key).
+- jumpsall (sparrow + warden, hover and 20 m/s, jump sets 0-2, both flips): no camera step over 1.2 m/frame; left:
+  the Warden on the move, its wide shot 0.5 m behind its tail end at belly height for 2 frames (in the 0.6 m margin).
+- FINAL (11:35 UTC): para-test 65/65, mp-test --only 3,35 30/30, smoke 73/73, save-test ok, dry-run --dlc 51/51,
+  validate-story 0 problems. Films b7sp0 / b7tl1 looked at. Report: docs/dev/reports/DOOR-BUILD.md. Done.

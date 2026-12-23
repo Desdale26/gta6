@@ -1,0 +1,1836 @@
+{
+ "label": "fix",
+ "preset": "high",
+ "target": "src",
+ "spot": "runway",
+ "size": [
+  1024,
+  640
+ ],
+ "date": "2026-12-23T11:14:51.400Z",
+ "sets": [
+  "colours"
+ ],
+ "models": {
+  "vireo": {
+   "kind": "car",
+   "group": "cars",
+   "id": "vireo",
+   "box": [
+    [
+     -1.11,
+     -0.04,
+     -2.24
+    ],
+    [
+     1.11,
+     1.17,
+     2.21
+    ]
+   ],
+   "dist": 5.73,
+   "wheel": [
+    0.795,
+    0.34,
+    1.245,
+    0.34
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 8170
+   },
+   "stats": {
+    "triangles": 8170,
+    "buildMs": 28.799999999813735,
+    "drawCalls": 5
+   },
+   "color": "#f2f2ee",
+   "palette": [
+    16738842,
+    16727435,
+    1291697,
+    15921902,
+    1184532
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "halcyon": {
+   "kind": "car",
+   "group": "cars"
+  },
+  "pipit": {
+   "kind": "car",
+   "group": "cars",
+   "id": "pipit",
+   "box": [
+    [
+     -1.04,
+     -0.05,
+     -1.94
+    ],
+    [
+     1.04,
+     1.5,
+     1.92
+    ]
+   ],
+   "dist": 5.22,
+   "wheel": [
+    0.72,
+    0.3,
+    1.17,
+    0.3
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 7584
+   },
+   "stats": {
+    "triangles": 7584,
+    "buildMs": 39,
+    "drawCalls": 5
+   },
+   "color": "#f2f2ee",
+   "palette": [
+    15910431,
+    10477764,
+    13115434,
+    7911656,
+    15921902
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "ironclad": {
+   "kind": "car",
+   "group": "cars"
+  },
+  "porter": {
+   "kind": "car",
+   "group": "cars",
+   "id": "porter",
+   "box": [
+    [
+     -1.37,
+     -0.08,
+     -2.63
+    ],
+    [
+     1.37,
+     2.42,
+     2.64
+    ]
+   ],
+   "dist": 7.21,
+   "wheel": [
+    0.873,
+    0.36,
+    1.65,
+    0.36
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 8362
+   },
+   "stats": {
+    "triangles": 8362,
+    "buildMs": 53.799999999813735,
+    "drawCalls": 5
+   },
+   "color": "#f1f1ee",
+   "palette": [
+    15856110,
+    12172479,
+    7031346
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "mesa": {
+   "kind": "car",
+   "group": "cars",
+   "id": "mesa",
+   "box": [
+    [
+     -1.34,
+     -0.07,
+     -2.81
+    ],
+    [
+     1.34,
+     1.89,
+     2.85
+    ]
+   ],
+   "dist": 7.35,
+   "wheel": [
+    0.84,
+    0.41,
+    1.75,
+    0.41
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 9221
+   },
+   "stats": {
+    "triangles": 9221,
+    "buildMs": 38.299999999813735,
+    "drawCalls": 5
+   },
+   "color": "#b59a70",
+   "palette": [
+    11015708,
+    2046502,
+    11901552,
+    1118740
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "scout": {
+   "kind": "car",
+   "group": "cars",
+   "id": "scout",
+   "box": [
+    [
+     -1.34,
+     -0.07,
+     -2.81
+    ],
+    [
+     1.34,
+     2.09,
+     2.85
+    ]
+   ],
+   "dist": 7.42,
+   "wheel": [
+    0.84,
+    0.41,
+    1.75,
+    0.41
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 10801
+   },
+   "stats": {
+    "triangles": 10801,
+    "buildMs": 33.700000000186265,
+    "drawCalls": 5
+   },
+   "color": "#6b6545",
+   "palette": [
+    4936480,
+    6122300,
+    7038277
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "none"
+  },
+  "cab": {
+   "kind": "car",
+   "group": "cars",
+   "id": "cab",
+   "box": [
+    [
+     -1.14,
+     -0.06,
+     -2.36
+    ],
+    [
+     1.14,
+     1.66,
+     2.36
+    ]
+   ],
+   "dist": 6.18,
+   "wheel": [
+    0.769,
+    0.335,
+    1.4,
+    0.335
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 8246
+   },
+   "stats": {
+    "triangles": 8246,
+    "buildMs": 33.39999999944121,
+    "drawCalls": 5
+   },
+   "color": "#f5b800",
+   "palette": [
+    16103424
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "interceptor": {
+   "kind": "car",
+   "group": "cars",
+   "id": "interceptor",
+   "box": [
+    [
+     -1.14,
+     -0.06,
+     -2.36
+    ],
+    [
+     1.14,
+     1.59,
+     2.48
+    ]
+   ],
+   "dist": 6.28,
+   "wheel": [
+    0.769,
+    0.335,
+    1.4,
+    0.335
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 9360
+   },
+   "stats": {
+    "triangles": 9360,
+    "buildMs": 37.90000000037253,
+    "drawCalls": 5
+   },
+   "color": "#0d0e10",
+   "palette": [
+    855568
+   ],
+   "carModel": true,
+   "livery": true,
+   "door": "swing"
+  },
+  "zephyr": {
+   "kind": "car",
+   "group": "cars",
+   "id": "zephyr",
+   "box": [
+    [
+     -1.14,
+     -0.04,
+     -2.35
+    ],
+    [
+     1.14,
+     1.43,
+     2.29
+    ]
+   ],
+   "dist": 6.02,
+   "wheel": [
+    0.824,
+    0.35,
+    1.28,
+    0.35
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 8040
+   },
+   "stats": {
+    "triangles": 8040,
+    "buildMs": 29.200000000186265,
+    "drawCalls": 5
+   },
+   "color": "#e8e6e0",
+   "palette": [
+    15263456,
+    1711136,
+    13958942,
+    2774488,
+    12065820
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "scissor"
+  },
+  "tern": {
+   "kind": "car",
+   "group": "cars",
+   "id": "tern",
+   "box": [
+    [
+     -1.26,
+     -0.07,
+     -2.39
+    ],
+    [
+     1.26,
+     1.76,
+     2.38
+    ]
+   ],
+   "dist": 6.37,
+   "wheel": [
+    0.815,
+    0.37,
+    1.425,
+    0.37
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 9902
+   },
+   "stats": {
+    "triangles": 9902,
+    "buildMs": 33.200000000186265,
+    "drawCalls": 5
+   },
+   "color": "#eeeeea",
+   "palette": [
+    15658730,
+    2830133,
+    8028808,
+    7215642,
+    2837102,
+    5069370
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "sovereign": {
+   "kind": "car",
+   "group": "cars",
+   "id": "sovereign",
+   "box": [
+    [
+     -1.2,
+     -0.06,
+     -2.81
+    ],
+    [
+     1.2,
+     1.5,
+     2.8
+    ]
+   ],
+   "dist": 7.06,
+   "wheel": [
+    0.827,
+    0.36,
+    1.8,
+    0.36
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 9112
+   },
+   "stats": {
+    "triangles": 9112,
+    "buildMs": 166.5,
+    "drawCalls": 5
+   },
+   "color": "#eeeae2",
+   "palette": [
+    657932,
+    15657698,
+    657932,
+    1317939,
+    12167564
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "bulwark": {
+   "kind": "car",
+   "group": "cars",
+   "id": "bulwark",
+   "box": [
+    [
+     -1.55,
+     -0.07,
+     -3.12
+    ],
+    [
+     1.55,
+     2.74,
+     3.13
+    ]
+   ],
+   "dist": 8.42,
+   "wheel": [
+    0.975,
+    0.46,
+    1.9,
+    0.46
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 8848
+   },
+   "stats": {
+    "triangles": 8848,
+    "buildMs": 51.40000000037253,
+    "drawCalls": 5
+   },
+   "color": "#dcdad2",
+   "palette": [
+    14473938,
+    9211795,
+    2046506
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "hauler": {
+   "kind": "car",
+   "group": "cars",
+   "id": "hauler",
+   "box": [
+    [
+     -1.56,
+     -0.07,
+     -3.41
+    ],
+    [
+     1.56,
+     3.16,
+     3.52
+    ]
+   ],
+   "dist": 9.25,
+   "wheel": [
+    0.985,
+    0.47,
+    2.25,
+    0.47
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 6886
+   },
+   "stats": {
+    "triangles": 6886,
+    "buildMs": 15.399999999441206,
+    "drawCalls": 5
+   },
+   "color": "#f1f1ee",
+   "palette": [
+    15856110,
+    1986458,
+    12064284,
+    2779706,
+    14723098
+   ],
+   "carModel": true,
+   "livery": true,
+   "door": "swing"
+  },
+  "medic": {
+   "kind": "car",
+   "group": "cars",
+   "id": "medic",
+   "box": [
+    [
+     -1.37,
+     -0.08,
+     -2.63
+    ],
+    [
+     1.37,
+     2.51,
+     2.64
+    ]
+   ],
+   "dist": 7.25,
+   "wheel": [
+    0.873,
+    0.36,
+    1.65,
+    0.36
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 9432
+   },
+   "stats": {
+    "triangles": 9432,
+    "buildMs": 43.39999999944121,
+    "drawCalls": 5
+   },
+   "color": "#f4f4f1",
+   "palette": [
+    16053489
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "drifter": {
+   "kind": "car",
+   "group": "cars",
+   "id": "drifter",
+   "box": [
+    [
+     -0.96,
+     -0.04,
+     -2.16
+    ],
+    [
+     0.96,
+     1.3,
+     2.15
+    ]
+   ],
+   "dist": 5.49,
+   "wheel": [
+    0.779,
+    0.32,
+    1.25,
+    0.32
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 7973
+   },
+   "stats": {
+    "triangles": 7973,
+    "buildMs": 30.59999999962747,
+    "drawCalls": 5
+   },
+   "color": "#f1f0ea",
+   "palette": [
+    15855850,
+    3811934,
+    15910144,
+    1920952,
+    1118481
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "lowrider": {
+   "kind": "car",
+   "group": "cars"
+  },
+  "beater": {
+   "kind": "car",
+   "group": "cars"
+  },
+  "unmarked": {
+   "kind": "car",
+   "group": "cars",
+   "id": "unmarked",
+   "box": [
+    [
+     -1.14,
+     -0.06,
+     -2.36
+    ],
+    [
+     1.14,
+     1.46,
+     2.36
+    ]
+   ],
+   "dist": 6.11,
+   "wheel": [
+    0.769,
+    0.335,
+    1.4,
+    0.335
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 8314
+   },
+   "stats": {
+    "triangles": 8314,
+    "buildMs": 36.700000000186265,
+    "drawCalls": 5
+   },
+   "color": "#4a4d52",
+   "palette": [
+    3816770,
+    2303531,
+    4869458
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "limo": {
+   "kind": "fleet",
+   "group": "cars",
+   "id": "limo",
+   "box": [
+    [
+     -1.2,
+     -0.06,
+     -4.06
+    ],
+    [
+     1.2,
+     1.71,
+     4.05
+    ]
+   ],
+   "dist": 9.68,
+   "wheel": [
+    0.827,
+    0.36,
+    3.05,
+    0.36
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 14914
+   },
+   "stats": {
+    "triangles": 14914,
+    "buildMs": 108.5,
+    "drawCalls": 5
+   },
+   "color": "#f2f2ee",
+   "palette": [
+    657932,
+    15921902,
+    657932,
+    2303531,
+    15262420
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "torrent": {
+   "kind": "fleet",
+   "group": "cars",
+   "id": "torrent",
+   "box": [
+    [
+     -1.13,
+     -0.06,
+     -2.65
+    ],
+    [
+     1.13,
+     1.32,
+     2.64
+    ]
+   ],
+   "dist": 6.62,
+   "wheel": [
+    0.84,
+    0.35,
+    1.46,
+    0.35
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 8886
+   },
+   "stats": {
+    "triangles": 8886,
+    "buildMs": 41.09999999962747,
+    "drawCalls": 5
+   },
+   "color": "#e9e6dc",
+   "palette": [
+    15902976,
+    1006127,
+    13780506,
+    1785743,
+    15328988,
+    1052690
+   ],
+   "carModel": true,
+   "livery": true,
+   "door": "swing"
+  },
+  "peregrine": {
+   "kind": "fleet",
+   "group": "cars"
+  },
+  "skylark": {
+   "kind": "plane",
+   "group": "air",
+   "id": "skylark",
+   "box": [
+    [
+     -5.54,
+     0,
+     -4.23
+    ],
+    [
+     5.54,
+     2.87,
+     4.56
+    ]
+   ],
+   "dist": 16.17,
+   "wheel": null,
+   "counts": {
+    "calls": 5,
+    "tris": 14752
+   },
+   "color": "#f2c500",
+   "palette": [
+    14165550,
+    1920952,
+    1291697,
+    15910144,
+    2779706
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "albatross": {
+   "kind": "plane",
+   "group": "air",
+   "id": "albatross",
+   "box": [
+    [
+     -17.28,
+     0,
+     -20.2
+    ],
+    [
+     17.28,
+     11.4,
+     19.05
+    ]
+   ],
+   "dist": 59.95,
+   "wheel": null,
+   "counts": {
+    "calls": 5,
+    "tris": 15036
+   },
+   "color": "#d29a1c",
+   "palette": [
+    2073507,
+    16732043,
+    1920952,
+    13802012
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "talon": {
+   "kind": "plane",
+   "group": "air",
+   "id": "talon",
+   "box": [
+    [
+     -5.05,
+     0,
+     -8.47
+    ],
+    [
+     5.05,
+     4.55,
+     8.28
+    ]
+   ],
+   "dist": 22.49,
+   "wheel": null,
+   "counts": {
+    "calls": 5,
+    "tris": 17928
+   },
+   "color": "#7a8288",
+   "palette": [
+    8028808,
+    6122322,
+    4015696
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "sparrow": {
+   "kind": "heli",
+   "group": "air",
+   "id": "sparrow",
+   "box": [
+    [
+     -5.22,
+     0.02,
+     -6.55
+    ],
+    [
+     5.22,
+     3.4,
+     2.47
+    ]
+   ],
+   "dist": 15.91,
+   "wheel": null,
+   "counts": {
+    "calls": 6,
+    "tris": 5616
+   },
+   "color": "#f2f2ee",
+   "palette": [
+    15921902,
+    14165550,
+    15910144,
+    1920952
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "warden": {
+   "kind": "heli",
+   "group": "air",
+   "id": "warden",
+   "box": [
+    [
+     -6.95,
+     0,
+     -8.3
+    ],
+    [
+     6.95,
+     4.06,
+     7.45
+    ]
+   ],
+   "dist": 23.96,
+   "wheel": null,
+   "counts": {
+    "calls": 6,
+    "tris": 9756
+   },
+   "color": "#5d6b3c",
+   "palette": [
+    4936480,
+    4015696,
+    6122300
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "bastion": {
+   "kind": "tank",
+   "group": "tank",
+   "id": "bastion",
+   "box": [
+    [
+     -2.09,
+     -0.03,
+     -4.36
+    ],
+    [
+     2.09,
+     4.8,
+     7.51
+    ]
+   ],
+   "dist": 15.1,
+   "wheel": null,
+   "counts": {
+    "calls": 10,
+    "tris": 11664
+   },
+   "color": "#6b6545",
+   "palette": [
+    6122300,
+    7038277,
+    4936480
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "bagtug": {
+   "kind": "airside",
+   "group": "airside",
+   "id": "bagtug",
+   "box": [
+    [
+     -0.75,
+     0,
+     -1.75
+    ],
+    [
+     0.75,
+     2.21,
+     1.35
+    ]
+   ],
+   "dist": 4.8,
+   "wheel": null,
+   "counts": {
+    "calls": 4,
+    "tris": 1304
+   },
+   "color": "#eceae4",
+   "palette": [
+    15526628
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "caterer": {
+   "kind": "airside",
+   "group": "airside",
+   "id": "caterer",
+   "box": [
+    [
+     -1.21,
+     0,
+     -3.75
+    ],
+    [
+     2.65,
+     3.44,
+     3.91
+    ]
+   ],
+   "dist": 10.35,
+   "wheel": null,
+   "counts": {
+    "calls": 6,
+    "tris": 1916
+   },
+   "color": "#eceae4",
+   "palette": [
+    15526628
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "followme": {
+   "kind": "airside",
+   "group": "cars",
+   "id": "followme",
+   "box": [
+    [
+     -1.34,
+     -0.07,
+     -2.81
+    ],
+    [
+     1.34,
+     2.47,
+     2.85
+    ]
+   ],
+   "dist": 7.57,
+   "wheel": [
+    0.84,
+    0.41,
+    1.75,
+    0.41
+   ],
+   "counts": {
+    "calls": 8,
+    "tris": 9681
+   },
+   "stats": {
+    "triangles": 9221,
+    "buildMs": 38.299999999813735,
+    "drawCalls": 5
+   },
+   "color": "#f2c61f",
+   "palette": [
+    15910431
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "firetruck": {
+   "kind": "airside",
+   "group": "airside",
+   "id": "firetruck",
+   "box": [
+    [
+     -1.33,
+     0,
+     -4.55
+    ],
+    [
+     1.33,
+     3.93,
+     4.8
+    ]
+   ],
+   "dist": 11.74,
+   "wheel": [
+    1.05,
+    0.55,
+    3.2,
+    0.55
+   ],
+   "counts": {
+    "calls": 12,
+    "tris": 3116
+   },
+   "color": "#c8202a",
+   "palette": [
+    13115434
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "kestrel": {
+   "kind": "bike",
+   "group": "bikes",
+   "id": "kestrel",
+   "box": [
+    [
+     -0.29,
+     -0.02,
+     -1.01
+    ],
+    [
+     0.38,
+     1.02,
+     1.01
+    ]
+   ],
+   "dist": 4.8,
+   "wheel": [
+    0.023,
+    0.309,
+    0.7,
+    0.31
+   ],
+   "counts": {
+    "calls": 8,
+    "tris": 4576
+   },
+   "color": "#f2f2ee",
+   "palette": [
+    14164010,
+    1920952,
+    15921902,
+    1447706,
+    15910144,
+    2270042
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "roadhog": {
+   "kind": "bike",
+   "group": "bikes",
+   "id": "roadhog",
+   "box": [
+    [
+     -0.43,
+     -0.02,
+     -1.18
+    ],
+    [
+     0.53,
+     1.2,
+     1.16
+    ]
+   ],
+   "dist": 4.8,
+   "wheel": [
+    0.025,
+    0.329,
+    0.83,
+    0.33
+   ],
+   "counts": {
+    "calls": 8,
+    "tris": 4132
+   },
+   "color": "#e8e6e0",
+   "palette": [
+    1118740,
+    7213080,
+    2046502,
+    12092970,
+    15263456
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "gravelrat": {
+   "kind": "bike",
+   "group": "bikes",
+   "id": "gravelrat",
+   "box": [
+    [
+     -0.38,
+     -0.02,
+     -1.09
+    ],
+    [
+     0.49,
+     1.12,
+     1.09
+    ]
+   ],
+   "dist": 4.8,
+   "wheel": [
+    0.027,
+    0.359,
+    0.725,
+    0.36
+   ],
+   "counts": {
+    "calls": 8,
+    "tris": 2788
+   },
+   "color": "#f2f2ee",
+   "palette": [
+    15886874,
+    2774488,
+    13958942,
+    15921902,
+    2270042
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "nippy": {
+   "kind": "bike",
+   "group": "bikes",
+   "id": "nippy",
+   "box": [
+    [
+     -0.29,
+     -0.02,
+     -0.88
+    ],
+    [
+     0.39,
+     1.11,
+     0.83
+    ]
+   ],
+   "dist": 4.8,
+   "wheel": [
+    0.016,
+    0.219,
+    0.61,
+    0.22
+   ],
+   "counts": {
+    "calls": 8,
+    "tris": 3076
+   },
+   "color": "#f2f2ee",
+   "palette": [
+    10477764,
+    15910431,
+    16751808,
+    15921902,
+    7911656,
+    13115434
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "mudpup": {
+   "kind": "bike",
+   "group": "bikes",
+   "id": "mudpup",
+   "box": [
+    [
+     -0.6,
+     -0.01,
+     -1.02
+    ],
+    [
+     0.6,
+     1.02,
+     1
+    ]
+   ],
+   "dist": 4.8,
+   "wheel": [
+    0.46,
+    0.3,
+    0.62,
+    0.3
+   ],
+   "counts": {
+    "calls": 9,
+    "tris": 4936
+   },
+   "color": "#f2c61f",
+   "palette": [
+    4936480,
+    13115434,
+    15910431,
+    1920952,
+    1447706
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "monster": {
+   "kind": "fleet",
+   "group": "fleet",
+   "id": "monster",
+   "box": [
+    [
+     -1.69,
+     -0.03,
+     -2.61
+    ],
+    [
+     1.69,
+     3.63,
+     2.61
+    ]
+   ],
+   "dist": 8.08,
+   "wheel": [
+    1.28,
+    0.85,
+    1.65,
+    0.85
+   ],
+   "counts": {
+    "calls": 9,
+    "tris": 5948
+   },
+   "color": "#22a35a",
+   "palette": [
+    1920952,
+    13115434,
+    2270042,
+    1447706,
+    6957722
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "bus": {
+   "kind": "fleet",
+   "group": "fleet",
+   "id": "bus",
+   "box": [
+    [
+     -1.48,
+     0,
+     -6.09
+    ],
+    [
+     1.48,
+     3.37,
+     6.24
+    ]
+   ],
+   "dist": 14.69,
+   "wheel": [
+    1.07,
+    0.5,
+    3.1,
+    0.5
+   ],
+   "counts": {
+    "calls": 11,
+    "tris": 4332
+   },
+   "color": "#f1f1ee",
+   "palette": [
+    15856110,
+    15910144,
+    15262936
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "icecream": {
+   "kind": "fleet",
+   "group": "fleet",
+   "id": "icecream",
+   "box": [
+    [
+     -1.57,
+     0,
+     -2.89
+    ],
+    [
+     1.13,
+     4.43,
+     2.91
+    ]
+   ],
+   "dist": 8.72,
+   "wheel": [
+    0.88,
+    0.4,
+    1.75,
+    0.4
+   ],
+   "counts": {
+    "calls": 10,
+    "tris": 6774
+   },
+   "color": "#fff1b8",
+   "palette": [
+    16169167,
+    12576982,
+    16773560,
+    13228287
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "kart": {
+   "kind": "fleet",
+   "group": "fleet",
+   "id": "kart",
+   "box": [
+    [
+     -0.66,
+     0,
+     -1.06
+    ],
+    [
+     0.66,
+     0.59,
+     1
+    ]
+   ],
+   "dist": 4.8,
+   "wheel": [
+    0.52,
+    0.13,
+    0.6,
+    0.13
+   ],
+   "counts": {
+    "calls": 8,
+    "tris": 1928
+   },
+   "color": "#f2c500",
+   "palette": [
+    14164010,
+    1920952,
+    2270042,
+    15910144,
+    16738842,
+    1447706
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "bintruck": {
+   "kind": "fleet",
+   "group": "fleet",
+   "id": "bintruck",
+   "box": [
+    [
+     -1.48,
+     0,
+     -4.65
+    ],
+    [
+     1.48,
+     3.37,
+     4.49
+    ]
+   ],
+   "dist": 11.4,
+   "wheel": [
+    1,
+    0.52,
+    2.25,
+    0.52
+   ],
+   "counts": {
+    "calls": 12,
+    "tris": 3648
+   },
+   "color": "#f1f1ee",
+   "palette": [
+    15856110,
+    2779706,
+    14723098
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "tractor": {
+   "kind": "fleet",
+   "group": "fleet",
+   "id": "tractor",
+   "box": [
+    [
+     -1.12,
+     -0.03,
+     -2.19
+    ],
+    [
+     1.12,
+     2.93,
+     2.26
+    ]
+   ],
+   "dist": 6.49,
+   "wheel": [
+    0.72,
+    0.46,
+    1.2,
+    0.46
+   ],
+   "counts": {
+    "calls": 8,
+    "tris": 4524
+   },
+   "color": "#e0a81a",
+   "palette": [
+    4160058,
+    12068380,
+    2051994,
+    14723098
+   ],
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "boat:ferry": {
+   "kind": "boat",
+   "group": "scenery",
+   "id": "boat:ferry",
+   "box": [
+    [
+     -5.22,
+     -2,
+     -20.02
+    ],
+    [
+     5.22,
+     11.5,
+     22
+    ]
+   ],
+   "dist": 50.8,
+   "wheel": null,
+   "counts": {
+    "calls": 2,
+    "tris": 592
+   },
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "boat:yacht": {
+   "kind": "boat",
+   "group": "scenery",
+   "id": "boat:yacht",
+   "box": [
+    [
+     -1.65,
+     -2.4,
+     -5.02
+    ],
+    [
+     1.65,
+     13.2,
+     5.6
+    ]
+   ],
+   "dist": 21.46,
+   "wheel": null,
+   "counts": {
+    "calls": 2,
+    "tris": 132
+   },
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "boat:motor": {
+   "kind": "boat",
+   "group": "scenery",
+   "id": "boat:motor",
+   "box": [
+    [
+     -2.45,
+     -1,
+     -8.02
+    ],
+    [
+     2.45,
+     6.2,
+     9
+    ]
+   ],
+   "dist": 21.41,
+   "wheel": null,
+   "counts": {
+    "calls": 2,
+    "tris": 136
+   },
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "boat:fishing": {
+   "kind": "boat",
+   "group": "scenery",
+   "id": "boat:fishing",
+   "box": [
+    [
+     -2.22,
+     -1.1,
+     -6.02
+    ],
+    [
+     2.22,
+     8.2,
+     6.5
+    ]
+   ],
+   "dist": 18.16,
+   "wheel": null,
+   "counts": {
+    "calls": 2,
+    "tris": 136
+   },
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "boat:jetski": {
+   "kind": "boat",
+   "group": "scenery",
+   "id": "boat:jetski",
+   "box": [
+    [
+     -0.55,
+     -0.25,
+     -1.4
+    ],
+    [
+     0.55,
+     1.98,
+     1.6
+    ]
+   ],
+   "dist": 4.8,
+   "wheel": null,
+   "counts": {
+    "calls": 2,
+    "tris": 136
+   },
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "gse:tug": {
+   "kind": "gse",
+   "group": "scenery",
+   "id": "gse:tug",
+   "box": [
+    [
+     -1.38,
+     0,
+     -2.82
+    ],
+    [
+     1.38,
+     2.02,
+     4.55
+    ]
+   ],
+   "dist": 9.1,
+   "wheel": null,
+   "counts": {
+    "calls": 1,
+    "tris": 1164
+   },
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "gse:bagtug": {
+   "kind": "gse",
+   "group": "scenery",
+   "id": "gse:bagtug",
+   "box": [
+    [
+     -0.75,
+     0,
+     -1.75
+    ],
+    [
+     0.75,
+     2.01,
+     1.32
+    ]
+   ],
+   "dist": 4.8,
+   "wheel": null,
+   "counts": {
+    "calls": 1,
+    "tris": 1176
+   },
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "gse:cart": {
+   "kind": "gse",
+   "group": "scenery",
+   "id": "gse:cart",
+   "box": [
+    [
+     -0.78,
+     0,
+     -1.45
+    ],
+    [
+     0.78,
+     1.96,
+     2.3
+    ]
+   ],
+   "dist": 5.05,
+   "wheel": null,
+   "counts": {
+    "calls": 1,
+    "tris": 1224
+   },
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "gse:belt": {
+   "kind": "gse",
+   "group": "scenery",
+   "id": "gse:belt",
+   "box": [
+    [
+     -0.87,
+     0,
+     -3.22
+    ],
+    [
+     0.88,
+     2.31,
+     4.47
+    ]
+   ],
+   "dist": 9.21,
+   "wheel": null,
+   "counts": {
+    "calls": 1,
+    "tris": 1164
+   },
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "gse:cater": {
+   "kind": "gse",
+   "group": "scenery",
+   "id": "gse:cater",
+   "box": [
+    [
+     -1.16,
+     0,
+     -3.7
+    ],
+    [
+     1.16,
+     2.45,
+     3.88
+    ]
+   ],
+   "dist": 9.3,
+   "wheel": null,
+   "counts": {
+    "calls": 1,
+    "tris": 1632
+   },
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "gse:fuel": {
+   "kind": "gse",
+   "group": "scenery",
+   "id": "gse:fuel",
+   "box": [
+    [
+     -1.15,
+     0,
+     -4.13
+    ],
+    [
+     1.15,
+     3.14,
+     4.03
+    ]
+   ],
+   "dist": 10.13,
+   "wheel": null,
+   "counts": {
+    "calls": 1,
+    "tris": 2216
+   },
+   "carModel": false,
+   "livery": false,
+   "door": null
+  },
+  "gse:stairs": {
+   "kind": "gse",
+   "group": "scenery",
+   "id": "gse:stairs",
+   "box": [
+    [
+     -1.15,
+     0,
+     -3.5
+    ],
+    [
+     1.15,
+     3.93,
+     3.6
+    ]
+   ],
+   "dist": 9.45,
+   "wheel": null,
+   "counts": {
+    "calls": 1,
+    "tris": 1452
+   },
+   "carModel": false,
+   "livery": false,
+   "door": null
+  }
+ },
+ "version": "3.2.0",
+ "errors": []
+}
