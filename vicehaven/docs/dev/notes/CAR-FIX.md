@@ -75,3 +75,14 @@ Tools reused: scratch CAR-CHECK/nodecar.mjs + mir2.mjs (node build of carmodels.
   Exposure now equal to the pre-fix build except sovereign 12 / limo 10 / drifter 19 (vs 2 / 2 / 15) at the C-pillar foot,
   seen through the rear side glass (fix4 sovereign sheet: nothing shows). Windscreen foot corners: frit 7 cm deep along the
   foot (r0/r1), the hole there still cut flush.
+- [x] (resume, 14:40 UTC after the usage limit; code = WIP snapshot 9cc2616) Every queue finished: qfinal, qafter, q2-q4.
+  q3/q4 (after the last carmodels edit at 12:40, the drifter's 2 degenerate triangles gone; degen.cjs 0 on 8 cars now):
+  carcheck fix-final (all 55, then cars again on 12:40 code), smoke3 73/73 (773 calls), mp-test 3,16,29 20/20, save 26/26.
+  Removed dead ctx.wsFoot/ctx.rwFoot (left from the dropped floor widening; no geometry change).
+- Running q5.sh: carshots fix6 (cars + kestrel/bus/firetruck/icecream/sparrow, day+night+user), perf3 (v3.2.0,src High) and
+  perf4 (src,v3.2.0), mp-test 5,18, smoke4, save4, story4. Then: look at fix6 vs before/check sheets, write the report.
+- [x] q5/q6 done on current code: fix6 shots (cars + kestrel/bus/firetruck/icecream/sparrow, day/night/user) looked at;
+  perf3/perf4 (machine reset 14:40, slower: drive ~+1 ms both orders, others mixed, calls lower); mp-test 5,18 29/29;
+  smoke4 73/73 (797); save4 26/26; story4 0 problems. fix6-low: the open vireo door's faint dashed line stays with
+  shadows off = the body's own downward faces under the tucked shoulder (bodynorm.mjs; same in 14dcb8b, v3.2.0) - left.
+- [x] Report written: docs/dev/reports/CAR-FIX.md. DONE.

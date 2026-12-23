@@ -39,3 +39,21 @@
   * crash (55 m AGL, short beat, obstacle 95 m ahead): plane didn't hit within 2.5 s; Off: plane wrecked at ~2 s.
   * hitch.mjs: seated directly (missions/loads): 5 new shader programs during the beat (frames 18-109, 167 ms and
     108 ms frames on swiftshader); walk-in entry: 2 at bt 1.68. Attribution pending (h2.log).
+- step 4 (resumed after the 5-hour limit, Dec 23 ~14:xx UTC run 2; code unchanged, WIP 9cc2616): read logs left from run 1:
+  * mp99.log (two pages, Sparrow): online beat = doorQuick ~0.7 s at ts 1; B sees the door open (mode 5, door 0->1). OK.
+    99b (spam F online): "after 2s" he is back IN the vehicle with chute true = the spamF climb-back, online too.
+    99c Esc online -> he leaps (no pause online anyway). 16/16 mp-test pass, 0 errors.
+  * d20.log: my d20.mjs loop broke at t=0 because st was still 'vehicle' (test flaw); 2nd run started d20 while the
+    1st beat still played -> missions.js:2254 TypeError (v null): _scene checks p.inVehicle, sleeps 0.45 s (fade),
+    the beat leaps him meanwhile, then v.vel on null. missions.cinematic (which stops the beat) is only set at 2314.
+  * h2.log attribution by truncated cacheKey useless (matched world chunk mats). Wrote hitch2.mjs (by program
+    identity) + base tree (git archive 3dc3b4b -> scratch base/) for a before/after. Queued behind CAR-FIX's browser.
+  * p2.log crash2 (Skylark 45 m/s, 80 m up, tower 100 m ahead, Full): the beat holds course, the plane hits at
+    2.4 s, he dies in his seat (hp 0) before the leap at 2.47. Off: out at once, chute open, lives. F,F: lives.
+    -> finding 1 (the bail-before-a-crash now kills him). Re-checked sheets: Talon canopy, Skylark card, Albatross,
+    Warden arm, Sparrow red door/handle all as noted. Drafting report while waiting for CAR-FIX's perf.mjs.
+- step 5: h3.log/h3base.log (hitch2.mjs, identity attribution, now vs base 3dc3b4b): new beat compiles = door panel's
+  transparent glass (Mesh<Group<door<aircraft-sparrow, f18 bt0.28, 23 ms) + depth (99 ms) + world mats (166 ms);
+  base's old jump film compiled the same kind of world programs (41/177/168/118 ms). No regression; only the door
+  glass is the beat's own (low). Report drafted (findings.md in scratch). d20b running.
+- step 6: d20b passes (both runs); report written to docs/dev/reports/DOOR-CHECK.md (10 findings). DONE.

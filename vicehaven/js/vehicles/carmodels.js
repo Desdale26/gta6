@@ -2267,7 +2267,6 @@
     };
     if (g.ws) {
       const ws = line(g.ws, 1, g.wsT ? g.wsT[0] : 0.05, g.wsT ? g.wsT[1] : 0.9, inset);
-      ctx.wsFoot = ws.hb0; // (addInterior: the floor stays this wide under the glass's foot)
       // Wipers: two blades lying on the glass along its foot.
       if (!ctx.lod && g.wipers !== false) {
         const b = (g.wsT ? g.wsT[0] : 0.05) + 0.07;
@@ -2279,7 +2278,7 @@
         }
       }
     }
-    if (g.rw) ctx.rwFoot = line(g.rw, -1, g.rwT ? g.rwT[0] : 0.08, g.rwT ? g.rwT[1] : 0.92, g.rwInset || inset).hb1; // (and the rear glass's)
+    if (g.rw) line(g.rw, -1, g.rwT ? g.rwT[0] : 0.08, g.rwT ? g.rwT[1] : 0.92, g.rwInset || inset);
     // Side windows: quads in (z, y) on the left side, mirrored.
     const xCut = d.cabin ? d.cabin.width * 0.22 : d.W * 0.3;
     for (const w of g.side || []) {
