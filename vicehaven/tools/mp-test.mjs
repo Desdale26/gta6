@@ -27,8 +27,8 @@
  * blast (fired by a protected player: that ends their protection), 33 a run-over credited, 34 a wanted player's officers
  * on foot seen by the other; 35 a skydive: B sees A's freefall, dive, canopy, steering and the canopy shut (and A's
  * opening cinematic runs at normal speed, the keys free), a quick re-open with no pop, a stun under the canopy, A's
- * knocks in the sky and A's tumble out of a helicopter's door; behind A's pause menu the canopy opens itself
- * (docs/dev/PARA.md). Pictures go to SHOTS_DIR (default
+ * knocks in the sky and A's tumble out of a helicopter's door (after the quick door beat at normal speed, the door
+ * seen opening by B: DOOR-BUILD); behind A's pause menu the canopy opens itself (docs/dev/PARA.md). Pictures go to SHOTS_DIR (default
  * <os tmp>/vicehaven-shots/mp-*.png): look at them. Prints PASS/FAIL per assertion; exit code 1 on a FAIL.
  */
 import { createRequire } from 'node:module';
@@ -540,14 +540,27 @@ try {
     });
     await step(1.2);
     const inHeli = await seen();
+    const nid35 = await A.evaluate(() => window.MP35V.netId || 0);
     await A.evaluate(() => T.press('vehicle'));
+    // (DOOR-BUILD) Online the key starts the quick door beat at normal speed (under a second at the door, time never
+    // slowed, the keys never held), and B sees the helicopter's door open as A gets up.
     let tumble = null;
-    for (let k = 0; k < 12 && !(tumble && tumble.move); k++) {
+    const doorA = { kind: '', aboard: 0, ts: 1, hold: false };
+    let doorB = 0;
+    for (let k = 0; k < 20 && !(tumble && tumble.move); k++) {
       await step(0.1);
+      const a = await A.evaluate(() => { const g = VH.game; const c = g.skyCine.c; return { db: g.player.doorBeat ? g.player.doorBeat.t : -1, kind: c ? c.kind : '', ts: g.timeScale, hold: g.player.skyHold }; });
+      if (a.kind && !doorA.kind) doorA.kind = a.kind;
+      doorA.aboard = Math.max(doorA.aboard, a.db);
+      doorA.ts = Math.min(doorA.ts, a.ts);
+      doorA.hold = doorA.hold || a.hold;
+      doorB = Math.max(doorB, await B.evaluate((nid) => { const g = VH.game; const v = g.mp.puppets.vehicles.get(nid); const d = v && g.vehicles.entry.doors.get(v.id + ':1'); return d ? d.angle : 0; }, nid35));
       const q = await seen();
       if (q && q.mode === 1) tumble = q;
     }
     record('35. A bails out of a helicopter: B sees A tumble out of the door (PARA-FIX2)', inHeli && (inHeli.mode === 5 || inHeli.mode === 6) && tumble && tumble.move && tumble.tumbleT < 1.5, { inHeli: inHeli && inHeli.mode, tumble });
+    record('35. online the key plays the quick door beat at normal speed (under a second at the door, keys free) and B sees the door open (DOOR-BUILD)',
+      doorA.kind === 'doorQuick' && doorA.aboard > 0.3 && doorA.aboard < 1 && doorA.ts === 1 && !doorA.hold && doorB > 0.5, { doorA, doorB: +doorB.toFixed(2), nid35 });
     await step(1);
     await A.evaluate(() => { const g = VH.game; const v = window.MP35V; if (v && !v.removed) g.vehicles.remove(v); window.MP35V = null; });
     const errs = await Promise.all(pages.map((p) => p.errs.length));

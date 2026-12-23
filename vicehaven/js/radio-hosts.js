@@ -701,10 +701,13 @@
       let u;
       let pros;
       try {
-        pros = d._prosody(spoken, cast.voice);
-        u = new SpeechSynthesisUtterance(pros.words);
         const voice = d._voiceFor(id);
-        if (voice) u.voice = voice;
+        pros = d._prosody(spoken, cast.voice, voice); // (on a natural voice: pitch 1, feeling from pace and volume)
+        u = new SpeechSynthesisUtterance(pros.words);
+        if (voice) {
+          u.voice = voice;
+          if (voice.lang) u.lang = voice.lang;
+        }
         u.pitch = pros.pitch;
         u.rate = pros.rate;
         u.volume = this._volume() * pros.volume;

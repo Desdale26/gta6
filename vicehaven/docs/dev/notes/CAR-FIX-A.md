@@ -89,6 +89,45 @@ Order (catalogue Part 3): S4/S5, S7/S8/S9, S6, S3 guard, S13, S1/S2 (+wheel merg
 - carcheck fixa7 (all road cars, before tidyCut): 5 calls near / 3 far everywhere (followme 8/6/6); arch out halcyon -3.4/-2.8
   (was -6/-2.5); buried halcyon 17.6 (45.7). NEXT: reshoot my 9 (day, night, colours), carcheck, LOD tiles, then smoke etc.
 
+## Resumed Dec 23 ~02:40 UTC (after the 5-hour limit; WIP snapshot 43b2b41)
+- [x] S14 (far LOD, setFar level 2 = the lod-1 body): node silhouette tool scratchpad sil.cjs (carcheck's lod2 metric, rasterised in
+  node: XOR/union, 6 views, which mesh differs). Causes found: mirrors lod-0 only (10+ px in front/rear views); lod-1 patches buried
+  under the coarse body between their grid points (lamps 3-4 cm deep at the nose crease, windscreen/side glass 15-19 mm, the police
+  livery's top row folded onto the shoulder chamfer, plates cut).
+  Fixes (carmodels.js): clearance(surf, md) + Surface.near(box) + cast(..., only, tOnly) (near projectPatch); Ctx.clear(md, md2) after
+  projectPatch at lod 1: each vertex rises along its normal by the worst depth of its triangles (10 samples per big triangle, 4 per
+  small) + 1.5 mm, cap 4 cm; layers of one detail share one lift (Ctx.liftGroup set by headlight/taillight/grille) so their order
+  holds. Lamps: two rows at lod 1 (lv = 4 -> nv 2) and fitSpan dot 0.7 at lod 1 (was 0.45: wrapped the chamfer, spans 5 cm wider
+  than lod 0). Lettering (o.uv) keeps lod 0's wrap (50 deg) at lod 1. Mirrors at lod 1 (plain boxes). Node lod2 % now: halcyon 2.8,
+  cab 2.4, interceptor 2.8, unmarked 2.8, sovereign 2.4, limo 2.7, pipit 2.5, beater 2.6, tern 2.3 (was 3.0-4.2). All lod-1 bodies
+  (37 with liveries) build in 281 ms in node (v3.2.0: 144 ms; prebuildLow at load).
+- Someone (B?) changed Ctx.mirrors' arm (skin at the arm's height): kept.
+- [x] Shots fixa (day, night, colours, my 9, before the lod-0 lift below): clean; lod tiles consistent now (police livery whole at
+  lod 2, lamps, mirrors, plates). Found: Tern grille at lod 0 showed the white paint between its bars (grille 6.4 mm under the round
+  nose between rows); lod-2 windscreen paler at its foot (coarse cabin normals catch the sky).
+- [x] Clearance at lod 0 too (Ctx.patch -> clear(md, md2, cs)): lamp/grille layers (liftGroup) are laid on a 2x finer grid while
+  that cuts the dip by 30% (dip > 5 mm, twice at most), then the group lifts (cap 6 mm); other patches lift per vertex, cap 4 mm
+  (a seam over the shoulder would stand off); near glass is not lifted (cut cabin under it). md.top / md.ln: walls rise with their
+  face (along the panel normal). Far glass: one normal per pane (flatNormals). Surface.near(box, from) uses cached triangle bounds;
+  clearance filters per triangle. Build times (node): 22 lod-0 bodies 1.58 s (HEAD 1.07 s), 37 lod-1 0.22 s (HEAD 0.14 s).
+  Triangles now: halcyon 7782, cab 8078, interceptor 9192, unmarked 8146, sovereign 8952, limo 14772, pipit 7386, beater 7658,
+  tern 9770 (fixa: 7542/7838/8952/7906/8928/14748/7226/7498/9446). Open edges 0 (interceptor 32 = its roof panel's rim, as HEAD).
+- [x] fixa11 (tern, halcyon, pipit day, with the lead's new 'top' view): Tern grille clean (no paint between bars), lods agree,
+  top views clean (glass, mirrors, lamps). Triangles vs v3.2.0 without S1/S2's glass+frit+interior (~1.1-1.3k): halcyon +13%,
+  tern +25% (with them +40%/+51%; draw calls 7 -> 5).
+- Browser queue: scratchpad CAR-FIX-A/wb.sh (waits for no chrome). B and DOOR-BUILD shoot a lot; queue runs in the background.
+- [x] Shots docs/dev/perf/car-shots/fixa/<model>/ (9 models, day incl. 'top', night, colours): looked at every day sheet, the
+  night sheets of halcyon/interceptor, colour sheet of halcyon (silver reads metallic, black and white right). All lods agree
+  (livery, lamps, mirrors, windows). Through-the-glass white dot at night = a distant airfield light seen through both windows.
+- [x] carcheck docs/dev/perf/car-check-fixa.{md,json}: calls 5/3/3 (was 7/3/3); open 0 (56-194); buried 0.8-11.4 per mille
+  (25-47); z-fight 4.6-12.4 (10.8-25.7); lod2 2.3-3.2 % (2.4-5.3); profile flags 0 (pipit, tern, beater were flagged); degen 0.
+  'float' 2-6 = the head rests (sunk 1.9 cm into the seat backs; no vertex within 1 cm of another part: a false positive).
+- [x] Beater primer door 0x8b8e86 read pale blue-grey in daylight: now 0x6c6d68, roughness 0.9 (reshoot queued in final.sh).
+- [x] Final checks (Dec 23 ~03:55 UTC, src): smoke 73/73 (793 draw calls; v3.2.0 805), save-test all passed, mp-test --only 3,16,29
+  20/20 (81 s), beater day reshot (primer door mid grey now). node --check carmodels.js, carcheck.mjs.
+- [x] Report: docs/dev/reports/CAR-FIX-A.md. DONE. Left for CAR-CHECK: perf.mjs drive/parking (not run by me), S18 is only finer
+  end caps, lod-2 raked windscreens a little paler at the top (sub-pixel at >= 150 m).
+
 ## For the other builder (CAR-FIX-B)
 - S8 now DROPS what wraps: mesa/scout tail lamp rear@(0.95, 1.02) 3x1 is gone entirely (it sits on the bed wall's 8 cm rear face:
   move it in / make it narrower); zephyr front@(0.55, 0.20) and peregrine front@(0.50, 0.19) 5x1 patches also gone (wrap under
@@ -102,6 +141,16 @@ Order (catalogue Part 3): S4/S5, S7/S8/S9, S6, S3 guard, S13, S1/S2 (+wheel merg
   set d.solidGlass to keep any cabin car's glass opaque. Mirrors: Ctx.mirrors now reads sz as the housing WIDTH outward, sy height,
   sx depth (your truck/van calls with sz .2-.22 become wide mirrors: check them). Headlights get chrome reflector pods by default
   (pass pods: 0 to keep a plain lens). Tail lamps get an inner brighter red unless you pass o.lens. Wheels are one merged mesh.
+- (resumed) Far LOD: lod-1 patches now rise clear of the coarse body (Ctx.clear), mirrors draw at lod 1, lamps have two rows at
+  lod 1 and fit with dot 0.7. Node lod2 % for yours (scratchpad CAR-FIX-A/sil.cjs): peregrine rear 8.8 (paint: your profile at
+  lod 1), zephyr side 4.1, vireo side 3.7, medic rear 3.6 (lights 28 px only at lod 1: the same in HEAD), ironclad rear 3.6.
+- (resumed, later) Near (lod 0) too, every patch is now lifted clear of the panel where it dipped under it between grid points
+  (per vertex, at most 4 mm; lamp/grille layers as one group, at most 6 mm, after a finer re-lay where they dipped > 5 mm; glass
+  is left alone). Your lamps and grilles may come out a few mm prouder over round noses: that is the paint no longer showing
+  between grille bars and lamp rows. If a part of yours must stay flush, give it o.off and keep it on a flat face.
 - (later) Van cabs now get openings and an interior too (porter, medic, bulwark, hauler): the cab box is derived from your glass
   data (ws line, side[0].b / .r); if you move those, the box follows. Ctx.exhaust tips now stand 6 cm out (were 15) and the
   inner disc faces back. Lamps are fitted to their face (fitSpan) before projecting; wide wraparound lamps come out shorter.
+
+## FROM THE LEAD (Dec 23, 1:45pm Sydney): his third screenshot, from above
+The user sent docs/dev/perf/car-user/peregrine-top.png ("also fix this"): the v3.2.0 Peregrine from above and behind. CARS.md has a new section on it (read it). In short: the top view must be clean too (bonnet ovals, the glass a black hole with shards, mirror stalks as long rods, a rod standing up off the rear deck, the wing a black slab wider than the car, the splitter plate past the nose, blotchy paint). Check your models from above before you call them done.

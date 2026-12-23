@@ -71,6 +71,7 @@
         { path: 'gameplay.cameraShake', label: 'Camera shake', type: 'toggle' },
         { path: 'gameplay.voicedDialogue', label: 'Voiced dialogue', type: 'toggle',
           help: 'Characters speak their lines with your browser\'s built-in voices (Edge\'s online voices sound best).' },
+        { type: 'custom', build: () => VH.Dialogue.settingsRow() }, // the natural voices found, and Test voices (dialogue.js)
         { path: 'gameplay.policeVoice', label: 'Police radio voice', type: 'toggle', help: 'Dispatch reads its calls out loud during a chase.' },
         { path: 'gameplay.slowMotion', label: 'Slow-motion moments', type: 'toggle', help: 'Big crashes, takedowns and getting busted play for a beat in slow motion.' },
         { path: 'gameplay.skydiveCine', label: 'Skydive cinematics', type: 'select', options: [['full', 'Full'], ['short', 'Short'], ['off', 'Off']],
@@ -367,6 +368,7 @@
     }
 
     _settingRow(item) {
+      if (item.type === 'custom') return item.build();
       const row = el('div', 'setting-row');
       const label = el('label', 'setting-label', item.label);
       const control = el('div', 'setting-control');

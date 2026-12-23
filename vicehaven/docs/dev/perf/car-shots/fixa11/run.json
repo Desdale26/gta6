@@ -1,0 +1,153 @@
+{
+ "label": "fixa11",
+ "preset": "high",
+ "target": "src",
+ "spot": "runway",
+ "size": [
+  1024,
+  640
+ ],
+ "date": "2026-12-23T03:07:57.671Z",
+ "sets": [
+  "day"
+ ],
+ "models": {
+  "halcyon": {
+   "kind": "car",
+   "group": "cars",
+   "id": "halcyon",
+   "box": [
+    [
+     -1.11,
+     -0.06,
+     -2.36
+    ],
+    [
+     1.11,
+     1.46,
+     2.36
+    ]
+   ],
+   "dist": 6.09,
+   "wheel": [
+    0.769,
+    0.335,
+    1.4,
+    0.335
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 7782
+   },
+   "stats": {
+    "triangles": 7782,
+    "buildMs": 34.900000000001455,
+    "drawCalls": 5
+   },
+   "color": "#efefea",
+   "palette": [
+    12106944,
+    1912402,
+    6034464,
+    15724522,
+    13352348,
+    3816770,
+    2048048
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "pipit": {
+   "kind": "car",
+   "group": "cars",
+   "id": "pipit",
+   "box": [
+    [
+     -1.02,
+     -0.05,
+     -1.94
+    ],
+    [
+     1.02,
+     1.5,
+     1.92
+    ]
+   ],
+   "dist": 5.2,
+   "wheel": [
+    0.72,
+    0.3,
+    1.17,
+    0.3
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 7386
+   },
+   "stats": {
+    "triangles": 7386,
+    "buildMs": 49.200000000004366,
+    "drawCalls": 5
+   },
+   "color": "#f2f2ee",
+   "palette": [
+    15910431,
+    10477764,
+    13115434,
+    7911656,
+    15921902
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "tern": {
+   "kind": "car",
+   "group": "cars",
+   "id": "tern",
+   "box": [
+    [
+     -1.23,
+     -0.07,
+     -2.39
+    ],
+    [
+     1.23,
+     1.76,
+     2.38
+    ]
+   ],
+   "dist": 6.34,
+   "wheel": [
+    0.815,
+    0.37,
+    1.425,
+    0.37
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 9770
+   },
+   "stats": {
+    "triangles": 9770,
+    "buildMs": 50.599999999998545,
+    "drawCalls": 5
+   },
+   "color": "#eeeeea",
+   "palette": [
+    15658730,
+    2830133,
+    8028808,
+    7215642,
+    2837102,
+    5069370
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  }
+ },
+ "version": "3.2.0",
+ "errors": []
+}

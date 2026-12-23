@@ -73,8 +73,8 @@
     skylark: { door: 'gull', len: 1.8, open: 1.35, climb: 0.45, low: 0.2, y0: 0.92, y1: 2.12, openT: 0.55, inT: 0.6 }, // (as painted: models/skylark.js)
     albatross: { door: 'plug', climb: 0, low: 0, jack: 'plug', inT: 2.4 },
     talon: { door: 'canopy', len: 1.9, open: 0.85, climb: 1.9, low: 0.3, openT: 0.9, inT: 0.8 },
-    sparrow: { door: 'slide', len: 1.2, climb: 0.35, low: 0.25, y0: 0.55, y1: 1.85, openT: 0.45, inT: 0.55 },
-    warden: { door: 'gull', len: 1.0, open: 1.3, climb: 0.9, low: 0.2, y0: 1.0, y1: 2.3, openT: 0.6, inT: 0.7 },
+    sparrow: { door: 'slide', len: 1.2, climb: 0.35, low: 0.25, y0: 1.12, y1: 2.3, openT: 0.45, inT: 0.55 }, // (as painted: models/sparrow.js)
+    warden: { door: 'gull', len: 1.0, open: 1.3, climb: 0.9, low: 0.2, x: 0.77, y0: 1.84, y1: 2.6, bail: 2.75, openT: 0.6, inT: 0.7 }, // (its canopy side, on the fuselage: models/warden.js; bail: right up, out of his way, to jump)
     bastion: { door: 'hatch', len: 0.75, open: 1.9, climb: 2.35, low: 0, openT: 1.0, inT: 0.75 },
   };
   const BY_CLS = { van: 'porter', pickup: 'mesa', police: 'interceptor', sports: 'vireo', plane: 'skylark', heli: 'sparrow', tank: 'bastion' };
@@ -134,11 +134,44 @@
       seatY,
       seatZ: v.cockpit ? v.cockpit.z : seatZ,
       midZ,
-      x: side * (v.hx - 0.02),
+      x: side * (pr.x !== undefined ? pr.x : v.hx - 0.02),
       y0: pr.y0 !== undefined ? pr.y0 : sill + 0.06,
       y1: pr.y1 !== undefined ? pr.y1 : Math.max(sill + 0.7, v.height * 0.94),
       belt: pr.y1 !== undefined ? lerp(pr.y0, pr.y1, 0.5) : lerp(sill, v.height, 0.62),
     };
+  }
+
+  /**
+   * The colour painted on an aircraft's body (its vertex colours) over the lower half of door L, into out: seen
+   * from outside at three spots across it (the stripes and outlines are patches over the hull), the one two of them
+   * agree on, else the middle one's. Once, as the door is built.
+   */
+  let RC = null;
+  function hullColour(mesh, L, pr, out) {
+    const C = mesh.geometry.attributes.color;
+    out.setRGB(1, 1, 1);
+    if (!C) return out;
+    if (!RC) RC = { ray: new THREE.Raycaster(), o: new THREE.Vector3(), d: new THREE.Vector3(), hits: [] };
+    mesh.updateWorldMatrix(true, false);
+    const len = L.len || pr.len || 1;
+    const y = (L.y0 + L.belt) / 2;
+    const s = Math.sign(L.x) || 1;
+    const hit = [-1, -1, -1];
+    for (let k = 0; k < 3; k++) {
+      const z = L.midZ + (k - 1) * len * 0.3;
+      mesh.localToWorld(RC.o.set(L.x + s * 2, y, z));
+      mesh.localToWorld(RC.d.set(L.x, y, z)).sub(RC.o).normalize();
+      RC.ray.set(RC.o, RC.d);
+      RC.hits.length = 0;
+      mesh.raycast(RC.ray, RC.hits);
+      let best = null;
+      for (const h of RC.hits) if (h.face && (!best || h.distance < best.distance)) best = h;
+      if (best) hit[k] = best.face.a;
+    }
+    const same = (a, b) => a >= 0 && b >= 0 && Math.abs(C.getX(a) - C.getX(b)) + Math.abs(C.getY(a) - C.getY(b)) + Math.abs(C.getZ(a) - C.getZ(b)) < 0.06;
+    const i = same(hit[0], hit[2]) ? hit[0] : hit[1] >= 0 ? hit[1] : hit[0] >= 0 ? hit[0] : hit[2];
+    if (i >= 0) out.setRGB(C.getX(i), C.getY(i), C.getZ(i));
+    return out;
   }
 
   /** A door panel for one side: a pivot at the hinge, the panel hanging off it. */
@@ -152,7 +185,12 @@
     pivot.add(panel);
     // The body's paint; a livery (the colours painted into the body) gets its main colour.
     let paint = m.paintMesh ? m.paintMesh.material : trimMat();
-    if ((m.livery || (!m.paintMesh && m.paint)) && m.color !== undefined) { // (an aircraft's: its colour, not trim)
+    if (!m.paintMesh && m.paint && m.meshes && m.meshes[0]) {
+      // (An aircraft's: the colour painted on its body where the door is, so a white hull with a coloured stripe
+      // gets a white door.)
+      paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.2 });
+      hullColour(m.meshes[0], L, pr, paint.color);
+    } else if (m.livery && m.color !== undefined) {
       paint = new THREE.MeshStandardMaterial({ color: m.color, vertexColors: true, roughness: 0.35, metalness: 0.4 });
     }
     const add = (geo, mat, x, y, z) => {
@@ -206,9 +244,9 @@
         pivot.position.set(L.x, y1, L.midZ);
         add(new THREE.BoxGeometry(T, belt - y0, len), paint, 0, (y0 + belt) / 2 - y1, 0);
         add(new THREE.BoxGeometry(T * 0.6, y1 - belt - 0.05, len - 0.12), glassMat(), 0, (belt + y1) / 2 - y1, 0);
-        grip.set(-side * 0.05, (y0 - y1) * 0.55, len * 0.22);
+        grip.set(side * 0.035, y0 - y1 + 0.05, len * 0.25); // (round its lower edge: his fingers show)
       } else {
-        grip.set(-side * 0.05, belt - 0.05, -0.1);
+        grip.set(side * 0.03, belt - 0.05, 0); // (round its front edge: his fingers show)
         pivot.position.set(L.x, 0, front);
         add(new THREE.BoxGeometry(T, belt - y0, len), paint, 0, (y0 + belt) / 2, -len / 2);
         if (y1 > belt + 0.15) {
@@ -267,13 +305,14 @@
         if (!p.visible && a > 0.004 && m && m.paintMesh && !m.livery) for (const mesh of d.painted) mesh.material = m.paintMesh.material;
         p.visible = a > 0.004;
         if (d.hole) d.hole.visible = p.visible;
+        if (!p.visible) d.wide = false;
       }
       const pr = d.pr;
       const s = d.side;
       const k = smoothstep(0, 1, a);
       if (pr.door === 'swing') p.rotation.set(0, -s * pr.open * k, 0);
       else if (pr.door === 'scissor') p.rotation.set(pr.open * k, -s * 0.18 * k, 0, 'YXZ');
-      else if (pr.door === 'gull') p.rotation.set(0, 0, s * pr.open * k);
+      else if (pr.door === 'gull') p.rotation.set(0, 0, s * (d.wide && pr.bail ? pr.bail : pr.open) * k); // (wide: holdDoor)
       else if (pr.door === 'canopy') p.rotation.set(-pr.open * k, 0, 0);
       else if (pr.door === 'hatch') p.rotation.set(-pr.open * k, 0, 0);
       else if (pr.door === 'slide') {
@@ -371,6 +410,7 @@
       if (!d) return;
       d.angle = d.target = clamp(k, 0, 1);
       d.closeIn = 0;
+      d.wide = true; // (a gull door swung right up, if its profile says how far: bail)
       this._poseDoor(d);
     }
 

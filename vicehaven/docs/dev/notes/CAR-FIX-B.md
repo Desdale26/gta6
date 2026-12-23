@@ -140,3 +140,80 @@ Browser: one at a time (pgrep -f chrom before every run).
   airside.js gse tug wheels x 1.15 (tyre faces flush with the slab's sides). Torrent grille bars kept at lod 1 (no pop).
 - Final runs queued: carshots --label fixb (28 models, --user) then carcheck --label fixb (+ air, tank, scenery); then smoke,
   save-test, mp-test --only 3,16,29.
+
+## Dec 23 (resumed 02:40 UTC after the 5-hour limit) — final runs, then the defects they showed
+- The queued runs had finished: carshots fixb (28 models, day + user views) 01:56, carcheck fixb 01:57 (docs/dev/perf/
+  car-check-fixb.md: degenerate 0 everywhere now; draw calls 5/3/3 on my road cars, lowrider 4/3/3). Smoke/save/mp had not run.
+- Looked at every fixb sheet (13 road cars, kart, tractor, mudpup, roadhog; the rest were checked at b-wip) and the user
+  views. Clean apart from: (1) MIRRORS FLOAT: every cabin car's mirror arm stood 4-8 cm above the shoulder (mesa 12),
+  white blobs in the air beside the windscreen (drifter nose, peregrine/zephyr/vireo/torrent/ironclad glass views);
+  (2) the lowrider's windshield, a black slab; (3) the porter/medic rear door windows, black slabs; (4) drifter seams
+  not at the door cut. Peregrine user-front: the right headlamp reads flat grey (sun on the glossy lens at that angle;
+  the pods are there on both sides in my renderer: geometry symmetric).
+- Mirrors: Ctx.mirrors (A's, ~:1879) one change: the arm's inner end comes from the skin at the arm's own height when the
+  side tucks in above the y-0.12 hit by up to 15 cm (else unchanged: A's models keep theirs, their arm-height skin is
+  15-43 cm in). My calls lowered so the arm sits on the shoulder: vireo .86->.80, ironclad .95->.87, zephyr .8->.74,
+  drifter .85->.81 (reach .1->.07), lowrider .92->.84, torrent .98->.90, peregrine .77->.71. scratch mir2.mjs: arm foot
+  now 3-4 cm into the body at its inner end on all 7 (was 4.4-8 cm above); mirsolve*.mjs, look.mjs views mirA/B/C.
+- Lowrider glass: buildBody `seeThrough: see || !!d.openGlass` (A's line, ~:2397) and DEFS.lowrider openGlass: true; the
+  windshield box goes into ctx.glass (glassMaterial: tinted, see-through, fresnel), so the dash and wheel show through.
+- Vans: vanDetails rear windows into ctx.glass; new vanBay(ctx, d) after vanDetails: openings cut (ctx.holes, 5 planes
+  each, z within 15 cm of the rear face), a frit ring (ringMap, black, under the glass), the load bay = an inward-facing
+  box (12 tris, back wall cut by the same holes) from 2 cm inside the doors to the cab box, a dark floor; porter: wall
+  shelves at window height with parcels + parcels at the bulkhead; medic: cot, high cupboards, bench. Plain boxes only.
+  Triangles (node, lod 0 bodies): porter 6496, medic 7566.
+- Drifter seams at the door cut (.567 / -.59; doorShape from scratch ds.mjs), lean dropped.
+- Running: carshots --label fixb2 (9 changed models, day + night, --user). Then carcheck, smoke, save-test, mp-test.
+- For the other builder (CAR-FIX-A), two one-line changes in your code: (a) Ctx.mirrors: `ha`/`xs` before x0 (the arm
+  reaches the skin at its own height when that is within 15 cm in; your halcyon/cab/interceptor/unmarked/pipit/beater
+  arms are unchanged and still stand 6-12 cm above their shoulders at y .955-.965: lowering y ~.08 seats them, scratch
+  mir2.mjs measures it); (b) buildBody `seeThrough: see || !!d.openGlass` (an open car's windshield in ctx.glass).
+
+## FROM THE LEAD (Dec 23, 1:45pm Sydney): his third screenshot, from above
+The user sent docs/dev/perf/car-user/peregrine-top.png ("also fix this"): the v3.2.0 Peregrine from above and behind. CARS.md has a new section on it (read it). In short: the top view must be clean too (bonnet ovals, the glass a black hole with shards, mirror stalks as long rods, a rod standing up off the rear deck, the wing a black slab wider than the car, the splitter plate past the nose, blotchy paint). Check your models from above before you call them done.
+
+## Dec 23 03:10 UTC (resumed again after an interruption)
+- fixb2 ran (9 models day+night+user, 02:59) and carcheck fixb2 (docs/dev/perf/car-check-fixb2.md: 0 degenerate, 5/3/3 calls).
+- Uncommitted since then (mine, in carmodels.js): peregrine spineFin -> 6 louvre pairs on the engine cover (the rod off the rear
+  deck in the user's top view); lowrider openDoor {top .95, floor .62} (door panel top + tub only under the cockpit floor, door
+  code ~:3641/:3808/:4125). fixb3 (vireo, ironclad, porter, mesa day incl. the new 'top' view) was cut off at mesa: redo.
+- NEXT: top view of every model of mine (look.mjs + carshots 'top'), fix, then final shots/check/smoke/save/mp.
+- fixb3 (28 models day + 'top' + user-top, 03:15) finished: kit vehicles/bikes/airside clean from above (montage scratch
+  top-kit1/2.jpg); road cars there are a mid-edit state (superseded below). The user-top Peregrine (before the fixes below) showed
+  the side glass shards, the seat backs poking out at the B-pillar, the windscreen spilling grey triangles over the wings.
+- TOP VIEW FIXES (look.mjs views cab/cabF/chase/utop; poke.mjs, sill.mjs, wsw.mjs, region.mjs in scratch):
+  * Side windows' foot + belt moulding sat on the shoulder (the side ray at b hit the shoulder 25 cm out: frit/belt/glass
+    stretched over the shoulder top = the white/black shards from above). b raised above the shoulder + belt (2.2 cm):
+    peregrine .8->.845, zephyr .84->.915 (r -.68->-.62), vireo .9->.975, torrent rear 1.0->1.01, ironclad rear .99->1.005.
+    The door cut follows b (doorShape frontB = zAt(ws, b) - .03): seams moved peregrine .736->.598, zephyr .461->.174 and
+    rear -.72->-.66, vireo .41->.185.
+  * Windscreen spilled over the wings/cowl (addGlass halfAt at the foot hit the wing side, 0.9+ wide): wsT[0] past the jump
+    (peregrine .25, zephyr .33, vireo .33, drifter .13, torrent .15, ironclad .13).
+  * Shared (A's addInterior, small): d.seatX (seats + wheel x; roof measured at the head rest's outer edge) set .3 on peregrine
+    and zephyr (seat backs/head rests poked through the tucked canopy); a cabin car with g.wsT starts its floor and dash at the
+    glass foot (the floor showed on the cowl in front of the raised glass). Default cars unchanged.
+  * Mirrors read as rods from above: reach .07-.08 -> .035-.045, housings deeper (sx .085/.075) on my 7 cabin cars.
+- fixb4 (13 road cars day + night + user, 03:35): LOOKED at user-top/front, peregrine glass-side, top/high/glass of zephyr,
+  vireo, drifter, torrent, ironclad, lowrider, high of porter/medic/mesa/scout/bulwark/hauler, rear of porter/medic: clean.
+  The user-top Peregrine: clean cabin, dash and wheel through the windscreen, no shards, no seat backs, short mirrors.
+- After fixb4 (spill.mjs: glass verts > 3 cm under the ws/rw line, side glass excluded): zephyr rear window ran onto the deck
+  at its foot (8 cm, rwT .4 -> .34); drifter's rear side window's bottom corner lay on the deck (cw .14 -> .22). Now <= 4.6 cm
+  (the roof-curve corners) on all mine.
+- Queued (final1.sh): carshots fixb5 (zephyr, drifter, peregrine: day, night, colours, user), carcheck fixb5 (13 road cars).
+  Then smoke, save-test, mp-test --only 3,16,29.
+- For the other builder (CAR-FIX-A), Dec 23 ~03:30 UTC, in your addInterior (carmodels.js ~:2336-2362), defaults unchanged:
+  (a) `d.seatX` (seat x, also the steering wheel's x; with it the roof is measured at the head rest's outer edge, seat width
+  .44); (b) a cabin car with `glass.wsT` starts its floor and dash at the glass foot (zb/yb = lerp along ws by wsT[0]). Only
+  my cars set wsT/seatX, so yours build exactly as before. Your halcyon/pipit/tern measured clean with my scratch checks
+  (sill.mjs, poke.mjs, spill.mjs).
+- Peregrine side scoop moved back (inlet -0.67 -> -0.735, w .32, slats .28, lip -0.48 -> -0.565): its front tip and slat ends
+  crossed the door's rear cut (-0.46), so the open door carried dark slivers of them (fixb2 and fixb4 door-open shots).
+- For CAR-FIX-A: open-door shots of my tumblehome cars (peregrine, vireo, zephyr; same in fixb2, before my window changes) show
+  thin dark gaps across the door's outer skin just under the belt where the door's top crosses the shoulder (cutMesh/tidyCut
+  of the door outline through the shoulder fold?). Halcyon's door (fixa11) is clean. Shots: fixb4/{vireo,peregrine}/day-door-open.jpg.
+- Removed my now-unused spineFin helper (the Peregrine's louvres replaced it).
+- FINAL (Dec 23 ~03:45 UTC): carshots fixb5 (zephyr, drifter, peregrine: day, night, colours, user) + fixb6 (peregrine day +
+  user, after the scoop move), carcheck fixb5 (13 road cars: 5/3/3 calls, 0 degenerate, 0 profile crossings, z-fight down on
+  vireo 7.2->3.2, zephyr 6.3->2.4, drifter 5.6->3.3, ironclad 7->4.7, peregrine 6.4->5 per mille). Smoke 73/73, save-test all
+  passed, mp-test --only 3,16,29 20/20 (a first run failed on a page error "Identifier 'AGES' has already been declared" from
+  VOICE-BUILD's js/data/voice-cast.js mid-edit; rerun clean). DONE; report in docs/dev/reports/CAR-FIX-B.md.

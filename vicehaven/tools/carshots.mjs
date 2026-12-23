@@ -16,7 +16,7 @@
  *   --sets a,b         exactly these sets (day, night, colours), e.g. --sets colours to add them later
  *   --colours          also the colour set: every palette colour, plus the spray shop's Pearl White
  *                      and Gloss Black, from the front-left and the rear-right
- *   --user             also the user's two views of the white Peregrine where it stands by Mercy General
+ *   --user             also the user's three views (front, side, from above) of the white Peregrine where it stands by Mercy General
  *                      (Cypress Parkway; docs/dev/perf/car-user/) into <label>/peregrine/user-*.jpg
  *   --spot runway      where the cars stand: runway (Vicehaven International runway 09/27 at x -200:
  *                      clear, flat and neutral; nothing lands during a run, the game is frozen)
@@ -30,7 +30,7 @@
  * the distance scales with its size: about 5-6 m for a car, its whole length further for a bus or a jet;
  * the day and night sets use the palest palette colour, where facets, smears and black patches show most):
  *   day     8 angles round it at eye height (front, front-left, left, rear-left, rear, rear-right,
- *           right, front-right), a high three-quarter view, close-ups of the nose, the tail, the front
+ *           right, front-right), a high three-quarter view, one from high above and behind, close-ups of the nose, the tail, the front
  *           left wheel, the windscreen (glass) and the side glass, the driver's door open (cars with real doors),
  *           a wreck (damage 1) and the three detail levels (near, far 1, far 2: CarModel.setFar) side
  *           by side through a long lens from 30 m (so a pop between them shows)
@@ -342,6 +342,8 @@ function dayShots(info, cur) {
     out.push({ name: names[k], cam: [Math.sin(a) * d, eye, cz + Math.cos(a) * d], tgt: [0, cy, cz], fov: 50 });
   }
   out.push({ name: 'high', cam: [d * 0.62, Ht + Math.max(2.4, d * 0.42), cz + d * 0.62], tgt: [0, Ht * 0.5, cz], fov: 50 });
+  // From high above and behind, as the chase camera or a high view sees it (the user's third screenshot).
+  out.push({ name: 'top', cam: [d * 0.05, Ht + d * 0.95, cz - d * 0.45], tgt: [0, Ht * 0.35, cz + L * 0.04], fov: 50 });
   // Close-ups.
   const zN = mx[2], zT = mn[2];
   const s = big ? L / 5 : 1;
@@ -472,6 +474,7 @@ try {
         const dir = path.join(outRoot, 'peregrine');
         write(path.join(dir, 'user-front.jpg'), await p.evaluate(() => CS.shoot('user-front', [0.3, 1.75, 6.2], [0, 0.55, 0.6], 50, true)));
         write(path.join(dir, 'user-side.jpg'), await p.evaluate(() => CS.shoot('user-side', [-5.4, 1.7, 0.4], [0, 0.55, 0.1], 50, true)));
+        write(path.join(dir, 'user-top.jpg'), await p.evaluate(() => CS.shoot('user-top', [0.3, 5.6, 3.2], [0, 0.4, -0.25], 46, true)));
         run.user = u;
         console.log('  user    peregrine at ' + JSON.stringify(u));
       } else console.log('  user    the Mercy General Peregrine was not found');

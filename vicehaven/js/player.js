@@ -520,8 +520,11 @@
         fwd: v.kind === 'heli' && A.vmax ? clamp(fwd / A.vmax, -1, 1) : 0,
         hand: side > 0 ? 'R' : 'L', // facing out of the left door, the front of the doorway is on his right
         stoop: clamp((1.95 - room) / 0.6, 0, 1),
-        // (Stooped inside under a low door frame.)
-        low: canopy ? 0 : clamp((1.9 - (D.y1 - D.y0)) / 0.45, 0, 1.4),
+        // (A helicopter wider than its doorway has stub wings under it, the Warden's: he leaps out past their tips.)
+        reach: v.kind === 'heli' && v.hx - Math.abs(D.x) > 0.25 ? 1 : 0,
+        // (Stooped under a low door frame, his head under its top until it is out past the door: Humanoid
+        // _doorPose's stoop k takes 0.105k + 0.115k² m off his 1.82 m.)
+        low: canopy ? 0 : clamp((Math.sqrt(0.011 + 0.46 * Math.max(0, 1.88 - (D.y1 - D.y0))) - 0.105) / 0.23, 0, 2.1),
         sill: new THREE.Vector3(canopy ? side * (Math.abs(D.x) + 0.06) : D.x + side * 0.06, D.y0, canopy ? zm + 0.1 : zm),
         feet: new THREE.Vector3(), // where his feet were drawn (the aircraft's frame): the leap starts from there
         out: 0, //    how far out onto the sill he was drawn, and how far open the door
@@ -566,7 +569,7 @@
       // From where he was drawn crouched on the sill (not out there yet: a skip, from the sill), so the dive
       // carries on from that very pose (player.js _updateSky; skycine.js keeps it).
       const f = db.out > 0.5 ? db.feet : db.sill;
-      this.skyDoor = { v, side: db.side, lx: f.x, ly: f.y, lz: f.z, beat: true };
+      this.skyDoor = { v, side: db.side, lx: f.x, ly: f.y, lz: f.z, beat: true, reach: db.reach };
       if (db.skip) g.vehicles.entry.holdDoor(v, db.side, Math.max(db.door, 0.75)); // (out of his way)
       this.model.showOnly(null);
       g.vehicles._jumpOut(v); // (out of db.side's door)
@@ -630,7 +633,7 @@
       const pz = db.pose;
       pz.t += dt;
       pz.seat = db.canopy ? 1 - smoothstep(P.step[0] - 0.08, P.step[0] + 0.3, t) : 0;
-      pz.duck = lerp(db.low, db.stoop, out) * (1 - pz.seat);
+      pz.duck = lerp(db.low, Math.max(db.low, db.stoop), out) * (1 - pz.seat);
       pz.push = smoothstep(P.grip - 0.24, P.grip, t) * (1 - smoothstep(P.let, P.let + 0.2, t));
       pz.step = t > P.step[0] && t < P.step[1] ? (t - P.step[0]) / (P.step[1] - P.step[0]) : -1;
       pz.brace = smoothstep(P.step[0] + 0.05, P.step[1] - 0.05, t) * (1 - smoothstep(P.crouch[0], P.crouch[1] - 0.05, t));
@@ -641,6 +644,8 @@
       root.visible = true;
       // (Still in the cabin, which has no inside: only his arm, out of the dark doorway to the door.)
       const armOnly = !db.canopy && out < 0.04;
+      // (Not even that through a door still shut, but round a sliding door's front edge, where his fingers show.)
+      if (armOnly && k < 0.06 && D.kind !== 'slide') root.visible = false;
       this._packMesh.visible = this.chutePack && !armOnly;
       this.model.showOnly(armOnly ? 'shoulder' + db.hand : null);
       DOOR_ANIM.door = pz;
@@ -1469,8 +1474,17 @@
           off.set(door.lx, door.ly, door.lz);
           if (v.renderQ) off.applyQuaternion(v.renderQ);
           else off.applyAxisAngle(SKYV.up, v.renderYaw);
-          off.add(v.renderPos).sub(rp).multiplyScalar(1 - k);
-          off.y += Math.sin(Math.PI * k) * 0.35;
+          off.add(v.renderPos).sub(rp);
+          if (door.reach) {
+            // (Out over stub wings: out past their tips before he drops.)
+            const kh = smoothstep(0.1, 0.3, sv.tumbleT);
+            off.x *= 1 - kh;
+            off.z *= 1 - kh;
+            off.y = off.y * (1 - smoothstep(0.26, 0.42, sv.tumbleT)) + Math.sin(Math.PI * kh) * 0.5;
+          } else {
+            off.multiplyScalar(1 - k);
+            off.y += Math.sin(Math.PI * k) * 0.35;
+          }
         }
       }
       if (sv.active) sv.applyRoot(root, door ? SKYV.rp.addVectors(rp, off) : rp, heading);
@@ -1573,7 +1587,7 @@
   // `open` (swinging on by itself once he lets go at `let`), out onto the sill over `step`, looking down from `look`,
   // into the leap's crouch over `crouch`, and the leap. Short: the setting; quick: online, or wanted or hurt.
   const DOOR_BEAT = {
-    full: { grip: 0.36, let: 0.7, open: [0.38, 1.0], step: [0.95, 1.38], look: 1.38, crouch: [1.72, 2.0], leap: 2.02 },
+    full: { grip: 0.22, let: 0.62, open: [0.24, 0.9], step: [0.86, 1.25], look: 1.25, crouch: [1.92, 2.22], leap: 2.25 },
     short: { grip: 0.16, let: 0.42, open: [0.16, 0.62], step: [0.56, 0.86], look: 0.84, crouch: [0.9, 1.12], leap: 1.14 },
     quick: { grip: 0.08, let: 0.28, open: [0.08, 0.42], step: [0.34, 0.58], look: 0.56, crouch: [0.58, 0.78], leap: 0.8 },
   };

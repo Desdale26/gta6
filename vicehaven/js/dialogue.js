@@ -19,8 +19,11 @@
 
   const STRONG = /\b(fuck(?:ing|ed|er|s)?|motherfucker|shit(?:ty|s|head)?|bullshit|bitch(?:es)?|asshole|bastard|dick(?:head)?|piss(?:ed)?|cocksucker|goddamn)\b/gi;
 
-  const FEMALE_HINTS = /zira|aria|jenny|michelle|sonia|libby|natasha|clara|emma|ava|hazel|susan|linda|heera|samantha|victoria|karen|moira|tessa|fiona|female|salli|joanna|kendra|kimberly|ivy|amber|ana|ashley|cora|elizabeth|jane|nancy|sara|serena|molly|maisie|abbi|bella|hollie|olivia|mia/i;
-  const MALE_HINTS = /david|guy|mark|george|ryan|christopher|eric|roger|steffan|brian|andrew|daniel|alex|fred|male|james|william|thomas|liam|noah|oliver|elliot|jacob|jason|tony|davis|brandon|christian|matthew|joey|justin|kevin|russell|william/i;
+  // Caps words spoken letter by letter; every other all-caps word is shouting and
+  // is read as a word ("I AM NOT" is not "I, A.M., not").
+  const SPELL = new Set(['VPD', 'TV', 'SUV', 'SUVS', 'DJ', 'DJS', 'PA', 'GPS', 'PR', 'PE', 'PD', 'PO', 'PS', 'MOT', 'VHR', 'GT', 'ATM', 'CCTV', 'CEO', 'ID', 'ER', 'ICU', 'VIP', 'UK', 'USA', 'HQ', 'ETA', 'DIY', 'BMX', 'RV', 'CD', 'DVD', 'LED', 'DNA', 'IOU', 'BBQ', 'HR', 'FM', 'GTO', 'VHS', 'ABC', 'NYPD', 'AC', 'SOS', 'MRI', 'EMT', 'EMS', 'QR', 'TBC', 'XL', 'UFO', 'DUI', 'OJ', 'PB']);
+  const STATIONS = { '88.1': 'eighty-eight point one', '96.4': 'ninety-six point four', '103.7': 'one oh three point seven' };
+  const MONEY = { k: 'thousand', K: 'thousand', m: 'million', M: 'million', bn: 'billion', thousand: 'thousand', million: 'million', billion: 'billion' };
 
   class Dialogue {
     constructor(game) {
@@ -35,8 +38,16 @@
       this.current = null;
       this.active = false;
       this.mode = null;
-      this._voices = [];
-      this._voiceMap = new Map();
+      this._voices = []; //      the voices the cast is drawn from (natural only, when there are enough)
+      this._voiceMap = new Map(); // id → { v, g, seed } (a taxi fare's gender changes per ride)
+      this._plan = null; //       VH.VoiceCast.cast(): everyone's voice, made when the voices arrive
+      this._voiceInfo = new Map(); // voice → VH.VoiceCast.info(voice)
+      this._speakToken = 0;
+      // The few speakers nobody else registers (the chop-shop mechanics).
+      const P = (VH.VoiceCast && VH.VoiceCast.PEOPLE) || {};
+      for (const id of Object.keys(P)) {
+        if (P[id].name) this.cast[id] = { name: P[id].name, color: P[id].color || '#ffffff', voice: { gender: P[id].gender, pitch: 1, rate: 1 } };
+      }
       this._build();
       this._loadVoices();
     }
@@ -80,135 +91,307 @@
     }
 
     // ------------------------------------------------------------ voices
+    /**
+     * The browser's voices arrive late (Edge's natural voices come from the
+     * network): cast everyone each time the list changes, never per line.
+     */
     _loadVoices() {
       if (!('speechSynthesis' in window)) return;
       const load = () => {
-        const all = window.speechSynthesis.getVoices() || [];
-        const en = all.filter((v) => /^en/i.test(v.lang));
-        // Natural (neural) voices first.
-        en.sort((a, b) => (/natural|neural|online/i.test(b.name) ? 1 : 0) - (/natural|neural|online/i.test(a.name) ? 1 : 0));
-        this._voices = en;
-        this._voiceMap.clear();
+        let all = [];
+        try {
+          all = window.speechSynthesis.getVoices() || [];
+        } catch (err) {
+          all = [];
+        }
+        const key = all.map((v) => v.name + '|' + v.lang).join(',');
+        if (key === this._voicesKey) return; // voiceschanged fires more than once with the same list
+        this._voicesKey = key;
+        this._recast(all);
       };
+      this._reloadVoices = load;
       load();
-      window.speechSynthesis.addEventListener && window.speechSynthesis.addEventListener('voiceschanged', load);
+      if (window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', load);
+      else window.speechSynthesis.onvoiceschanged = load;
+    }
+
+    _recast(all) {
+      const VC = VH.VoiceCast;
+      this._voiceMap.clear();
+      this._voiceInfo.clear();
+      if (!VC) {
+        this._voices = all.filter((v) => /^en/i.test(v.lang));
+        this._plan = null;
+        return;
+      }
+      if (!this._groups) this._groups = VC.groups(VH.Data);
+      this._plan = VC.cast(all, this._people(), this._groups.neighbours, this._groups.lines);
+      this._voices = this._plan.use.map((e) => e.v);
+      for (const e of this._plan.use) this._voiceInfo.set(e.v, e.i);
+      if (VH.events) VH.events.emit('voices:changed', this.voiceStatus());
+    }
+
+    /** Everyone who may speak: gender and age, from the story data, the radio and VoiceCast.PEOPLE. */
+    _people() {
+      const out = {};
+      const A = (VH.VoiceCast && VH.VoiceCast.AGES) || {};
+      const put = (id, gender, age) => {
+        if (age == null && A[id] != null) age = A[id];
+        if (!out[id] || (!out[id].gender && gender)) out[id] = { gender: gender || '', age: age == null ? null : age };
+      };
+      const S = (VH.Data && VH.Data.story) || {};
+      for (const src of [S.characters, S.dlc && S.dlc.characters]) {
+        for (const id of Object.keys(src || {})) put(id, src[id].voice && src[id].voice.gender, src[id].age);
+      }
+      const R = (VH.Data && VH.Data.radio) || {};
+      for (const k of Object.keys(R.voices || {})) put(R.voices[k].id, R.voices[k].voice && R.voices[k].voice.gender, 40);
+      const P = (VH.VoiceCast && VH.VoiceCast.PEOPLE) || {};
+      for (const id of Object.keys(P)) put(id, P[id].gender, P[id].age);
+      for (const id of Object.keys(this.cast)) if (this.cast[id].voice) put(id, this.cast[id].voice.gender, null);
+      return out;
     }
 
     _voiceFor(id) {
-      if (this._voiceMap.has(id)) return this._voiceMap.get(id);
       const c = this.cast[id];
       if (!c || !c.voice || !this._voices.length) return null;
-      const want = c.voice.gender === 'female' ? FEMALE_HINTS : MALE_HINTS;
-      let pool = this._voices.filter((v) => want.test(v.name));
-      if (!pool.length) pool = this._voices;
-      const natural = pool.filter((v) => /natural|neural|online/i.test(v.name));
-      const use = natural.length >= 2 ? natural : pool;
-      // Each character gets the voice used least so far, so two people in the
-      // same scene don't sound the same; ties break by id, stable per session.
-      let h = 0;
-      for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-      const used = this._voiceUse || (this._voiceUse = new Map());
-      let best = null;
-      let bestN = Infinity;
-      for (let k = 0; k < use.length; k++) {
-        const v = use[(h + k) % use.length];
-        const n = used.get(v.name) || 0;
-        if (n < bestN) {
-          bestN = n;
-          best = v;
-        }
+      const spec = c.voice;
+      const g = spec.gender || '';
+      const seed = spec.seed || '';
+      const hit = this._voiceMap.get(id);
+      if (hit && hit.g === g && hit.seed === seed) return hit.v;
+      const VC = VH.VoiceCast;
+      if (!VC || !this._plan) {
+        const v = this._voices[0] || null;
+        this._voiceMap.set(id, { v, g, seed });
+        return v;
       }
-      used.set(best.name, bestN + 1);
-      this._voiceMap.set(id, best);
-      return best;
+      const plan = this._plan;
+      let e = seed ? null : plan.byId.get(id);
+      const age = spec.age != null ? spec.age : this._ageOf(id);
+      const kid = age != null && age <= 12;
+      // A speaker the casting didn't know, or whose gender is chosen per ride (a taxi fare):
+      // the pool's best voice now, kept apart from whoever they talk with.
+      if (!e || (g && e.i.gender && e.i.gender !== g && !(kid && e.i.child)) || (g && !e.i.gender && plan.use.some((x) => x.i.gender === g))) {
+        e = VC.pick(plan.use, id, { gender: g, age, seed }, this._groups.neighbours, plan.byId, plan.used, VC.HAND[id] || []);
+        if (e) plan.byId.set(id, e);
+      }
+      const v = e ? e.v : null;
+      this._voiceMap.set(id, { v, g, seed });
+      return v;
+    }
+
+    _ageOf(id) {
+      const S = (VH.Data && VH.Data.story) || {};
+      const c = (S.characters && S.characters[id]) || (S.dlc && S.dlc.characters && S.dlc.characters[id]);
+      if (c && c.age != null) return c.age;
+      const VC = VH.VoiceCast || {};
+      if (VC.AGES && VC.AGES[id] != null) return VC.AGES[id];
+      const P = VC.PEOPLE || {};
+      return P[id] && P[id].age != null ? P[id].age : null;
+    }
+
+    /** For Settings: { natural, english, total, supported }. */
+    voiceStatus() {
+      const ok = 'speechSynthesis' in window;
+      const p = this._plan;
+      return { supported: ok, natural: p ? p.natural : 0, english: p ? p.english : this._voices.length, total: this._voices.length, loaded: this._voicesKey !== undefined };
+    }
+
+    /** Settings → Test voices: a few of the cast say a short line each. */
+    testVoices() {
+      const VC = VH.VoiceCast;
+      const lines = (VC && VC.TEST_LINES) || [];
+      const S = (VH.Data && VH.Data.story) || {};
+      const missing = {};
+      for (const [id] of lines) if (!this.cast[id] && S.characters && S.characters[id]) missing[id] = S.characters[id];
+      if (Object.keys(missing).length) this.addCast(missing);
+      if (this._reloadVoices) this._reloadVoices();
+      let k = 0;
+      this._testToken = (this._testToken || 0) + 1;
+      const token = this._testToken;
+      const next = () => {
+        if (this._testToken !== token || k >= lines.length) return;
+        const [id, text] = lines[k++];
+        const said = this._speak(id, text, { force: true, onEnd: () => setTimeout(next, 250) });
+        if (!said) setTimeout(next, 50);
+      };
+      next();
+      return lines.length;
     }
 
     /**
      * How a line should sound, from its stage directions and punctuation:
-     * shouted lines are louder, higher and quicker, whispered ones softer and
-     * slower, (beat) and dashes become pauses. Browsers ignore SSML, so this
-     * is done with pitch, rate, volume and punctuation.
+     * shouted lines are louder and quicker, whispered ones softer and slower,
+     * (beat) and dashes become pauses. Browsers ignore SSML, so this is done
+     * with rate, volume, pitch and punctuation. On a natural voice (Edge's
+     * Online voices) the pitch stays at 1: pushed off it they sound processed
+     * and robotic, and they carry feeling in the words and punctuation anyway.
+     * Basic voices keep a gentler version of the old pitch shaping.
+     * voice: the SpeechSynthesisVoice it will be said in (from _voiceFor).
      */
-    _prosody(text, voice) {
+    _prosody(text, spec, voice) {
+      const sp = spec || {};
       const dirs = (text.match(/\(([^)]*)\)/g) || []).join(' ').toLowerCase();
-      let words = text.replace(/\((beat|pause|a beat|long beat|a pause)\)/gi, ' … ');
-      words = this._clean(words, true).replace(/\s+[—–-]{1,2}\s+|—/g, ', ');
+      const raw = this._clean(text.replace(/\((beat|pause|a beat|long beat|a long beat|a pause|a long pause)\)/gi, ' … '), true);
       const has = (re) => re.test(dirs);
-      let pitch = voice.pitch || 1;
-      let rate = voice.rate || 1;
+      let dp = 0; // pitch (basic voices only)
+      let dr = 0; // pace
       let volume = 1;
       let energy = 0.5;
-      const bangs = (words.match(/!/g) || []).length;
-      const caps = (words.match(/\b[A-Z]{3,}\b/g) || []).length;
+      const bangs = (raw.match(/!/g) || []).length;
+      const caps = (raw.match(/\b[A-Z]{3,}\b/g) || []).length;
       if (has(/shout|yell|scream|roar|bellow|furious|explod/)) {
-        pitch += 0.18; rate += 0.14; energy = 1;
+        dp += 0.18; dr += 0.14; energy = 1;
       } else if (bangs || caps) {
-        pitch += 0.08 + 0.04 * Math.min(2, bangs + caps); rate += 0.08; energy = 0.85;
+        dp += 0.08 + 0.04 * Math.min(2, bangs + caps); dr += 0.08; energy = 0.85;
       }
       if (has(/angry|snap|hiss|through his teeth|through her teeth|cold|hard/)) {
-        rate += 0.06; pitch -= 0.04; energy = Math.max(energy, 0.8);
+        dr += 0.06; dp -= 0.04; energy = Math.max(energy, 0.8);
       }
       if (has(/quiet|soft|whisper|barely|murmur|gentle|low|under (his|her) breath|to (him|her)self/)) {
-        rate -= 0.12; pitch -= 0.04; volume = 0.7; energy = 0.2;
+        dr -= 0.12; dp -= 0.04; volume = 0.7; energy = 0.2;
       }
       if (has(/sad|tear|cry|crying|voice break|choked|thick|grief|wet/)) {
-        rate -= 0.16; pitch -= 0.08; volume = Math.min(volume, 0.85); energy = 0.25;
+        dr -= 0.16; dp -= 0.08; volume = Math.min(volume, 0.85); energy = 0.25;
       }
       if (has(/laugh|grin|smil|amused|teas|delight|bright/)) {
-        pitch += 0.08; rate += 0.05; energy = Math.max(energy, 0.7);
+        dp += 0.08; dr += 0.05; energy = Math.max(energy, 0.7);
       }
       if (has(/scared|panic|terrif|breathless|breathing hard|frantic|fast/)) {
-        rate += 0.14; pitch += 0.1; energy = Math.max(energy, 0.85);
+        dr += 0.14; dp += 0.1; energy = Math.max(energy, 0.85);
       }
       if (has(/tired|exhaust|slow|drunk|slur|weary/)) {
-        rate -= 0.14; pitch -= 0.03; energy = Math.min(energy, 0.35);
+        dr -= 0.14; dp -= 0.03; energy = Math.min(energy, 0.35);
       }
-      if (/\?\s*$/.test(words)) pitch += 0.05;
-      if (/(\.\.\.|…)\s*$/.test(words)) rate -= 0.06;
-      return {
-        words,
-        pitch: VH.math.clamp(pitch, 0.5, 1.8),
-        rate: VH.math.clamp(rate, 0.65, 1.5),
-        volume,
-        energy,
-      };
+      if (/\?\s*$/.test(raw)) dp += 0.05;
+      if (/(\.\.\.|…)\s*$/.test(raw)) dr -= 0.06;
+      const words = this._sayable(raw);
+      const info = voice ? this._voiceInfo.get(voice) || (VH.VoiceCast ? VH.VoiceCast.info(voice) : null) : null;
+      const base = sp.rate || 1;
+      let pitch;
+      let rate;
+      if (info && info.natural) {
+        pitch = 1;
+        // Half the character's pace and a little under half the feeling's: natural voices
+        // already speak at a human pace. The small print on the radio is still fast.
+        rate = VH.math.clamp(1 + (base - 1) * 0.5 + dr * 0.45, 0.86, base > 1.3 ? 1.3 : 1.14);
+      } else {
+        pitch = 1 + ((sp.pitch || 1) - 1) * 0.6 + dp * 0.5;
+        // All there was is a voice of the other gender: nudge it towards the character's.
+        if (info && info.gender && sp.gender && info.gender !== sp.gender && !info.child) pitch *= sp.gender === 'male' ? 0.82 : 1.18;
+        pitch = VH.math.clamp(pitch, 0.7, 1.35);
+        rate = VH.math.clamp(base + dr * 0.7, 0.8, 1.3);
+      }
+      return { words, pitch, rate, volume, energy, natural: !!(info && info.natural) };
     }
 
-    /** cb = { onStart, onEnd, onWord }; returns the line's prosody, or null if it won't be spoken. */
+    /**
+     * Text as it should be read aloud (stage directions are already out):
+     * shouted caps as words, abbreviations, money, call signs and station
+     * numbers in words, dashes and ellipses as pauses, symbols out.
+     */
+    _sayable(text) {
+      let t = String(text);
+      t = t.replace(/\{[a-zA-Z_]+\}/g, ' ').replace(/[♪♫]/g, ' ').replace(/\s*·\s*/g, ', ').replace(/_/g, ' ');
+      t = t.replace(/…/g, '...');
+      // Dashes: a line broken off trails away; one cut in two is a pause.
+      t = t.replace(/\s*[—–]+\s*(["'”’]?)\s*$/, '...$1');
+      t = t.replace(/\s*[—–]+\s*/g, ', ').replace(/\s+-{1,2}\s+/g, ', ');
+      t = t.replace(/(\d)\s?(?:AM|A\.M\.|am\b)/g, '$1 a.m.').replace(/(\d)\s?(?:PM|P\.M\.|pm\b)/g, '$1 p.m.');
+      // Shouted words as words: "I'M DRIVING" → "I'm Driving" (the capital keeps names and Mr right).
+      t = t.replace(/\b[A-Z][A-Z'’]*[A-Z]\b/g, (w) => (SPELL.has(w.replace(/['’]S$/, '')) ? w : w === 'OK' ? 'Okay' : w[0] + w.slice(1).toLowerCase()));
+      t = t.replace(/\bMr\.?(?=\s+[A-Z])/g, 'Mister').replace(/\bMrs\.?(?=\s+[A-Z])/g, 'Missus').replace(/\bDr\.?(?=\s+[A-Z])/g, 'Doctor');
+      t = t.replace(/\bSt\.?(?=\s+[A-Z])/g, 'Saint').replace(/(?<=[a-z]\s)St\b\.?/g, 'Street');
+      t = t.replace(/\bCapt\.(?=\s)/g, 'Captain').replace(/\bProf\.(?=\s)/g, 'Professor').replace(/\bSgt\.(?=\s)/g, 'Sergeant').replace(/\bLt\.(?=\s)/g, 'Lieutenant');
+      t = t.replace(/\bNo\.\s?(?=\d)/g, 'number ').replace(/#\s?(?=\d)/g, 'number ');
+      t = t.replace(/\$\s?(\d[\d,]*)(?:\.(\d+))?(?:\s*(k|K|m|M|bn|thousand|million|billion)\b)?/g, (m, n, dec, mult) => {
+        if (mult) return n + (dec ? '.' + dec : '') + ' ' + MONEY[mult] + ' dollars';
+        if (dec && dec.length === 2 && dec !== '00') return n + (n === '1' ? ' dollar ' : ' dollars ') + dec;
+        return n + (n === '1' ? ' dollar' : ' dollars');
+      });
+      t = t.replace(/(\d)\s?%/g, '$1 per cent').replace(/(\d)\s?°/g, '$1 degrees').replace(/\bkm\/h\b/g, 'kilometres an hour').replace(/\bmph\b/g, 'miles an hour');
+      t = t.replace(/\b(88\.1|96\.4|103\.7)\b/g, (m) => STATIONS[m]);
+      t = t.replace(/\b(\d+)-([A-Za-z]+)-(\d+)\b/g, '$1 $2 $3'); // 1-ADAM-9, a police call sign
+      t = t.replace(/(^|\s)x(\d+)\b/g, '$1times $2');
+      t = t.replace(/\s*&\s*/g, ' and ');
+      t = t.replace(/[^\p{L}\p{N}\s.,!?;:'’"“”\-]/gu, ' ');
+      t = t.replace(/\s+([,.!?;:])/g, '$1').replace(/,([,.!?;:])/g, '$1').replace(/([.!?]),/g, '$1').replace(/\.{4,}/g, '...').replace(/(^|[^.])\.\.(?!\.)/g, '$1.');
+      t = t.replace(/\s+/g, ' ').replace(/^[\s,.;:]+/, '').trim();
+      return t;
+    }
+
+    /** Long lines in pieces at sentence ends (some voices stop after ~15 seconds of one utterance). */
+    _chunks(words) {
+      if (words.length <= 200) return [words];
+      const parts = words.match(/[^.!?]+(?:[.!?]+["'”’]?|$)\s*/g) || [words];
+      const out = [];
+      let cur = '';
+      for (const p of parts) {
+        if (cur && (cur + p).length > 180) {
+          out.push(cur.trim());
+          cur = '';
+        }
+        cur += p;
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out;
+    }
+
+    /** cb = { onStart, onEnd, onWord, force }; returns the line's prosody, or null if it won't be spoken. */
     _speak(id, text, cb) {
       const o = cb || {};
-      if (!this.settings.get('gameplay.voicedDialogue') && id !== 'DISPATCH') return null;
+      if (!o.force && !this.settings.get('gameplay.voicedDialogue') && id !== 'DISPATCH') return null;
       if (!('speechSynthesis' in window) || !this._voices.length) return null;
       const c = this.cast[id];
       if (!c || !c.voice) return null;
-      const pros = this._prosody(text, c.voice);
+      const v = this._voiceFor(id);
+      const pros = this._prosody(text, c.voice, v);
       if (!pros.words.replace(/[\s.…,]/g, '')) return null;
       try {
         // Never queue behind a line that is still being spoken: that is how
         // the voice drifts behind the subtitles.
         window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(pros.words);
-        const v = this._voiceFor(id);
-        if (v) u.voice = v;
-        u.pitch = pros.pitch;
-        u.rate = pros.rate;
-        u.volume = VH.math.clamp(this.settings.get('audio.dialogue') * this.settings.get('audio.master') * pros.volume, 0, 1);
+        const token = ++this._speakToken;
+        const parts = this._chunks(pros.words);
+        const volume = VH.math.clamp(this.settings.get('audio.dialogue') * this.settings.get('audio.master') * pros.volume, 0, 1);
+        let k = 0;
         let done = false;
+        let started = false;
         const end = () => {
           if (done) return;
           done = true;
-          if (this._utter === u) this._utter = null;
+          if (this._utter && this._utter.vhToken === token) this._utter = null;
           if (o.onEnd) o.onEnd();
         };
-        u.onstart = () => o.onStart && o.onStart();
-        u.onboundary = (e) => {
-          if (o.onWord && (!e.name || e.name === 'word')) o.onWord(e);
+        const say = () => {
+          const u = new SpeechSynthesisUtterance(parts[k]);
+          u.vhToken = token;
+          if (v) {
+            u.voice = v;
+            if (v.lang) u.lang = v.lang;
+          }
+          u.pitch = pros.pitch;
+          u.rate = pros.rate;
+          u.volume = volume;
+          u.onstart = () => {
+            if (started) return;
+            started = true;
+            if (o.onStart) o.onStart();
+          };
+          u.onboundary = (e) => {
+            if (o.onWord && (!e.name || e.name === 'word')) o.onWord(e);
+          };
+          // The next piece straight away (it never queues behind somebody else's line).
+          u.onend = () => {
+            if (!done && ++k < parts.length && this._speakToken === token) say();
+            else end();
+          };
+          u.onerror = end;
+          // Keep a reference: Chromium drops onend for utterances it garbage-collects.
+          this._utter = u;
+          window.speechSynthesis.speak(u);
         };
-        u.onend = end;
-        u.onerror = end;
-        // Keep a reference: Chromium drops onend for utterances it garbage-collects.
-        this._utter = u;
-        window.speechSynthesis.speak(u);
+        say();
         return pros;
       } catch (err) {
         return null;
@@ -216,6 +399,7 @@
     }
 
     _stopSpeech() {
+      this._speakToken++;
       if ('speechSynthesis' in window) {
         try {
           window.speechSynthesis.cancel();
@@ -527,6 +711,37 @@
       }
     }
   }
+
+  /** What Settings says about the voices (natural ones found, or where to get them). */
+  Dialogue.voiceLine = function (st) {
+    if (!st || !st.supported) return 'This browser has no voices: subtitles only.';
+    if (st.natural >= 4) return 'Natural voices: ' + st.natural + ' found. Everyone in the cast has one.';
+    if (st.english) return 'Only basic voices found (' + st.english + '): for natural voices, play in Microsoft Edge while online.';
+    return st.loaded ? 'No English voices found: subtitles only. For natural voices, play in Microsoft Edge while online.' : 'Looking for voices…';
+  };
+
+  /** Settings → Gameplay: the voice line and the Test voices button (ui.js, type 'custom'). */
+  Dialogue.settingsRow = function () {
+    const row = el('div', 'setting-row setting-voices');
+    const control = el('div', 'setting-control');
+    const b = el('button', 'bind-key', 'Test voices');
+    b.type = 'button';
+    const help = el('div', 'setting-help');
+    const d = () => VH.game && VH.game.dialogue;
+    const show = (st) => {
+      help.textContent = Dialogue.voiceLine(st || (d() ? d().voiceStatus() : { supported: 'speechSynthesis' in window }));
+    };
+    b.addEventListener('click', () => {
+      VH.events.emit('ui:click', {});
+      if (d()) d().testVoices();
+      show(null);
+    });
+    control.append(b);
+    row.append(el('label', 'setting-label', 'Voices'), control, help);
+    show(null);
+    VH.events.on('voices:changed', (st) => show(st)); // (the game may not be VH.game yet when the voices come)
+    return row;
+  };
 
   Dialogue.STRONG = STRONG;
   VH.Dialogue = Dialogue;

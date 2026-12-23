@@ -824,7 +824,7 @@
       // Leaning out on that hand to look straight down past the sill, the other arm out for balance.
       T.headPitch = L(T.headPitch, 0.75, look);
       T.headYaw = L(T.headYaw, 0.15 * (f === 'L' ? -1 : 1), look);
-      T.lean = L(T.lean, 0.32, look);
+      T.lean = Math.max(T.lean, L(T.lean, 0.32, look)) + 0.12 * look; // (out past the door frame, however low he is)
       T['shoulder' + o] = L(T['shoulder' + o], 0.75, look);
       T['elbow' + o] = L(T['elbow' + o], 0.45, look);
       T['splayD' + o] = L(T['splayD' + o] || 0, 0.55, look);

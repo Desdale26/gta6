@@ -22,6 +22,11 @@
  * The mechanics above run with the cinematics Off, as their timings are in game seconds.
  * PARA-FIX2: nobody at the keys in freefall, the run-out ended, the HUD's key with the parachute unbound, a hovering
  * helicopter settling, a wreck against a tower, and quitting to the title mid-cinematic.
+ * DOOR-BUILD (point 12): the vehicle key high up now plays the door beat first (he gets up, opens the aircraft's door, steps
+ * onto the sill and leaps: close shots, then a slow-motion orbit round him); the jump's own film above is started the way
+ * every other way out starts it (vehicles.exitVehicle() without the key). The door beat from every aircraft (the door open
+ * before he leaves, close shots before the leap, the orbit's arc, never inside the aircraft, the aircraft held steady), a
+ * skip and the key again mid-door, Short, Off, too low, wanted, Slow-motion moments off, and a scene mid-door.
  */
 import { boot, shot, OUT } from './headless.mjs';
 
@@ -381,6 +386,18 @@ try {
             // (PARA-FIX: the camera to the nearest joint of his rig; the canopy's stages as drawn, and its inflation)
             body: bodyDist(cam.position), vis: [g.player._sky.chute.pilot, g.player._sky.chute.stream, g.player._sky.chute.inflate],
             infl: g.player.parachute ? g.player.parachute.inflate : -1,
+            // (DOOR-BUILD: the door beat's time and door, the camera inside the aircraft as skycine.js tests it, its bearing
+            // round him in the aircraft's frame (0 straight out of the door), and the aircraft's heading, speed and climb)
+            st: g.player.state, db: g.player.doorBeat ? g.player.doorBeat.t : -1, dk: g.player.doorBeat ? g.player.doorBeat.door : -1,
+            ia: !!(v && !v.removed && sc._inAircraftAt(cam.position, v, 0, 0, 0)),
+            // (the camera inboard of the door's plane, by the doorway: inside the hull, for the close shots)
+            cin: !!(c && c.D && v && !v.removed && (() => {
+              const l = v.worldToLocal(cam.position.x, cam.position.z, {});
+              const ly = cam.position.y - v.pos.y;
+              return Math.abs(l.x) < Math.abs(c.D.x) - 0.02 && ly > c.D.y0 - 0.6 && ly < c.D.y1 + 0.6 && Math.abs(l.z - (c.D.z0 + c.D.z1) / 2) < 3;
+            })()),
+            az: c && c.side ? Math.atan2((cam.position.x - J.x) * c.Fx + (cam.position.z - J.z) * c.Fz, (cam.position.x - J.x) * c.Ox + (cam.position.z - J.z) * c.Oz) : null,
+            ayaw: v ? v.yaw : 0, aspd: v ? Math.hypot(v.vel.x, v.vel.z) : 0, avy: v ? v.vel.y : 0, drv: v ? v.driver || null : null,
           });
         }
       } finally { g.renderer.render = r; }
@@ -398,8 +415,11 @@ try {
   const play = (s) => p.evaluate((s) => PLAY(s), s);
   const takeLog = () => p.evaluate(() => { const l = window.LOG; window.LOG = []; return l; });
   const setCine = (m, slow) => p.evaluate(({ m, slow }) => { VH.settings.set('gameplay.skydiveCine', m); VH.settings.set('gameplay.slowMotion', slow); }, { m, slow });
-  /** Into an aircraft by the spot, up `h` metres doing `speed` m/s, and out of its door (the vehicle key). */
-  const bailFrom = async (type, h, speed) => {
+  /**
+   * Into an aircraft by the spot, up `h` metres doing `speed` m/s, and out of its door: with the vehicle key (key: the door
+   * beat first, DOOR-BUILD) or at once, as every other way out does (the jump's own film).
+   */
+  const bailFrom = async (type, h, speed, key) => {
     await p.evaluate(({ q, type }) => {
       const g = VH.game;
       const pl = g.player;
@@ -426,7 +446,7 @@ try {
       g.cameraRig.yaw = v.yaw;
     }, { h, speed });
     await play(0.3);
-    await p.evaluate(() => { window.LOG = []; T.press('vehicle'); });
+    await p.evaluate((key) => { window.LOG = []; if (key) T.press('vehicle'); else VH.game.vehicles.exitVehicle(); }, !!key);
     await play(1 / 60);
   };
   const cine = () => p.evaluate(() => { const c = VH.game.skyCine.c; return c ? { kind: c.kind, shot: c.shots[c.i][0], out: c.out >= 0, lo: c.lo } : null; });
@@ -560,6 +580,177 @@ try {
   S = sum(await takeLog());
   record('Slow-motion moments off: the shots still play, at normal speed', S.shots === 'door > wide > sweep' && S.lo === 1 && S.real > 1.6 && S.real < 3.2 && S.jumps === 0, S);
   await setCine('full', true);
+
+  // ------------------------------------------------------------ the door and the leap (DOOR-BUILD, PARA.md point 12)
+  // The vehicle key high up: he gets up, opens the aircraft's own door, steps onto the sill and leaps; close shots before
+  // the leap (time a touch slow), then slow motion and one orbit round him, then the jump's wide shot and sweep, trimmed.
+  const CLOSE = ['handle', 'doorOut', 'sill', 'face', 'over', 'grip'];
+  /** From a log of a door film: aboard (game s at the door), the door as far as it opened, the shots before and after the
+   * leap, the slowest time before it and in the orbit, the orbit's arc round him (degrees, in the aircraft's frame), frames
+   * with the camera inside the aircraft, how long it played (real s), and how steadily the aircraft flew while he was aboard. */
+  const doorSum = (L) => {
+    const pre = [];
+    const post = [];
+    let aboard = 0;
+    let door = 0;
+    let preLo = 1;
+    let orbLo = 1;
+    let arc = 0;
+    let prevAz = null;
+    let ia = 0;
+    let end = -1;
+    let leapRt = -1;
+    let yaw0 = null;
+    let spd0 = 0;
+    let yawDev = 0;
+    let spdDev = 0;
+    let vyMax = 0;
+    let pilot = true; // (his at the controls all the while he is aboard: d20's flyOff and the pilotless rules wait)
+    for (let k = 0; k < L.length; k++) {
+      const f = L[k];
+      if (f.db >= 0) {
+        if (f.drv !== 'player') pilot = false;
+        aboard = Math.max(aboard, f.db);
+        door = Math.max(door, f.dk);
+        if (f.shot && pre[pre.length - 1] !== f.shot) pre.push(f.shot);
+        preLo = Math.min(preLo, f.ts);
+        if (f.db > 0.15) {
+          if (yaw0 === null) {
+            yaw0 = f.ayaw;
+            spd0 = f.aspd;
+          }
+          yawDev = Math.max(yawDev, Math.abs(Math.atan2(Math.sin(f.ayaw - yaw0), Math.cos(f.ayaw - yaw0))));
+          spdDev = Math.max(spdDev, Math.abs(f.aspd - spd0));
+          vyMax = Math.max(vyMax, Math.abs(f.avy));
+        }
+      } else {
+        if (leapRt < 0 && k > 0 && L[k - 1].db >= 0) leapRt = f.rt;
+        if (f.kind && f.shot && post[post.length - 1] !== f.shot) post.push(f.shot);
+      }
+      if (f.shot === 'orbit' && !f.out && f.az !== null) {
+        if (prevAz !== null) arc += Math.atan2(Math.sin(f.az - prevAz), Math.cos(f.az - prevAz));
+        prevAz = f.az;
+        orbLo = Math.min(orbLo, f.ts);
+      }
+      // (The close shots are on the aircraft, just outside its side: never inboard of the door's plane. The orbit and
+      // the shots after it: never inside the box skycine.js keeps them out of, wings and rotor included.)
+      if (f.w > 0.01 && (CLOSE.includes(f.shot) ? f.cin : f.ia)) ia++;
+      if (end < 0 && k > 0 && !f.kind && L[k - 1].kind) end = k;
+    }
+    const s = sum(L);
+    return {
+      kind: L[0] ? L[0].kind : '', aboard: +aboard.toFixed(2), door: +door.toFixed(2), pre: pre.join(' > '), post: post.join(' > '), preLo: +preLo.toFixed(2),
+      orbLo: +orbLo.toFixed(2), arc: Math.round(Math.abs(arc) * 180 / Math.PI), inAir: ia, real: end < 0 ? -1 : +(end / 60).toFixed(2), leapRt: +leapRt.toFixed(2),
+      jumps: s.jumps, worst: s.worst, wall: s.wall, low: s.low, maxTimeStep: s.maxTimeStep, yawDev: +yawDev.toFixed(3), spdDev: +spdDev.toFixed(2), vyMax: +vyMax.toFixed(2),
+      closeOnly: pre.length > 0 && pre.every((q) => CLOSE.includes(q)), pilot,
+    };
+  };
+  const doorFilm = async (type, h, speed, set, secs) => {
+    await p.evaluate((set) => { VH.game.skyCine.doorSet = set; }, set);
+    await bailFrom(type, h, speed, true);
+    await play(secs || 8);
+    const D = doorSum(await takeLog());
+    D.after = await st();
+    D.ts = await p.evaluate(() => VH.game.timeScale);
+    D.type = type;
+    D.set = set;
+    return D;
+  };
+  await setCine('full', true);
+  let D = await doorFilm('sparrow', 600, 0, 0);
+  record('the key high up in a hovering Sparrow: he stays aboard while its door slides all the way open, close shots before the leap (time 0.8–0.9), then slow motion (0.3) and an orbit of 180°+ round him, then the wide shot and sweep; 5–7 s; then the normal freefall',
+    D.kind === 'door' && D.aboard > 1.8 && D.door > 0.98 && D.closeOnly && D.pre.split(' > ').length >= 3 && D.preLo >= 0.8 && D.preLo <= 0.9 &&
+    D.post === 'orbit > wide > sweep' && D.orbLo <= 0.32 && D.arc >= 180 && D.real >= 5 && D.real <= 7 && D.maxTimeStep < 0.07 && D.after.state === 'air' && D.after.free > 0.9 && D.ts === 1, D);
+  record('the door film\'s camera: never inside the aircraft, no jumps but the cuts, never in a wall or the ground', D.inAir === 0 && D.jumps === 0 && D.wall === 0 && D.low > 1, D);
+  record('the helicopter holds its hover while he is at the door, his at the controls till he leaps (so d20\'s flyOff and the pilotless rule start at the leap)', D.spdDev < 0.8 && D.vyMax < 1 && D.pilot, D);
+  await until((q) => q.state !== 'air', 120, 0.5);
+  // Every aircraft he can bail out of (planes at flying speed), and every set of close shots.
+  const films = [];
+  for (const [type, h, speed, set] of [['sparrow', 500, 0, 1], ['sparrow', 500, 20, 2], ['skylark', 700, 45, 0], ['warden', 500, 0, 1], ['talon', 900, 90, 2], ['albatross', 900, 75, 0]]) {
+    D = await doorFilm(type, h, speed, set);
+    films.push(D);
+    await until((q) => q.state !== 'air', 120, 0.5);
+  }
+  record('every aircraft (Sparrow hovering and moving, Skylark, Warden, Talon, Albatross; all three sets): the door opens before he leaves, close shots only before the leap, an orbit of 180°+, never inside the aircraft, no jumps',
+    films.every((q) => q.kind === 'door' && q.door > 0.98 && q.closeOnly && q.arc >= 180 && q.inAir === 0 && q.jumps === 0 && q.after.state === 'air' && q.real >= 5 && q.real <= 7),
+    films.map((q) => ({ type: q.type, set: q.set, door: q.door, pre: q.pre, post: q.post, arc: q.arc, inAir: q.inAir, jumps: q.jumps, worst: q.worst, real: q.real })));
+  const pl = films.filter((q) => q.type !== 'sparrow' && q.type !== 'warden');
+  record('a plane flies on level at its speed while he is at the door (heading within 0.05 rad, speed within 4 m/s, no climb or sink over 2.5 m/s)',
+    pl.every((q) => q.yawDev < 0.05 && q.spdDev < 4 && q.vyMax < 2.5), pl.map((q) => ({ type: q.type, yawDev: q.yawDev, spdDev: q.spdDev, vyMax: q.vyMax })));
+  // A skip mid-door (any key): out at once from where he got to, the door left open, the camera gliding back.
+  await bailFrom('sparrow', 600, 0, true);
+  await play(0.7);
+  const sk = await p.evaluate(() => ({ db: !!VH.game.player.doorBeat, c: VH.game.skyCine.c && VH.game.skyCine.c.kind }));
+  await p.keyboard.press('KeyK');
+  await play(1 / 60);
+  const sk3 = await p.evaluate(() => {
+    const g = VH.game;
+    const v = window.AIR;
+    const d = g.vehicles.entry.doors.get(v.id + ':1') || g.vehicles.entry.doors.get(v.id + ':-1');
+    return { st: g.player.state, db: !!g.player.doorBeat, out: g.skyCine.c ? g.skyCine.c.out >= 0 : null, door: d ? +d.angle.toFixed(2) : -1, target: d ? d.target : -1 };
+  });
+  await play(1.2);
+  D = doorSum(await takeLog());
+  const sk4 = await st();
+  record('a key mid-door skips it: he leaps at once from where he was, the door is left open, the camera glides back, time back to 1, the parachute shut',
+    sk.db && sk.c === 'door' && sk3.st === 'air' && !sk3.db && sk3.out && sk3.door >= 0.7 && sk3.target === 1 && D.jumps === 0 && D.inAir === 0 && !(await cine()) &&
+    (await p.evaluate(() => VH.game.timeScale)) === 1 && sk4.chute && !sk4.chute.open, { sk, sk3, D, sk4 });
+  await until((q) => q.state !== 'air', 120, 0.5);
+  // The key again mid-door: the same (out at once, nothing else).
+  await bailFrom('skylark', 700, 45, true);
+  await play(0.9);
+  await p.evaluate(() => T.press('vehicle'));
+  await play(2 / 60);
+  const ff = await p.evaluate(() => ({ st: VH.game.player.state, db: !!VH.game.player.doorBeat, inV: VH.game.player.inVehicle, c: VH.game.skyCine.c ? VH.game.skyCine.c.out >= 0 : null }));
+  record('the key again mid-door: he leaps at once', ff.st === 'air' && !ff.db && !ff.inV && ff.c !== false, ff);
+  await until((q) => q.state !== 'air', 120, 0.5);
+  // Short: one or two close shots and the orbit, shorter. Off: out at once. Too low for the film: out at once.
+  await setCine('short', true);
+  D = await doorFilm('sparrow', 600, 0, 0, 6);
+  record('Skydive cinematics: Short: one or two close shots, then the orbit (slowed), 2.5–4.5 s', D.kind === 'doorShort' && D.door > 0.98 && D.closeOnly && D.pre.split(' > ').length <= 2 && D.post === 'orbit' && D.arc >= 150 && D.orbLo < 0.6 && D.real >= 2.5 && D.real <= 4.5 && D.inAir === 0, D);
+  await until((q) => q.state !== 'air', 120, 0.5);
+  await setCine('off', true);
+  await bailFrom('sparrow', 600, 0, true);
+  await play(2 / 60);
+  const off = await p.evaluate(() => ({ st: VH.game.player.state, db: !!VH.game.player.doorBeat, c: !!VH.game.skyCine.c }));
+  record('Off: the key high up puts him straight out (no door beat, no film)', off.st === 'air' && !off.db && !off.c, off);
+  await until((q) => q.state !== 'air', 120, 0.5);
+  await setCine('full', true);
+  await bailFrom('sparrow', 35, 0, true);
+  await play(2 / 60);
+  const lowD = await p.evaluate(() => ({ st: VH.game.player.state, db: !!VH.game.player.doorBeat }));
+  await until((q) => q.state !== 'air', 30, 0.5);
+  const lowD2 = await st();
+  record('too low for the film (35 m): out at once as before, and the parachute brings him down', lowD.st === 'air' && !lowD.db && lowD2.state === 'ground' && lowD2.hp >= 90, { lowD, lowD2 });
+  // Wanted: the quick one, control back fast. Slow-motion moments off: the shots at normal speed.
+  await p.evaluate(() => { VH.game.police.level = 2; });
+  D = await doorFilm('sparrow', 600, 0, 0, 3);
+  await p.evaluate(() => VH.game.police.reset());
+  record('wanted: the quick door beat (under a second aboard, no slow motion before the leap), then the orbit and control back within 2.5 s',
+    D.kind === 'doorQuick' && D.aboard < 0.85 && D.preLo === 1 && D.post === 'orbit' && D.real > 0 && D.real <= 2.5 && D.inAir === 0, D);
+  await until((q) => q.state !== 'air', 120, 0.5);
+  await setCine('full', false);
+  D = await doorFilm('sparrow', 600, 0, 0, 7);
+  record('Slow-motion moments off: the door film still plays, at normal speed', D.kind === 'door' && D.preLo === 1 && D.orbLo === 1 && D.closeOnly && D.arc >= 180 && D.post === 'orbit > wide > sweep' && D.jumps === 0, D);
+  await until((q) => q.state !== 'air', 120, 0.5);
+  await setCine('full', true);
+  // A scene mid-door: back in his seat (nothing left of it: no film, time 1, the door shutting), and the aircraft is his again.
+  await bailFrom('sparrow', 600, 0, true);
+  await play(0.8);
+  await p.evaluate(() => document.body.classList.add('cutscene'));
+  await play(0.2);
+  const scn = await p.evaluate(() => {
+    const g = VH.game;
+    const v = window.AIR;
+    const d = g.vehicles.entry.doors.get(v.id + ':1') || g.vehicles.entry.doors.get(v.id + ':-1');
+    return { st: g.player.state, inV: g.player.vehicle === v, db: !!g.player.doorBeat, c: !!g.skyCine.c, ts: g.timeScale, target: d ? d.target : -1, bars: document.body.classList.contains('skycine'), shown: g.player.model.root.visible };
+  });
+  await p.evaluate(() => document.body.classList.remove('cutscene'));
+  await play(1);
+  const scn2 = await p.evaluate(() => ({ db: !!VH.game.player.doorBeat, inV: VH.game.player.inVehicle, ts: VH.game.timeScale }));
+  record('a scene mid-door ends it: back in his seat, no film, time 1, the door shutting', scn.st === 'vehicle' && scn.inV && !scn.db && !scn.c && scn.ts === 1 && scn.target === 0 && !scn.bars && !scn.shown && !scn2.db && scn2.inV && scn2.ts === 1, { scn, scn2 });
+  await p.evaluate(() => VH.game.vehicles.exitVehicle());
+  await until((q) => q.state !== 'air', 120, 0.5);
 
   // ------------------------------------------------------------ PARA-CHECK's findings, fixed (PARA-FIX)
   // The jump's close shots out of a hovering helicopter (every set): never in his body (PARA-CHECK: 0.2–0.4 m).

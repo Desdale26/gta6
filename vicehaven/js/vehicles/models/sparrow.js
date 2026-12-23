@@ -140,7 +140,8 @@
 
     return {
       kit: k, metal: m, matte: r, glass: gl,
-      lights: [['red', 0.98, 1.36, 0.8, 0.06], ['green', -0.98, 1.36, 0.8, 0.06], ['white', 0, 2.06, -6.18, 0.06]],
+      lights: [['red', 0.98, 1.36, 1.2, 0.06], ['green', -0.98, 1.36, 1.2, 0.06], // (ahead of the doors)
+        ['white', 0, 2.06, -6.18, 0.06]],
       strobe: [0, 3.06, -6.05],
       rotor: { kit: rotor, at: [0, 3.1, 0.4], r: 5.25 },
       tailRotor: { kit: tail, at: [0.22, 2.0, -6.0] },

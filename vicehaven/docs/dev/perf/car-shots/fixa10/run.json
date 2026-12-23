@@ -1,0 +1,102 @@
+{
+ "label": "fixa10",
+ "preset": "high",
+ "target": "src",
+ "spot": "runway",
+ "size": [
+  1024,
+  640
+ ],
+ "date": "2026-12-23T02:49:46.722Z",
+ "sets": [
+  "day"
+ ],
+ "models": {
+  "pipit": {
+   "kind": "car",
+   "group": "cars",
+   "id": "pipit",
+   "box": [
+    [
+     -1.02,
+     -0.05,
+     -1.94
+    ],
+    [
+     1.02,
+     1.5,
+     1.92
+    ]
+   ],
+   "dist": 5.2,
+   "wheel": [
+    0.72,
+    0.3,
+    1.17,
+    0.3
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 7226
+   },
+   "stats": {
+    "triangles": 7226,
+    "buildMs": 47.79999999993015,
+    "drawCalls": 5
+   },
+   "color": "#f2f2ee",
+   "palette": [
+    15910431,
+    10477764,
+    13115434,
+    7911656,
+    15921902
+   ],
+   "carModel": true,
+   "livery": false,
+   "door": "swing"
+  },
+  "interceptor": {
+   "kind": "car",
+   "group": "cars",
+   "id": "interceptor",
+   "box": [
+    [
+     -1.11,
+     -0.06,
+     -2.36
+    ],
+    [
+     1.11,
+     1.59,
+     2.48
+    ]
+   ],
+   "dist": 6.25,
+   "wheel": [
+    0.769,
+    0.335,
+    1.4,
+    0.335
+   ],
+   "counts": {
+    "calls": 5,
+    "tris": 8952
+   },
+   "stats": {
+    "triangles": 8952,
+    "buildMs": 40.699999999953434,
+    "drawCalls": 5
+   },
+   "color": "#0d0e10",
+   "palette": [
+    855568
+   ],
+   "carModel": true,
+   "livery": true,
+   "door": "swing"
+  }
+ },
+ "version": "3.2.0",
+ "errors": []
+}

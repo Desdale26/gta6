@@ -806,7 +806,7 @@
       v.persistent = !!(v.missionOwned || v.keep);
       // (Out of the door he went through in the door beat, or the left one.)
       const ds = p.doorBeat && p.doorBeat.v === v ? p.doorBeat.side : 1;
-      const side = v.localToWorld(ds * (v.hx + 1.6), 0, {});
+      const side = v.localToWorld(ds * (v.hx + 1.6 + (p.doorBeat && p.doorBeat.v === v ? p.doorBeat.reach : 0)), 0, {}); // (reach: past stub wings)
       p.state = 'air';
       p.grounded = false;
       p.model.setVisible(true);

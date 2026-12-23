@@ -565,9 +565,14 @@
       if (v) this.heardFares[v.name] = true;
       const ids = { fare: who, fare2: 'passenger2' };
       const lines = v ? (v.lines || v).map((l) => (Array.isArray(l) ? [l[0] === 'jay' || l[0] === 'caption' ? l[0] : ids[l[0]] || l[0], l[1]] : [who, l])) : [[who, 'Just drive, yeah? I\'ve had a day.']];
-      const gender = Math.random() < 0.5 ? 'female' : 'male';
-      g.dialogue.cast[who] = { name: (v && v.name) || 'Fare', color: '#c9d3ff', voice: { gender, pitch: 0.9 + Math.random() * 0.3, rate: 0.95 + Math.random() * 0.15 } };
-      g.dialogue.cast.passenger2 = { name: 'Fare', color: '#ffc9e0', voice: { gender: gender === 'male' ? 'female' : 'male', pitch: 1.0 + Math.random() * 0.2, rate: 1.05 } };
+      // The fare's voice fits how the script describes them (data/voice-cast.js FARES: "a grown man", "an old
+      // woman", twelve); a fare it doesn't describe is a man or a woman at random. seed: a voice of their own.
+      const fx = (VH.VoiceCast && v && VH.VoiceCast.fare(v.name)) || {};
+      const gender = fx.gender === 'male' || fx.gender === 'female' ? fx.gender : Math.random() < 0.5 ? 'female' : 'male';
+      const gender2 = fx.gender2 || (gender === 'male' ? 'female' : 'male');
+      const seed = (v && v.name) || 'fare';
+      g.dialogue.cast[who] = { name: (v && v.name) || 'Fare', color: '#c9d3ff', voice: { gender, age: fx.age, seed, pitch: 0.9 + Math.random() * 0.3, rate: 0.95 + Math.random() * 0.15 } };
+      g.dialogue.cast.passenger2 = { name: 'Fare', color: '#ffc9e0', voice: { gender: gender2, age: fx.age, seed: seed + '2', pitch: 1.0 + Math.random() * 0.2, rate: 1.05 } };
       g.dialogue._voiceMap.delete(who);
       g.dialogue._voiceMap.delete('passenger2');
       const agent = g.crowd.spawn(best.x, best.z, { persistent: true });

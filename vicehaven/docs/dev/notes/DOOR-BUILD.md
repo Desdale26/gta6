@@ -26,7 +26,12 @@ Base commit 3dc3b4b. Brief: docs/dev/PARA.md point 12 + the DOOR-BUILD key. CAR-
   airliner), carried on round him as he drops away, then the trimmed wide + sweep.
 
 ## For the car pass (edits in shared files)
-- (none yet)
+- entry.js BY_TYPE.skylark len/y0/y1 (Step 1), BY_TYPE.sparrow y0 0.55->1.12, y1 1.85->2.3 and BY_TYPE.warden x 0.77, y0 1.84,
+  y1 2.6 (Step 2): the door panels now match the doors painted on models/sparrow.js (shut lines z -0.22..1.02, angle 0.42..1.95
+  on the cabin loft) and models/warden.js (the canopy side over the fuselage, hull side x 0.75). New optional profile field `x`
+  (the door's plane; layout() used v.hx - 0.02, 0.37 m off the Warden's hull). If you reshape these cabins, keep them in step.
+- aircraft.js SPECS skylark doorZ 0.6->1.34, sparrow doorZ 1.0->0.4 (Step 1).
+- models/sparrow.js: the red/green side lights z 0.8 -> 1.2 (they sat on the door, glowing in the open doorway).
 
 ## FROM THE LEAD (Dec 23, 12:10pm Sydney): the user changed the camera ask; your run was stopped and restarted for it
 His words: "actually maybe only circle for the initial jump as a slo mo but have really cinematic shots and close ups of
@@ -77,3 +82,41 @@ File map (my hunks):
 Scratch: scratchpad DOOR-BUILD/film.mjs (TYPE H SPEED MODE NIGHT SET N NAME SEA SLOW SKIPAT FRAMES LOG), shots/.
 Next: fix from the first film (handle too tight on the skid strut, boots looking up from under the cabin, head through
 the roof inside -> deeper stoop, black panels -> painted), then every aircraft, then para-test, mp.
+
+## Step 2 (Dec 23, after the limit; ~02:40 UTC on)
+- Measured: Sparrow door panel was 0.55-1.85 but the painted door is ~1.12-2.45 (hull bubble 0.57-2.6); Warden door was at
+  x 1.08 (hull 0.71-0.75) across the stub wing. Fixed in entry.js (see "For the car pass").
+- Head through the roof: on the sill he stood up (duck -> stoop 0) under a 1.2-1.3 m door. Now `low` comes from the door's
+  height (headTop(k) = 1.82 - 0.105k - 0.115k^2, measured with probe-duck.mjs) and is kept on the sill (max(low, stoop));
+  looking down leans further out (+0.12) instead of straightening to 0.32.
+- The cabins have no insides: the doorway is a black plane, so anything behind it is cut. Shots that look into the doorway
+  steeply (the boots from above) while he is half out look wrong, so the step out is covered by doorOut (from out along the
+  side, he comes out of the dark head first) and the boots/grip/over shots start once he is out (new cues stepH, look1).
+- Slide-door grip moved round the front edge (+3 cm out) so his fingers show; the Full plan starts the door sooner (0.24).
+- skycine.stop() (title, new/loaded game) also ends a door beat.
+- Scratch: setup.mjs (shared setup, LIVERY=hex colour), side.mjs (fixed cameras on the aircraft through the beat),
+  both.sh, run.sh (waits for no other browser), sheet.sh, probe-duck/dims/rays.mjs.
+- Step 2 also (found on disk at the 03:07 UTC restart): para-test.mjs door section (+187 lines, not yet run), mp-test 35
+  door-beat assertion (kind doorQuick online, B sees the door angle), scratch batch1.sh (films sp7/sk1/wd1/tl1/al1, all
+  0 errors, shots ran 03:02-03:06). Restarted ("something went wrong") at 03:07: looking at batch1's sheets next.
+
+## Step 3 (Dec 23, 03:07 UTC restart on): fixes from batch1/batch2 films (all aircraft, sheets looked at)
+- entry.js: aircraft door panels now take the colour painted on the body where the door is (hullColour: a raycast onto
+  the body mesh at 3 spots, vertex colour; the Skylark's white door was red/green before); BY_TYPE.warden `bail: 2.75`
+  (the gull door held right up while he climbs out: holdDoor sets d.wide; reset once shut) - it cut through his chest.
+- skycine.js: handle shot dropped on the plug (Albatross) and canopy (Talon) - nothing to see; 'over' swapped to 'face'
+  on a heli wider than its doorway (Warden: looked down onto the stub wing); 'over' reframed (above, along the side,
+  his head low-inner, the city past it; from ahead of a slide door); 'grip' wider; gull doors: ceil y1-0.5, handle shot
+  low by the sill, face from further out (the door was across his face); sill wider round a canopy; wide's glide-in
+  0.35->0.6 s (a whip pan from the orbit's end), its time 0.75->0.85.
+- player.js _doorBeatVisual: nothing drawn through a shut non-slide door (the Warden's forearm lay on its hull).
+- para-test door films: close shots checked against the door's plane (cin), the rest against _inAircraftAt.
+- Scratch: batch2.sh (b2*), film.mjs (hull = door-plane check now), leap.mjs (frames around the leap).
+- To check: the Talon's 1.28 m jump of J on the leap frame (one game step at 90 m/s: a pop of Jay?).
+- (03:50) More from batch3-6: gull grip moved to the panel's lower edge (fingers show from outside; entry.js); the gull
+  handle cam further out/ahead; Albatross grip scaled by c.big; Talon sill looks at his middle; the Warden leap clears
+  its stub wings (doorBeat.reach 1: _jumpOut puts him 1 m further out; player.js _updateSky: out first, then down);
+  skycine.apply refreshes his rig's matrices for a close shot on the leap frame (the Talon's 1.28 m one-frame camera
+  jolt at 90 m/s); _planOrbit also tries a 1.25x wider, higher arc; the orbit is kept under a rotor's disc (c.rceil;
+  the Warden's orbit ran 0.4 m under its blades, inside _inAircraftAt's rotor slab).
+- Next: orbit2 probe (Warden/Talon box frames), then para-test, mp-test --only 3,35, smoke, save-test, dry-run, validate.
