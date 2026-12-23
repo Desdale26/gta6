@@ -31,3 +31,6 @@
 - 15 of 30 speakers aged 60+ on adult/young voices.
 - Radio: 40 radio lines >200 chars after cleaning (max 292), not chunked (radio-hosts _utter).
 - Browser still busy (CAR-CHECK perf, then mp-test from another agent). Next: run voice-test.mjs once when free, then write report.
+
+## Step 4 done: browser runs (alone): voice-test.mjs 85/85 (10:23); scratch late.mjs: Settings line updates, Jay Mark→Andrew, twice = no recast, mid-line loss finishes, no page errors.
+- Report written to docs/dev/reports/VOICE-CHECK.md (7 findings). DONE.

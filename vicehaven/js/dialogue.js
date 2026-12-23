@@ -21,7 +21,9 @@
 
   // Caps words spoken letter by letter; every other all-caps word is shouting and
   // is read as a word ("I AM NOT" is not "I, A.M., not").
-  const SPELL = new Set(['VPD', 'TV', 'SUV', 'SUVS', 'DJ', 'DJS', 'PA', 'GPS', 'PR', 'PE', 'PD', 'PO', 'PS', 'MOT', 'VHR', 'GT', 'ATM', 'CCTV', 'CEO', 'ID', 'ER', 'ICU', 'VIP', 'UK', 'USA', 'HQ', 'ETA', 'DIY', 'BMX', 'RV', 'CD', 'DVD', 'LED', 'DNA', 'IOU', 'BBQ', 'HR', 'FM', 'GTO', 'VHS', 'ABC', 'NYPD', 'AC', 'SOS', 'MRI', 'EMT', 'EMS', 'QR', 'TBC', 'XL', 'UFO', 'DUI', 'OJ', 'PB']);
+  const SPELL = new Set(['VPD', 'TV', 'SUV', 'SUVS', 'DJ', 'DJS', 'PA', 'GPS', 'PR', 'PE', 'PD', 'PO', 'PS', 'MOT', 'VHR', 'GT', 'ATM', 'CCTV', 'CEO', 'ID', 'ER', 'ICU', 'VIP', 'UK', 'USA', 'HQ', 'ETA', 'DIY', 'BMX', 'RV', 'CD', 'DVD', 'LED', 'DNA', 'IOU', 'BBQ', 'HR', 'FM', 'GTO', 'VHS', 'ABC', 'NYPD', 'AC', 'SOS', 'MRI', 'EMT', 'EMS', 'QR', 'TBC', 'XL', 'UFO', 'DUI', 'OJ', 'PB', 'CI',
+    // Model codes the radio reads out with a vehicle's name ({car}): the Bastion MBT, the Kestrel RR...
+    'MBT', 'RR', 'LR', 'PDW', 'LMG', 'DMR', 'RPG', 'GL', 'SMG']);
   const STATIONS = { '88.1': 'eighty-eight point one', '96.4': 'ninety-six point four', '103.7': 'one oh three point seven' };
   const MONEY = { k: 'thousand', K: 'thousand', m: 'million', M: 'million', bn: 'billion', thousand: 'thousand', million: 'million', billion: 'billion' };
 
@@ -125,7 +127,7 @@
         return;
       }
       if (!this._groups) this._groups = VC.groups(VH.Data);
-      this._plan = VC.cast(all, this._people(), this._groups.neighbours, this._groups.lines);
+      this._plan = VC.cast(all, this._people(), this._groups.neighbours, this._groups.lines, this._groups.air);
       this._voices = this._plan.use.map((e) => e.v);
       for (const e of this._plan.use) this._voiceInfo.set(e.v, e.i);
       if (VH.events) VH.events.emit('voices:changed', this.voiceStatus());
@@ -172,7 +174,7 @@
       // A speaker the casting didn't know, or whose gender is chosen per ride (a taxi fare):
       // the pool's best voice now, kept apart from whoever they talk with.
       if (!e || (g && e.i.gender && e.i.gender !== g && !(kid && e.i.child)) || (g && !e.i.gender && plan.use.some((x) => x.i.gender === g))) {
-        e = VC.pick(plan.use, id, { gender: g, age, seed }, this._groups.neighbours, plan.byId, plan.used, VC.HAND[id] || []);
+        e = VC.pick(plan.use, id, { gender: g, age, seed }, this._groups.neighbours, plan.byId, plan.used, VC.HAND[id] || [], plan);
         if (e) plan.byId.set(id, e);
       }
       const v = e ? e.v : null;
@@ -298,6 +300,7 @@
       t = t.replace(/\s*[—–]+\s*(["'”’]?)\s*$/, '...$1');
       t = t.replace(/\s*[—–]+\s*/g, ', ').replace(/\s+-{1,2}\s+/g, ', ');
       t = t.replace(/(\d)\s?(?:AM|A\.M\.|am\b)/g, '$1 a.m.').replace(/(\d)\s?(?:PM|P\.M\.|pm\b)/g, '$1 p.m.');
+      t = t.replace(/\bWarden AH\b/g, 'Warden A.H.'); // (the helicopter; a shouted "AH!" stays a word)
       // Shouted words as words: "I'M DRIVING" → "I'm Driving" (the capital keeps names and Mr right).
       t = t.replace(/\b[A-Z][A-Z'’]*[A-Z]\b/g, (w) => (SPELL.has(w.replace(/['’]S$/, '')) ? w : w === 'OK' ? 'Okay' : w[0] + w.slice(1).toLowerCase()));
       t = t.replace(/\bMr\.?(?=\s+[A-Z])/g, 'Mister').replace(/\bMrs\.?(?=\s+[A-Z])/g, 'Missus').replace(/\bDr\.?(?=\s+[A-Z])/g, 'Doctor');

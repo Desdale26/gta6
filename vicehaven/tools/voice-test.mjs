@@ -22,13 +22,19 @@
  *     the other lists print how many pairs had to share
  *   - the co-hosts on each station differ; Jay's voice is the same whatever
  *     order the browser lists the voices in
+ *   - on air (the radio's hosts, adverts and callers, police and odd-job
+ *     dispatch: heard over any job): no voice of theirs is shared with anyone
+ *     in the story with a real part (25+ lines); dispatch never shares with
+ *     anyone in a job that sets the police on Jay
+ *   - speakers aged 60 and over have a mature voice wherever one is free in
+ *     all their jobs; macOS's robotic and joke voices are never cast
  *   - prosody: on a natural voice every line of the script has pitch 0.97–1.03
  *   - the text cleaner on every line of the script and the radio (no stage
  *     directions, no shouted caps read as letters, no dashes or symbols) and
  *     on known cases (money, Mr, St., 1-ADAM-9, station numbers)
  *   - lines really play: subtitles, the utterances the mock receives (voice,
- *     pitch), long lines in pieces, Test voices, the Settings line, taxi fares
- *     by the script's description
+ *     pitch), long lines in pieces (the radio's too), Test voices, the Settings
+ *     line, taxi fares by the script's description
  * ONE browser at a time on this machine (pgrep -f chrom).
  */
 import { createRequire } from 'node:module';
@@ -75,7 +81,7 @@ const LISTS = {
   edgeShort: [...DESKTOP, E('Andrew', 'United States', 'en-US'), E('Aria', 'United States', 'en-US'), E('Guy', 'United States', 'en-US'), E('Jenny', 'United States', 'en-US')],
   chrome: [...DESKTOP, { name: 'Google Deutsch', lang: 'de-DE', localService: false }, { name: 'Google US English', lang: 'en-US', localService: false }, { name: 'Google UK English Female', lang: 'en-GB', localService: false }, { name: 'Google UK English Male', lang: 'en-GB', localService: false }],
   desktop: [...DESKTOP, D('Hazel', 'United Kingdom', 'en-GB'), D('George', 'United Kingdom', 'en-GB')],
-  mac: ['Samantha|en-US', 'Alex|en-US', 'Daniel|en-GB', 'Karen|en-AU', 'Moira|en-IE', 'Tessa|en-ZA', 'Fred|en-US', 'Victoria|en-US', 'Rishi|en-IN', 'Bad News|en-US', 'Zarvox|en-US', 'Whisper|en-US', 'Eddy (English (US))|en-US', 'Flo (English (UK))|en-GB', 'Grandpa (English (US))|en-US', 'Thomas|fr-FR']
+  mac: ['Samantha|en-US', 'Alex|en-US', 'Daniel|en-GB', 'Karen|en-AU', 'Moira|en-IE', 'Tessa|en-ZA', 'Fred|en-US', 'Victoria|en-US', 'Rishi|en-IN', 'Bad News|en-US', 'Zarvox|en-US', 'Whisper|en-US', 'Albert|en-US', 'Junior|en-US', 'Kathy|en-US', 'Ralph|en-US', 'Eddy (English (US))|en-US', 'Flo (English (UK))|en-GB', 'Grandpa (English (US))|en-US', 'Grandma (English (US))|en-US', 'Thomas|fr-FR']
     .map((s) => ({ name: s.split('|')[0], lang: s.split('|')[1], localService: true })),
   none: [],
 };
@@ -213,7 +219,7 @@ async function castWith(name) {
     const nb = {};
     for (const [k, v] of d._groups.neighbours) nb[k] = [...v];
     const st = d.voiceStatus();
-    return { name, rows, nb, status: st, line: VH.Dialogue.voiceLine(st), use: plan ? plan.use.map((e) => e.i) : [], natural: plan ? plan.natural : 0 };
+    return { name, rows, nb, air: [...d._groups.air], status: st, line: VH.Dialogue.voiceLine(st), use: plan ? plan.use.map((e) => e.i) : [], natural: plan ? plan.natural : 0 };
   }, [LISTS[name], name]);
 }
 
@@ -251,6 +257,10 @@ for (const name of Object.keys(LISTS)) {
     if (enough) ok(a.family !== c.family, name + ': station ' + k + ' co-hosts differ', a.first + ' / ' + c.first);
   }
   // The adverts and callers never sound like a host.
+  if (name === 'mac') {
+    const bad = r.use.filter((i) => /^(albert|fred|junior|kathy|ralph|princess|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|bad news|zarvox|whisper)$/.test(i.first));
+    ok(!bad.length && r.use.length >= 6, 'mac: no robotic (MacinTalk, Eloquence) or joke voice is cast', r.use.map((i) => i.first).join(' '));
+  }
   if (name === 'edge') {
     const hosts = Object.values(R).flat().map((id) => by[id].family);
     const rv = r.rows.filter((x) => x.id.startsWith('rv_'));
@@ -258,6 +268,32 @@ for (const name of Object.keys(LISTS)) {
     const jayFam = by.jay.family;
     const share = r.rows.filter((x) => x.id !== 'jay' && x.family === jayFam);
     ok(!share.length, 'edge: Jay\'s voice is his alone', share.map((x) => x.id).join(' '));
+    // On air: heard over any job, so nobody with a real part in the story shares a voice with it.
+    const air = new Set(r.air);
+    const said = (x) => x.lines + (x.id === 'horne' ? (by.horne_golf || { lines: 0 }).lines + (by.horne_robe || { lines: 0 }).lines : 0);
+    const onAir = r.rows.filter((x) => air.has(x.id) && x.family);
+    const real = [];
+    const minor = [];
+    for (const a of onAir) for (const x of r.rows) if (!air.has(x.id) && x.id !== 'radio_dj' && x.family === a.family) (said(x) >= 25 ? real : minor).push(a.id + '/' + x.id + '(' + said(x) + ')');
+    ok(!real.length, 'edge: no voice on air (radio, dispatch) is anybody\'s with a real part in the story', real.join(' '));
+    console.log('· edge: on air ' + onAir.map((x) => x.id + '=' + x.first).join(' ') + '; shared only with small parts: ' + minor.join(' '));
+    const disp = by.DISPATCH;
+    const heatJobs = (r.nb.DISPATCH || []).filter((o) => by[o] && by[o].family === disp.family);
+    ok(['june', 'dot'].every((x) => (r.nb.DISPATCH || []).includes(x)) && !heatJobs.length, 'edge: dispatch (' + disp.first + ') shares no voice with anyone in a job that sets the police on Jay (June, Dot...)', heatJobs.join(' '));
+    ok(by.radio_dj.family === by.dj_benji.family, 'edge: Benji\'s story line (radio_dj) is in Benji\'s voice', by.radio_dj.first + ' / ' + by.dj_benji.first);
+    // The old: a mature voice wherever one is free in all their jobs. dj_vern is on air (the
+    // mature voices are the main cast's); Father Ilunga keeps his Kenyan voice (VOICE-CAST.md).
+    const mature = r.use.filter((i) => i.age === 'mature');
+    const old = r.rows.filter((x) => x.age != null && x.age >= 60 && x.family);
+    const young = [];
+    const none = [];
+    for (const x of old) {
+      if (x.vage === 'mature') continue;
+      const free = mature.filter((m) => m.gender === x.vgender && !(r.nb[x.id] || []).concat(['jay']).some((o) => by[o] && by[o].family === m.family)).map((m) => m.first);
+      (free.length && !['dj_vern', 'ilunga'].includes(x.id) ? young : none).push(x.id + ' ' + x.age + '→' + x.first + (free.length ? ' (free: ' + free.join('/') + ')' : ''));
+    }
+    ok(!young.length, 'edge: ' + (old.length - young.length - none.length) + ' of ' + old.length + ' speakers aged 60+ have a mature voice; the rest have none free in their jobs', young.join(' '));
+    console.log('· edge: aged 60+ without a mature voice: ' + none.join(', '));
     const missed = r.rows.filter((x) => x.hand && x.first !== x.hand.toLowerCase());
     console.log('· edge: ' + (Object.keys(r.rows).length) + ' speakers; hand-cast first choices kept: ' + r.rows.filter((x) => x.hand).length + ' of which ' + missed.length + ' took an alternative: ' + missed.map((x) => x.id + '→' + x.first).join(' '));
   }
@@ -315,7 +351,7 @@ const play = await p.evaluate(async (list) => {
     rates[0] = Math.min(rates[0], pr.rate);
     rates[1] = Math.max(rates[1], pr.rate);
     const w = pr.words;
-    const caps = (w.match(/\b[A-Z][A-Z'’]*[A-Z]\b/g) || []).filter((x) => !/^(VPD|TV|SUVS?|DJS?|PA|GPS|PR|PE|PD|PO|PS|MOT|VHR|GT|ATM|CCTV|CEO|ID|ER|ICU|VIP|UK|USA|HQ|ETA|DIY|BMX|RV|CD|DVD|LED|DNA|IOU|BBQ|HR|FM|GTO|VHS|ABC|NYPD|AC|SOS|MRI|EMT|EMS|QR|TBC|XL|UFO|DUI|OJ|PB)('S)?$/.test(x));
+    const caps = (w.match(/\b[A-Z][A-Z'’]*[A-Z]\b/g) || []).filter((x) => !/^(VPD|TV|SUVS?|DJS?|PA|GPS|PR|PE|PD|PO|PS|MOT|VHR|GT|ATM|CCTV|CEO|ID|ER|ICU|VIP|UK|USA|HQ|ETA|DIY|BMX|RV|CD|DVD|LED|DNA|IOU|BBQ|HR|FM|GTO|VHS|ABC|NYPD|AC|SOS|MRI|EMT|EMS|QR|TBC|XL|UFO|DUI|OJ|PB|CI|MBT|RR|LR|PDW|LMG|DMR|RPG|GL|SMG)('S)?$/.test(x));
     if (/[()—–♪·&{}_]/.test(w) || caps.length || /\s-\s/.test(w) || /,\s*[,.]/.test(w)) badText.push([text, w]);
   }
   out.lines = n;
@@ -345,6 +381,7 @@ const play = await p.evaluate(async (list) => {
     ['♪ Leave it burning, leave it on ♪', say('♪ Leave it burning, leave it on ♪')],
     ['Brask & Marlow, No. 9, at 1:48 AM. OK?', say('Brask & Marlow, No. 9, at 1:48 AM. OK?')],
     ['The VPD and the TV people are here. THE VPD.', say('The VPD and the TV people are here. THE VPD.')],
+    ["CI LUGNUT's payments. A Bastion MBT, a Kestrel RR and a Warden AH. AH!", say("CI LUGNUT's payments. A Bastion MBT, a Kestrel RR and a Warden AH. AH!")],
   ];
   // Strong language off: the words are not said at all.
   g.settings.set('accessibility.strongLanguage', false);
@@ -395,6 +432,22 @@ const play = await p.evaluate(async (list) => {
     prom2: fareVoice('female', 17, 'Prom2', 'passenger2'),
   };
   out.fareInfo = VH.VoiceCast.fare('The cake');
+  out.firstFlight = VH.VoiceCast.fare('First flight');
+  // The radio: a long line goes in pieces (some voices stop after ~15 s), and the bit carries on once.
+  const rh = g.radioHosts;
+  out.radioLong = null;
+  if (rh && rh._utter) {
+    synth.spoken.length = 0;
+    d.stop();
+    let nexts = 0;
+    rh.cur = { station: 0, timer: null };
+    const longR = 'Now, the council says the seagulls are a natural part of the harbour. Natural. So is rust, Gary. So is the tide coming in through the floor of the Dredge every spring. I have written to them eleven times about the gulls and they have written back once, and it was a leaflet about recycling. I recycled it. Into the sea.';
+    rh._utter('dj_vern', longR, () => nexts++);
+    // (no game.advance here: off the road, the hosts' update would take the bit off air)
+    for (let t0 = performance.now(); !nexts && performance.now() - t0 < 20000; ) await new Promise((r) => setTimeout(r, 20));
+    out.radioLong = { pieces: synth.spoken.map((x) => x.text.length), voices: [...new Set(synth.spoken.map((x) => x.voice))], nexts, len: longR.length };
+    rh.cur = null;
+  }
   return out;
 }, LISTS.edge);
 
@@ -417,6 +470,7 @@ const expect = [
   [11, 'Leave it burning, leave it on'],
   [12, 'Brask and Marlow, number 9, at 1:48 a.m. Okay?'],
   [13, 'The VPD and the TV people are here. The VPD.'],
+  [14, "CI Lugnut's payments. A Bastion MBT, a Kestrel RR and a Warden A.H. Ah!"],
 ];
 for (const [i, want] of expect) ok(play.cases[i][1] === want, 'reads "' + play.cases[i][0] + '"', '→ "' + play.cases[i][1] + '"' + (play.cases[i][1] === want ? '' : ' (wanted "' + want + '")'));
 ok(!/fuck|shit/i.test(play.clean) && /fuck/.test(play.uncut), 'strong language off: the words are left out of the voice', JSON.stringify(play.clean));
@@ -429,6 +483,8 @@ ok(play.dispatch.length === 1 && /1 Adam 9/.test(play.dispatch[0].text) && /SUV/
 ok(play.test.length >= 3 && new Set(play.test.map((s) => s.voice)).size === play.test.length, 'Test voices plays ' + play.test.length + ' cast members in different voices', play.test.map((s) => s.voice.replace(/^Microsoft | Online.*/g, '') + ': ' + s.text).join(' | '));
 const F = play.fares;
 ok(/Ana|Maisie/.test(F.runaway) && /Ana|Maisie/.test(F.runawayBoy), 'the twelve-year-old runaway fare has a child voice', F.runaway + ' / ' + F.runawayBoy);
+ok(play.firstFlight && play.firstFlight.gender === 'male', 'taxi fare "First flight" ("I\'m a grandad") is a man');
+ok(play.radioLong && play.radioLong.pieces.length >= 2 && play.radioLong.voices.length === 1 && play.radioLong.nexts === 1, 'a long radio line (' + (play.radioLong && play.radioLong.len) + ' characters) goes in pieces in one voice and the bit carries on once', JSON.stringify(play.radioLong));
 ok(F.prom1 !== F.prom2 && play.fareInfo && play.fareInfo.gender === 'male', 'taxi fares by the script (the cake: a man); Prom\'s two passengers differ', Object.entries(F).map(([k, v]) => k + '=' + (v || '').replace(/^Microsoft | Online.*/g, '')).join(' '));
 
 console.log('\n== the text cleaner, ' + SAMPLE + ' real lines');

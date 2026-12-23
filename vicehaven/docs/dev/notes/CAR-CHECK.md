@@ -71,3 +71,6 @@ Started Dec 23 (UTC ~2026-12-23). Reviewer: read-only apart from these notes, do
   noisy (software rendering). Car calls per spot down (high drive 51->36), car tris up (downtown 43k->62k, southgate 43k->61k).
 - mp-test --only 3,5,16,18,29: 33/33 passed, no page errors. Puppet car (mpshots/mp-5-car-B-800.png) looks like the local car.
 - smoke running, then save-test, then perf2 (reversed order), perf3 (opaque glass).
+- ~10:50 smoke 73/73 (808 calls), save-test 26/26, validate-story 0 problems, node --check ok. perf2 (reversed) src slower again
+  (render +1-3 ms) but perf3 src run equals v3.2.0 (downtown 10.45, palm 9.45, southgate 9.65) and opaque glass (ng) no better:
+  run-to-run noise up to 30 %; no proven regression. Report written: docs/dev/reports/CAR-CHECK.md (F1-F12 renumbered). DONE.

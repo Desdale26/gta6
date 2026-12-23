@@ -55,7 +55,7 @@
     nathan: 'm young US', joelle: 'f young US', noelle: 'f young US', aaron: 'm adult US', nicky: 'f young US', arthur: 'm mature GB',
     martha: 'f mature GB', gordon: 'm adult AU', eddy: 'm adult US', flo: 'f adult US', grandma: 'f mature US', grandpa: 'm mature US',
     reed: 'm adult US', rocko: 'm adult US', sandy: 'f adult US', shelley: 'f adult US', kathy: 'f adult US', ralph: 'm adult US',
-    agnes: 'f adult US', bruce: 'm adult US', vicki: 'f adult US', albert: 'm mature US', junior: 'm child US', princess: 'f child US',
+    agnes: 'f adult US', bruce: 'm adult US', vicki: 'f adult US', junior: 'm child US', princess: 'f child US',
     // Amazon Polly (some reader extensions).
     salli: 'f adult US', joanna: 'f adult US', kendra: 'f adult US', kimberly: 'f adult US', ivy: 'f child US', matthew: 'm adult US',
     justin: 'm child US', kevin: 'm child US', joey: 'm adult US', amy: 'f adult GB', russell: 'm adult AU', nicole: 'f adult AU',
@@ -63,8 +63,12 @@
   };
   // Chrome's network voices are named by language, not by person.
   const GOOGLE = { 'google us english': 'f adult US', 'google uk english female': 'f adult GB', 'google uk english male': 'm adult GB' };
-  // macOS joke voices: never cast.
-  const NOVELTY = /^(bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|pipe organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical)\b/i;
+  // macOS joke voices: never cast (Albert is one too: a croaking old man, not a voice).
+  const NOVELTY = /^(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|pipe organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical)\b/i;
+  // The 1980s MacinTalk voices and the Eloquence ones (macOS, iOS, ChromeOS): known
+  // men and women, but robotic. Left out whenever four or more other English voices
+  // (with a man and a woman among them) are there.
+  const ROBOTIC = /^(fred|junior|kathy|ralph|princess|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)$/;
 
   // ----------------------------------------------------------------- the cast
   // Edge natural voices, by hand: [first choice, then alternatives]. Accents come
@@ -84,44 +88,38 @@
     calder: ['Aria', 'Clara', 'Natasha'],
     lefty: ['Sonia', 'Michelle', 'Leah'],
     solace: ['Natasha', 'Leah', 'Imani'],
-    iggy: ['William', 'Thomas', 'Roger'],
+    iggy: ['Thomas', 'Roger', 'William'],
     horne: ['Roger', 'Guy', 'William'],
     birdie: ['Ana', 'Maisie'],
     voss: ['Thomas', 'Christopher', 'Ryan'],
-    rourke: ['Steffan', 'Ryan', 'Eric'],
+    rourke: ['Ryan', 'Eric', 'William'],
     priya: ['Neerja', 'Jenny', 'Clara'],
     walt: ['Thomas', 'William', 'Roger'],
-    lourdes: ['Rosa', 'Jenny', 'Michelle'],
+    lourdes: ['Michelle', 'Jenny', 'Aria'],
     wick: ['Mitchell', 'Liam', 'Sam'],
     ilunga: ['Chilemba', 'Elimu', 'Abeo'],
-    duke: ['Luke', 'Abeo', 'Roger'],
+    duke: ['Roger', 'Thomas', 'Chilemba'],
     oyelaran: ['Ezinne', 'Imani', 'Asilia'],
-    pruitt: ['Ryan', 'William', 'Guy'],
-    garza: ['Liam', 'James', 'Steffan'],
-    hollis: ['James', 'Ryan', 'Wayne'],
-    blackwood: ['Jenny', 'Clara', 'Aria'],
+    pruitt: ['Christopher', 'Guy', 'Ryan'],
+    garza: ['James', 'Mitchell', 'Ryan'],
+    hollis: ['James', 'Ryan', 'Eric'],
+    blackwood: ['Jenny', 'Aria', 'Natasha'],
     marcus: ['Abeo', 'Luke', 'Andrew'],
-    dot: ['Jenny', 'Michelle', 'Sonia'],
+    dot: ['Michelle', 'Sonia', 'Aria'],
     tasha: ['Libby', 'Emma', 'Emily'],
-    gus: ['William', 'Guy', 'Roger'],
+    gus: ['Thomas', 'Guy', 'Roger'],
     nana_lu: ['Sonia', 'Imani', 'Michelle'],
     tommy: ['Connor', 'Sam', 'Mitchell'],
-    sami: ['Prabhat', 'Wayne', 'Thomas'],
+    sami: ['Roger', 'Christopher', 'Guy'],
     rafi: ['Connor', 'Liam', 'Mitchell'],
     kostya: ['Elimu', 'William', 'Christopher'],
     deb: ['Leah', 'Natasha', 'Clara'],
     otto: ['Roger', 'Guy', 'William'],
     leon: ['Wayne', 'James', 'Ryan'],
-    otis: ['Ryan', 'Thomas', 'Prabhat'],
+    otis: ['Roger', 'Christopher', 'Guy'],
     mars: ['Imani', 'Ezinne', 'Asilia'],
     lowtide: ['Sam', 'Connor', 'Mitchell'],
     tuli: ['James', 'Wayne', 'Luke'],
-    dj_del: ['Clara', 'Natasha', 'Sonia'],
-    dj_sable: ['Abeo', 'Luke', 'Chilemba'],
-    dj_rex: ['Guy', 'Roger', 'Eric'],
-    dj_benji: ['Steffan', 'Mitchell', 'Liam'],
-    dj_shaz: ['Libby', 'Emily', 'Molly'],
-    dj_vern: ['Christopher', 'Roger', 'Thomas'],
     saff: ['Molly', 'Emily', 'Emma'],
     veronika: ['Sonia', 'Natasha', 'Clara'],
     pinch: ['Molly', 'Luna', 'Libby'],
@@ -143,24 +141,37 @@
     chet: ['Christopher', 'Guy', 'Eric'],
     monty: ['Guy', 'Eric', 'Ryan'],
     fenella: ['Libby', 'Clara', 'Natasha'],
-    kit: ['Clara', 'Emma', 'Molly'],
+    kit: ['Natasha', 'Neerja', 'Emma'],
     teddy: ['Brian', 'Liam', 'Steffan'],
-    clem: ['Luke', 'Roger', 'William'],
-    lorna: ['Natasha', 'Sonia', 'Leah'],
-    ines: ['Rosa', 'Michelle', 'Imani'],
+    clem: ['Guy', 'Christopher', 'Thomas'],
+    lorna: ['Sonia', 'Michelle', 'Natasha'],
+    ines: ['Sonia', 'Michelle', 'Imani'],
     rosa: ['Luna', 'Yan', 'Emma'],
     gully: ['Mitchell', 'Sam', 'Liam'],
     benny: ['Abeo', 'Chilemba', 'Elimu'],
-    plum: ['Elimu', 'Wayne', 'James'],
-    gs_staff: ['Steffan', 'Ryan', 'James'],
-    // The radio's other voices (radio-core.js): adverts, small print, callers.
-    rv_ad: ['Ryan', 'Eric', 'Thomas'],
-    rv_adw: ['Aria', 'Jenny', 'Clara'],
-    rv_fast: ['Eric', 'Liam', 'Brian'],
-    // Police dispatch, odd-job dispatch.
-    DISPATCH: ['Jenny', 'Clara', 'Aria'],
-    oj_dispatch: ['Clara', 'Natasha', 'Leah'],
+    plum: ['Roger', 'Thomas', 'Christopher'],
+    gs_staff: ['Ryan', 'James', 'Mitchell'],
     airport_pa: ['Sonia', 'Libby', 'Natasha'],
+    // On air (AIR): cast after everyone above, each to a voice of their own that
+    // nobody with a real part in the story has (Edge has too few American voices
+    // to keep the radio American as well: Vicehaven's radio is a mixed bunch).
+    // Police dispatch, the radio's hosts (radio-core.js), adverts, small print,
+    // callers, and odd-job dispatch.
+    DISPATCH: ['Clara', 'Jenny', 'Aria'],
+    dj_rex: ['Liam', 'Connor', 'James'],
+    dj_del: ['Leah', 'Imani', 'Natasha'],
+    dj_benji: ['Steffan', 'Mitchell', 'Connor'],
+    dj_shaz: ['Molly', 'Luna', 'Yan'],
+    dj_vern: ['Luke', 'Elimu', 'Chilemba'],
+    dj_sable: ['Abeo', 'Chilemba', 'Elimu'],
+    rv_ad: ['Wayne', 'Connor', 'Elimu'],
+    rv_adw: ['Rosa', 'Yan', 'Luna'],
+    rv_fast: ['Sam', 'Connor', 'Prabhat'],
+    rv_man: ['Prabhat', 'Elimu', 'Connor'],
+    rv_man2: ['Elimu', 'Connor', 'James'],
+    rv_woman: ['Asilia', 'Imani', 'Yan'],
+    rv_woman2: ['Imani', 'Yan', 'Luna'],
+    oj_dispatch: ['Luna', 'Yan', 'Imani'],
   };
 
   // Ages the character data leaves out (from the script and the radio files' notes).
@@ -171,7 +182,7 @@
   };
 
   // One person, several ids: they share the voice.
-  const SAME = { horne_golf: 'horne', horne_robe: 'horne', radio_dj: 'dj_rex' };
+  const SAME = { horne_golf: 'horne', horne_robe: 'horne', radio_dj: 'dj_benji' }; // radio_dj: Benji on Pulse (story-act1.js)
 
   // Speakers that are not story characters: gender, age (years), and a name for
   // the few nobody else registers.
@@ -216,6 +227,15 @@
     ['jay', 'Gus', 'Nadia', 'Pete'],
   ];
 
+  // On air: heard over any job. The radio's hosts, adverts and callers talk whenever
+  // Jay drives with the radio on, between anyone's lines; police dispatch whenever
+  // the police are after him; odd-job dispatch over the radio's music. groups() adds
+  // the radio's own; these talk from code, so here is how much each is heard (as
+  // lines). They are cast first (after Jay), each to a voice of their own, and nobody
+  // in the story with a real part (MINOR lines or more) takes one of their voices.
+  const AIR = { DISPATCH: 120, oj_dispatch: 40 };
+  const MINOR = 25;
+
   // Taxi fares (story-extras.js A.taxi, by name): gender (and gender2 for the
   // second passenger) and age, from the stage directions and what they say.
   // A fare not listed (or 'either') gets a gender at random, as before.
@@ -235,7 +255,7 @@
     'Prom': { gender: 'male', gender2: 'female', age: 17 }, // a rented tux; sequins, "you ARE his dad"
     'Last fare': { gender: 'female', age: 78 }, // "an old woman, from St. Brigid's"
     'The architect': { gender: 'either', age: 60 },
-    'First flight': { gender: 'either', age: 41 }, // "Forty-one years old"
+    'First flight': { gender: 'male', age: 41 }, // "Forty-one years old", "I'm a grandad"
     'The film student': { gender: 'either', age: 21 },
   };
 
@@ -265,6 +285,7 @@
       rec = (first && VOICES[first]) || null;
     }
     const novelty = !g && NOVELTY.test(name);
+    const robotic = !g && ROBOTIC.test(first);
     // Natural (neural) voices: Edge's "Online (Natural)", Windows 11's local "(Natural)".
     const natural = /\(natural\)|\bneural\b|\bonline\b/i.test(name);
     const good = natural ? false : /\b(enhanced|premium|siri)\b/i.test(name) || !!g;
@@ -281,6 +302,7 @@
       known: !!parts,
       natural,
       novelty,
+      robotic,
       multi: /multilingual|expressive/i.test(name),
       tier: natural ? 3 : good ? 2 : parts ? 1 : 0,
     };
@@ -307,7 +329,8 @@
   /**
    * The voices the game will use, from the browser's list: English only, no
    * joke voices, one voice per speaker; natural voices only when there are
-   * four or more of them. Sorted by name, so the browser's order never matters.
+   * four or more of them, and no robotic ones when there are enough others.
+   * Sorted by name, so the browser's order never matters.
    */
   function usable(list) {
     const all = [];
@@ -326,7 +349,9 @@
     }
     const one = [...fam.values()];
     const natural = one.filter((e) => e.i.natural);
-    const use = natural.length >= 4 ? natural : one;
+    const plain = one.filter((e) => !e.i.robotic);
+    const both = (l) => l.some((e) => e.i.gender === 'male') && l.some((e) => e.i.gender === 'female');
+    const use = natural.length >= 4 ? natural : plain.length >= 4 && both(plain) ? plain : one;
     use.sort((a, b) => (a.i.name < b.i.name ? -1 : a.i.name > b.i.name ? 1 : 0));
     return { use, natural: natural.length, english: one.length };
   }
@@ -336,30 +361,54 @@
    * ids who talk with them); lines: { id: count } (who is cast first).
    * Returns { byId: Map(id → { v, i }), use, natural, english }.
    */
-  function cast(list, people, neighbours, lines) {
+  function cast(list, people, neighbours, lines, air) {
     const pool = usable(list);
     const byId = new Map();
     const used = new Map(); // family → how many people
+    const heard = new Map(); // family → { story, air, top }: lines said in it (top: the story speaker who says most)
+    const ctx = { air: air || new Set(), lines: lines || {}, heard };
     const root = (id) => SAME[id] || id;
     const handIds = Object.keys(HAND);
     const ids = Object.keys(people).filter((id) => root(id) === id);
+    // Jay first (he is in every scene), then everyone on air, then the story's hand-cast,
+    // then everyone else by how much they say.
     const rank = (id) => {
       const k = handIds.indexOf(id);
+      if (id === 'jay') return -2000;
+      if (ctx.air.has(id)) return k >= 0 ? -1000 + k : 900;
       return k >= 0 ? k : 1000 + (1e6 - ((lines && lines[id]) || 0));
     };
     ids.sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0));
     for (const id of ids) {
-      const e = pick(pool.use, id, people[id], neighbours, byId, used, (HAND[id] || []));
+      const e = pick(pool.use, id, people[id], neighbours, byId, used, (HAND[id] || []), ctx);
       if (!e) continue;
       byId.set(id, e);
       used.set(e.i.family, (used.get(e.i.family) || 0) + 1);
+      const h = heard.get(e.i.family) || { story: 0, air: 0, top: 0 };
+      const n = said(ctx, id);
+      if (ctx.air.has(id)) h.air += n;
+      else {
+        h.story += n;
+        h.top = Math.max(h.top, n);
+      }
+      heard.set(e.i.family, h);
     }
     for (const id of Object.keys(people)) if (root(id) !== id && byId.has(root(id))) byId.set(id, byId.get(root(id)));
-    return { byId, use: pool.use, natural: pool.natural, english: pool.english, used };
+    return { byId, use: pool.use, natural: pool.natural, english: pool.english, used, heard, air: ctx.air, lines: ctx.lines };
   }
 
-  /** The best voice for one person, given who is cast already. */
-  function pick(use, id, person, neighbours, byId, used, hand) {
+  /** How much one speaker says: their lines (and their other ids'), or what AIR gives for those who talk from code. */
+  function said(ctx, id) {
+    let n = (ctx.lines[id] || 0) + (AIR[id] || 0);
+    for (const k of Object.keys(SAME)) if (SAME[k] === id) n += ctx.lines[k] || 0;
+    return n;
+  }
+
+  /**
+   * The best voice for one person, given who is cast already. ctx (from cast():
+   * { air, lines, heard }) keeps the voices on air and the story's apart.
+   */
+  function pick(use, id, person, neighbours, byId, used, hand, ctx) {
     if (!use.length) return null;
     const p = person || {};
     const gender = p.gender === 'male' || p.gender === 'female' ? p.gender : '';
@@ -382,15 +431,30 @@
     if (!cand.length) cand = use.filter((e) => !e.i.known);
     if (!cand.length) cand = use.filter((e) => !e.i.child || kid);
     if (!cand.length) cand = use;
+    // On air (the radio, dispatch) and in the story: both are heard in the same drive.
+    // Weighed by how much each side says, so the main cast and the hosts never meet.
+    const onAir = !!(ctx && ctx.air.has(id));
+    const mine = ctx ? Math.max(10, said(ctx, id)) : 0;
+    const heard = (e) => (ctx && ctx.heard.get(e.i.family)) || null;
+    const cross = (e) => {
+      const h = heard(e);
+      if (!h || !(onAir ? h.story : h.air)) return 0;
+      const real = onAir ? h.top >= MINOR : mine >= MINOR;
+      return Math.min(900, (mine * (onAir ? h.story : h.air)) / 200 + (real ? 60 : 0));
+    };
+    // Nobody with a real part in the story (MINOR lines or more) shares a voice with the air, by hand.
+    const minor = (e) => !heard(e) || (onAir ? heard(e).top < MINOR : !heard(e).air || said(ctx, id) < MINOR);
     for (const name of hand) {
       const e = cand.find((x) => x.i.first === name.toLowerCase());
-      if (e && !clash(e)) return e;
+      if (e && !clash(e) && minor(e)) return e;
     }
     const want = ageTarget(p.age);
     let best = null;
     let bestS = Infinity;
     for (const e of cand) {
-      const s = clash(e) * 1000 + (3 - e.i.tier) * 40 + Math.abs(SCALE[e.i.age] - want) * (kid ? 30 : 6) + (used.get(e.i.family) || 0) * 4 + (hash((p.seed || '') + id + e.i.family) % 1000) / 1000;
+      // A minor part keeps off the voices the main cast make famous.
+      const fame = !onAir && heard(e) ? Math.min(10, heard(e).story / 80) : 0;
+      const s = clash(e) * 1000 + (3 - e.i.tier) * 40 + Math.abs(SCALE[e.i.age] - want) * (kid ? 30 : 20) + (used.get(e.i.family) || 0) * 4 + cross(e) + fame + (hash((p.seed || '') + id + e.i.family) % 1000) / 1000;
       if (s < bestS) {
         bestS = s;
         best = e;
@@ -402,11 +466,13 @@
   /**
    * Who talks with whom, read from the data: every story job (main, side, DLC),
    * each taxi fare, race, bounty and street job, each radio station (its hosts
-   * and every caller and advert voice), plus GROUPS. Returns { neighbours, lines }.
+   * and every caller and advert voice), plus GROUPS. Returns { neighbours, lines,
+   * air }: air, everyone heard over any job (the radio's voices and AIR).
    */
   function groups(D) {
     const neighbours = new Map();
     const lines = {};
+    const air = new Set(Object.keys(AIR));
     const add = (set) => {
       const ids = [...set].map((x) => SAME[x] || x);
       for (const a of ids) {
@@ -436,6 +502,8 @@
         }
         return;
       }
+      // A job that sets the police on Jay has dispatch on the radio between its lines.
+      if (job && (o.heat > 0 || o.loseHeat === true)) set.add('DISPATCH');
       for (const k of Object.keys(o)) {
         if (k === 'characters' || k === 'places' || k === 'recap' || k === 'texts' || k === 'factions') continue;
         const x = o[k];
@@ -457,6 +525,8 @@
         for (const l of f.lines || f) if (Array.isArray(l) && l[0] !== 'fare' && l[0] !== 'fare2' && l[0] !== 'caption') s.add(l[0]);
         add(s);
       }
+      lines.passenger = lines.fare || 0;
+      lines.passenger2 = lines.fare2 || 0;
     }
     const R = D && D.radio;
     if (R && R.hosts) {
@@ -469,9 +539,13 @@
         const id = h ? h.id : l[0];
         lines[id] = (lines[id] || 0) + 1;
       }
+      for (const k of Object.keys(R.hosts)) air.add(R.hosts[k].id);
+      for (const id of extra) air.add(id);
     }
+    // A flick of the dial or a siren: everyone on air can be heard in one drive.
+    add(air);
     for (const g of GROUPS) add(new Set(g));
-    return { neighbours, lines };
+    return { neighbours, lines, air };
   }
 
   /** Gender and age of a taxi fare (activities.js). */
@@ -479,5 +553,5 @@
     return FARES[name] || null;
   }
 
-  VH.VoiceCast = { VOICES, GOOGLE, HAND, AGES, SAME, PEOPLE, GROUPS, FARES, TEST_LINES, info, usable, cast, pick, groups, fare, ageTarget };
+  VH.VoiceCast = { VOICES, GOOGLE, HAND, AGES, SAME, PEOPLE, GROUPS, AIR, MINOR, FARES, TEST_LINES, info, usable, cast, pick, groups, fare, ageTarget };
 })();

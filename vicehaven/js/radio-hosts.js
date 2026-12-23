@@ -699,18 +699,36 @@
         return;
       }
       let u;
-      let pros;
+      let parts;
+      let say;
+      let k = 0;
       try {
         const voice = d._voiceFor(id);
-        pros = d._prosody(spoken, cast.voice, voice); // (on a natural voice: pitch 1, feeling from pace and volume)
-        u = new SpeechSynthesisUtterance(pros.words);
-        if (voice) {
-          u.voice = voice;
-          if (voice.lang) u.lang = voice.lang;
-        }
-        u.pitch = pros.pitch;
-        u.rate = pros.rate;
-        u.volume = this._volume() * pros.volume;
+        const pros = d._prosody(spoken, cast.voice, voice); // (on a natural voice: pitch 1, feeling from pace and volume)
+        // A long line in pieces at sentence ends, as dialogue does: some voices stop after ~15 seconds.
+        parts = d._chunks ? d._chunks(pros.words) : [pros.words];
+        say = (text) => {
+          const x = new SpeechSynthesisUtterance(text);
+          if (voice) {
+            x.voice = voice;
+            if (voice.lang) x.lang = voice.lang;
+          }
+          x.pitch = pros.pitch;
+          x.rate = pros.rate;
+          x.volume = this._volume() * pros.volume;
+          x.onend = (e) => {
+            // The next piece straight away; the line is over after the last one.
+            if (!fin && this.cur === c && ++k < parts.length) {
+              say(parts[k]);
+              return;
+            }
+            end(e);
+          };
+          x.onerror = end;
+          u = x;
+          this._u = x; // (a reference: Chromium drops onend for utterances it garbage-collects)
+          synth.speak(x);
+        };
       } catch (err) {
         c.timer = setTimeout(next, est * 1000);
         return;
@@ -732,11 +750,8 @@
         next();
       };
       const guard = setTimeout(() => end(null), (est * 2.4 + 4) * 1000); // never wait for a voice forever
-      u.onend = end;
-      u.onerror = end;
-      this._u = u; // (a reference: Chromium drops onend for utterances it garbage-collects)
       try {
-        synth.speak(u);
+        say(parts[0]);
       } catch (err) {
         end(null);
       }
