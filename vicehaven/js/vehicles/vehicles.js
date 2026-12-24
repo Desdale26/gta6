@@ -72,6 +72,7 @@
       this.player = game.player;
       this.entering = null;
       this.entry = VH.VehicleEntry ? new VH.VehicleEntry(game, this) : null; // doors, climbing in, carjacks
+      this.eject = VH.Eject ? new VH.Eject(game, this) : null; // a jet's ejection seat and canopy, flying off
       this._hits = [];
       this._nearMiss = new Map();
       this._streamTimer = 0;
@@ -533,8 +534,9 @@
      */
     resolvePlayer(pos, r, y0, y1, out) {
       let hitBy = null;
+      const own = this._ejecting();
       for (const v of this.list) {
-        if (v.driver === 'player') continue;
+        if (v.driver === 'player' || v === own) continue;
         const dx = pos.x - v.pos.x;
         const dz = pos.z - v.pos.z;
         const reach = v.hz + r + 0.5;
@@ -578,10 +580,22 @@
       return hitBy;
     }
 
+    /**
+     * The jet Jay is ejecting from (player.js eject): he rises out of its cockpit on the seat, so it neither knocks
+     * him (a climbing jet would hit him as it rose) nor holds him up, until a moment after he has kicked free of it.
+     */
+    _ejecting() {
+      const c = this.player && this.player.parachute;
+      const ej = c && c.eject;
+      return ej && (!ej.done || c.t < 2) ? ej.v : null;
+    }
+
     /** Top of any car under (x, z), for standing on roofs and bonnets. */
     roofHeight(x, z, maxY) {
       let best = -Infinity;
+      const own = this._ejecting();
       for (const v of this.list) {
+        if (v === own) continue;
         const dx = x - v.pos.x;
         const dz = z - v.pos.z;
         if (dx * dx + dz * dz > (v.hz + 0.2) * (v.hz + 0.2)) continue;
@@ -951,6 +965,7 @@
     // ------------------------------------------------------------- frame
     update(dt, alpha, focus) {
       if (this.entry) this.entry.update(dt);
+      if (this.eject) this.eject.update(dt);
       this._streamTimer -= dt;
       if (this._streamTimer <= 0) {
         this._streamTimer = 0.5;
@@ -1004,6 +1019,7 @@
     /** Remove every non-persistent car (new game, quit to title). */
     clear(all) {
       if (this.entering && this.entry) this.entry.abort(this.entering);
+      if (this.eject) this.eject.stop();
       for (let i = this.list.length - 1; i >= 0; i--) {
         const v = this.list[i];
         if (all || !v.persistent) this.remove(v);

@@ -70,7 +70,7 @@
     followme: { len: 1.05, climb: 0.22, low: 0, jack: 'drag' },
     firetruck: { len: 1.0, climb: 0.85, low: 0, jack: 'drag', openT: 0.5, inT: 0.75, y0: 1.0, y1: 2.75 },
     // Aircraft and the tank: x/z place the door on the model, y0/y1 its height.
-    skylark: { door: 'gull', len: 1.8, open: 1.35, climb: 0.45, low: 0.2, y0: 0.92, y1: 2.12, openT: 0.55, inT: 0.6 }, // (as painted: models/skylark.js)
+    skylark: { door: 'gull', len: 1.8, open: 1.35, climb: 0.45, low: 0.2, y0: 0.92, y1: 2.12, bail: 1.57, openT: 0.55, inT: 0.6 }, // (as painted: models/skylark.js; bail: level under the wing, over his head, to jump)
     albatross: { door: 'plug', climb: 0, low: 0, jack: 'plug', inT: 2.4 },
     talon: { door: 'canopy', len: 1.9, open: 0.85, climb: 1.9, low: 0.3, openT: 0.9, inT: 0.8, cut: 3.95 }, // (cut: its own canopy lifts, behind the windscreen's arch: models/talon.js)
     sparrow: { door: 'slide', len: 1.2, climb: 0.35, low: 0.25, y0: 1.12, y1: 2.3, openT: 0.45, inT: 0.55 }, // (as painted: models/sparrow.js)
@@ -437,18 +437,18 @@
       pivot.position.set(side * 0.55, turret === m.root ? v.height : 1.28, -0.25 - len / 2);
       add(new THREE.CylinderGeometry(len / 2, len / 2, 0.08, 18), m.metal || trimMat(), 0, 0.04, len / 2);
       add(new THREE.BoxGeometry(0.08, 0.05, len * 0.5), trimMat(), 0, 0.1, len / 2);
-    } else if (pr.door === 'canopy' && pr.cut !== undefined && m.glassMesh && canopyCut(m.glassMesh.geometry, pr.cut)) {
+    } else if (pr.door === 'canopy' && pr.cut !== undefined && m.glassMesh && canopyCut(m.glassMesh.userData.fullGeo || m.glassMesh.geometry, pr.cut)) {
       // Its own canopy, hinged at its back on the spine (the windscreen stays): while it is up the model's glass
       // shows only the rest (_poseDoor). The sill is the body beside the cockpit.
       const c = v.cockpit || { z: 2, y: 2.4 };
       const gm = m.glassMesh;
-      const cut = canopyCut(gm.geometry, pr.cut);
+      const cut = canopyCut(gm.userData.fullGeo || gm.geometry, pr.cut); // (fullGeo: its own, before an ejection blew the canopy off)
       pivot.position.set(0, cut.rim, cut.back + 0.1);
       const mesh = new THREE.Mesh(cut.lift, gm.material);
       mesh.position.copy(pivot.position).negate();
       mesh.castShadow = true;
       panel.add(mesh);
-      glass = { mesh: gm, full: gm.geometry, stay: cut.stay };
+      glass = { mesh: gm, full: gm.userData.fullGeo || gm.geometry, stay: cut.stay };
       grip.set(side * (cut.half - 0.1), 0.02, c.z - pivot.position.z);
       const y = m.meshes && m.meshes[0] ? hullTop(m.meshes[0], side * (cut.half + 0.08), c.z) : null;
       sill = { half: cut.half, y: y !== null ? y : cut.rim, front: pr.cut };
@@ -591,6 +591,23 @@
         p.position.x = s * (d.v.hx - 0.02 + 0.08 * Math.min(1, k * 4));
         p.position.z = (d.base === undefined ? (d.base = p.position.z) : d.base) - pr.len * 0.95 * k;
       }
+    }
+
+    /** An aircraft's own canopy as canopyCut cuts it ({ lift, stay, ... }), or null: the Talon's ejection (eject.js). */
+    canopyOf(v) {
+      const pr = profileFor(v);
+      const gm = v.model && v.model.glassMesh;
+      if (pr.door !== 'canopy' || pr.cut === undefined || !gm) return null;
+      // (Its whole glass, kept: it is drawn without the canopy while that is up, and for good once it has gone.)
+      if (!gm.userData.fullGeo) {
+        let full = gm.geometry;
+        for (const s of [1, -1]) {
+          const d = this.doors.get(v.id + ':' + s);
+          if (d && d.v === v && d.glass) full = d.glass.full;
+        }
+        gm.userData.fullGeo = full;
+      }
+      return canopyCut(gm.userData.fullGeo, pr.cut);
     }
 
     /** An aircraft's own canopy up (its glass drawn without it) or down again; counted, either side's door. */

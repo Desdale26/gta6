@@ -27,6 +27,10 @@
  * every other way out starts it (vehicles.exitVehicle() without the key). The door beat from every aircraft (the door open
  * before he leaves, close shots before the leap, the orbit's arc, never inside the aircraft, the aircraft held steady), a
  * skip and the key again mid-door, Short, Off, too low, wanted, Slow-motion moments off, and a scene mid-door.
+ * JUMP2-BUILD (point 13): the door is quick and at normal speed (out within 0.85 s, two shots at most), then the orbit as he
+ * falls (time eased down, never stepping, and back up as it lands on the normal camera; 3-4 s in all); the Talon ejects (its
+ * canopy and seat as props, gone after; the launch at normal speed, the orbit at the top), with Off, Short, wanted, a skip,
+ * a scene and quitting to the title in it.
  */
 import { boot, shot, OUT } from './headless.mjs';
 
@@ -369,6 +373,7 @@ try {
           const c = sc.c;
           sc._focus(J);
           const v = window.AIR;
+          const ej = g.player.parachute && g.player.parachute.eject;
           let inAir = false;
           if (v) {
             const l = v.worldToLocal(cam.position.x, cam.position.z, {});
@@ -398,12 +403,28 @@ try {
             })()),
             az: c && c.side ? Math.atan2((cam.position.x - J.x) * c.Fx + (cam.position.z - J.z) * c.Fz, (cam.position.x - J.x) * c.Ox + (cam.position.z - J.z) * c.Oz) : null,
             ayaw: v ? v.yaw : 0, aspd: v ? Math.hypot(v.vel.x, v.vel.z) : 0, avy: v ? v.vel.y : 0, drv: v ? v.driver || null : null,
+            // (JUMP2-BUILD: his height, the ejection seat's launch (game s, -1 none; done once he has kicked free), the
+            // ejection's props in the scene, and how far the aircraft is from him)
+            py: g.player.pos.y, osh: !!(c && c.orbit && c.orbit.short), ejT: ej ? ej.t : -1, ejDone: !!(ej && ej.done), props: g.vehicles.eject ? g.vehicles.eject.live() : 0,
+            aDist: v && !v.removed ? Math.hypot(v.pos.x - g.player.pos.x, v.pos.y - g.player.pos.y, v.pos.z - g.player.pos.z) : -1,
+            // (JUMP2-FIX: how far off the middle of the picture he is (degrees); his middle out from the aircraft along
+            // its up (the way an ejection seat fires); the launch shot's aim from him along that way, metres)
+            offc: (() => {
+              const fw = FW.set(0, 0, -1).applyQuaternion(cam.quaternion);
+              const to = TO.subVectors(J, cam.position).normalize();
+              return (Math.acos(Math.max(-1, Math.min(1, fw.dot(to)))) * 180) / Math.PI;
+            })(),
+            jup: v && !v.removed ? TO.subVectors(J, v.renderPos).dot(FW.set(0, 1, 0).applyQuaternion(v.renderQ || v.q || QI)) : 0,
+            aimErr: c && c.kind.startsWith('eject') && c.cur && c.cur.id === 'launch' && c.lookY === c.lookY ? c.lookY - (J.x * c.lA.x + (J.y + 0.4) * c.lA.y + J.z * c.lA.z) : 0,
           });
         }
       } finally { g.renderer.render = r; }
     };
     window.LOG = [];
     const JV = new THREE.Vector3();
+    const FW = new THREE.Vector3();
+    const TO = new THREE.Vector3();
+    const QI = new THREE.Quaternion();
     function bodyDist(c) {
       const J = g.player.model.joints;
       g.player.model.root.updateMatrixWorld(true);
@@ -419,7 +440,7 @@ try {
    * Into an aircraft by the spot, up `h` metres doing `speed` m/s, and out of its door: with the vehicle key (key: the door
    * beat first, DOOR-BUILD) or at once, as every other way out does (the jump's own film).
    */
-  const bailFrom = async (type, h, speed, key) => {
+  const bailFrom = async (type, h, speed, key, att) => {
     await p.evaluate(({ q, type, h, speed }) => {
       const g = VH.game;
       const pl = g.player;
@@ -444,14 +465,30 @@ try {
         g.vehicles._finishEnter();
         return;
       }
+      // (Into the one just put there: JUMP2-BUILD, not whatever else the long run has left lying about the spot.)
       const t = g.vehicles.findEnterable(pl.pos.x, pl.pos.z, 8);
-      if (t) g.vehicles.beginEnter(t);
+      window.ENTER_DBG = t ? { type: t.v.type, same: t.v === v } : null;
+      g.vehicles.beginEnter(t && t.v === v ? t : { v, side: v.doorSide || 1, x: pl.pos.x, z: pl.pos.z });
     }, { q: spot, type, h, speed });
     await adv(3);
+    // (JUMP2-BUILD: once in a long run the walk to the door was cut short by something left over from an earlier check;
+    // say what, then seat him, as the airliner is: the checks below are about the jump, not the walk in.)
+    const miss = await p.evaluate(() => {
+      const g = VH.game;
+      if (g.player.vehicle || !window.AIR || window.AIR.removed) return null;
+      const pl = g.player;
+      const why = { st: pl.state, hp: pl.health, entering: !!g.vehicles.entering, found: window.ENTER_DBG, arresting: !!g._arresting, wanted: g.police.level, knockT: pl._knockT, pos: [pl.pos.x, pl.pos.y, pl.pos.z].map((a) => +a.toFixed(1)) };
+      if (pl.state === 'knocked' || pl.state === 'dead') pl.respawn();
+      g.vehicles.entering = null;
+      g.vehicles.beginEnter({ v: window.AIR, side: window.AIR.doorSide || 1, x: pl.pos.x, z: pl.pos.z });
+      g.vehicles._finishEnter();
+      return why;
+    });
+    if (miss) console.log('  (the walk in to the ' + type + ' was cut short: ' + JSON.stringify(miss) + '; seated directly)');
     await p.evaluate(({ h, speed }) => {
       const g = VH.game;
       const v = g.player.vehicle;
-      if (!v) throw new Error('not aboard: ' + JSON.stringify({ st: g.player.state, entering: !!g.vehicles.entering, beat: !!g.player.doorBeat, cine: g.skyCine.c && g.skyCine.c.kind, air: window.AIR && window.AIR.type, hp: g.player.health }));
+      if (!v) throw new Error('not aboard: ' + JSON.stringify({ st: g.player.state, entering: !!g.vehicles.entering, beat: !!g.player.doorBeat, cine: g.skyCine.c && g.skyCine.c.kind, air: window.AIR && window.AIR.type, airGone: !!(window.AIR && window.AIR.removed), wrecked: !!(window.AIR && window.AIR.wrecked), hp: g.player.health, found: window.ENTER_DBG, gs: g.state, frozen: !!g.frozenControls, mission: !!(g.missions && g.missions.run) }));
       v.flying = true;
       if (v.kind === 'heli') v.rotorRpm = 1; // (up there it is flying: its rotor at speed, a plane's engine at cruise)
       else v.throttle = 0.8;
@@ -463,6 +500,21 @@ try {
       g.cameraRig.yaw = v.yaw;
     }, { h, speed });
     await play(0.3);
+    // (JUMP2-FIX, att: the aircraft pitched (deg, nose up), rolled (deg, right wing down) and climbing or sinking (vy, m/s)
+    // as the key goes, flying along its nose at that speed.)
+    if (att) {
+      await p.evaluate(({ a, speed }) => {
+        const v = VH.game.player.vehicle;
+        if (!v || !v.q) return;
+        v.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), v.yaw);
+        v.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -(a.pitch || 0) * Math.PI / 180));
+        v.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (a.roll || 0) * Math.PI / 180));
+        v.vel.set(0, 0, 1).applyQuaternion(v.q).multiplyScalar(speed);
+        if (a.vy !== undefined) v.vel.y = a.vy;
+        if (v.prevQ) v.prevQ.copy(v.q);
+        if (v.renderQ) v.renderQ.copy(v.q);
+      }, { a: att, speed });
+    }
     await p.evaluate((key) => { window.LOG = []; if (key) T.press('vehicle'); else VH.game.vehicles.exitVehicle(); }, !!key);
     await play(1 / 60);
   };
@@ -599,13 +651,15 @@ try {
   record('Slow-motion moments off: the shots still play, at normal speed', S.shots === 'door > wide > sweep' && S.lo === 1 && S.real > 1.6 && S.real < 3.2 && S.jumps === 0, S);
   await setCine('full', true);
 
-  // ------------------------------------------------------------ the door and the leap (DOOR-BUILD, PARA.md point 12)
-  // The vehicle key high up: he gets up, opens the aircraft's own door, steps onto the sill and leaps; close shots before
-  // the leap (time a touch slow), then slow motion and one orbit round him, then the jump's wide shot and sweep, trimmed.
+  // ------------------------------------------------------------ the door and the leap (DOOR-BUILD, PARA.md point 12; JUMP2-BUILD, point 13)
+  // The vehicle key high up: he yanks the aircraft's own door open and pushes off from the doorway, quick and at normal
+  // speed (two quick shots at most); then, as he falls away, time eases down and the camera circles him (one orbit, falling
+  // with him) and lands on the normal camera as time comes back up. 3-4 s from the key to control on Full.
   const CLOSE = ['handle', 'doorOut', 'sill', 'face', 'over', 'grip'];
   /** From a log of a door film: aboard (game s at the door), the door as far as it opened, the shots before and after the
    * leap, the slowest time before it and in the orbit, the orbit's arc round him (degrees, in the aircraft's frame), frames
-   * with the camera inside the aircraft, how long it played (real s), and how steadily the aircraft flew while he was aboard. */
+   * with the camera inside the aircraft, how long it played (real s), and how steadily the aircraft flew while he was aboard;
+   * when he left (real s from the key), and whether every orbit frame had him out and falling (lower at its end). */
   const doorSum = (L) => {
     const pre = [];
     const post = [];
@@ -619,12 +673,17 @@ try {
     const iaAt = []; // (the first few: shot, real s, its weight, the beat's time)
     let end = -1;
     let leapRt = -1;
+    let leapK = -1;
     let yaw0 = null;
     let spd0 = 0;
     let yawDev = 0;
     let spdDev = 0;
     let vyMax = 0;
     let pilot = true; // (his at the controls all the while he is aboard: d20's flyOff and the pilotless rules wait)
+    let orbOut = true;
+    let short = false; // (the orbit went the short way round: the long way would have met the aircraft)
+    let orbY0 = null;
+    let orbY1 = null;
     for (let k = 0; k < L.length; k++) {
       const f = L[k];
       if (f.db >= 0) {
@@ -640,20 +699,27 @@ try {
           }
           yawDev = Math.max(yawDev, Math.abs(Math.atan2(Math.sin(f.ayaw - yaw0), Math.cos(f.ayaw - yaw0))));
           spdDev = Math.max(spdDev, Math.abs(f.aspd - spd0));
-          if (f.db > 0.8) vyMax = Math.max(vyMax, Math.abs(f.avy)); // (any climb or sink he got up in levelled out by then)
+          if (f.db > 0.5) vyMax = Math.max(vyMax, Math.abs(f.avy)); // (any climb or sink he got up in levelled out by then)
         }
       } else {
-        if (leapRt < 0 && k > 0 && L[k - 1].db >= 0) leapRt = f.rt;
-        // (The frame he leaps on still shows the close shot it began in, his pose carried on: the orbit cuts in next.)
+        if (leapRt < 0 && k > 0 && L[k - 1].db >= 0) {
+          leapRt = f.rt;
+          leapK = k;
+        }
+        // (The frame he leaps on still shows the close shot it began in, his pose carried on: the orbit carries on from it.)
         if (f.kind && f.shot && post[post.length - 1] !== f.shot && !(CLOSE.includes(f.shot) && f.rt - leapRt < 0.05)) post.push(f.shot);
       }
       if (f.shot === 'orbit' && !f.out && f.az !== null) {
         if (prevAz !== null) arc += Math.atan2(Math.sin(f.az - prevAz), Math.cos(f.az - prevAz));
         prevAz = f.az;
         orbLo = Math.min(orbLo, f.ts);
+        if (f.osh) short = true;
+        if (f.st !== 'air' || f.db >= 0) orbOut = false;
+        if (orbY0 === null) orbY0 = f.py;
+        orbY1 = f.py;
       }
-      // (The close shots are on the aircraft, just outside its side: never inboard of the door's plane. The orbit and
-      // the shots after it: never inside the box skycine.js keeps them out of, wings and rotor included.)
+      // (The close shots are on the aircraft, just outside its side: never inboard of the door's plane. The orbit: never
+      // inside the box skycine.js keeps it out of, wings and rotor included.)
       if (f.w > 0.01 && (CLOSE.includes(f.shot) ? f.cin : f.ia) && ia++ < 3) iaAt.push([f.shot, +f.rt.toFixed(2), +f.w.toFixed(2), f.db]);
       if (end < 0 && k > 0 && !f.kind && L[k - 1].kind) end = k;
     }
@@ -661,14 +727,15 @@ try {
     return {
       kind: L[0] ? L[0].kind : '', aboard: +aboard.toFixed(2), door: +door.toFixed(2), pre: pre.join(' > '), post: post.join(' > '), preLo: +preLo.toFixed(2),
       orbLo: +orbLo.toFixed(2), arc: Math.round(Math.abs(arc) * 180 / Math.PI), inAir: ia, iaAt, real: end < 0 ? -1 : +(end / 60).toFixed(2), leapRt: +leapRt.toFixed(2),
-      jumps: s.jumps, jumpAt: s.jumpAt, worst: s.worst, wall: s.wall, low: s.low, maxTimeStep: s.maxTimeStep, yawDev: +yawDev.toFixed(3), spdDev: +spdDev.toFixed(2), vyMax: +vyMax.toFixed(2),
-      closeOnly: pre.length > 0 && pre.every((q) => CLOSE.includes(q)), pilot,
+      left: leapK < 0 ? -1 : +(leapK / 60).toFixed(2), jumps: s.jumps, jumpAt: s.jumpAt, worst: s.worst, wall: s.wall, low: s.low, maxTimeStep: s.maxTimeStep,
+      yawDev: +yawDev.toFixed(3), spdDev: +spdDev.toFixed(2), vyMax: +vyMax.toFixed(2),
+      closeOnly: pre.length > 0 && pre.every((q) => CLOSE.includes(q)), pilot, orbFalls: orbOut && orbY0 !== null && orbY1 < orbY0 - 1, short,
     };
   };
   const doorFilm = async (type, h, speed, set, secs) => {
     await p.evaluate((set) => { VH.game.skyCine.doorSet = set; }, set);
     await bailFrom(type, h, speed, true);
-    await play(secs || 8);
+    await play(secs || 6);
     const D = doorSum(await takeLog());
     D.after = await st();
     D.ts = await p.evaluate(() => VH.game.timeScale);
@@ -678,28 +745,28 @@ try {
   };
   await setCine('full', true);
   let D = await doorFilm('sparrow', 600, 0, 0);
-  record('the key high up in a hovering Sparrow: he stays aboard while its door slides all the way open, close shots before the leap (time 0.8–0.9), then slow motion (0.3) and an orbit of 180°+ round him, then the wide shot and sweep; 5–7 s; then the normal freefall',
-    D.kind === 'door' && D.aboard > 1.8 && D.door > 0.98 && D.closeOnly && D.pre.split(' > ').length >= 3 && D.preLo >= 0.8 && D.preLo <= 0.9 &&
-    D.post === 'orbit > wide > sweep' && D.orbLo <= 0.32 && D.arc >= 180 && D.real >= 5 && D.real <= 7 && D.maxTimeStep < 0.07 && D.after.state === 'air' && D.after.free > 0.9 && D.ts === 1, D);
+  record('the key high up in a hovering Sparrow: its door yanked all the way open and he is out within 0.85 s, at normal speed all the way (time 1), two quick shots at most; then, falling, slow motion (0.3) and an orbit of 180°+ round him, and nothing after it; 3–4 s to control; then the normal freefall',
+    D.kind === 'door' && D.aboard <= 0.85 && D.left > 0 && D.left <= 0.85 && D.door > 0.98 && D.closeOnly && D.pre.split(' > ').length <= 2 && D.preLo === 1 &&
+    D.post === 'orbit' && D.orbLo <= 0.32 && D.arc >= 180 && D.orbFalls && D.real >= 3 && D.real <= 4 && D.maxTimeStep < 0.05 && D.after.state === 'air' && D.after.free > 0.9 && D.ts === 1, D);
   record('the door film\'s camera: never inside the aircraft, no jumps but the cuts, never in a wall or the ground', D.inAir === 0 && D.jumps === 0 && D.wall === 0 && D.low > 1, D);
   record('the helicopter holds its hover while he is at the door, his at the controls till he leaps (so d20\'s flyOff and the pilotless rule start at the leap)', D.spdDev < 0.8 && D.vyMax < 1 && D.pilot, D);
   await until((q) => q.state !== 'air', 120, 0.5);
-  // Every aircraft he can bail out of (planes at flying speed), and every set of close shots.
+  // Every aircraft he can bail out of by a door (planes at flying speed), both sets of shots. (The Talon: its seat, below.)
   const films = [];
-  for (const [type, h, speed, set] of [['sparrow', 500, 0, 1], ['sparrow', 500, 20, 2], ['skylark', 700, 45, 0], ['warden', 500, 0, 1], ['talon', 900, 90, 2], ['albatross', 900, 75, 0]]) {
+  for (const [type, h, speed, set] of [['sparrow', 500, 0, 1], ['sparrow', 500, 20, 0], ['skylark', 700, 45, 0], ['skylark', 700, 45, 1], ['warden', 500, 0, 1], ['warden', 500, 20, 0], ['albatross', 900, 75, 0]]) {
     D = await doorFilm(type, h, speed, set);
     films.push(D);
     await until((q) => q.state !== 'air', 120, 0.5);
   }
-  record('every aircraft (Sparrow hovering and moving, Skylark, Warden, Talon, Albatross; all three sets): the door opens before he leaves, close shots only before the leap, an orbit of 180°+, never inside the aircraft, no jumps',
-    films.every((q) => q.kind === 'door' && q.door > 0.98 && q.closeOnly && q.arc >= 180 && q.inAir === 0 && q.jumps === 0 && q.after.state === 'air' && q.real >= 5 && q.real <= 7),
-    films.map((q) => ({ type: q.type, set: q.set, door: q.door, pre: q.pre, post: q.post, arc: q.arc, inAir: q.inAir, jumps: q.jumps, worst: q.worst, real: q.real })));
+  record('every aircraft with a door (Sparrow hovering and moving, Skylark, Warden hovering and moving, Albatross; both sets): the door open as he goes, out within 0.85 s at time 1, two shots at most, then an orbit of 180°+ as he falls (100°+ the short way round where the long way would meet the aircraft), never inside the aircraft, no jumps, time never stepping, 3–4.2 s',
+    films.every((q) => q.kind === 'door' && q.door > 0.9 && q.closeOnly && q.pre.split(' > ').length <= 2 && q.left > 0 && q.left <= 0.85 && q.preLo === 1 && q.post === 'orbit' && (q.arc >= 180 || (q.short && q.arc >= 100)) && q.orbFalls && q.inAir === 0 && q.jumps === 0 && q.maxTimeStep < 0.05 && q.after.state === 'air' && q.real >= 3 && q.real <= 4.2),
+    films.map((q) => ({ type: q.type, set: q.set, door: q.door, pre: q.pre, post: q.post, left: q.left, arc: q.arc, short: q.short, falls: q.orbFalls, inAir: q.inAir, iaAt: q.iaAt, jumps: q.jumps, jumpAt: q.jumpAt, worst: q.worst, dts: q.maxTimeStep, real: q.real })));
   const pl = films.filter((q) => q.type !== 'sparrow' && q.type !== 'warden');
-  record('a plane flies on level at its speed while he is at the door (heading within 0.05 rad, speed within 4 m/s, levelled out: no climb or sink over 2.5 m/s)',
-    pl.every((q) => q.yawDev < 0.05 && q.spdDev < 4 && q.vyMax < 2.5), pl.map((q) => ({ type: q.type, yawDev: q.yawDev, spdDev: q.spdDev, vyMax: q.vyMax })));
+  record('a plane flies on level at its speed while he is at the door (heading within 0.05 rad, speed within 4 m/s, levelling out: no climb or sink over 3.5 m/s by the last 0.3 s)',
+    pl.every((q) => q.yawDev < 0.05 && q.spdDev < 4 && q.vyMax < 3.5), pl.map((q) => ({ type: q.type, yawDev: q.yawDev, spdDev: q.spdDev, vyMax: q.vyMax })));
   // A skip mid-door (any key): out at once from where he got to, the door left open, the camera gliding back.
   await bailFrom('sparrow', 600, 0, true);
-  await play(0.7);
+  await play(0.6);
   const sk = await p.evaluate(() => ({ db: !!VH.game.player.doorBeat, c: VH.game.skyCine.c && VH.game.skyCine.c.kind }));
   await p.keyboard.press('KeyK');
   await play(1 / 60);
@@ -718,16 +785,17 @@ try {
   await until((q) => q.state !== 'air', 120, 0.5);
   // The key again mid-door: the same (out at once, nothing else).
   await bailFrom('skylark', 700, 45, true);
-  await play(0.9);
+  await play(0.35);
+  const ff0 = await p.evaluate(() => !!VH.game.player.doorBeat);
   await p.evaluate(() => T.press('vehicle'));
   await play(2 / 60);
   const ff = await p.evaluate(() => ({ st: VH.game.player.state, db: !!VH.game.player.doorBeat, inV: VH.game.player.inVehicle, c: VH.game.skyCine.c ? VH.game.skyCine.c.out >= 0 : null }));
-  record('the key again mid-door: he leaps at once', ff.st === 'air' && !ff.db && !ff.inV && ff.c !== false, ff);
+  record('the key again mid-door: he leaps at once', ff0 && ff.st === 'air' && !ff.db && !ff.inV && ff.c !== false, { ff0, ff });
   await until((q) => q.state !== 'air', 120, 0.5);
-  // Short: one or two close shots and the orbit, shorter. Off: out at once. Too low for the film: out at once.
+  // Short: one quick shot (about 0.4 s) and a shorter orbit. Off: out at once. Too low for the film: out at once.
   await setCine('short', true);
-  D = await doorFilm('sparrow', 600, 0, 0, 6);
-  record('Skydive cinematics: Short: one or two close shots, then the orbit (slowed), 2.5–4.5 s', D.kind === 'doorShort' && D.door > 0.98 && D.closeOnly && D.pre.split(' > ').length <= 2 && D.post === 'orbit' && D.arc >= 150 && D.orbLo < 0.6 && D.real >= 2.5 && D.real <= 4.5 && D.inAir === 0, D);
+  D = await doorFilm('sparrow', 600, 0, 0, 4);
+  record('Skydive cinematics: Short: out within 0.45 s in one shot at normal speed, then the orbit (slowed), about 2 s in all', D.kind === 'doorShort' && D.door > 0.9 && D.closeOnly && D.pre.split(' > ').length === 1 && D.left > 0 && D.left <= 0.45 && D.preLo === 1 && D.post === 'orbit' && D.arc >= 150 && D.orbFalls && D.orbLo < 0.6 && D.real >= 1.6 && D.real <= 2.6 && D.maxTimeStep < 0.05 && D.inAir === 0, D);
   await until((q) => q.state !== 'air', 120, 0.5);
   await setCine('off', true);
   await bailFrom('sparrow', 600, 0, true);
@@ -746,17 +814,17 @@ try {
   await p.evaluate(() => { VH.game.police.level = 2; });
   D = await doorFilm('sparrow', 600, 0, 0, 3);
   await p.evaluate(() => VH.game.police.reset());
-  record('wanted: the quick door beat (under a second aboard, no slow motion before the leap), then the orbit and control back within 2.5 s',
-    D.kind === 'doorQuick' && D.aboard < 0.85 && D.preLo === 1 && D.post === 'orbit' && D.real > 0 && D.real <= 2.5 && D.inAir === 0, D);
+  record('wanted: the quick door beat (out within 0.55 s, no slow motion before the leap), then the orbit and control back within 2.5 s',
+    D.kind === 'doorQuick' && D.aboard < 0.55 && D.preLo === 1 && D.post === 'orbit' && D.real > 0 && D.real <= 2.5 && D.inAir === 0, D);
   await until((q) => q.state !== 'air', 120, 0.5);
   await setCine('full', false);
   D = await doorFilm('sparrow', 600, 0, 0, 7);
-  record('Slow-motion moments off: the door film still plays, at normal speed', D.kind === 'door' && D.preLo === 1 && D.orbLo === 1 && D.closeOnly && D.arc >= 180 && D.post === 'orbit > wide > sweep' && D.jumps === 0, D);
+  record('Slow-motion moments off: the door film still plays, at normal speed', D.kind === 'door' && D.preLo === 1 && D.orbLo === 1 && D.closeOnly && D.arc >= 180 && D.post === 'orbit' && D.jumps === 0, D);
   await until((q) => q.state !== 'air', 120, 0.5);
   await setCine('full', true);
   // A scene mid-door: back in his seat (nothing left of it: no film, time 1, the door shutting), and the aircraft is his again.
   await bailFrom('sparrow', 600, 0, true);
-  await play(0.8);
+  await play(0.4);
   await p.evaluate(() => document.body.classList.add('cutscene'));
   await play(0.2);
   const scn = await p.evaluate(() => {
@@ -770,6 +838,208 @@ try {
   const scn2 = await p.evaluate(() => ({ db: !!VH.game.player.doorBeat, inV: VH.game.player.inVehicle, ts: VH.game.timeScale }));
   record('a scene mid-door ends it: back in his seat, no film, time 1, the door shutting', scn.st === 'vehicle' && scn.inV && !scn.db && !scn.c && scn.ts === 1 && scn.target === 0 && !scn.bars && !scn.shown && !scn2.db && scn2.inV && scn2.ts === 1, { scn, scn2 });
   await p.evaluate(() => VH.game.vehicles.exitVehicle());
+  await until((q) => q.state !== 'air', 120, 0.5);
+
+  // ------------------------------------------------------------ the Talon's ejection seat (JUMP2-BUILD, PARA.md point 13)
+  // The vehicle key high up in the jet: the canopy blows off and the seat fires him up out of the cockpit (props built
+  // beforehand), the jet flying on beneath; at the top he kicks free of the seat and that is the slow-motion orbit; then
+  // the freefall. No door beat, no standing on the jet. The props are gone a few seconds later.
+  /** From a log of an ejection: the shots, out of the jet at once, the time scale before the top (1), the climb, how far
+   * the jet had gone by the top, the orbit's arc, props in the scene, the camera's jumps, how long it played. */
+  const ejectSum = (L) => {
+    const s = sum(L);
+    let arc = 0;
+    let prevAz = null;
+    let rise = 0;
+    let y0 = null;
+    let kickK = -1;
+    let away = -1;
+    let early = 1; // (the slowest time in the first 0.5 s)
+    let props0 = 0;
+    let vehicleFrames = 0;
+    let ia = 0;
+    for (let k = 0; k < L.length; k++) {
+      const f = L[k];
+      if (y0 === null) y0 = f.py;
+      if (f.st === 'vehicle') vehicleFrames++;
+      if (k < 30) early = Math.min(early, f.ts);
+      if (k === 2) props0 = f.props;
+      if (!f.ejDone && f.ejT >= 0) rise = Math.max(rise, f.py - y0);
+      if (kickK < 0 && f.ejDone) {
+        kickK = k;
+        away = f.aDist;
+      }
+      if (f.shot === 'orbit' && !f.out && f.az !== null) {
+        if (prevAz !== null) arc += Math.atan2(Math.sin(f.az - prevAz), Math.cos(f.az - prevAz));
+        prevAz = f.az;
+      }
+      if (f.w > 0.01 && f.ia) ia++;
+    }
+    return {
+      kind: L[0] ? L[0].kind : '', shots: s.shots, out0: L[0] ? L[0].st : '', vehicleFrames, early: +early.toFixed(2), lo: s.lo, rise: +rise.toFixed(1),
+      kick: kickK < 0 ? -1 : +(kickK / 60).toFixed(2), away: +away.toFixed(1), arc: Math.round(Math.abs(arc) * 180 / Math.PI), props0, inAir: ia,
+      jumps: s.jumps, jumpAt: s.jumpAt, worst: s.worst, maxTimeStep: s.maxTimeStep, real: s.real, wall: s.wall,
+    };
+  };
+  const glassCut = () => p.evaluate(() => {
+    const v = window.AIR;
+    const gm = v && v.model && v.model.glassMesh;
+    const cut = gm && VH.game.vehicles.entry.canopyOf(v);
+    return !!(cut && gm.geometry === cut.stay);
+  });
+  await setCine('full', true);
+  await bailFrom('talon', 700, 85, true);
+  const ej0 = await p.evaluate(() => ({ props: VH.game.vehicles.eject.live(), c: VH.game.skyCine.c && VH.game.skyCine.c.kind, st: VH.game.player.state, drv: window.AIR.driver || null }));
+  const cut0 = await glassCut();
+  await play(5);
+  let E = ejectSum(await takeLog());
+  E.ts = await p.evaluate(() => VH.game.timeScale);
+  E.after = await st();
+  E.jet = await p.evaluate(() => ({ drv: window.AIR.driver || null, flying: !!window.AIR.flying, removed: !!window.AIR.removed, spd: +Math.hypot(window.AIR.vel.x, window.AIR.vel.z).toFixed(1) }));
+  record('the key high up in the Talon: the ejection (no door beat): out of the jet at once, the canopy blown off (its glass without it) and the seat with him (2 props), the jet flying on pilotless',
+    ej0.c === 'eject' && ej0.st === 'air' && ej0.props === 2 && cut0 && E.vehicleFrames === 0 && ej0.drv === null && E.jet.flying && E.jet.spd > 40, { ej0, cut0, jet: E.jet });
+  record('the ejection film: the launch at normal speed (time 1 for its first half second), up 10 m+ on the seat, kicking free at the top (0.6–0.9 s) with the jet 20 m+ away, then slow motion (0.3) and an orbit of 180°+ as he falls; time never stepping; 3–4.2 s; then the normal freefall',
+    E.kind === 'eject' && E.shots === 'launch > orbit' && E.early === 1 && E.rise >= 10 && E.kick >= 0.6 && E.kick <= 0.9 && E.away >= 20 && E.lo <= 0.32 && E.arc >= 180 &&
+    E.maxTimeStep < 0.05 && E.real >= 3 && E.real <= 4.2 && E.ts === 1 && E.after.state === 'air' && E.after.free > 0.9 && !E.after.chute.open, E);
+  record('the ejection film\'s camera: never inside the jet, no jumps (not even a cut after the first frame), never in a wall', E.inAir === 0 && E.jumps === 0 && E.wall === 0, E);
+  await play(6);
+  const ej1 = await p.evaluate(() => VH.game.vehicles.eject.live());
+  record('the canopy and the seat are gone a few seconds later (nothing left in the scene)', ej1 === 0, { ej1 });
+  await until((q) => q.state !== 'air', 120, 0.5);
+  // Off: the ejection without the film (no slow motion, no bars), the same climb out of it.
+  await setCine('off', true);
+  await bailFrom('talon', 700, 85, true);
+  await play(1.2);
+  E = ejectSum(await takeLog());
+  E.c = await cine();
+  record('Off in the Talon: the ejection still happens (out at once, the props, the climb, kicking free), with no film and no slow motion', E.kind === '' && !E.c && E.vehicleFrames === 0 && E.props0 === 2 && E.rise >= 10 && E.kick > 0 && E.lo === 1, E);
+  await until((q) => q.state !== 'air', 120, 0.5);
+  // Short, and wanted (the quick one: normal speed); a key in the launch (out of the seat at once, the camera gliding back).
+  await setCine('short', true);
+  await bailFrom('talon', 700, 85, true);
+  await play(4);
+  E = ejectSum(await takeLog());
+  record('Short in the Talon: the launch and a shorter orbit, about 2–3 s', E.kind === 'ejectShort' && E.shots === 'launch > orbit' && E.real >= 1.8 && E.real <= 3 && E.maxTimeStep < 0.05 && E.jumps === 0, E);
+  await until((q) => q.state !== 'air', 120, 0.5);
+  await setCine('full', true);
+  await p.evaluate(() => { VH.game.police.level = 2; });
+  await bailFrom('talon', 700, 85, true);
+  await play(3);
+  E = ejectSum(await takeLog());
+  await p.evaluate(() => VH.game.police.reset());
+  record('wanted in the Talon: the quick ejection (the launch at normal speed), control back within 2.5 s', E.kind === 'ejectQuick' && E.early === 1 && E.real > 0 && E.real <= 2.5, E);
+  await until((q) => q.state !== 'air', 120, 0.5);
+  await bailFrom('talon', 700, 85, true);
+  await play(0.3);
+  await p.keyboard.press('KeyK');
+  await play(0.4);
+  const eks = await p.evaluate(() => { const ej = VH.game.player.parachute && VH.game.player.parachute.eject; return { done: !!(ej && ej.done), t: ej ? +ej.t.toFixed(2) : -1, out: VH.game.skyCine.c ? VH.game.skyCine.c.out >= 0 : null }; });
+  await play(1);
+  E = ejectSum(await takeLog());
+  E.ts = await p.evaluate(() => VH.game.timeScale);
+  record('a key in the launch: he kicks free of the seat at once (before the top), the camera glides back, time back to 1', eks.done && eks.t < 0.6 && eks.out !== false && !(await cine()) && E.ts === 1 && E.jumps === 0, { eks, E });
+  await until((q) => q.state !== 'air', 120, 0.5);
+  // A scene in the launch: the film stops, time 1, and the seat lets go of him (nothing held).
+  await bailFrom('talon', 700, 85, true);
+  await play(0.3);
+  await p.evaluate(() => document.body.classList.add('cutscene'));
+  await play(0.6);
+  const esc = await p.evaluate(() => ({ c: !!VH.game.skyCine.c, ts: VH.game.timeScale, held: !!(VH.game.vehicles.eject.seat && VH.game.vehicles.eject.seat.held), bars: document.body.classList.contains('skycine') }));
+  await p.evaluate(() => document.body.classList.remove('cutscene'));
+  record('a scene in the launch ends the film cleanly (no film, time 1, no bars), and the seat lets him go at the top', !esc.c && esc.ts === 1 && !esc.held && !esc.bars, esc);
+  await until((q) => q.state !== 'air', 120, 0.5);
+
+  // ------------------------------------------------------------ JUMP2-CHECK's and JUMP2-REVIEW's findings, fixed (JUMP2-FIX)
+  // The jet climbing, diving, banked or upside down as the key goes: the seat every time, fired out the way the cockpit
+  // faces (never back through the jet), his own jet never hitting him, and the launch shot keeping him in the picture.
+  /** The launch from a log: how far out of the jet along its up he was at the top, the most he came back in early on, how
+   * far off the middle of the picture the launch shot let him go, the most its aim was off him, when he kicked free. */
+  const launchSum = (L) => {
+    let jup0 = null;
+    let out = 0;
+    let back = 0;
+    let off = 0;
+    let aim = 0;
+    let kickK = -1;
+    for (let k = 0; k < L.length; k++) {
+      const f = L[k];
+      if (f.ejT < 0) continue;
+      if (jup0 === null) jup0 = f.jup;
+      if (!f.ejDone) {
+        const q = L[k - 1];
+        if (q && q.ejT >= 0.14 && f.ejT <= 0.42) back = Math.max(back, q.jup - f.jup);
+        out = f.jup - jup0;
+        if (f.shot === 'launch' && f.w > 0.5) off = Math.max(off, f.offc);
+        aim = Math.max(aim, Math.abs(f.aimErr));
+      } else if (kickK < 0) kickK = k;
+    }
+    return { out: +out.toFixed(1), back: +back.toFixed(2), off: +off.toFixed(1), aim: +aim.toFixed(2), kick: kickK < 0 ? -1 : +(kickK / 60).toFixed(2) };
+  };
+  const hurt = () => p.evaluate(() => ({ hp: Math.round(VH.game.player.health), max: VH.game.player.maxHealth, st: VH.game.player.state }));
+  await setCine('full', true);
+  for (const [what, att, spd] of [['climbing at 12 m/s', { vy: 12 }, 85], ['pulled up 25°', { pitch: 25 }, 85], ['diving at 30 m/s', { vy: -30 }, 120]]) {
+    await bailFrom('talon', 700, spd, true, att);
+    const k0 = await cine();
+    await play(1.2);
+    const h = await hurt();
+    L = await takeLog();
+    E = Object.assign(ejectSum(L), launchSum(L));
+    record('the Talon ' + what + ': the ejection seat and its film (not the old jump off the wing), up out of the jet 6 m+, unhurt by his own jet',
+      k0 && k0.kind === 'eject' && E.props0 === 2 && E.vehicleFrames === 0 && E.out >= 6 && E.kick > 0 && h.st === 'air' && h.hp === h.max, { k0, E, h });
+    await until((q) => q.state !== 'air', 120, 0.5);
+  }
+  for (const [what, att] of [['banked 90°', { roll: 90 }], ['upside down', { roll: 180 }], ['banked 45° and climbing', { roll: -45, pitch: 15 }]]) {
+    await bailFrom('talon', 700, 85, true, att);
+    await play(1.2);
+    const h = await hurt();
+    L = await takeLog();
+    E = Object.assign(ejectSum(L), launchSum(L));
+    record('the Talon ' + what + ': the seat fires out the way the cockpit faces (10 m+, never back into the jet), the launch shot keeps him within 15° of the middle, never inside the jet',
+      E.kind === 'eject' && E.out >= 10 && E.back <= 0.05 && E.off <= 15 && E.inAir === 0 && E.jumps === 0 && h.hp === h.max, { E, h });
+    await until((q) => q.state !== 'air', 120, 0.5);
+  }
+  // Low over the ground in a dive (no room for the film): the seat still, at once, with no film.
+  await bailFrom('talon', 40, 85, true, { vy: -8 });
+  await play(1);
+  L = await takeLog();
+  E = ejectSum(L);
+  const lowE = { c: await cine(), h: await hurt() };
+  record('the Talon low (40 m, sinking): the ejection without its film, never the old jump off the wing', E.props0 === 2 && E.vehicleFrames === 0 && !lowE.c && E.rise >= 8 && lowE.h.st !== 'dead', { E, lowE });
+  await until((q) => q.state !== 'air', 120, 0.5);
+  // A skip in the launch (or a knock): out of the seat, not carried on up by its motor for another 20 m.
+  await bailFrom('talon', 700, 85, true);
+  await play(0.3);
+  await p.keyboard.press('KeyK');
+  await play(2);
+  L = await takeLog();
+  {
+    const ks = L.findIndex((f) => f.ejDone);
+    const y0 = ks >= 0 ? L[ks].py : 0;
+    const apex = ks >= 0 ? Math.max(...L.slice(ks).map((f) => f.py)) : 99;
+    const canopy = L.some((f) => f.open);
+    record('a skip in the launch: free of the seat at once and rising no more than 3 m after it (was 21 m)', ks >= 0 && apex - y0 <= 3, { kick: ks / 60, rise: +(apex - y0).toFixed(1), canopy });
+  }
+  await until((q) => q.state !== 'air', 120, 0.5);
+  // The launch shot's aim at a lower frame rate (JUMP2-REVIEW 1: the spring blew up below 54 fps): 45 fps, then 60 fps
+  // dropping every fourth frame. Its aim stays within a metre or so of him, and he stays in the middle of the picture.
+  for (const [what, steps] of [['at 45 fps', [1 / 45]], ['at 60 fps dropping one frame in four', [1 / 60, 1 / 60, 1 / 60, 1 / 30]], ['at 50 fps dropping one in three', [1 / 50, 1 / 50, 1 / 25]]]) {
+    await bailFrom('talon', 700, 85, true);
+    await p.evaluate((steps) => { let t = 0; let i = 0; while (t < 1.1) { const d = steps[i++ % steps.length]; PLAY(d, d); t += d; } }, steps);
+    L = await takeLog();
+    E = launchSum(L);
+    record('the launch shot ' + what + ': its aim steady on him (within 2.5 m) and him within 18° of the middle', E.aim <= 2.5 && E.off <= 18 && E.kick > 0, E);
+    await play(3);
+    await until((q) => q.state !== 'air', 120, 0.5);
+  }
+  // The view turned round past half a turn during the orbit (JUMP2-REVIEW 2: the camera snapped across him).
+  await bailFrom('sparrow', 700, 0, true);
+  await play(0.9);
+  await takeLog();
+  await p.evaluate(() => { for (let i = 0; i < 80; i++) { VH.game.cameraRig.yaw += 3.4 / 60; PLAY(1 / 60); } });
+  L = await takeLog();
+  S = sum(L);
+  record('the view swung round 270° by the stick during the orbit: the orbit follows it round, never snapping across him', S.jumps === 0 && S.worst <= 0.6 && L.some((f) => f.shot === 'orbit'), S);
+  await play(3);
   await until((q) => q.state !== 'air', 120, 0.5);
 
   // ------------------------------------------------------------ DOOR-CHECK's and DOOR-REVIEW's findings, fixed (DOOR-FIX)
@@ -834,11 +1104,12 @@ try {
     const l = Math.hypot(spot.x - tall.x, spot.z - tall.z) || 1;
     const ux = (spot.x - tall.x) / l;
     const uz = (spot.z - tall.z) / l;
-    return { x: tall.x + ux * (tall.r + d), z: tall.z + uz * (tall.r + d), yaw: Math.atan2(-ux, -uz), y: tall.base + 80, speed: 45 };
+    return { x: tall.x + ux * (tall.r + d), z: tall.z + uz * (tall.r + d), yaw: Math.atan2(-ux, -uz), y: tall.base + 90, speed: 45 };
   };
   if (tall) {
-    // F with a tower 100 m ahead (DOOR-CHECK 1: the Full beat held its course into it and he died in his seat).
-    await aboardAt('skylark', at(100));
+    // F with a tower 55 m ahead (DOOR-CHECK 1: the Full beat held its course into it and he died in his seat; JUMP2-BUILD:
+    // the beat is 0.8 s now, so the tower is nearer, inside its 1.6 s look ahead).
+    await aboardAt('skylark', at(55));
     await p.evaluate(() => T.press('vehicle'));
     await play(2 / 60);
     const cr0 = await p.evaluate(() => ({ c: VH.game.skyCine.c ? VH.game.skyCine.c.kind : null, db: !!VH.game.player.doorBeat, st: VH.game.player.state }));
@@ -846,11 +1117,11 @@ try {
     const cr1 = await p.evaluate(() => ({ st: VH.game.player.state, hp: Math.round(VH.game.player.health), wrecked: !!window.AIR.wrecked }));
     record('F with a tower ahead: no door beat holding course into it (out at once, as with the setting Off), and he lives', !cr0.db && cr0.st === 'air' && cr1.st !== 'dead' && cr1.hp > 0, { tall, cr0, cr1 });
     await until((q) => q.state !== 'air', 120, 0.5);
-    // Clear when it starts, then turned at it 65 m off mid-beat (a turn, a drift: in its way before he would be out): he
+    // Clear when it starts, then turned at it 30 m off mid-beat (a turn, a drift: in its way before he would be out): he
     // leaps at once.
     await aboardAt('skylark', at(400));
     await p.evaluate(() => T.press('vehicle'));
-    await play(0.4);
+    await play(0.3);
     const ib0 = await p.evaluate(() => ({ c: VH.game.skyCine.c ? VH.game.skyCine.c.kind : null, db: !!VH.game.player.doorBeat }));
     await p.evaluate((o) => {
       const v = window.AIR;
@@ -858,8 +1129,8 @@ try {
       v.vel.set(Math.sin(o.yaw) * o.speed, 0, Math.cos(o.yaw) * o.speed);
       if (v.q) v.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), o.yaw);
       if (VH.game.player.doorBeat) VH.game.player.doorBeat.heading = o.yaw;
-    }, at(65));
-    await play(0.25);
+    }, at(30));
+    await play(0.2);
     const ib1 = await p.evaluate(() => ({ st: VH.game.player.state, db: !!VH.game.player.doorBeat }));
     await pullChute(6);
     const ib2 = await p.evaluate(() => ({ st: VH.game.player.state, hp: Math.round(VH.game.player.health) }));
@@ -888,8 +1159,9 @@ try {
   const mash = await p.evaluate(() => ({ st: VH.game.player.state, inV: VH.game.player.inVehicle, entering: !!VH.game.vehicles.entering }));
   record('the vehicle key mashed through the beat: out, and never back into the hovering helicopter in mid-air', mash.st === 'air' && !mash.inV && !mash.entering, mash);
   await until((q) => q.state !== 'air', 120, 0.5);
-  // Its guns while he is at the door (DOOR-REVIEW 1): quiet, with fire held from before the key.
-  await aboardAt('talon', { x: spot.x, z: spot.z, yaw: 0, y: 600, speed: 85 });
+  // Its guns while he is at the door (DOOR-REVIEW 1): quiet, with fire held from before the key. (The Warden: the Talon has
+  // a seat now, and no door beat.)
+  await aboardAt('warden', { x: spot.x, z: spot.z, yaw: 0, y: 600, speed: 20 });
   await p.evaluate(() => {
     const v = window.AIR;
     window.FIRED = 0;
@@ -903,12 +1175,15 @@ try {
   await play(0.2);
   const g0 = await p.evaluate(() => window.FIRED);
   await p.evaluate(() => T.press('vehicle'));
-  await play(1.5);
+  await play(0.6);
   const g1 = await p.evaluate(() => ({ fired: window.FIRED, db: !!VH.game.player.doorBeat }));
-  await p.evaluate(() => T.release('fire'));
-  record('the jet\'s guns are quiet while he is at the door (fire held from before the key)', g0 > 0 && g1.db && g1.fired === g0, { before: g0, g1 });
+  // (Its burst before the key brings the police, who would arrest him as he lands: nobody wanted for what follows.)
+  const wantedAfterGuns = await p.evaluate(() => { T.release('fire'); const lv = VH.game.police.level; VH.game.police.reset(); return lv; });
+  record('the gunship\'s guns are quiet while he is at the door (fire held from before the key)', g0 > 0 && g1.db && g1.fired === g0, { before: g0, g1 });
   await play(2); // (out of the door by now)
   await until((q) => q.state !== 'air', 120, 0.5);
+  await p.evaluate(() => VH.game.police.reset());
+  console.log('  (police level after the gunship\'s burst: ' + wantedAfterGuns + ', reset; arresting: ' + (await p.evaluate(() => !!VH.game._arresting)) + ')');
 
   // ------------------------------------------------------------ PARA-CHECK's findings, fixed (PARA-FIX)
   // The jump's close shots out of a hovering helicopter (every set): never in his body (PARA-CHECK: 0.2–0.4 m).
@@ -1223,6 +1498,21 @@ try {
   });
   record('quit to the title in the jump cinematic: nothing of it left (no muffle, no slow motion, no bars)',
     quit.before.cine && quit.before.ts < 0.9 && quit.before.muffle > 0.3 && quit.state === 'title' && !quit.cine && quit.ts === 1 && quit.muffle === 0 && !quit.k && !quit.bars, quit);
+  // And in an ejection's launch (JUMP2-BUILD): its canopy and seat gone too.
+  await p.evaluate(() => { const g = VH.game; g.newGame(); g.advance(3); });
+  await setCine('full', true);
+  await bailFrom('talon', 600, 85, true);
+  await play(0.3);
+  const quitE = await p.evaluate(() => {
+    const g = VH.game;
+    const before = { props: g.vehicles.eject.live(), cine: !!g.skyCine.c };
+    g.quitToTitle();
+    for (let i = 0; i < 20; i++) g._update(1 / 60);
+    let inScene = 0;
+    g.scene.traverse((o) => { if (o.name === 'eject-seat' || o.name === 'eject-canopy') inScene++; });
+    return { before, state: g.state, props: g.vehicles.eject.live(), inScene, ts: g.timeScale, cine: !!g.skyCine.c };
+  });
+  record('quit to the title in an ejection: its canopy and seat gone from the scene, no film, time 1', quitE.before.props === 2 && quitE.before.cine && quitE.state === 'title' && quitE.props === 0 && quitE.inScene === 0 && quitE.ts === 1 && !quitE.cine, quitE);
 } catch (e) {
   console.log('FAIL (the test itself)', e);
   results.push({ name: 'test ran', ok: false });

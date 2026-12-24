@@ -12,16 +12,22 @@
  *                 back to the normal freefall camera. Three sets of angles,
  *                 picked in turn and mirrored now and then.
  *   the door      before that jump, F high up (doorBeat; Full or Short, high enough):
- *                 he gets up, opens the aircraft's own door, steps out onto the
- *                 sill and leaps (player.js's door beat). Close shots cut on its
- *                 moments (his hand on the handle, the door opening from
- *                 outside, his boots onto the sill, his face as he looks down,
- *                 over his shoulder at the city, his hand on the frame; three
- *                 sets) with time a touch slow; then, as he leaps, slow motion
- *                 and one eased orbit round him (planned round the open side,
- *                 clear of the aircraft), then the jump's wide shot and sweep,
- *                 trimmed. Online, or wanted or hurt: a quick one at normal
- *                 speed. Skipped: he is out at once.
+ *                 quick and at normal speed (under a second): he yanks the
+ *                 aircraft's own door open and pushes off from the doorway
+ *                 (player.js's door beat), in two quick shots (his hand on the
+ *                 handle as the door goes, then from out along the side as he
+ *                 steps into the doorway and goes; Short: that one). Then, as
+ *                 he falls away from it, time eases down into slow motion and
+ *                 the camera circles him, one continuous eased orbit from
+ *                 where it was round to where the normal camera waits behind
+ *                 him, falling with him; time eases back up as it lands there.
+ *                 Online, or wanted or hurt: a quick one at normal speed.
+ *                 Skipped: he is out at once.
+ *   the ejection  the Talon (a jet with an ejection seat): the canopy blows off and
+ *                 the seat fires him up out of the cockpit (player.js eject,
+ *                 vehicles/eject.js), filmed from beside the cockpit riding up
+ *                 after him as the jet flies on beneath; at the top he kicks
+ *                 free of the seat and that is the slow-motion orbit.
  *   the opening   the parachute key: slow motion again while the pilot chute
  *                 flies and the canopy streams out of the bag and fills (up
  *                 past his boots, from the side as the lines snap tight, from
@@ -46,6 +52,11 @@
   const { clamp, lerp, smoothstep } = VH.math;
 
   const UP = new THREE.Vector3(0, 1, 0);
+  // The lesser of a and b, rounded off over half a metre where they meet (a camera easing onto a limit, no kink).
+  const softMin = (a, b) => {
+    const h = Math.max(0, 0.5 - Math.abs(a - b)) / 0.5;
+    return Math.min(a, b) - h * h * 0.125;
+  };
   const OUT_TIME = 0.55; //   the glide back to the normal camera (real s)
   const SKIP_TIME = 0.42; //  the same after a skip
   const UP_TIME = 0.6; //     time back up to full speed
@@ -76,26 +87,29 @@
   // The door beat's close shots, each held until the beat (player.js DOOR_BEAT) passes a moment of its plan: 'mid'
   // the door half open, 'open1' all the way, 'let' his hand off it, 'step0'/'stepH'/'step1' out onto the sill (the
   // doorOut shot sees him come out of the dark cabin, which has no inside), 'look1' a moment into looking down,
-  // 'crouch0' into the crouch, 'leap'. Three sets each, in turn (and mirrored now and then).
+  // 'crouch0' into the crouch, 'leap'. Two quick shots at most (point 13), mirrored now and then; the handle's is
+  // left out where it would be inside (an airliner's plug door) and the next shot plays from the start.
   const DOOR_SETS = {
-    full: [
-      [['handle', 'mid'], ['doorOut', 'step1'], ['sill', 'look1'], ['face', 'leap']],
-      [['doorOut', 'step1'], ['grip', 'look1'], ['over', 'leap']],
-      [['handle', 'let'], ['doorOut', 'step1'], ['over', 'leap']],
-    ],
-    short: [[['doorOut', 'step1'], ['face', 'leap']], [['handle', 'mid'], ['doorOut', 'leap']], [['doorOut', 'step1'], ['grip', 'leap']]],
+    full: [[['handle', 'let'], ['doorOut', 'leap']], [['handle', 'open1'], ['doorOut', 'leap']]],
+    short: [[['doorOut', 'leap']]],
     quick: [[['doorOut', 'leap']]],
   };
-  // From the leap: the orbit round him, then (Full) the jump's wide shot and sweep, trimmed. pre: the speed before
-  // the leap (a touch slow), lo: from it.
+  // From the leap: the orbit round him as he falls, straight on from the door's last shot, and nothing after it (the
+  // glide back is the orbit landing on the normal camera). pre: the speed before the leap (normal), lo: from it.
   const LEAP_PLANS = {
-    full: {
-      slow: { pre: 0.85, lo: 0.3, shots: [['orbit', 1.75], ['wide', 0.85, null, 0.6], ['sweep', 0.8, null, 0.55]] },
-      fast: { pre: 1, lo: 1, shots: [['orbit', 1.0], ['wide', 0.7, null, 0.45], ['sweep', 0.6, null, 0.3]] },
-    },
-    short: { slow: { pre: 0.9, lo: 0.5, shots: [['orbit', 1.35]] }, fast: { pre: 1, lo: 1, shots: [['orbit', 0.9]] } },
-    quick: { slow: { pre: 1, lo: 0.6, shots: [['orbit', 0.9]] }, fast: { pre: 1, lo: 1, shots: [['orbit', 0.7]] } },
+    full: { slow: { pre: 1, lo: 0.3, shots: [['orbit', 2.15]] }, fast: { pre: 1, lo: 1, shots: [['orbit', 1.3]] } },
+    short: { slow: { pre: 1, lo: 0.5, shots: [['orbit', 1.25]] }, fast: { pre: 1, lo: 1, shots: [['orbit', 0.95]] } },
+    quick: { slow: { pre: 1, lo: 0.6, shots: [['orbit', 0.9]] }, fast: { pre: 1, lo: 1, shots: [['orbit', 0.8]] } },
   };
+  // The ejection (doorBeat on a jet with a seat): the launch, riding up after him until he kicks free ('kick'), then
+  // the orbit as for a door.
+  const EJECT_PLANS = {
+    eject: { slow: { pre: 1, lo: 0.3, shots: [['launch', 9, 'kick'], ['orbit', 2.15]] }, fast: { pre: 1, lo: 1, shots: [['launch', 9, 'kick'], ['orbit', 1.3]] } },
+    ejectShort: { slow: { pre: 1, lo: 0.5, shots: [['launch', 9, 'kick'], ['orbit', 1.2]] }, fast: { pre: 1, lo: 1, shots: [['launch', 9, 'kick'], ['orbit', 0.95]] } },
+    ejectQuick: { slow: { pre: 1, lo: 0.6, shots: [['launch', 9, 'kick'], ['orbit', 0.9]] }, fast: { pre: 1, lo: 1, shots: [['launch', 9, 'kick'], ['orbit', 0.8]] } },
+  };
+  // How long time takes to ease down into the slow motion as he leaves (real s: a curve, never a step).
+  const DOWN_TIME = 0.45;
   // Shots placed on the aircraft by its door (it keeps them outside itself; nothing to steer round).
   const CLOSE = { door: 1, handle: 1, doorOut: 1, sill: 1, face: 1, over: 1, grip: 1 };
 
@@ -171,6 +185,10 @@
       this._camJ = 0; //      the camera's distance from him last frame
       this._swingOff = new THREE.Vector3(); // (the camera's offset from the shot for that, eased)
       this._normPos = new THREE.Vector3(); // where the normal view is (apply)
+      this._lastRel = new THREE.Vector3(0, 1, 4); // the shot last frame, from him: where it was, what it looked at, its lens
+      this._lastLook = new THREE.Vector3();
+      this._lastFov = 56;
+      this._lastRoll = 0;
       this._clock = 0; //     real seconds, always running (tick)
       this._skipAt = -99; //  when the player last skipped one, and when the last one ended
       this._endAt = -99;
@@ -219,18 +237,35 @@
     /**
      * F high up in a plane or helicopter (vehicles.exitVehicle): the door beat (player.js) and its film; false
      * when there is none (he jumps at once, as before): Off, too low, falling out of the sky, a scene, a menu.
-     * Online, or wanted or hurt: the quick one, at normal speed.
+     * Online, or wanted or hurt: the quick one, at normal speed. A jet with an ejection seat (the Talon): the
+     * ejection (player.js eject) and its film; on Off the ejection without it.
      */
     doorBeat(v) {
       const g = this.game;
       const p = g.player;
       if (this.c || !(v.kind === 'plane' || v.kind === 'heli') || v.wrecked || v.puppet) return false;
       const mode = this._mode();
-      if (mode === 'off' || g.state !== 'playing' || g.frozenControls || document.body.classList.contains('cutscene') || (g.missions && g.missions.cinematic)) return false;
-      // High enough for the jump's film, and flying, not dropping out of the sky.
+      const seat = !!(v.air && v.air.eject);
+      if ((mode === 'off' && !seat) || g.state !== 'playing' || g.frozenControls || document.body.classList.contains('cutscene') || (g.missions && g.missions.cinematic)) return false;
       const agl = v.pos.y - p._surfaceBelow(v.pos.x, v.pos.z, v.pos.y);
+      const kindAt = (h) => ((g.mp && g.mp.active) || this._hurried() ? 'quick' : mode === 'short' || h < 70 ? 'short' : 'full');
+      if (seat) {
+        // The seat: out on it at once, however the jet flies (climbing, diving, banked, upside down: player.js eject),
+        // unless it is about to hit the ground anyway (out over the side then, as ever). Its film where there is room
+        // for it below where the seat will have him (as for a door), and not while the jet flies on into something.
+        const E = VH.Player.EJECT;
+        _cv.set(0, 1, 0);
+        if (v.q) _cv.applyQuaternion(v.q);
+        const top = agl + v.vel.y * (E.fire + E.rise / 2) + _cv.y * E.height; // (over the ground at the top of the launch)
+        if (top < 8 || !p.eject(v)) return false;
+        this.lastAir = v;
+        const kind = kindAt(Math.min(agl, top));
+        if (mode !== 'off' && agl >= 45 && top >= 45 && !this.courseBlocked(v, 0.8)) this._start(kind === 'full' ? 'eject' : kind === 'short' ? 'ejectShort' : 'ejectQuick', { air: v });
+        return true;
+      }
+      // High enough for the jump's film, and flying, not dropping out of the sky.
       if (agl < 45 || v.vel.y < -12) return false;
-      const kind = (g.mp && g.mp.active) || this._hurried() ? 'quick' : mode === 'short' || agl < 70 ? 'short' : 'full';
+      const kind = kindAt(agl);
       // (Not while it flies on into a building or a hill: it holds its course while he is aboard. Out at once then,
       // as ever: the jump before the crash, as far from it as he can be.)
       if (this.courseBlocked(v, VH.Player.DOOR_BEAT[kind].leap + 0.8)) return false;
@@ -281,8 +316,10 @@
 
     _onSkydive(e) {
       const p = this.game.player;
-      // The door beat's leap: its film carries on (the orbit round him), or is already gliding out (a skip).
+      // The door beat's leap: its film carries on (the orbit round him), or is already gliding out (a skip). The
+      // ejection: its own film (doorBeat), or none (Off).
       if (this.c && this.c.kind.startsWith('door')) return;
+      if (p.parachute && p.parachute.eject) return;
       // The aircraft he came out of: the one he was in, still close by.
       const v = this.lastAir;
       const air = e.bail && v && !v.removed && Math.hypot(v.pos.x - p.pos.x, v.pos.y - p.pos.y, v.pos.z - p.pos.z) < 30 ? v : null;
@@ -379,7 +416,8 @@
         }
         for (const sh of L.shots) shots.push(sh);
         plan = { lo: L.lo, pre: L.pre, shots };
-      } else plan = PLANS[kind][slow ? 'slow' : 'fast'];
+      } else if (kind.startsWith('eject')) plan = EJECT_PLANS[kind][slow ? 'slow' : 'fast'];
+      else plan = PLANS[kind][slow ? 'slow' : 'fast'];
       const c = {
         kind,
         air: o.air || null,
@@ -392,7 +430,7 @@
         upAt: -1, //    real time the speed began coming back up, and from what
         upFrom: 1,
         snatchAt: -1,
-        set: kind === 'jump' || kind.startsWith('door') ? this.set++ % 3 : 0,
+        set: kind === 'jump' || kind.startsWith('door') || kind.startsWith('eject') ? this.set++ % 3 : 0,
         flip: Math.random() < 0.5 ? 1 : -1,
         door: p.skyDoor ? Object.assign({}, p.skyDoor) : null,
         airSpeed: o.air ? Math.hypot(o.air.vel.x, o.air.vel.z) : 0,
@@ -419,6 +457,14 @@
         ceil: 99,
         rceil: 99,
         orbit: null,
+        // The ejection's launch shot: where he started from (his middle), the way the seat fires (lA), the shot's side
+        // and forward square to it (lS, lF), and its aim following his climb on a spring (lookY along lA).
+        lp0: new THREE.Vector3(),
+        lA: new THREE.Vector3(0, 1, 0),
+        lS: new THREE.Vector3(1, 0, 0),
+        lF: new THREE.Vector3(0, 0, 1),
+        lookY: NaN,
+        lookV: 0,
       };
       if (kind.startsWith('door') && p.doorBeat && c.air) {
         const db = p.doorBeat;
@@ -441,6 +487,28 @@
         if (db.stoop > 0 && A.probes) for (const pr of A.probes) if (Math.abs(pr[0]) > 3 && pr[1] > db.D.y0) ceil = Math.min(ceil, pr[1] - 0.75);
         if (db.D.kind === 'gull') ceil = Math.min(ceil, db.D.y1 - 0.5); // (under a gull door swung up over him)
         c.ceil = ceil;
+      }
+      if (kind.startsWith('eject') && c.air) {
+        // Out of the jet's side (the flip's: the side the launch is filmed from) and its forward, level, by its heading
+        // (banked or upside down, its own side may point anywhere). The launch shot sits off to that side, square to the
+        // way the seat fires (A), or above the jet when the seat fires out sideways (a steep bank).
+        const v = c.air;
+        const ej = p.parachute && p.parachute.eject;
+        c.side = c.flip;
+        c.Fx = Math.sin(v.yaw);
+        c.Fz = Math.cos(v.yaw);
+        c.Ox = c.flip * c.Fz;
+        c.Oz = -c.flip * c.Fx;
+        this._focus(c.lp0);
+        if (ej) c.lA.copy(ej.A);
+        const A = c.lA;
+        const S = c.lS.set(c.Ox, 0, c.Oz);
+        S.addScaledVector(A, -S.dot(A));
+        if (S.lengthSq() < 0.36) S.add(UP).addScaledVector(A, -(S.dot(A)));
+        S.normalize();
+        c.lF.crossVectors(A, S);
+        if (c.lF.x * c.Fx + c.lF.z * c.Fz < 0) c.lF.negate();
+        c.lookY = NaN;
       }
       // A new cinematic over the end of the last: carry on from its time scale.
       c.scale0 = Math.min(1, g.timeScale || 1);
@@ -473,13 +541,18 @@
         return 1;
       }
       c.rt += dt;
-      // The door beat: aboard still (the film's close shots), or he has leapt (on to the orbit, slowing down).
+      // The door beat: aboard still (the film's close shots), or he has leapt (on to the orbit, slowing down). The
+      // ejection: riding the seat up (the launch), or kicked free (the orbit), the slow motion coming in just before.
       const door = c.kind.startsWith('door');
+      const ejk = c.kind.startsWith('eject');
+      const ej = ejk && p.parachute ? p.parachute.eject : null;
       const aboard = door && !!p.doorBeat;
-      if (door && !aboard && c.leapAt < 0 && p.parachute) {
+      const riding = !!(ej && !ej.done);
+      if (c.leapAt < 0 && ((door && !aboard && p.parachute) || (ej && (ej.done || ej.t >= ej.T - 0.16)))) {
         c.leapAt = c.rt;
         c.leapFrom = c.scale !== undefined ? c.scale : c.scale0;
       }
+      if (ejk && c.cur && c.cur.id === 'launch') this._launchSprings(dt);
       // Over at once: a cutscene, a vehicle (but the one he is getting out of), a menu, the skydive gone (and the
       // door beat with it, in his seat still: a mission's scene, fast travel). Near the ground or knocked: back now.
       if (document.body.classList.contains('cutscene') || (p.inVehicle && !aboard) || !(g.state === 'playing' || g.state === 'dialog') ||
@@ -497,6 +570,7 @@
         // (The door shot rides on the aircraft: once he has dropped well away from it, on to the next.)
         if (sh.id === 'door' && c.rt > sh.t0 + 0.35 && this._camJ > 9.5) due = true;
         if (sh.beat === 'snatch') due = c.snatchAt >= 0 ? c.rt >= c.snatchAt + 0.32 && c.rt >= sh.t0 + 0.35 : c.rt >= sh.t0 + sh.dur + 0.8;
+        else if (sh.beat === 'kick') due = !riding; // (the launch: until he kicks free of the seat)
         // (A close shot of the door beat: until the beat passes its moment; the last one until the leap.)
         else if (sh.beat) due = !aboard || (p.doorBeat.t >= this._cue(p.doorBeat.plan, sh.beat) && c.rt >= sh.t0 + 0.2); // (out: on to the orbit now)
         if (due) {
@@ -524,11 +598,12 @@
       // Time: eased down at the start, eased back up near the end of the last shot (or at a skip). The door beat:
       // a touch slow at the door, eased down into the slow motion as he leaps.
       let s = 1;
-      if (door && c.leapAt < 0 && c.upAt < 0) s = online ? 1 : lerp(c.scale0, c.pre, smoothstep(0, 0.32, c.rt));
-      else if ((c.lo < 1 || (door && c.leapFrom < 1)) && !online) {
+      const leaps = door || ejk;
+      if (leaps && c.leapAt < 0 && c.upAt < 0) s = online ? 1 : lerp(c.scale0, c.pre, smoothstep(0, 0.32, c.rt));
+      else if ((c.lo < 1 || (leaps && c.leapFrom < 1)) && !online) {
         const sh = c.cur;
         if (c.upAt < 0 && c.out < 0 && c.i === c.shots.length - 1 && !sh.beat && c.rt > sh.t0 + sh.dur - 0.45) this._speedUp();
-        const down = door ? lerp(c.leapFrom, c.lo, smoothstep(c.leapAt, c.leapAt + 0.3, c.rt)) : lerp(c.scale0, c.lo, smoothstep(0, 0.32, c.rt));
+        const down = leaps ? lerp(c.leapFrom, c.lo, smoothstep(c.leapAt, c.leapAt + DOWN_TIME, c.rt)) : lerp(c.scale0, c.lo, smoothstep(0, 0.32, c.rt));
         s = c.upAt >= 0 ? lerp(c.upFrom, 1, smoothstep(c.upAt, c.upAt + UP_TIME, c.rt)) : down;
       }
       c.scale = s;
@@ -543,6 +618,70 @@
       if (!c || c.upAt >= 0) return;
       c.upAt = c.rt;
       c.upFrom = c.scale !== undefined ? c.scale : c.scale0;
+    }
+
+    /**
+     * The launch shot's aim (real time): along the way the seat fires (lA), after his climb on a critically damped
+     * spring, stepped exactly (steady at any frame rate) and led a little by his speed, so the rocket throws him up the
+     * frame and the view tilts up after him, never a jerk. (The shot's own place: _launchPos.)
+     */
+    _launchSprings(dt) {
+      const c = this.c;
+      const p = this.game.player;
+      const A = c.lA;
+      const J = this._focus(_g);
+      const tgt = J.x * A.x + (J.y + 0.4) * A.y + J.z * A.z + 0.03 * p.vel.dot(A); // (a little over his middle: his head stays in)
+      if (!(c.lookY === c.lookY)) {
+        c.lookY = tgt;
+        c.lookV = 0;
+      }
+      const W = 45;
+      const h = Math.min(dt, 0.1);
+      const x = Math.exp(-W * h);
+      const e = c.lookY - tgt;
+      const m = (c.lookV + W * e) * h;
+      c.lookY = tgt + (e + m) * x;
+      c.lookV = (c.lookV - W * m) * x;
+    }
+
+    /**
+     * The launch shot's place (out: where it sits, before its offset to the side): level with him across the way the
+     * seat fires, and along it on a curve of its own: rising from rest beside the cockpit as the canopy blows, already
+     * on its way as the motor fires, and after him on one smooth curve (a cubic) to rest 1.2 m over him as he stops
+     * at the top, with the jet's own climb or sink in it as in his. Never a jerk: its speed is a smooth rise and fall,
+     * and he shoots up past it.
+     */
+    _launchPos(J, out) {
+      const c = this.c;
+      const A = c.lA;
+      const ej = this.game.player.parachute && this.game.player.parachute.eject;
+      const ja = J.x * A.x + J.y * A.y + J.z * A.z;
+      out.copy(J).addScaledVector(A, -ja);
+      if (!ej) return out.addScaledVector(A, ja).addScaledVector(UP, 1.2);
+      // (As drawn: the fixed steps' time less what this frame has yet to reach, as player.js _ejectVisual.)
+      const t = ej.done ? ej.tk : ej.t - (1 - clamp((this.game._acc || 0) * 60, 0, 1)) / 60;
+      const c0 = 0.8;
+      const v0 = 12;
+      const R = ej.T - ej.fire;
+      const s = clamp((t - ej.fire) / R, 0, 1);
+      // (The jet's way, as his: all of it until the motor fires, then the air taking it off him: player.js _skyStep.)
+      const tf = Math.min(t, ej.fire);
+      const Fh = R * (s - 0.65 * (s * s - (s * s * s) / 3));
+      const Fv = R * (s - (s * s) / 2);
+      const jet = (ej.vx * (tf + Fh)) * A.x + (ej.vy * (tf + Fv)) * A.y + (ej.vz * (tf + Fh)) * A.z;
+      let h;
+      let b = 0;
+      if (t < ej.fire) h = c0 + 0.5 * (v0 / ej.fire) * t * t;
+      else {
+        const p0 = c0 + 0.5 * v0 * ej.fire;
+        const p1 = (ej.vy0 * R) / 2;
+        const s2 = s * s;
+        const s3 = s2 * s;
+        b = 3 * s2 - 2 * s3;
+        h = (2 * s3 - 3 * s2 + 1) * p0 + (s3 - 2 * s2 + s) * R * v0 + b * p1;
+      }
+      const a0 = c.lp0.x * A.x + c.lp0.y * A.y + c.lp0.z * A.z;
+      return out.addScaledVector(A, a0 + jet + h).addScaledVector(UP, 1.2 * b);
     }
 
     /** When (game seconds into the door beat, player.js DOOR_BEAT plan P) a close shot's moment comes. */
@@ -586,11 +725,14 @@
       sh.t0 = c.rt;
       // (A close shot of the door beat: as long as the beat takes to reach its moment, for its drift.)
       const db = this.game.player.doorBeat;
-      if (sh.beat && sh.beat !== 'snatch' && db) sh.dur = Math.max(0.3, (Math.min(this._cue(db.plan, sh.beat), db.plan.leap) - db.t) / c.pre);
+      const ej = this.game.player.parachute && this.game.player.parachute.eject;
+      if (sh.beat === 'kick') sh.dur = ej ? Math.max(0.3, ej.T - ej.t) : 0.3;
+      else if (sh.beat && sh.beat !== 'snatch' && db) sh.dur = Math.max(0.3, (Math.min(this._cue(db.plan, sh.beat), db.plan.leap) - db.t) / c.pre);
       this._pull = 1;
       const p = this.game.player;
-      // Anchors: where Jay (and the aircraft) were as the shot began; the side it is taken from.
-      this._focus(sh.anchor, c.i === 0);
+      // Anchors: where Jay (and the aircraft) were as the shot began; the side it is taken from. (Bailing out, he is
+      // not drawn there yet; in the ejection seat, he is.)
+      this._focus(sh.anchor, c.i === 0 && !ej);
       if (c.air) this._airPoint(c.air, 0, c.air.height * 0.5, 0, c.anchorAir);
       if (c.i === 0 && c.air && !c.side) {
         // Out of the door: from the aircraft's middle toward where he left it, level.
@@ -613,7 +755,7 @@
         sh.mirror = -m0;
         if (this._shotScore(sh) <= s1) sh.mirror = m0;
       }
-      if (!c.glide) this._cut = true;
+      if (!c.glide && sh.id !== 'orbit') this._cut = true; // (the orbit carries straight on from where the camera is)
     }
 
     /** The glide back to the normal camera (and normal speed) begins. */
@@ -651,6 +793,8 @@
     /** Gone, sound and all (main.js: back to the title, or a new or loaded game): nothing carries over. */
     stop() {
       if (this.game.player.doorBeat) this.game.player.endDoorBeat(false); // (at the door: back in his seat)
+      const E = this.game.vehicles && this.game.vehicles.eject;
+      if (E) E.stop(); // (an ejection's canopy and seat, flying off)
       this._stop();
       this._jolt = 0;
       this._sound(0);
@@ -662,6 +806,7 @@
       if (!c || c.out >= 0) return;
       this._end(SKIP_TIME);
       if (c.kind.startsWith('door') && this.game.player.doorBeat) this.game.player.leapNow();
+      if (c.kind.startsWith('eject')) this.game.player.ejectNow(); // (free of the seat as soon as it is clear of the jet)
     }
 
     /** The player skipped an opening: the next few seconds' re-openings play none (the key again and again). */
@@ -726,80 +871,144 @@
     }
 
     /**
-     * The leap's orbit (shot sh, as it starts): one turn of 125-150 degrees either side of straight out of the door,
-     * from ahead of it round the open side to behind it (or the other way), rising from level with him (a plane's:
-     * from under him, below the wing) to above him as he drops away, 3.2-4.4 m out (more round the airliner). Each
-     * way and two lengths are tried over the whole move, against where the aircraft will be by then and where he
-     * will be drawn (riding the sill, then out to where he is, falling: player.js _updateSky), and the first that
-     * keeps clear of it (or the one least in it) is kept.
+     * The orbit as he falls (shot sh, as it starts): one continuous eased turn round him, from where the camera is now
+     * (the shot before it: the door's last, the launch; so no cut) round to where the normal freefall camera waits
+     * behind him (_eval follows it as it moves, so landing there is nothing), about half a turn or more, in close at
+     * its middle (about 3.8 m), rising to the normal camera's height. It is laid out round him, so it falls with him.
+     * Either way round is tried over the whole move, against where the aircraft will be by then and where he will be
+     * drawn (riding the sill, then out to where he is, falling: player.js _updateSky), close and then wider and higher
+     * in the middle; the clear one nearest 200 degrees is kept (else the one least in the aircraft).
      */
     _planOrbit(sh) {
       const c = this.c;
       const v = c.air;
       const p = this.game.player;
-      const o = c.orbit || (c.orbit = { a0: 0, a1: 0, e0: 0, e1: 0, r0: 3.2, r1: 4.4, dir: 1 });
-      const heli = v && v.kind === 'heli';
-      o.e0 = heli ? 0.1 : c.D && c.D.kind === 'canopy' ? 0.15 : -0.3; // (up on the Talon's spine: over its wings)
-      o.e1 = heli ? 0.6 : 0.42;
-      o.r0 = 3.2 * c.big;
-      o.r1 = 4.4 * c.big;
-      o.dir = c.flip;
-      o.a0 = c.flip * 1.0;
-      o.a1 = -c.flip * 2.6;
-      if (!v || v.removed) return;
-      // (On the sill, as he leaps: where he is drawn from this frame on, not last frame's drawing, a game step behind.)
-      const sd = p.skyDoor;
-      const J0 = sd && sd.v === v ? this._airPoint(v, sd.lx, sd.ly, sd.lz, _g) : this._focus(_g);
-      if (sd && sd.v === v && p._sky) J0.y += p._sky.pivotY;
-      const slow = c.lo < 1 && this._slowOk() ? c.lo : 1;
-      const vy = Math.min(2, v.vel.y * 0.35);
-      let best = 1e9;
-      const R0 = o.r0;
-      const R1 = o.r1;
+      const o = c.orbit || (c.orbit = { a0: 0, a1: 0, a1L: NaN, capD: 0, e0: 0, e1: 0.36, r0: 3.4, r1: 4.6, dir: 1, mid: 0, emid: 0, fov0: 56, roll0: 0, look0: new THREE.Vector3() });
+      o.a1L = NaN;
+      // Where it starts, in the frame out of the door (O), ahead (F) and up.
+      const R = this._lastRel;
+      const rl = R.length();
+      if (c.applied && rl > 0.5) {
+        o.a0 = Math.atan2(R.x * c.Fx + R.z * c.Fz, R.x * c.Ox + R.z * c.Oz);
+        o.e0 = Math.asin(clamp(R.y / rl, -0.95, 0.95));
+        o.r0 = clamp(rl, 2, 9);
+        o.fov0 = this._lastFov;
+        o.roll0 = this._lastRoll;
+        o.look0.copy(this._lastLook);
+      } else {
+        o.a0 = c.flip * 1.3;
+        o.e0 = v && v.kind === 'heli' ? 0.1 : -0.2;
+        o.r0 = 3.4;
+        o.fov0 = 56;
+        o.roll0 = 0;
+        o.look0.set(0, 0, 0);
+      }
+      // (Its start under a rotor's disc, as the door's shot held it to its limit: where the orbit's own, rounded
+      // off, limit would differ from that, the difference, taken out over its first moments: _eval.)
+      o.capD = 0;
+      if (v && !v.removed && c.rceil < 90) {
+        const y0 = this._focus(_h).y + (c.applied && rl > 0.5 ? R.y : 0);
+        const cap = v.renderPos.y + c.rceil - 0.6;
+        o.capD = Math.min(y0, cap) - softMin(y0, cap);
+      }
+      // Where it ends: the normal camera's place, behind the view's yaw and above him (camera.js; _eval takes it as it is).
+      const yaw = this.game.cameraRig ? this.game.cameraRig.yaw : p.heading;
+      const bx = -Math.sin(yaw);
+      const bz = -Math.cos(yaw);
+      const aN = Math.atan2(bx * c.Fx + bz * c.Fz, bx * c.Ox + bz * c.Oz);
+      o.e1 = 0.36;
+      o.r1 = 4.6;
+      const d0 = VH.math.angleDelta(o.a0, aN);
+      // The turn to the end each way round: about half a turn or more (once more round if it would be less); short:
+      // the way round as it is, however little, for when the long way would pass through the aircraft.
+      const spanOf = (dir, short) => {
+        let span = dir * d0;
+        if (span < 0) span += Math.PI * 2;
+        if (span < 0.9 * Math.PI && !short) span += Math.PI * 2;
+        return span;
+      };
+      // (Its middle in close; wider and higher if the close one meets the aircraft.)
+      const pinch = -Math.max(0, (o.r0 + o.r1) / 2 - 3.8);
       const E0 = o.e0;
       const E1 = o.e1;
-      // (Wider and higher, over a long hull or stub wings he is still beside, if the close arc keeps meeting them.)
-      for (const wide of [0, 1]) for (const len of [2.6, 2.2]) {
-        const r0 = R0 * (wide ? 1.25 : 1);
-        const r1 = R1 * (wide ? 1.25 : 1);
-        const e0 = E0 + (wide ? 0.15 : 0);
-        const e1 = E1 + (wide ? 0.25 : 0);
-        for (const dir of [c.flip, -c.flip]) {
-          let bad = 0;
-          for (let i = 0; i <= 24; i++) {
-            const u = i / 24; // (fine enough not to step over a wing's tip as he drops back past it)
-            // (Game time by then: the time scale eases down from the leap's over its first 0.3 s, as tick has it.)
-            const rt = u * sh.dur;
-            const from = slow < 1 ? Math.min(1, c.leapFrom) : 1;
-            const q = Math.min(rt, 0.3) / 0.3;
-            const t = from * rt - (from - slow) * (0.3 * (q * q * q - q * q * q * q / 2) + Math.max(0, rt - 0.3));
-            const kk = smoothstep(0, 1, u);
-            // (Where the aircraft will have gone, and he will be drawn, t game seconds on.)
-            _o.set(v.vel.x * t, v.vel.y * t, v.vel.z * t);
-            const w = smoothstep(0.1, 0.42, t);
+      o.short = false;
+      o.dir = Math.abs(spanOf(c.flip) - 3.5) <= Math.abs(spanOf(-c.flip) - 3.5) ? c.flip : -c.flip;
+      o.a1 = o.a0 + o.dir * spanOf(o.dir);
+      // (Out of a jet's seat, high over it: up over him through the middle, looking down past him at the jet going
+      // away beneath and the city.)
+      const up0 = c.kind.startsWith('eject') ? 0.45 : 0.1;
+      o.mid = pinch;
+      o.emid = up0;
+      if (!v || v.removed) return;
+      // (From the sill as he leaps, where he is drawn from this frame on, not last frame's drawing; out of the seat,
+      // where he is.)
+      const sd = p.skyDoor;
+      const ride = !!(sd && sd.v === v);
+      const J0 = ride ? this._airPoint(v, sd.lx, sd.ly, sd.lz, _g) : this._focus(_g);
+      if (ride && p._sky) J0.y += p._sky.pivotY;
+      const slow = c.lo < 1 && this._slowOk() ? c.lo : 1;
+      // (A helicopter left without him does not fly on as it was: it eases off to a slow drift away from where he jumped,
+      // aircraft.js _abandoned. So where it will be is that, not its speed now carried on.)
+      const adrift = v.kind === 'heli' && !v.driver && v.air && v.air.resp;
+      let ddx = v.pos.x - p.pos.x;
+      let ddz = v.pos.z - p.pos.z;
+      const dl = Math.hypot(ddx, ddz) || 1;
+      ddx = (ddx / dl) * 4.5;
+      ddz = (ddz / dl) * 4.5;
+      const rr = adrift ? v.air.resp * 0.9 : 0;
+      let best = 1e9;
+      // (Close; wider and higher; or swooping low under him, beneath a hovering helicopter he has only just dropped out of.)
+      for (const wide of [0, 1, 2]) for (const dir of [c.flip, -c.flip]) for (const short of [false, true]) {
+        const span = spanOf(dir, short);
+        if (span > 2.1 * Math.PI || (short && (span >= 0.9 * Math.PI || span < 0.55 * Math.PI))) continue;
+        const mid = wide === 1 ? pinch + 1.4 : wide === 2 ? pinch + 0.6 : pinch;
+        const emid = wide === 2 ? -1.05 : (wide ? 0.35 : 0) + up0;
+        let bad = 0;
+        for (let i = 0; i <= 24; i++) {
+          const u = i / 24; // (fine enough not to step over a wing's tip as he drops back past it)
+          // (Game time by then: the time scale eases down from the leap's over DOWN_TIME, as tick has it.)
+          const rt = u * sh.dur;
+          const from = slow < 1 ? Math.min(1, c.leapFrom) : 1;
+          const q = Math.min(rt, DOWN_TIME) / DOWN_TIME;
+          const t = from * rt - (from - slow) * (DOWN_TIME * (q * q * q - q * q * q * q / 2) + Math.max(0, rt - DOWN_TIME));
+          const kk = ease(u);
+          // (Where the aircraft will have gone, and he will be drawn, t game seconds on.)
+          const airAt = (tt, out) => {
+            if (!adrift) return out.set(v.vel.x * tt, v.vel.y * tt, v.vel.z * tt);
+            const ek = (1 - Math.exp(-rr * tt)) / rr;
+            return out.set(ddx * tt + (v.vel.x - ddx) * ek, v.vel.y * tt, ddz * tt + (v.vel.z - ddz) * ek);
+          };
+          airAt(t, _o);
+          _h2.set(p.pos.x + p.vel.x * t, p.pos.y + 1 + p.vel.y * t - 10 * t * t, p.pos.z + p.vel.z * t);
+          if (ride) {
             _h.set(J0.x + _o.x, J0.y + _o.y, J0.z + _o.z);
-            _h2.set(p.pos.x + v.vel.x * 0.35 * t, p.pos.y + 1 + vy * t - 10 * t * t, p.pos.z + v.vel.z * 0.35 * t);
-            _h.lerp(_h2, w);
-            const az = dir * lerp(1.0, -len, kk);
-            const el = lerp(e0, e1, kk);
-            const r = lerp(r0, r1, kk);
-            const ch = Math.cos(el) * r;
-            _e2.set(_h.x + (c.Ox * Math.cos(az) + c.Fx * Math.sin(az)) * ch, _h.y + Math.sin(el) * r, _h.z + (c.Oz * Math.cos(az) + c.Fz * Math.sin(az)) * ch);
-            _e2.y = Math.min(_e2.y, v.renderPos.y + _o.y + c.rceil - 0.6);
-            if (this._inAircraftAt(_e2, v, _o.x, _o.y, _o.z)) bad += 2;
-            else if (this._sightBlocked(_h, _e2, v, _o, false)) bad += 1;
-          }
-          if (bad < best) {
-            best = bad;
-            o.dir = dir;
-            o.a0 = dir * 1.0;
-            o.a1 = -dir * len;
-            o.r0 = r0;
-            o.r1 = r1;
-            o.e0 = e0;
-            o.e1 = e1;
-          }
-          if (bad === 0) return;
+            _h.lerp(_h2, smoothstep(0.1, 0.42, t));
+          } else _h.copy(_h2);
+          const az = o.a0 + dir * span * kk;
+          const el = lerp(E0, E1, kk) + emid * Math.sin(Math.PI * kk);
+          const r = lerp(o.r0, o.r1, kk) + mid * Math.sin(Math.PI * kk);
+          const ch = Math.cos(el) * r;
+          _e2.set(_h.x + (c.Ox * Math.cos(az) + c.Fx * Math.sin(az)) * ch, _h.y + Math.sin(el) * r, _h.z + (c.Oz * Math.cos(az) + c.Fz * Math.sin(az)) * ch);
+          _e2.y = Math.min(_e2.y, v.renderPos.y + _o.y + c.rceil - 0.6);
+          // (And a little sooner and later than that: neither its way nor his is known exactly.)
+          // (Its first moments are where the shot before left the camera, the same whichever way: not counted. A
+          // helicopter left to itself sinks as its rotor runs down: lower too.)
+          if (i < 3) continue;
+          if (this._inAircraftAt(_e2, v, _o.x, _o.y, _o.z)) bad += 2;
+          else if (this._inAircraftAt(_e2, v, airAt(t * 0.75, _b).x, _b.y, _b.z) || this._inAircraftAt(_e2, v, airAt(t * 1.3, _b).x, _b.y, _b.z) ||
+            (adrift && this._inAircraftAt(_e2, v, _o.x, _o.y - 0.5 - 4 * t * t, _o.z))) bad += 1;
+          else if (this._sightBlocked(_h, _e2, v, _o, false)) bad += 1;
+        }
+        // (Clear first; then near 200 degrees; a short way round only when every long one meets the aircraft: a long one
+        // that only might, at one moment (the timing, or the aircraft between it and him), still beats it.)
+        const score = bad * 10 + Math.abs(span - 3.5) + wide * 0.5 + (short ? 12 : 0);
+        if (score < best) {
+          best = score;
+          o.dir = dir;
+          o.a1 = o.a0 + dir * span;
+          o.mid = mid;
+          o.emid = emid;
+          o.short = short;
         }
       }
     }
@@ -939,23 +1148,41 @@
             const dz = (0.95 - 0.15 * e) * k;
             this._dp(D.x + s * (0.85 - 0.1 * e) * k, lerp(D.y0, D.y1, 0.5) + 0.12 * k, back ? D.z0 - dz : D.z1 + dz, out.pos);
           }
-          // On the handle and his hand closing on it, as the door moves.
-          if (!this.game.vehicles.entry.grip(air, s, out.look)) this._airPoint(air, D.x, lerp(D.y0, D.y1, 0.5), (D.z0 + D.z1) / 2, out.look);
+          // On the handle and his hand closing on it, as the door moves (steadied by the doorway's middle: the door is
+          // yanked open fast now, and the view should not whip after it).
+          this._airPoint(air, D.x, lerp(D.y0, D.y1, 0.5), (D.z0 + D.z1) / 2, _h);
+          if (this.game.vehicles.entry.grip(air, s, out.look)) out.look.lerp(_h, 0.4);
+          else out.look.copy(_h);
           out.fov = 36;
           out.roll = 0.04 * m;
           break;
         }
         case 'doorOut': {
           // The door opening, from out along the side: the panel sliding or swinging away, his arm in the gap, the
-          // slipstream shaking him; drifting in. (Ahead of a sliding door, which goes back; either way of the others.)
+          // slipstream shaking him; drifting in. (Ahead of the door, always: the orbit as he falls carries straight on
+          // from here round to behind him, about two thirds of a turn; from behind the door it would be nearly a whole one.)
           const D = c.D;
           const s = c.side;
           const k = c.big;
           const zm = (D.z0 + D.z1) / 2;
           const mid = lerp(D.y0, D.y1, 0.5);
-          const dir = D.kind === 'slide' ? 1 : m;
-          this._dp(D.x + s * (2.2 - 0.35 * e) * k, mid + (0.3 + 0.12 * e) * k, zm + dir * ((D.z1 - D.z0) / 2 + (1.5 - 0.2 * e) * k), out.pos);
+          const dir = 1;
+          // (Under a rotor's disc as far as the orbit that carries on from here keeps: no drop as it begins.)
+          // (3-5 m from him as he goes: out along the side and ahead, further round the airliner.)
+          this._dp(D.x + s * ((2.2 - 0.35 * e) * k + 0.55), Math.min(mid + (0.3 + 0.12 * e) * k, c.rceil - 0.6), zm + dir * ((D.z1 - D.z0) / 2 + (1.5 - 0.2 * e) * k + 0.35), out.pos);
           this._airPoint(air, D.x + s * 0.1, mid - 0.05, zm, out.look);
+          // (On the doorway as the door goes, then on him, his chest, as he steps into it: on a high doorway, the
+          // Warden's up on its fuselage, the doorway's middle is his knees, and his head would be off the top.)
+          const pl = this.game.player;
+          const db = pl.doorBeat;
+          const jn = pl.model && pl.model.joints;
+          const wj = db ? (db.shown ? smoothstep(0, 1, db.out) : 0) : 1; // (out, the frame he leaps: on him)
+          if (wj > 0 && jn && jn.head && jn.pelvis) {
+            _h.setFromMatrixPosition(jn.pelvis.matrixWorld);
+            _h2.setFromMatrixPosition(jn.head.matrixWorld);
+            _h.lerp(_h2, 0.45);
+            out.look.lerp(_h, wj);
+          }
           out.fov = 50;
           out.roll = -0.03 * dir;
           break;
@@ -1024,19 +1251,55 @@
           break;
         }
         case 'orbit': {
-          // The leap: one eased turn round him, close, as he pushes off and drops away (planned as it began, round
-          // the open side and clear of the aircraft: _planOrbit). az 0 is straight out of the door, + toward the nose.
+          // As he falls: one eased turn round him, falling with him, from where the camera was (no cut) round to the
+          // normal camera's place behind him, taken as it is this frame so the orbit lands on it (planned as it began,
+          // clear of the aircraft: _planOrbit). az 0 is straight out of the door (out of the jet's side), + to the nose.
           const o = c.orbit;
-          const k = smoothstep(0, 1, u);
-          const az = lerp(o.a0, o.a1, k);
-          const el = lerp(o.e0, o.e1, k);
-          const r = lerp(o.r0, o.r1, k);
+          const k = e;
+          // (Its end carried on from last frame's, so a view turned round past half a turn meanwhile is followed
+          // round, never jumped across: a1L.)
+          let a1 = o.a1L === o.a1L ? o.a1L : o.a1;
+          let e1 = o.e1;
+          let r1 = o.r1;
+          _b.subVectors(this._normPos, J);
+          const nh = Math.hypot(_b.x, _b.z);
+          if (nh > 0.5) {
+            a1 += VH.math.angleDelta(a1, Math.atan2(_b.x * c.Fx + _b.z * c.Fz, _b.x * c.Ox + _b.z * c.Oz));
+            o.a1L = a1;
+            e1 = clamp(Math.atan2(_b.y, nh), -0.4, 1.2);
+            r1 = clamp(_b.length(), 2.5, 9);
+          }
+          const az = lerp(o.a0, a1, k);
+          const el = lerp(o.e0, e1, k) + o.emid * Math.sin(Math.PI * k);
+          const r = lerp(o.r0, r1, k) + o.mid * Math.sin(Math.PI * k);
           const ch = Math.cos(el) * r;
           out.pos.set(J.x + (c.Ox * Math.cos(az) + c.Fx * Math.sin(az)) * ch, J.y + Math.sin(el) * r, J.z + (c.Oz * Math.cos(az) + c.Fz * Math.sin(az)) * ch);
-          if (air && !air.removed) out.pos.y = Math.min(out.pos.y, air.renderPos.y + c.rceil - 0.6); // (well under a rotor's disc)
-          out.look.set(J.x, J.y - 0.15 * k, J.z);
-          out.fov = 56;
-          out.roll = 0.07 * Math.sin(Math.PI * k) * o.dir;
+          if (air && !air.removed) {
+            // (Well under a rotor's disc, where the door's shot was too; met softly, so the camera eases onto it, no kink.)
+            out.pos.y = softMin(out.pos.y, air.renderPos.y + c.rceil - 0.6) + o.capD * (1 - smoothstep(0, 0.15, k)); // (from the door shot's own limit)
+          }
+          // (On him, from what the shot before looked at; the lens and the tilt likewise.)
+          out.look.copy(J).addScaledVector(o.look0, 1 - k);
+          out.look.y -= 0.15 * Math.sin(Math.PI * k);
+          out.fov = lerp(o.fov0, 58, k);
+          out.roll = o.roll0 * (1 - k) + 0.07 * Math.sin(Math.PI * k) * o.dir;
+          break;
+        }
+        case 'launch': {
+          // The ejection: beside the cockpit (out on the side the orbit starts from, a little ahead of him, clear of
+          // the wing) as the canopy blows, then riding up after him on the seat's rocket, a moment behind his climb
+          // (_launchPos) and its aim tilting up after him (tick: _launchSprings), so he shoots up through the frame
+          // and the camera rises after him, the jet flying on beneath and away.
+          const az = 0.42 - 0.12 * e;
+          const r = 6.3 + 0.3 * e;
+          this._launchPos(J, out.pos);
+          out.pos.addScaledVector(c.lS, Math.cos(az) * r).addScaledVector(c.lF, Math.sin(az) * r);
+          // (On him, along lA as the spring has it: _launchSprings.)
+          const A = c.lA;
+          out.look.set(J.x, J.y + 0.4, J.z);
+          if (c.lookY === c.lookY) out.look.addScaledVector(A, c.lookY - out.look.dot(A));
+          out.fov = 58;
+          out.roll = 0.03 * c.flip;
           break;
         }
         case 'high': {
@@ -1061,7 +1324,7 @@
      */
     _shotScore(sh) {
       const c = this.c;
-      if (CLOSE[sh.id] || sh.id === 'orbit') return 1; // (on the aircraft, outside its side; the orbit: planned)
+      if (CLOSE[sh.id] || sh.id === 'orbit' || sh.id === 'launch') return 1; // (on the aircraft, outside its side; the orbit and the launch: planned)
       const s = this.shot;
       const J = this._focus(_g, c.i === 0);
       const v = this._nearAir(J, null);
@@ -1282,7 +1545,7 @@
       // looking through it. Those move, so it eases round ahead of one (looking a moment ahead) and back,
       // never jumps (but on a cut). (The door shot sits on its own aircraft.)
       const onDoor = sh.id === 'door' && gk >= 1;
-      const own = CLOSE[sh.id] && gk >= 1; // (the door beat's close shots too, but they keep out of walls)
+      const own = (CLOSE[sh.id] || sh.id === 'launch') && gk >= 1; // (the door beat's close shots too, but they keep out of walls; the launch, beside the jet's cockpit and rising off it)
       const step = dt || 1 / 60;
       const av = this._nearAir(J, own ? c.air : null);
       let need = 0;
@@ -1323,6 +1586,11 @@
         s.pos.y += Math.sin(t * 37.9 + 1.2) * j * 1.4;
         s.pos.z += Math.sin(t * 33.1 + 2.5) * j;
       }
+      // (Where it is, round him, for an orbit that carries straight on from it: _planOrbit.)
+      this._lastRel.subVectors(s.pos, J);
+      this._lastLook.subVectors(s.look, J);
+      this._lastFov = s.fov;
+      this._lastRoll = s.roll;
       // Aim it, then blend with the normal view (position, aim and lens together).
       const w = this.w;
       const nf = cam.fov;

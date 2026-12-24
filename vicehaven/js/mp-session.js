@@ -561,6 +561,10 @@
       on('player:doorBeat', (e) => {
         if (this.active && e.phase === 'start' && e.v && e.v.netId && !e.v.puppet) this._ev(['en', e.v.netId, e.side || 1, 0]);
       });
+      // Out of a jet on its ejection seat (player.js eject): its canopy goes up on every screen as he comes out.
+      on('player:eject', (e) => {
+        if (this.active && e.phase === 'fire' && e.v && e.v.netId && !e.v.puppet) this._ev(['en', e.v.netId, e.v.doorSide || 1, 0]);
+      });
       on('combat:ray', (e) => this._onRay(e));
       on('explosion', (e) => this._onExplosion(e));
       on('vehicle:smash', (e) => this._onSmash(e));

@@ -430,6 +430,14 @@
       k.patch(canopy, 3.9, 4.0, [0, 1.62], [0, 1.62], s, FRAME, { lift: 0.008, nz: 1, ns: 8 });
       k.patch(canopy, 4.0, 1.2, [1.42, 1.62], [1.42, 1.62], s, FRAME, { lift: 0.008, nz: 10, ns: 1 });
     }
+    // The cockpit under it: a dark tub with the instrument hood at its front (seen when the canopy is up or blown
+    // off: vehicles/eject.js).
+    const tub = new THREE.CircleGeometry(1, 24);
+    tub.rotateX(-PI / 2);
+    tub.scale(0.37, 1, 1.0);
+    tub.translate(0, 2.578, 2.78);
+    r.add(tub, 0x15171a);
+    r.box(0.54, 0.09, 0.22, 0, 2.6, 3.72, 0x202326);
     gl.sphere(0.085, 1, 1, 1, -0.2, 2.5, 4.98, 0x000000, 10, 8); // infrared sensor ball
     m.cyl(0.09, 0.1, 0.06, 10, -0.2, 2.46, 4.98, 0x50555a, PI / 2);
 

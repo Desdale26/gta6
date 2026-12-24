@@ -563,6 +563,70 @@ try {
       doorA.kind === 'doorQuick' && doorA.aboard > 0.3 && doorA.aboard < 1 && doorA.ts === 1 && !doorA.hold && doorB > 0.5, { doorA, doorB: +doorB.toFixed(2), nid35 });
     await step(1);
     await A.evaluate(() => { const g = VH.game; const v = window.MP35V; if (v && !v.removed) g.vehicles.remove(v); window.MP35V = null; });
+    // (JUMP2-BUILD) Out of the Talon online: its ejection at normal speed (time never slowed, the keys never held), A out
+    // of the jet at once and up off it; B sees A come out above the jet and the jet's canopy go up.
+    await A.evaluate((q) => { const g = VH.game; const pl = g.player; T.release(); pl._endSky(); pl.teleport(q[0], q[2], 0, g.world.physics.groundHeight(q[0], q[2], q[1] + 2)); }, home);
+    await step(1);
+    await A.evaluate(() => {
+      const g = VH.game; const pl = g.player;
+      const x = pl.pos.x + 8, z = pl.pos.z;
+      const v = g.vehicles.spawn('talon', x, z, 0, { y: g.world.physics.groundHeight(x, z, pl.pos.y + 3) });
+      g.vehicles.beginEnter({ v, side: 1, x: pl.pos.x, z: pl.pos.z });
+      g.vehicles._finishEnter();
+      v.pos.y += 400; v.prevPos.y += 400; v.flying = true; v.throttle = 0.8;
+      v.vel.set(Math.sin(v.yaw) * 70, 0, Math.cos(v.yaw) * 70);
+      if (v.q) v.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), v.yaw);
+      window.MP35V = v;
+    });
+    await step(1);
+    const nidT = await A.evaluate(() => window.MP35V.netId || 0);
+    await A.evaluate(() => T.press('vehicle'));
+    const ejA = { kind: '', ts: 1, hold: false, out: false, rise: 0, props: 0 };
+    let ejB = { canopy: 0, above: -99 };
+    const y0 = await A.evaluate(() => window.MP35V.pos.y);
+    for (let k = 0; k < 12; k++) {
+      await step(0.1);
+      const a = await A.evaluate(() => { const g = VH.game; const c = g.skyCine.c; const pl = g.player; return { kind: c ? c.kind : '', ts: g.timeScale, hold: pl.skyHold, st: pl.state, y: pl.pos.y, props: g.vehicles.eject ? g.vehicles.eject.live() : 0 }; });
+      if (a.kind && !ejA.kind) ejA.kind = a.kind;
+      ejA.ts = Math.min(ejA.ts, a.ts);
+      ejA.hold = ejA.hold || a.hold;
+      ejA.out = ejA.out || a.st === 'air';
+      ejA.rise = Math.max(ejA.rise, a.y - y0);
+      ejA.props = Math.max(ejA.props, a.props);
+      const b = await B.evaluate((nid) => {
+        const g = VH.game; const P = g.mp.puppets; const v = P.vehicles.get(nid);
+        const d = v && g.vehicles.entry.doors.get(v.id + ':1');
+        let above = -99;
+        for (const pp of P.players ? P.players.values() : []) if (pp && pp.pos && v) above = Math.max(above, pp.pos.y - v.pos.y);
+        return { canopy: d ? d.angle : 0, above };
+      }, nidT);
+      ejB = { canopy: Math.max(ejB.canopy, b.canopy), above: Math.max(ejB.above, b.above) };
+    }
+    record('35. online the Talon\'s key is its ejection at normal speed (keys free, time never slowed): A out at once and up off the jet; B sees the canopy go up (JUMP2-BUILD)',
+      ejA.kind === 'ejectQuick' && ejA.ts === 1 && !ejA.hold && ejA.out && ejA.rise > 6 && ejA.props === 2 && ejB.canopy > 0.5, { ejA, ejB, nidT });
+    await step(1);
+    await A.evaluate(() => { const g = VH.game; const v = window.MP35V; if (v && !v.removed) g.vehicles.remove(v); window.MP35V = null; });
+    // (JUMP2-FIX) And out of a climbing Talon (JUMP2-CHECK A: its own jet hit him and killed him): A unhurt, out and up.
+    await A.evaluate((q) => { const g = VH.game; const pl = g.player; T.release(); pl._endSky(); if (pl.state === 'dead') pl.respawn(); pl.health = pl.maxHealth; pl.teleport(q[0], q[2], 0, g.world.physics.groundHeight(q[0], q[2], q[1] + 2)); }, home);
+    await step(1);
+    await A.evaluate(() => {
+      const g = VH.game; const pl = g.player;
+      const x = pl.pos.x + 8, z = pl.pos.z;
+      const v = g.vehicles.spawn('talon', x, z, 0, { y: g.world.physics.groundHeight(x, z, pl.pos.y + 3) });
+      g.vehicles.beginEnter({ v, side: 1, x: pl.pos.x, z: pl.pos.z });
+      g.vehicles._finishEnter();
+      v.pos.y += 400; v.prevPos.y += 400; v.flying = true; v.throttle = 0.8;
+      if (v.q) v.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), v.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.25));
+      v.vel.set(0, 0, 1).applyQuaternion(v.q || new THREE.Quaternion()).multiplyScalar(80);
+      window.MP35V = v;
+    });
+    await step(0.2);
+    await A.evaluate(() => { const v = window.MP35V; v.vel.y = Math.max(v.vel.y, 12); T.press('vehicle'); });
+    await step(1.2);
+    const ejC = await A.evaluate(() => { const g = VH.game; const pl = g.player; const v = window.MP35V; return { st: pl.state, hp: Math.round(pl.health), max: pl.maxHealth, above: +(pl.pos.y - v.pos.y).toFixed(1), kicked: !!(pl.parachute && pl.parachute.eject && pl.parachute.eject.done) }; });
+    record('35. online out of a climbing Talon: A unhurt by his own jet, out on the seat and kicked free of it (JUMP2-FIX)', ejC.st === 'air' && ejC.hp === ejC.max && ejC.kicked, ejC);
+    await step(1);
+    await A.evaluate(() => { const g = VH.game; const v = window.MP35V; if (v && !v.removed) g.vehicles.remove(v); window.MP35V = null; });
     const errs = await Promise.all(pages.map((p) => p.errs.length));
     record('35. no page errors on either page', errs[0] + errs[1] === 0, errs);
     await A.evaluate((q) => { const g = VH.game; const pl = g.player; T.release(); pl._endSky(); pl.teleport(q[0], q[2], 0, g.world.physics.groundHeight(q[0], q[2], q[1] + 2)); }, home);

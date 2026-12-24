@@ -77,6 +77,7 @@
         span: 10, stall: 46, top: 150, burner: 1.65, burnerTop: 205, thrust: 11.5, pitchRate: 1.9, rollRate: 3.8, yawRate: 0.8, turnK: 3.3, align: 3.6,
         taxiTurn: 0.8, rollRes: 0.3, brakeDecel: 6, crashVs: 6.5, crashSpeed: 22, rotateMax: 0.2,
         camDist: 22, camLift: 2, camUp: 1.5, cockpit: { z: 3.3, y: 2.75 }, doorZ: 2.5,
+        eject: { z: 2.45, y: 2.02 }, // an ejection seat (vehicles/eject.js, player.js eject): its cushion in the cockpit
         voice: 'jet', voiceRef: 40,
         weapons: { gunRate: 16, gunDamage: 30, gunRange: 320, gunSound: 'rifle', guns: [[0.75, 1.9, 5.5], [-0.75, 1.9, 5.5]], rocketCool: 1.1, rocketSpeed: 150, rocketBlast: 9, rocketDamage: 300, rockets: [[3, 1.3, -0.6], [-3, 1.3, -0.6]] },
         probes: [[0, 1.8, 8], [5, 1.7, -3.8], [-5, 1.7, -3.8], [1.4, 4.5, -7], [-1.4, 4.5, -7], [0, 1.8, -8]],

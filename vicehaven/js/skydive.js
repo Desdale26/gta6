@@ -473,6 +473,7 @@ vec3 transformed;
       this.wind = 0;
       this.move = false; //  the dive out of a door (a bail-out), and the side the door was on (+1 left)
       this.doorSide = 0;
+      this.tip = 0; //       and how much further forward than usual it starts (rad)
       this.yawOff = 0;
       this.active = false;
       this.pose = { free: 0, canopy: 0, dive: 0, bank: 0, steer: 0, brake: 0, tumble: 0, throwArm: 0, t: 0, wind: 0, flare: 0, jump: -1, side: 1 };
@@ -488,6 +489,7 @@ vec3 transformed;
       this.tumbleT = 99;
       this.knockT = 99;
       this.move = false;
+      this.tip = 0;
       this.yawOff = 0;
       this.swing = this.swingV = this.side = this.sideV = 0;
       this.pitch = this.rollY = this.rollZ = 0;
@@ -513,6 +515,7 @@ vec3 transformed;
         this.tumbleT = 0;
         this.move = true;
         this.doorSide = t.door || 0;
+        this.tip = t.tip || 0; // (ducked further forward to start, under a door over him: player.js DOOR_TIP)
         if (sky) this.free = 1;
       }
       if (dt > 0) {
@@ -573,7 +576,7 @@ vec3 transformed;
       const settle = this.tumbleT < 3 ? 1 - Math.exp(-this.tumbleT * 4) * Math.cos(this.tumbleT * 6.5) : 1;
       // (Through the dive out of the door the keys only take over as it ends.)
       const ctl = mv ? smoothstep(0.85, 1.25, tau) : 1;
-      const pitchFree = (mv ? movePitch(tau) : (Math.PI / 2) * settle) + this.dive * (this.dive > 0 ? 0.95 : 0.16) * ctl + Math.sin(this.knockT * 7.3) * 0.5 * kt;
+      const pitchFree = (mv ? movePitch(tau) + this.tip * (1 - smoothstep(0.08, 0.3, tau)) : (Math.PI / 2) * settle) + this.dive * (this.dive > 0 ? 0.95 : 0.16) * ctl + Math.sin(this.knockT * 7.3) * 0.5 * kt;
       // Swing: a pendulum under the canopy, kicked by the opening and by braking and turning.
       const k = 10;
       const c = 2.4;

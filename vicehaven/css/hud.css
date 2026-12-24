@@ -2602,7 +2602,7 @@ body.in-menu .hud-sky {
 
 body.skycine .hud > *:not(.hud-fade):not(.hud-bigtext) {
   opacity: 0 !important;
-  transition: opacity 0.35s;
+  transition: none; /* (gone on the cut into the first shot, not fading over it) */
 }
 
 body.skycine .minimap,

@@ -381,7 +381,7 @@
       }
 
       // In the air, grab a ledge that's within reach of the hands.
-      if (!this.grounded && this.vel.y < 2.5 && wl > 0.2 && !(skyNow && (this.vel.y < -10 || this.parachute.open))) {
+      if (!this.grounded && this.vel.y < 2.5 && wl > 0.2 && !(skyNow && (this.vel.y < -10 || this.parachute.open || (this.parachute.eject && !this.parachute.eject.done)))) {
         const grab = this._detectClimb({ x: wx, z: wz }, 0, P.airGrabReach, true);
         if (grab) {
           this._startClimb(grab);
@@ -510,10 +510,15 @@
       let room = 9;
       if (v.kind === 'plane' && A.probes) for (const p of A.probes) if (Math.abs(p[0]) > 3 && p[1] > D.y0) room = Math.min(room, p[1] - D.y0);
       const canopy = D.kind === 'canopy';
+      // (A door swung up level over the doorway, the Skylark's under its wing, not right up out of the way: he goes
+      // out under it, ducked forward into the dive, head first: tip.)
+      const dd = E.door(v, side);
+      const over = !!(dd && dd.pr && dd.pr.door === 'gull' && (dd.pr.bail || dd.pr.open) < 2);
       const zm = (D.z0 + D.z1) / 2;
       const fwd = v.vel.x * Math.sin(v.yaw) + v.vel.z * Math.cos(v.yaw);
       const db = (this.doorBeat = {
         v, side, D, kind, canopy,
+        tip: over ? DOOR_TIP : 0,
         plan: DOOR_BEAT[kind] || DOOR_BEAT.full,
         t: 0, //  game seconds since F (fixed steps)
         heading: v.yaw, // (what the aircraft holds meanwhile)
@@ -579,7 +584,7 @@
       // From where he was drawn crouched on the sill (not out there yet: a skip, from the sill), so the dive
       // carries on from that very pose (player.js _updateSky; skycine.js keeps it).
       const f = db.out > 0.5 ? db.feet : db.sill;
-      this.skyDoor = { v, side: db.side, lx: f.x, ly: f.y, lz: f.z, beat: true, reach: db.reach };
+      this.skyDoor = { v, side: db.side, lx: f.x, ly: f.y, lz: f.z, beat: true, reach: db.reach, tip: db.tip };
       if (db.skip) g.vehicles.entry.holdDoor(v, db.side, Math.max(db.door, 0.75)); // (out of his way)
       this.model.showOnly(null);
       this.model.joints.hipL.visible = this.model.joints.hipR.visible = true;
@@ -604,6 +609,118 @@
     }
 
     /**
+     * F high up in a jet with an ejection seat (SPECS air.eject: the Talon; skycine.js doorBeat decides): the canopy
+     * blows off and the seat fires him up out of the cockpit (vehicles/eject.js's props) while the jet flies on beneath,
+     * and at the top he kicks free of it into the dive out (_skyStep's launch, _ejectVisual, _ejectKick). He is out of
+     * the jet at once, as in any bail-out: it flies on pilotless.
+     */
+    eject(v) {
+      const g = VH.game;
+      const seat = (v.air && v.air.eject) || { z: 0, y: v.height * 0.45 };
+      this._ejectNext = {
+        v, t: 0, fire: EJECT.fire, T: EJECT.fire + EJECT.rise, vy0: (2 * EJECT.height) / EJECT.rise, vx: v.vel.x, vy: v.vel.y, vz: v.vel.z,
+        A: new THREE.Vector3(0, 1, 0), q0: new THREE.Quaternion(), done: false, skip: false,
+        pose: { w: 1, hand: 'R', seat: 1, duck: 0, push: 0, step: -1, brace: 0, look: 0, crouch: 0, wind: 0, t: 0 },
+      };
+      g.vehicles._jumpOut(v);
+      const c = this.parachute;
+      const ej = c && c.eject;
+      this._ejectNext = null;
+      if (!ej) return false;
+      // In the seat in the cockpit, sitting as the jet holds him. The seat fires out the way the cockpit faces (A: the
+      // jet's up, banked, climbing or upside down as it may be: never back through the jet), and the jet is no car
+      // to him while he rises out of it (vehicles.js _ejecting).
+      const q = v.q || ej.q0.setFromAxisAngle(SKYV.up, v.yaw);
+      ej.q0.copy(q);
+      ej.A.set(0, 1, 0).applyQuaternion(q);
+      const W = DBV;
+      W.pos.set(0, seat.y, seat.z).applyQuaternion(q).add(v.pos);
+      // (His middle, which he turns about, just over his hips on the cushion; his feet as he would stand.)
+      W.pos.addScaledVector(ej.A, 1 - EJECT.pelvis);
+      this.pos.set(W.pos.x, W.pos.y - 1, W.pos.z);
+      // (Drawn as the jet is, a step behind and closing: alongside it from the first frame.)
+      this.prevPos.copy(this.pos).sub(v.pos).add(v.prevPos || v.pos);
+      this.renderPos.copy(this.prevPos);
+      this.skyOffset.set(0, 0, 0);
+      this.vel.copy(v.vel);
+      this.heading = this.prevHeading = v.yaw;
+      this._fallStartY = this.pos.y;
+      this.skyDoor = null;
+      this.skyAgl = this.pos.y - this._surfaceBelow(this.pos.x, this.pos.z, this.pos.y);
+      VH.events.emit('player:eject', { v, phase: 'fire' });
+      return true;
+    }
+
+    /** Out of the seat now (a skip, a knock): as soon as the motor has him clear of the cockpit (_skyStep). */
+    ejectNow() {
+      const ej = this.parachute && this.parachute.eject;
+      if (ej && !ej.done) ej.skip = true;
+    }
+
+    /** At the top of the launch: he kicks free of the seat (eject.js lets it fall away) into the dive, as out of a door. */
+    _ejectKick() {
+      const c = this.parachute;
+      const ej = c && c.eject;
+      if (!ej || ej.done) return;
+      ej.done = true;
+      ej.tk = ej.t; // (when: skycine.js's launch shot stays where it got to)
+      c.t = 0; // (the keys come in over the dive, as after any bail-out: _skyStep)
+      if (ej.t < ej.T) {
+        // (Kicked free early, a skip or a knock: out of the seat, so not carried on up by its motor, nor by a
+        // climbing jet's climb: a little of it, and the kick.)
+        const k = clamp((ej.t - ej.fire) / (ej.T - ej.fire), 0, 1);
+        this.vel.addScaledVector(ej.A, -Math.max(0, ej.vy0 * (1 - k) - 2));
+        if (this.vel.y > 2) this.vel.y = 2;
+      }
+      // (A kick off the seat: on ahead of it and a little up, as it falls away behind and below: eject.js kick.)
+      this.vel.x += Math.sin(this.heading) * 2.5;
+      this.vel.z += Math.cos(this.heading) * 2.5;
+      this.vel.y += 1.5;
+      this._skyBail = true;
+      this.skyOffset.set(0, 0, 0);
+      this.skyAgl = this.pos.y - this._surfaceBelow(this.pos.x, this.pos.z, this.pos.y);
+      VH.events.emit('player:eject', { v: ej.v, phase: 'kick' });
+    }
+
+    /**
+     * Riding the ejection seat up (eject): sitting in it as the jet held him, levelled as he rises, and over the last
+     * moments tucked into the crouch the dive out of a door starts from (humanoid.js LEAP_CROUCH, skydive.js's move at
+     * 0), turned as that dive turns him (about his middle, tipped forward 0.25), so the kick carries straight on into
+     * it. The seat (eject.js) is drawn under his hips.
+     */
+    _ejectVisual(dt, alpha, rp, ej) {
+      const W = DBV;
+      const t = Math.max(0, ej.t - (1 - alpha) / 60); // (the fixed steps' time, as drawn)
+      const k = smoothstep(ej.T - 0.26, ej.T, t);
+      const pz = ej.pose;
+      pz.t += dt;
+      pz.seat = 1 - k;
+      pz.crouch = k;
+      pz.wind = smoothstep(ej.fire, ej.fire + 0.25, t);
+      DOOR_ANIM.door = pz;
+      const root = this.model.root;
+      root.visible = true;
+      this.model.showOnly(null);
+      this.model.animate(dt, DOOR_ANIM);
+      W.qy.setFromAxisAngle(SKYV.up, this.heading);
+      W.qa.copy(ej.q0).slerp(W.qy, smoothstep(ej.fire + 0.1, ej.T - 0.06, t)); // (as the jet held him while the motor drives him out of it, then upright)
+      W.q.copy(W.qa).multiply(W.q2.setFromAxisAngle(DBV.ax, 0.25 * k));
+      root.quaternion.copy(W.q);
+      W.pos.copy(rp);
+      W.a.set(0, 1, 0).applyQuaternion(W.q);
+      root.position.set(W.pos.x - W.a.x, W.pos.y + 1 - W.a.y, W.pos.z - W.a.z);
+      this._packMesh.visible = this.chutePack;
+      root.updateMatrixWorld(true);
+      const E = VH.game.vehicles && VH.game.vehicles.eject;
+      if (E) {
+        // (Under his hips, the way the jet faced: he tips forward out of it into the crouch.)
+        W.h.setFromMatrixPosition(this.model.joints.pelvis.matrixWorld);
+        W.b.set(0, -0.1, 0.02).applyQuaternion(W.qa);
+        E.seatTo(W.h.add(W.b), W.qa);
+      }
+    }
+
+    /**
      * Drawn at the door, in the aircraft's frame: inside by it (out of sight in the cabin, or seated under the
      * Talon's canopy), the door pushed open, out onto the sill and the frame, then into the leap's crouch, turned
      * and placed as the dive out of the door will be (skydive.js applyRoot), feet on the sill, hands on the door.
@@ -617,8 +734,9 @@
       const W = DBV;
       const E = VH.game.vehicles.entry;
       const t = Math.max(0, db.t - (1 - alpha) / 60); // (the fixed steps' time, as drawn)
-      // The door: pushed open, swinging on by itself once he lets go of it.
-      const k = smoothstep(P.open[0], P.open[1], t);
+      // The door: yanked open (moving from the first frame, easing to its stop), swinging on by itself once he lets go.
+      const ku = clamp((t - P.open[0]) / (P.open[1] - P.open[0]), 0, 1);
+      const k = ku * (2 - ku);
       db.door = k;
       E.holdDoor(v, s, k);
       // Inside by the door, turned toward its handle (or in the Talon's seat), then out onto the sill.
@@ -670,7 +788,7 @@
       else qa.setFromAxisAngle(SKYV.up, v.renderYaw);
       W.qy.setFromAxisAngle(SKYV.up, v.renderYaw !== undefined ? v.renderYaw : v.yaw);
       qa.slerp(W.qy, pz.crouch);
-      W.q.setFromAxisAngle(SKYV.up, yaw).multiply(W.q2.setFromAxisAngle(DBV.ax, 0.25 * pz.crouch));
+      W.q.setFromAxisAngle(SKYV.up, yaw).multiply(W.q2.setFromAxisAngle(DBV.ax, (0.25 + db.tip) * pz.crouch));
       root.quaternion.multiplyQuaternions(qa, W.q);
       W.pos.copy(W.feet);
       if (v.renderQ) W.pos.applyQuaternion(v.renderQ);
@@ -726,11 +844,14 @@
 
     _startSky(bail) {
       this.chutePack = true;
+      // (eject: the ejection seat's launch first, eject; the dive out starts at its top, _ejectKick.)
+      const eject = (bail && this._ejectNext) || null;
+      this._ejectNext = null;
       this.parachute = {
         t: 0, open: false, deployT: -1, inflate: 0, cool: bail ? 0.3 : 0.15, quick: false, snatched: false, opens: 0, n: 0, bail: !!bail,
-        dive: 0, bank: 0, steer: 0, brake: 0, cdive: 0, flare: 1, hold: 0, shutAt: -9, knockT: 0,
+        dive: 0, bank: 0, steer: 0, brake: 0, cdive: 0, flare: 1, hold: 0, shutAt: -9, knockT: 0, eject,
       };
-      this._skyBail = !!bail;
+      this._skyBail = !!bail && !eject;
       this.skyKnocked = 0;
       this.skyAgl = this.pos.y - this._surfaceBelow(this.pos.x, this.pos.z, this.pos.y);
       this.input.discard('parachute');
@@ -866,6 +987,33 @@
       const inp = this.input;
       c.t += dt;
       c.cool -= dt;
+      // Riding the ejection seat up out of the jet (eject): strapped in, no keys, the canopy shut. In the cockpit with
+      // the jet until the motor fires, then up: fast at first, slowing to a stop at the top, the air taking two thirds
+      // of the jet's speed off him meanwhile, so it flies on beneath and away. At the top (or sooner: a skip, a knock)
+      // he kicks free of the seat into the dive out (_ejectKick).
+      const ej = c.eject;
+      if (ej && !ej.done) {
+        inp.discard('parachute');
+        inp.discard('jump');
+        ej.t += dt;
+        if (ej.t >= ej.T || ((ej.skip || c.knockT > 0) && ej.t >= ej.fire + 0.2)) this._ejectKick();
+        else {
+          if (ej.t <= ej.fire) {
+            const jv = ej.v.removed ? this.vel : ej.v.vel;
+            ej.vx = jv.x;
+            ej.vy = jv.y;
+            ej.vz = jv.z;
+            this.vel.set(ej.vx, ej.vy, ej.vz);
+          } else {
+            // (The motor's push along A, the way the cockpit faced; skycine.js _launchPos films the same curve.)
+            const k = (ej.t - ej.fire) / (ej.T - ej.fire);
+            const f = 1 - 0.65 * k * (2 - k);
+            this.vel.set(ej.vx * f, ej.vy * (1 - k), ej.vz * f).addScaledVector(ej.A, ej.vy0 * (1 - k));
+          }
+          if (++c.n % 3 === 0) this.skyAgl = this.pos.y - this._surfaceBelow(this.pos.x, this.pos.z, this.pos.y);
+          return;
+        }
+      }
       // The key (the jump key does it if the parachute key has been unbound).
       let toggle = inp.consume('parachute');
       if (!this._chuteKey()) toggle = inp.consume('jump') || toggle;
@@ -1414,6 +1562,12 @@
       } else {
         root.rotation.set(0, lerpAngle(this.prevHeading, this.heading, alpha), 0);
       }
+      // Strapped into an ejection seat on its way up (eject): sitting in it, then tucked into the dive's crouch at the top.
+      const ejv = this.parachute && this.parachute.eject;
+      if (ejv && !ejv.done && this.state === 'air') {
+        this._ejectVisual(dt, alpha, rp, ejv);
+        return rp;
+      }
       // Skydiving: blend the pose weights and the canopy's stages toward this step's state.
       const sky = this._skyVisual(dt);
 
@@ -1473,6 +1627,7 @@
       t.deployT = on && c.open ? c.deployT : -1;
       t.bail = this._skyBail;
       t.door = this.skyDoor ? this.skyDoor.side : 0;
+      t.tip = this.skyDoor && this.skyDoor.tip ? this.skyDoor.tip : 0;
       this._skyBail = false;
       const sv = this._sky;
       sv.update(dt, t);
@@ -1504,7 +1659,7 @@
             off.y = off.y * (1 - smoothstep(0.26, 0.42, sv.tumbleT)) + Math.sin(Math.PI * kh) * 0.5;
           } else {
             off.multiplyScalar(1 - k);
-            off.y += Math.sin(Math.PI * k) * 0.35;
+            off.y += Math.sin(Math.PI * k) * (door.tip ? 0 : 0.35); // (up off the sill; not under a door over him)
           }
         }
       }
@@ -1604,15 +1759,24 @@
   // No keys (a scene that starts in a skydive: fixedUpdate).
   const NO_MOVE = { x: 0, y: 0 };
 
-  // The door beat (startDoorBeat), in game seconds from F: his hand to the handle (grip), the door pushed open over
-  // `open` (swinging on by itself once he lets go at `let`), out onto the sill over `step`, looking down from `look`,
-  // into the leap's crouch over `crouch`, and the leap. Short: the setting; quick: online, or wanted or hurt.
+  // The door beat (startDoorBeat), in game seconds from F, at normal speed (PARA.md point 13: quick, then the slow
+  // motion as he falls): his hand to the handle (grip), the door yanked open over `open` (swinging on by itself once
+  // he lets go at `let`), into the doorway over `step`, into the leap's crouch over `crouch`, and the leap; `look`
+  // (looking down first) is past the leap, so never. Short: the setting; quick: online, or wanted or hurt.
   const DOOR_BEAT = {
-    full: { grip: 0.22, let: 0.62, open: [0.24, 0.9], step: [0.86, 1.25], look: 1.25, crouch: [1.92, 2.22], leap: 2.25 },
-    short: { grip: 0.16, let: 0.42, open: [0.16, 0.62], step: [0.56, 0.86], look: 0.84, crouch: [0.9, 1.12], leap: 1.14 },
-    quick: { grip: 0.08, let: 0.28, open: [0.08, 0.42], step: [0.34, 0.58], look: 0.56, crouch: [0.58, 0.78], leap: 0.8 },
+    full: { grip: 0.02, let: 0.32, open: [0, 0.34], step: [0.28, 0.58], look: 9, crouch: [0.54, 0.78], leap: 0.8 },
+    short: { grip: 0.01, let: 0.16, open: [0.01, 0.2], step: [0.14, 0.32], look: 9, crouch: [0.26, 0.4], leap: 0.42 },
+    quick: { grip: 0.02, let: 0.2, open: [0.02, 0.24], step: [0.18, 0.38], look: 9, crouch: [0.32, 0.48], leap: 0.5 },
   };
   Player.DOOR_BEAT = DOOR_BEAT;
+  // How much further forward he is ducked into the leap's crouch under a door swung up over the doorway (radians;
+  // skydive.js's dive out of the door starts from it and takes it out as he goes head first).
+  const DOOR_TIP = 0.4;
+  // The ejection seat (eject), in game seconds from F: the canopy blows (eject.js), the motor fires `fire` later and
+  // rises him `height` metres in `rise`, slowing as it goes; at the top he kicks free. pelvis: his hips above his feet
+  // as the rig stands, so they sit on the seat's cushion (SPECS air.eject).
+  const EJECT = { fire: VH.Eject ? VH.Eject.FIRE : 0.12, rise: 0.6, height: 14, pelvis: 0.93 };
+  Player.EJECT = EJECT;
   // What the body is told while he is at the door (Humanoid.animate; .door is the beat's pose), and scratch.
   const DOOR_ANIM = { speed: 0, grounded: true, vy: 0, crouch: 0, aim: 0, reload: 0, climb: -1, pose: null, sprint: false, backwards: false, land: 0, lookPitch: 0, door: null };
   const DBV = {
