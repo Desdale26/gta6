@@ -29,11 +29,13 @@ buying the city block by block with money Jay once helped steal.
 - **28 road vehicles and five motorbikes, 23 weapons, police with five heat
   levels and a helicopter, traffic that obeys the lights, crowds that run,
   three radio stations.**
-- **New in v3.2.1:** bailing out plays at the door. Close-ups of Jay
-  opening the door and stepping onto the sill, then a slow-motion circle
-  round him as he leaps (online: a quick one-second version). Every
-  speaking character is cast to a natural voice that fits them, and the
-  radio hosts have their own. Every car is rebuilt: see-through glass with
+- **New in v3.2.2:** a quicker, smoother bail-out. Jay is out of the door
+  in under a second at full speed, then time slows as he falls and the
+  camera circles him (about three and a half seconds in all; online at
+  normal speed). The Talon fighter jet has an ejection seat: the canopy
+  blows, a rocket seat fires him out and he kicks free at the top.
+- **v3.2.1:** every speaking character is cast to a natural voice that
+  fits them, and the radio hosts have their own. Every car is rebuilt: see-through glass with
   an interior, mirrors on the doors, clean open doors, rounded chrome, and
   real lamps on buses, vans and bikes.
 - **v3.2 (Freefall update):** skydiving. Jump out of anything that
@@ -230,10 +232,11 @@ a cliff once an aircraft has given you a parachute)
 | **Space** | Open the parachute | Close it again (open and shut as often as you like) |
 | **Mouse** | Look | Look and aim |
 
-Jump out low down and the parachute opens by itself. High up, Jay first
-opens the door and steps out onto the sill (close-ups, then a slow-motion
-circle round him as he leaps). If the aircraft is about to hit something,
-he jumps at once. The jump and the opening play as slow-motion films; any key skips them, and **Settings →
+Jump out low down and the parachute opens by itself. High up, Jay yanks
+the door open and pushes off in under a second, then time slows as he falls
+and the camera circles him; in the Talon he goes out on an ejection seat
+(the canopy blows off, the rocket seat fires and he kicks free at the top).
+If the aircraft is about to hit something, he jumps at once. The jump and the opening play as slow-motion films; any key skips them, and **Settings →
 Gameplay → Skydive cinematics** sets Full, Short or Off.
 
 **The tank**
@@ -1084,8 +1087,8 @@ World conventions: metres and seconds; +Y is up, +X is east, −Z is north.
 - [ ] Wait a couple of minutes in free roam: a street encounter (pulsing !) starts nearby; ignore it and it goes away
 - [ ] Find the cash stash on the Civic Plaza terrace near the start: a chime as you get close, then the CASH STASH pop
 - [ ] Upgrade a business at its sign with E: the sign shows a star and the payday note itemises the upgrade
-- [ ] The title screen says v3.2.1 · Freefall update, What's new lists Out of the door, Voices and Every car rebuilt, then Also new in v3.2 (skydiving, the jump cinematics, the textures, the graphics settings, online level and guns, the radio hosts), Online, Across the Bay, Airport Havoc and the older updates, and a few seconds into play a one-time notice says what's new in 3.2.1
-- [ ] Bail out of the Sparrow, Skylark, Warden, Talon and Albatross high up: close-ups at the door, a slow-motion circle on the leap, any key skips to the leap, Esc pauses with him still aboard
+- [ ] The title screen says v3.2.2 · Freefall update, What's new lists Out of the door, Ejection seat, Voices and Every car rebuilt, then Also new in v3.2 (skydiving, the jump cinematics, the textures, the graphics settings, online level and guns, the radio hosts), Online, Across the Bay, Airport Havoc and the older updates, and a few seconds into play a one-time notice says what's new in 3.2.2
+- [ ] Bail out of the Sparrow, Skylark, Warden, Talon and Albatross high up: out of the door in under a second at normal speed, then time slows smoothly as he falls and the camera circles him, with control back at about 3.5 s; the Talon ejects him (canopy off, rocket seat, kick free at the top) level, climbing, diving, banked and upside down; any key skips, Esc pauses
 - [ ] Settings → Gameplay → Voices lists the natural voices and Test voices plays them; story characters and radio hosts sound different from each other
 - [ ] Vicehaven International: walk in from the kerb through the sliding doors, check-in, security (a gun sets the arch off), the concourse, a gate and down a jet bridge to the plane's door, back out through baggage reclaim; watch a plane taxi in, unload, board, push back and take off; travellers queue, sit, board and collect bags
 - [ ] In the terminal: shoot a pane of glass (it shatters, walk through), a board (static, then dark), a planter and a case on the belt (clothes everywhere); the alarm, amber lights, the PA and Delayed/Cancelled boards; people run out of the doors dropping cases; the security officers draw; two minutes later "the alert is over"

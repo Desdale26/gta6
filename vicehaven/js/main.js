@@ -26,7 +26,7 @@
   // The Hustle update (v2.0): Rep and Dailies first (others report to them), the Phone last.
   const WORLD_SYSTEMS = ['Stores', 'SprayShops', 'GunShops', 'ChopShops', 'Airfield', 'Airside', 'Terminal', 'AirportLife', 'Cabin', 'AirportHavoc', 'PlaneSteal', 'Fort', 'Ambient', 'Weather', 'Properties', 'WorldPickups', 'Rep', 'Dailies', 'OddJobs', 'Encounters', 'Stashes', 'Achievements', 'StoryLog', 'Carnival', 'FastTravel', 'Phone', 'RadioHosts'];
   const SEEN_KEY = 'vicehaven.seen.map-v1.1'; // set once the player has opened the new map
-  const NEWS_KEY = 'vicehaven.seen.news-v3.2.1'; // set once the v3.2.1 notice has been shown
+  const NEWS_KEY = 'vicehaven.seen.news-v3.2.2'; // set once the v3.2.2 notice has been shown
   const NIGHT_TIP_KEY = 'vicehaven.seen.night-tip';
   const CDN_THREE = 'https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js';
 
@@ -1422,7 +1422,7 @@
       });
     },
 
-    /** Once, a few seconds into play: what v3.2.1 added. */
+    /** Once, a few seconds into play: what v3.2.2 added. */
     _newsTip(dt) {
       if (this._newsShown) return;
       if (document.body.classList.contains('cutscene') || this.state !== 'playing') return;
@@ -1439,7 +1439,7 @@
       if (seen) return;
       this.hud.notify({
         title: 'New in Vicehaven ' + VH.VERSION.replace(/\.0$/, ''),
-        text: 'Bail out of a plane or a helicopter and Jay now opens the door, steps out and leaps while the camera circles him in slow motion. Every character has a voice that suits them, and every car has been rebuilt. New in 3.2: skydiving, with a parachute you can open and shut. What\'s new on the title screen has the lot.',
+        text: 'Bailing out is quick and smooth now: Jay is out of the door in under a second, then time slows as he falls and the camera circles him. The Talon fighter jet has an ejection seat. Since 3.2.1, every character has a voice that suits them, and every car has been rebuilt. New in 3.2: skydiving, with a parachute you can open and shut. What\'s new on the title screen has the lot.',
         icon: '★',
         duration: 14000,
       });

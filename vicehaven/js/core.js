@@ -21,7 +21,7 @@
   'use strict';
 
   const VH = (window.VH = window.VH || {});
-  VH.VERSION = '3.2.1';
+  VH.VERSION = '3.2.2';
   VH.BUILD_NAME = 'Ten and Two';
   VH.UPDATE_NAME = 'Freefall update';
 
