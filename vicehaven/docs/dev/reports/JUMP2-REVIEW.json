@@ -1,0 +1,23 @@
+{
+ "summary": "I reviewed JUMP2-BUILD's changes against f7592e5 (its hunks only, no browser) and found three real problems. The worst: the camera's aim during the Talon ejection goes unstable whenever the game runs below about 54 fps. The other two are a camera snap during the slow-motion circle when the player turns the view more than half a turn, and Jay flying about 22 m further up if the ejection is skipped or he is hit during it. Props, time scale, input, online sync and cost all checked out. Report: /home/user/gta6/vicehaven/docs/dev/reports/JUMP2-REVIEW.md. Notes: /home/user/gta6/vicehaven/docs/dev/notes/JUMP2-REVIEW.md. Diffs and the numeric check: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scratchpad/JUMP2-REVIEW/ (*.diff, spring.js). I changed no game or tool file.\n\n**Checked and fine**\n- **Props:** the canopy and seat are created once and removed after about 5 s of game time. They are also removed on quitting to the title, a new game or a load. If the launch ends any other way, the seat is let go and falls.\n- **Thrown canopy:** the canopy-cut geometry is cached, so the thrown canopy matches the jet's own. The jet's glass stays without it afterwards.\n- **Time scale:** it always returns to 1. Off and online stay at 1 throughout.\n- **Input while riding the seat:** jump and the parachute key are swallowed, guns are blocked, he can't enter a vehicle from the air, and ledge grabs are off.\n- **Own jet:** the jet never knocks him, because he is placed above the height it collides at.\n- **Online:** only existing events are used, with no new server modes, so older builds are safe.\n- **Per frame:** no new allocation beyond the particle system's usual pattern.",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "The camera's aim during the Talon ejection goes unstable below about 54 fps",
+   "file": "js/skycine.js",
+   "detail": "_launchSprings (skycine.js:603-612) steps a spring (stiffness 2025, so omega 45, damping 90) with semi-implicit Euler, using h = min(real dt, 0.05). That method is only stable for omega*h < 0.83, which needs h under 18.4 ms.\n\nWhere the error goes:\n- c.lookY is the launch shot's aim (skycine.js:1217) and is not filtered afterwards in apply.\n- Through _lastLook it also becomes the orbit's starting aim (o.look0, skycine.js:847).\n\nWorst aim error from his middle (scratch spring.js, same code, against his climb of 14 m in 0.6 s after 0.12 s at rest):\n- 60 fps and 144 fps: 1.7 m (fine);\n- steady 50 fps: 380 m;\n- steady 45 fps: 500 km;\n- vsync missing one frame in four (16.7/16.7/16.7/33.3 ms): 24 m;\n- missing one in three: 353 m.\n\nTrigger: eject on Full or Short at under about 54 fps. The aim whips up and down or out into the sky through the 0.7 s launch, then the orbit swings back from it. Headless films step a steady 1/60 s, so the tests could not catch it.\n\nFix: an exact damped step or substeps of 1/120 s or less, or a closed form like _launchY."
+  },
+  {
+   "severity": "medium",
+   "title": "The camera snaps to the far side of him if the view turns more than 180 degrees during the orbit",
+   "file": "js/skycine.js",
+   "detail": "The orbit re-aims its end at the normal camera every frame (skycine.js:1189-1197): a1 = o.a1 + angleDelta(o.a1, current angle). angleDelta wraps to plus or minus pi (core.js:104-111).\n\nOnce the live angle passes o.a1 plus or minus 180 degrees, a1 jumps by 2pi, and az = lerp(a0, a1, k) jumps by 2pi*k. At mid-orbit that is half a turn, about 7.6 m in one frame.\n\nThe view keeps turning during the film: cameraRig.handleInput is not gated (main.js:882/1033), and neither the mouse nor the sticks count as a skip.\n\nTrigger: during the 2.15 s orbit (door or Talon, Full), hold the right stick sideways for about 0.9 s (3.4 rad/s), or swing the mouse round 180 degrees.\n\nFix: unwrap from last frame's a1 instead of from the planned o.a1."
+  },
+  {
+   "severity": "low",
+   "title": "A skip, knock or hit during the launch throws him about 22 m further up with control",
+   "file": "js/player.js",
+   "detail": "The early kick at ej.fire+0.2 (player.js:987) keeps the seat's climb speed: (vy + 46.7)*(1-k) from player.js:997-1000, about 31 m/s at k=1/3, plus 1.5 from the kick (player.js:666).\n\nFreefall drag (player.js:1056-1061, g 20, vt 53) then carries him up a further 22 m over 1.5 s. Skipped at 0.45 s it is 11 m. A climbing jet adds its own climb speed on top.\n\nplayer:damaged also skips (skycine.js:199), so being shot during the launch always does this. It reads as a second rocket after 'out at once'.\n\nJUMP2-BUILD listed this as rough; the code confirms it. Fix: cap the upward speed at the kick when it is a skip or a knock."
+  }
+ ]
+}

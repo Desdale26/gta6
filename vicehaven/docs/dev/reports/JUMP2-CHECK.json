@@ -1,0 +1,47 @@
+{
+ "summary": "The quick door works on every aircraft except the Talon, but the Talon ejection is not ready: climbing kills Jay, diving gives the old v3.2.0 exit, and banking clips him through the jet.\n\n**Door aircraft: better than v3.2.0.** Jay leaves the doorway 0.78 s after F, at normal speed the whole way. The circle starts with no cut, the time scale changes by at most 0.039 a frame (0.055 in v3.2.0), and the player has control back at 3.55 s (3.45 s in v3.2.0, 6.67 s in v3.2.1).\n\n**Talon: better than v3.2.0 only in level or gently sinking flight.** There the canopy, rocket, kick and slow-motion circle work, with control back at 3.5 s. Elsewhere it breaks:\n- **Climbing (high):** at a climb of 8 m/s or more, F kills Jay instantly, offline and online. His own jet counts as a car hitting him.\n- **Descending faster than 12 m/s:** no ejection seat. He stands on the wing beside the fuselage, which is the v3.2.0 exit he disliked. Hands-off flight already sinks at 9 m/s, so this will happen often.\n- **Banked or upside down:** the seat comes up through the fuselage or the belly, and the camera loses him as the rocket fires.\n\nSo in the jet he played, it does not reliably beat v3.2.0 until those three are fixed.\n\n**Smaller problems:**\n- The Skylark's open door passes through Jay's neck and chest. v3.2.1 had the same problem through his face, so it is carried over, not fixed.\n- Skipping during the launch leaves him rising another 21 m for 1.4 s with control, and the parachute can be opened while he is still going up.\n- On the Warden the camera is 2.6 m away at the leap and his head is cut off by the top bar.\n- The hand close-up lasts only 0.28 s, and the HUD is still fading out over its first 0.1 s.\n\n**What held up:** spamming F or Space, pausing, dying, being knocked or quitting to the title mid-launch, Off, Short, wanted, a second Talon, the Albatross over the sea and the Warden at night all behaved. d20 passed twice for real, landing 3.5 m from the dome. Every original multiplayer check passed. There were no page errors.\n\nI changed no game or tool file. Everything else is in /home/user/gta6/vicehaven/docs/dev/reports/JUMP2-CHECK.md, with notes in /home/user/gta6/vicehaven/docs/dev/notes/JUMP2-CHECK.md. Scripts, logs and contact sheets are in /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scratchpad/JUMP2-CHECK/.",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "Ejecting from a climbing Talon kills Jay at once",
+   "file": "js/player.js",
+   "detail": "With a climb of 8 m/s or more at F (about 5 degrees at 85 m/s, or any pull-up), Jay takes 280 damage of type 'car' on frame 0 and dies in mid-air; the seat and canopy are left flying. dbg1.mjs: climb 8, 15, pitch 15 and pitch 30 are all dead; climb 5 survives. Online it is the same: mp-climb.mjs (a copy of mp-test 35 with the Talon's climb set to 10) shows A dead at once. Cause: player.js:635 puts his feet only 0.01h + 0.05 above the line vehicles.js:549 tests (0.55h). A climbing jet rises past that in one step, and the now-pilotless jet counts as a car hitting him (player.js:420), at its own ~85 m/s along the line from its centre to him. para-test and mp-test only eject from level or sinking jets."
+  },
+  {
+   "severity": "high",
+   "title": "A Talon descending faster than 12 m/s gets no ejection seat, only v3.2.0's wing exit",
+   "file": "js/skycine.js",
+   "detail": "skycine.js:247 (agl < 45 || v.vel.y < -12) falls back to the plain bail-out. Jay stands on the wing beside the fuselage and the old v3.2.0 shots play (door, wide, sweep; films t-dive and t-burn-000..006). Hands-off flight already sinks at 9 m/s, and at 190 m/s a 3.6-degree descent is enough. This is the 'on top of the jet' exit the user disliked."
+  },
+  {
+   "severity": "medium",
+   "title": "Banked or inverted Talon: the seat clips through the jet and the launch shot loses him",
+   "file": "js/player.js",
+   "detail": "The seat is drawn in the rolled cockpit and then pulled up through the fuselage: the drawn position closes on the physics position, which player.js:635 clamps above the jet's top. Inverted, it fires out of the belly (t-r180-001). At 90 degrees of bank he is hidden behind the jet, then tiny and far off (t-r90b-001..005), because skycine.js:477 bases the camera on the jet's rolled side. In every case he leaves the top of the frame at 0.2-0.27 s, just as the rocket fires (16.7-24 degrees off centre: t-inv-003, t-r180-003, t-r90b-002/003). Level flight only just holds him: his head is at 0.81 of the visible half (n-talon-002)."
+  },
+  {
+   "severity": "medium",
+   "title": "Skylark: the open door panel passes through Jay's neck and chest",
+   "file": "js/vehicles/entry.js",
+   "detail": "As he steps into the doorway and goes, the opened Skylark door crosses his neck and chest (d-sky-012/013). v3.2.1 had it through his face (o-sky-036..038), so this is carried over, not fixed."
+  },
+  {
+   "severity": "low",
+   "title": "A skip during the launch leaves him rising 21 m with control, and the canopy can open on the way up",
+   "file": "js/player.js",
+   "detail": "K at 0.3 s: he rises another 21 m over 1.4 s, with control (apex 631.7 m at 1.67 s; the unskipped apex is 616 m). The cause is player.js:987/666: he keeps the seat's ~31 m/s upward and the kick adds 1.5. In e-spamSp the canopy opened at 0.6 s while he was still rising at +25 m/s."
+  },
+  {
+   "severity": "low",
+   "title": "Warden: camera 2.6 m away at the leap, his head cut off by the top bar",
+   "file": "js/skycine.js",
+   "detail": "The doorway shot and the start of the orbit sit at 2.6 m, under the brief's 3-5 m, and his head is above the top bar at 0.73-0.93 s (d-war-010..013; head joint at 0.75-0.79 of the screen half)."
+  },
+  {
+   "severity": "low",
+   "title": "The hand close-up is 0.28 s and the HUD is still fading over its first 0.1 s",
+   "file": "js/skycine.js",
+   "detail": "n-sparrow-000/001 show the full HUD over the hand close-up. The Skylark's version starts on a still, shut door with no hand yet (d-sky-000/001)."
+  }
+ ]
+}
