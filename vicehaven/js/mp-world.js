@@ -1448,14 +1448,17 @@
       if (v.isBike) v.mpPillion = null;
       const ph = g.physics;
       if (v.flying && v.pos.y - ph.groundHeight(v.pos.x, v.pos.z, v.pos.y + 0.5) > 4) {
-        // Out of an aircraft in the air: the parachute.
-        const side = v.localToWorld(-(v.hx + 1.6), 0, {});
+        // Out of an aircraft in the air: the parachute. (Out of an airliner beside its front door, as he is drawn diving
+        // out of it, and with most of its speed, so its low wing passes over him: vehicles.js _jumpOut.)
+        const lowWing = !!(VH.AircraftDefs && VH.AircraftDefs[v.type] && VH.AircraftDefs[v.type].wing);
+        const side = v.localToWorld(-(v.hx + 1.6), lowWing && v.air && v.air.doorZ !== undefined ? v.air.doorZ : 0, {});
+        const keep = lowWing ? 0.8 : 0.35;
         p.state = 'air';
         p.grounded = false;
         p.model.setVisible(true);
         p.pos.set(side.x, v.pos.y - 1, side.z);
         p.prevPos.copy(p.pos);
-        p.vel.set(v.vel.x * 0.35, 0, v.vel.z * 0.35);
+        p.vel.set(v.vel.x * keep, 0, v.vel.z * keep);
         p._fallStartY = p.pos.y;
         if (p.openParachute) p.openParachute();
       } else {

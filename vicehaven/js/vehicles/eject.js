@@ -163,7 +163,11 @@
       const G = this.game;
       if (!this.seat || !this.canopy) this._prepare(v);
       if (!this.seat) return;
+      const was = this.seat.live || this.canopy.live;
       this.stop();
+      // (Still out from an ejection a moment before, they were never made ready for this jet (_prepare leaves props in
+      // use alone): its canopy now, or it would stay on the jet and he would go up through it.)
+      if (was) this._prepare(v);
       this.t = 0;
       this._lastOk = false;
       const m = v.model;

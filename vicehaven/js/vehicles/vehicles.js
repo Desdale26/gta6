@@ -822,15 +822,22 @@
       v.horn = false;
       v.role = 'abandoned';
       v.persistent = !!(v.missionOwned || v.keep);
-      // (Out of the door he went through in the door beat, or the left one.)
-      const ds = p.doorBeat && p.doorBeat.v === v ? p.doorBeat.side : 1;
-      const side = v.localToWorld(ds * (v.hx + 1.6 + (p.doorBeat && p.doorBeat.v === v ? p.doorBeat.reach : 0)), 0, {}); // (reach: past stub wings)
+      // (Out of the door he went through in the door beat, or the left one; beside it along the aircraft, as he is drawn
+      // diving out of it after the beat, and out of an airliner always: its front door is well ahead of its low wing, not
+      // by the middle of it. Its wing, engines and gear pass over him only once he has dropped clear under them, as the
+      // air takes less of its speed off him at once: models/albatross.js wing.)
+      const db = p.doorBeat && p.doorBeat.v === v ? p.doorBeat : null;
+      const ds = db ? db.side : 1;
+      const lowWing = !!(VH.AircraftDefs && VH.AircraftDefs[v.type] && VH.AircraftDefs[v.type].wing);
+      const dz = db ? db.sill.z : lowWing && v.air && v.air.doorZ !== undefined ? v.air.doorZ : 0;
+      const side = v.localToWorld(ds * (v.hx + 1.6 + (db ? db.reach : 0)), dz, {}); // (reach: past stub wings)
       p.state = 'air';
       p.grounded = false;
       p.model.setVisible(true);
       p.pos.set(side.x, v.pos.y - 1, side.z);
       p.prevPos.copy(p.pos);
-      p.vel.set(v.vel.x * 0.35, Math.min(2, v.vel.y * 0.35), v.vel.z * 0.35);
+      const keep = lowWing ? 0.8 : 0.35;
+      p.vel.set(v.vel.x * keep, Math.min(2, v.vel.y * 0.35), v.vel.z * keep);
       p.heading = p.prevHeading = v.yaw;
       p._fallStartY = p.pos.y;
       if (p.openParachute) p.openParachute();

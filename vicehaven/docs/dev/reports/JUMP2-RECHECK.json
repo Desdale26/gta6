@@ -1,0 +1,30 @@
+{
+ "key": "JUMP2-RECHECK",
+ "commit": "88c4d40",
+ "findings": [
+  {
+   "severity": "low-medium",
+   "title": "Low door jumps near buildings: the film holds control while he drifts onto a roof (dies where v3.2.0 survives)",
+   "file": "js/skycine.js:267",
+   "detail": "Skylark 40 m/s, 49 or 55 m up, heading +z from the start spot, Short (agl<70); Space 0 or 0.3 s after control returns: dies on a 30 m roof (rK47, rK55, rK47r0); v3.2.0 same F lands hp 93 (oK47); other headings survive (rK47x/y hp 100). The 45 m check is at F, the 0.43 s beat carries him 17 m on, and the film holds the keys until 1.73 s (v3.2.0 1.40 s); tick's skyAgl<22 exit only looks straight down."
+  },
+  {
+   "severity": "low",
+   "title": "Parachute key swallowed during the whole seat ride even without a film",
+   "file": "js/player.js:996",
+   "detail": "Talon on Off (or 40-45 m: no film, no auto canopy) at 49 m: Space at 0.57 s is discarded and he dies (rT47o); v3.2.0 opens the canopy and he survives (oT47o); a second press after the kick works (rT47o2). Keep the press and open it at the kick when no film plays."
+  },
+  {
+   "severity": "low",
+   "title": "Banked ~80-90 deg Talon: launch->orbit handover pops 0.47 m / 3.6 deg in one frame",
+   "file": "js/skycine.js:893",
+   "detail": "roll 90 and -90 (tr90, trm90, fR90 t=0.767; fR90-044 to 045 the city jumps in frame): e0 is clamped to asin(0.95) while the overhead launch shot sits at y/r 0.967. Not at roll 75 (y/r 0.913)."
+  },
+  {
+   "severity": "low",
+   "title": "Albatross 60 m/s Full: camera pulled in with a speed jump and a one-frame aim flick as the wing root and gear pass (left by FIX as pre-existing)",
+   "file": "js/skycine.js:1571",
+   "detail": "dAlF: rel speed 2.4 -> 35 m/s in one frame at 1.03 s (4.8 -> 2.8 m over 5 frames), aim 244 deg/s for one frame at 1.13 s; camera between the gear legs (dAlF-015..017). _airPull's exponential ease starts at full speed; _planOrbit skips its first 3 samples (skycine.js:996)."
+  }
+ ]
+}

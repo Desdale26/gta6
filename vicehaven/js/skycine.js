@@ -57,6 +57,17 @@
     const h = Math.max(0, 0.5 - Math.abs(a - b)) / 0.5;
     return Math.min(a, b) - h * h * 0.125;
   };
+  // The orbit's elevation at k (0..1): from where it starts (e0) to where it ends (e1), lifted (or dipped) through its
+  // middle by emid, and kept short of straight over (or under) him: eased onto that limit only beyond where it starts
+  // (and beyond 1.2), so it starts exactly where the shot before left the camera (a steep launch shot over a banked jet).
+  const ORBIT_TOP = 1.48;
+  const orbitEl = (e0, e1, emid, k) => {
+    const el = lerp(e0, e1, k) + emid * Math.sin(Math.PI * k);
+    const a = Math.max(e0, 1.2);
+    if (el > a) return a + (ORBIT_TOP - a) * Math.tanh((el - a) / (ORBIT_TOP - a));
+    const b = Math.min(e0, -1.2);
+    return el < b ? b - (ORBIT_TOP + b) * Math.tanh((b - el) / (ORBIT_TOP + b)) : el;
+  };
   const OUT_TIME = 0.55; //   the glide back to the normal camera (real s)
   const SKIP_TIME = 0.42; //  the same after a skip
   const UP_TIME = 0.6; //     time back up to full speed
@@ -128,6 +139,7 @@
   const _h = new THREE.Vector3();
   const _h2 = new THREE.Vector3();
   const _o = new THREE.Vector3();
+  const _o2 = new THREE.Vector3(); // (_clearOfAircraft)
   const _cp = new THREE.Vector3(); // (courseBlocked)
   const _cv = new THREE.Vector3();
   // Behind him in the frame (m past him, away from the camera): an aircraft there hides him in its shape.
@@ -179,6 +191,7 @@
       this.shot2 = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 60, roll: 0 }; // (a glide's other end)
       this._pull = 1; //      the shot's arm, cut short of a wall (eases back out)
       this._airPull = 1; //   and kept out of aircraft (eased both ways): the last resort
+      this._airPullV = 0; //  (its speed)
       this._airSwing = 0; //  how far round him the shot must swing away from an aircraft
       this._away = new THREE.Vector3(0, 1, 0); // (from that aircraft to him)
       this._cut = false; //   a cut: the next apply takes those at once
@@ -259,13 +272,28 @@
         const top = agl + v.vel.y * (E.fire + E.rise / 2) + _cv.y * E.height; // (over the ground at the top of the launch)
         if (top < 8 || !p.eject(v)) return false;
         this.lastAir = v;
-        const kind = kindAt(Math.min(agl, top));
-        if (mode !== 'off' && agl >= 45 && top >= 45 && !this.courseBlocked(v, 0.8)) this._start(kind === 'full' ? 'eject' : kind === 'short' ? 'ejectShort' : 'ejectQuick', { air: v });
+        // (Judged by the highest roof or hill under where the seat carries him on to and he drifts after it, not only
+        // what is straight below the jet: about 0.6 s of its speed, on top of where the launch leaves him.)
+        const sp = Math.hypot(v.vel.x, v.vel.z);
+        const way = this._clearAlong(v.pos.x, v.pos.y, v.pos.z, v.vel.x, v.vel.z, sp * 0.6 + 8, 3);
+        const low = Math.min(agl, top, way, way + top - agl);
+        const kind = kindAt(low);
+        if (mode !== 'off' && low >= 45 && !this.courseBlocked(v, 0.8)) this._start(kind === 'full' ? 'eject' : kind === 'short' ? 'ejectShort' : 'ejectQuick', { air: v });
         return true;
       }
-      // High enough for the jump's film, and flying, not dropping out of the sky.
+      // High enough for the jump's film, and flying, not dropping out of the sky. High enough over the highest roof or
+      // hill under the way it flies on through the beat and he drifts on after it, too, not only straight below it: a
+      // low jump beside a tall building is judged by where he would come down (out at once, as ever, if that is low).
       if (agl < 45 || v.vel.y < -12) return false;
-      const kind = kindAt(agl);
+      const sp = Math.hypot(v.vel.x, v.vel.z);
+      let kind = kindAt(agl);
+      let low = Math.min(agl, this._clearAlong(v.pos.x, v.pos.y, v.pos.z, v.vel.x, v.vel.z, sp * (VH.Player.DOOR_BEAT[kind].leap + 0.35) + 8, 3));
+      if (low < 45) return false;
+      if (kindAt(low) !== kind) {
+        kind = kindAt(low);
+        low = Math.min(low, this._clearAlong(v.pos.x, v.pos.y, v.pos.z, v.vel.x, v.vel.z, sp * (VH.Player.DOOR_BEAT[kind].leap + 0.35) + 8, 3));
+        if (low < 45) return false;
+      }
       // (Not while it flies on into a building or a hill: it holds its course while he is aboard. Out at once then,
       // as ever: the jump before the crash, as far from it as he can be.)
       if (this.courseBlocked(v, VH.Player.DOOR_BEAT[kind].leap + 0.8)) return false;
@@ -273,6 +301,29 @@
       this.lastAir = v;
       this._start(kind === 'full' ? 'door' : kind === 'short' ? 'doorShort' : 'doorQuick', { air: v });
       return true;
+    }
+
+    /**
+     * How high y is over the highest ground (or sea) straight under (x, z) and along the way it is going (the level
+     * speed vx, vz) for len metres, every 5 m or so, on lines `lanes` wide (1: that line alone; 3: and 3 m to each
+     * side of it too: out of a door to one side and drifting).
+     */
+    _clearAlong(x, y, z, vx, vz, len, lanes) {
+      const p = this.game.player;
+      let top = p._surfaceBelow(x, z, y);
+      const sp = Math.hypot(vx, vz);
+      if (sp < 0.5 || len < 1) return y - top;
+      const ux = vx / sp;
+      const uz = vz / sp;
+      const n = Math.min(24, Math.ceil(len / 5));
+      for (let i = 1; i <= n; i++) {
+        const f = (len * i) / n;
+        const px = x + ux * f;
+        const pz = z + uz * f;
+        top = Math.max(top, p._surfaceBelow(px, pz, y));
+        if (lanes > 1) top = Math.max(top, p._surfaceBelow(px + uz * 3, pz - ux * 3, y), p._surfaceBelow(px - uz * 3, pz + ux * 3, y));
+      }
+      return y - top;
     }
 
     /**
@@ -327,7 +378,8 @@
       if (!air) return;
       const mode = this._mode();
       if (mode === 'off' || this._blocked()) return;
-      const agl = p.skyAgl;
+      // (Over the highest roof or hill under where he drifts on to while it plays as well as straight below him.)
+      const agl = Math.min(p.skyAgl, this._clearAlong(p.pos.x, p.pos.y, p.pos.z, p.vel.x, p.vel.z, Math.hypot(p.vel.x, p.vel.z) * 0.6 + 6, 3));
       if (agl < 45) return;
       const short = mode === 'short' || agl < 70 || this._hurried();
       this._start(short ? 'jumpShort' : 'jump', { air });
@@ -465,6 +517,9 @@
         lF: new THREE.Vector3(0, 0, 1),
         lookY: NaN,
         lookV: 0,
+        // (How high he is over what lies under his way just ahead, and the frames since that was looked at: tick.)
+        way: 99,
+        wayN: 0,
       };
       if (kind.startsWith('door') && p.doorBeat && c.air) {
         const db = p.doorBeat;
@@ -516,6 +571,7 @@
       this.w = 1; // a cut on the beat (the jump, the press)
       this._pull = 1;
       this._airPull = 1;
+      this._airPullV = 0;
       this._airSwing = 0;
       this._jolt = 0;
       this._nextShot();
@@ -561,7 +617,10 @@
         this._stop();
         return 1;
       }
-      if (c.out < 0 && !aboard && (!p.parachute || p.state !== 'air' || p.skyAgl < 22)) this._end(0.25);
+      // (Near the ground: under him, or under where he is drifting on to in the next moment, a roof's edge: looked
+      // along every third frame.)
+      if (c.out < 0 && !aboard && p.parachute && ++c.wayN % 3 === 1) c.way = this._clearAlong(p.pos.x, p.pos.y, p.pos.z, p.vel.x, p.vel.z, Math.hypot(p.vel.x, p.vel.z) * 0.8, 1);
+      if (c.out < 0 && !aboard && (!p.parachute || p.state !== 'air' || p.skyAgl < 22 || c.way < 22)) this._end(0.25);
       if (c.out < 0 && c.kind.startsWith('open') && p.parachute && !p.parachute.open) this._end(SKIP_TIME);
       // The next shot: on time, or (the side shot of the opening) just after the canopy bites.
       if (c.out < 0) {
@@ -890,7 +949,7 @@
       const rl = R.length();
       if (c.applied && rl > 0.5) {
         o.a0 = Math.atan2(R.x * c.Fx + R.z * c.Fz, R.x * c.Ox + R.z * c.Oz);
-        o.e0 = Math.asin(clamp(R.y / rl, -0.95, 0.95));
+        o.e0 = Math.asin(clamp(R.y / rl, -0.99, 0.99)); // (as it is: over a jet in a steep bank the launch shot is high, 0.97)
         o.r0 = clamp(rl, 2, 9);
         o.fov0 = this._lastFov;
         o.roll0 = this._lastRoll;
@@ -985,15 +1044,16 @@
             _h.lerp(_h2, smoothstep(0.1, 0.42, t));
           } else _h.copy(_h2);
           const az = o.a0 + dir * span * kk;
-          const el = lerp(E0, E1, kk) + emid * Math.sin(Math.PI * kk);
+          const el = orbitEl(E0, E1, emid, kk);
           const r = lerp(o.r0, o.r1, kk) + mid * Math.sin(Math.PI * kk);
           const ch = Math.cos(el) * r;
           _e2.set(_h.x + (c.Ox * Math.cos(az) + c.Fx * Math.sin(az)) * ch, _h.y + Math.sin(el) * r, _h.z + (c.Oz * Math.cos(az) + c.Fz * Math.sin(az)) * ch);
           _e2.y = Math.min(_e2.y, v.renderPos.y + _o.y + c.rceil - 0.6);
           // (And a little sooner and later than that: neither its way nor his is known exactly.)
-          // (Its first moments are where the shot before left the camera, the same whichever way: not counted. A
-          // helicopter left to itself sinks as its rotor runs down: lower too.)
-          if (i < 3) continue;
+          // (Its very start is where the shot before left the camera, the same whichever way: not counted. Its first
+          // moments are: a big plane's wing and gear can sweep past then, and one way round may meet them. A helicopter
+          // left to itself sinks as its rotor runs down: lower too.)
+          if (i < 1) continue;
           if (this._inAircraftAt(_e2, v, _o.x, _o.y, _o.z)) bad += 2;
           else if (this._inAircraftAt(_e2, v, airAt(t * 0.75, _b).x, _b.y, _b.z) || this._inAircraftAt(_e2, v, airAt(t * 1.3, _b).x, _b.y, _b.z) ||
             (adrift && this._inAircraftAt(_e2, v, _o.x, _o.y - 0.5 - 4 * t * t, _o.z))) bad += 1;
@@ -1270,7 +1330,7 @@
             r1 = clamp(_b.length(), 2.5, 9);
           }
           const az = lerp(o.a0, a1, k);
-          const el = lerp(o.e0, e1, k) + o.emid * Math.sin(Math.PI * k);
+          const el = orbitEl(o.e0, e1, o.emid, k);
           const r = lerp(o.r0, r1, k) + o.mid * Math.sin(Math.PI * k);
           const ch = Math.cos(el) * r;
           out.pos.set(J.x + (c.Ox * Math.cos(az) + c.Fx * Math.sin(az)) * ch, J.y + Math.sin(el) * r, J.z + (c.Oz * Math.cos(az) + c.Fz * Math.sin(az)) * ch);
@@ -1457,11 +1517,12 @@
         if (v === skip || v.removed || !(v.kind === 'plane' || v.kind === 'heli')) continue;
         const reach = Math.max(v.hz, v.air && v.air.span ? v.air.span / 2 : 0) + 12;
         if (Math.abs(v.renderPos.x - j.x) > reach || Math.abs(v.renderPos.z - j.z) > reach || Math.abs(v.renderPos.y - j.y) > reach) continue;
-        // (Where it is, and where it will be a moment from now.)
-        const lead = 0.4 * (this.game.timeScale || 1);
+        // (Where it is, and where it will be a moment from now, from him: the shot moves with him, and he flies on
+        // with some of its speed (an airliner's, most of it).)
+        this._relOffset(v, 0.4 * (this.game.timeScale || 1), _o2);
         for (let t = best; t > 0.2; t -= 0.15) {
           _d.lerpVectors(j, p, t);
-          if (!this._inAircraft(_d, v, 0) && !this._inAircraft(_d, v, lead)) break;
+          if (!this._inAircraft(_d, v, 0) && !this._inAircraftAt(_d, v, _o2.x, _o2.y, _o2.z)) break;
           best = Math.max(0.2, t - 0.15);
         }
       }
@@ -1506,6 +1567,26 @@
         }
         // A plane's wings: a slab out to the tips at their height.
         if (v.kind === 'plane' && tip && Math.abs(lx) < Math.abs(tip[0]) + 0.5 && Math.abs(ly - tip[1]) < 0.7 && Math.abs(lz - tip[2]) < 2.2) return true;
+      }
+      // A swept wing as its model lofts it (the airliner's: VH.AircraftDefs[type].wing), root to tip, and the engines
+      // and gear under it by the body.
+      const D = VH.AircraftDefs && VH.AircraftDefs[v.type];
+      const W = D && D.wing;
+      if (W && v.kind === 'plane') {
+        const S = W.sections;
+        const ax = Math.abs(lx);
+        if (ax < S[S.length - 1].x + 0.6) {
+          let i = 0;
+          while (i < S.length - 2 && ax > S[i + 1].x) i++;
+          const f = clamp((ax - S[i].x) / (S[i + 1].x - S[i].x), 0, 1);
+          const le = lerp(S[i].z, S[i + 1].z, f);
+          const ch = lerp(S[i].c, S[i + 1].c, f);
+          const wy = lerp(S[i].y, S[i + 1].y, f);
+          const th = (ch * lerp(S[i].t, S[i + 1].t, f)) / 2 + 0.7;
+          if (lz < le + 0.6 && lz > le - ch - 0.6 && Math.abs(ly - wy) < th) return true;
+        }
+        const U = W.under;
+        if (U && ax < U.x + 0.6 && lz > U.z0 - 0.6 && lz < U.z1 + 0.6 && ly > U.y - 0.8 && ly < S[0].y + 0.7) return true;
       }
       return false;
     }
@@ -1568,7 +1649,20 @@
       const wall = onDoor ? 1 : this._sweep(J, s.pos).frac;
       this._pull = wall < this._pull ? wall : this._pull + (wall - this._pull) * 0.08;
       const air = this._clearOfAircraft(J, s.pos, own ? c.air : null);
-      this._airPull = this._cut ? air : this._airPull + (air - this._airPull) * (1 - Math.exp(-(air < this._airPull ? 10 : 3) * step));
+      if (this._cut) {
+        this._airPull = air;
+        this._airPullV = 0;
+      } else {
+        // (On a critically damped spring, stepped exactly, quick in and gentle out: its speed builds up and dies away,
+        // so the camera is drawn in toward him without a jump in its speed.)
+        const W = air < this._airPull ? 16 : 4;
+        const h = Math.min(step, 0.1);
+        const x = Math.exp(-W * h);
+        const e = this._airPull - air;
+        const m = (this._airPullV + W * e) * h;
+        this._airPull = clamp(air + (e + m) * x, 0.2, 1);
+        this._airPullV = (this._airPullV - W * m) * x;
+      }
       this._cut = false;
       let k = this._pull;
       if (this._airPull < k) k = Math.max(this._airPull, Math.min(1, 1.6 / Math.max(1e-3, s.pos.distanceTo(J))));

@@ -619,7 +619,7 @@
       const seat = (v.air && v.air.eject) || { z: 0, y: v.height * 0.45 };
       this._ejectNext = {
         v, t: 0, fire: EJECT.fire, T: EJECT.fire + EJECT.rise, vy0: (2 * EJECT.height) / EJECT.rise, vx: v.vel.x, vy: v.vel.y, vz: v.vel.z,
-        A: new THREE.Vector3(0, 1, 0), q0: new THREE.Quaternion(), done: false, skip: false,
+        A: new THREE.Vector3(0, 1, 0), q0: new THREE.Quaternion(), done: false, skip: false, chute: false,
         pose: { w: 1, hand: 'R', seat: 1, duck: 0, push: 0, step: -1, brace: 0, look: 0, crouch: 0, wind: 0, t: 0 },
       };
       g.vehicles._jumpOut(v);
@@ -680,6 +680,7 @@
       this.skyOffset.set(0, 0, 0);
       this.skyAgl = this.pos.y - this._surfaceBelow(this.pos.x, this.pos.z, this.pos.y);
       VH.events.emit('player:eject', { v: ej.v, phase: 'kick' });
+      if (ej.chute) this._openChute(false); // (the key pressed while he rode the seat: eject's ride, _skyStep)
     }
 
     /**
@@ -993,6 +994,10 @@
       // he kicks free of the seat into the dive out (_ejectKick).
       const ej = c.eject;
       if (ej && !ej.done) {
+        // (The parachute key pressed on the way up, with no film holding the keys (Off, too low for it, online): kept,
+        // and the canopy opens as he kicks free, as it would have the moment he was out of a door. A film's own
+        // presses only skip it: skycine.js has dropped them.)
+        if (inp.consume('parachute') || (!this._chuteKey() && inp.consume('jump'))) ej.chute = true;
         inp.discard('parachute');
         inp.discard('jump');
         ej.t += dt;

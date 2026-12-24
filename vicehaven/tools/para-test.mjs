@@ -31,6 +31,9 @@
  * falls (time eased down, never stepping, and back up as it lands on the normal camera; 3-4 s in all); the Talon ejects (its
  * canopy and seat as props, gone after; the launch at normal speed, the orbit at the top), with Off, Short, wanted, a skip,
  * a scene and quitting to the title in it.
+ * JUMP2-FIX2: a low jump flying at a roof (judged by the roof, the keys back in time, he lives), the parachute key while he
+ * rides the seat with no film (the canopy opens as he kicks free), the banked Talon's launch-to-orbit handover (no pop), and
+ * the airliner (out beside its door, never through its wing, the camera never inside it, no step or flick).
  */
 import { boot, shot, OUT } from './headless.mjs';
 
@@ -1137,6 +1140,164 @@ try {
     record('a tower coming up mid-beat: he leaps at once and lives', ib0.db && ib1.st === 'air' && !ib1.db && ib2.st !== 'dead' && ib2.hp > 0, { ib0, ib1, ib2 });
     await until((q) => q.state !== 'air', 120, 0.5);
   } else record('F with a tower ahead (no tower near the spot to try it on)', false, { tall });
+
+  // ------------------------------------------------------------ JUMP2-RECHECK's findings, fixed (JUMP2-FIX2)
+  // A low jump toward a roof (JUMP2-RECHECK 1: the 45 m test was made only straight under the aircraft at the key, the beat
+  // carried him on 17 m and he came down on a 30 m roof he never saw, where v3.2.0 lived): F at 49 m in a Skylark flying at
+  // a roof 25-40 m high: judged by the roof (no door beat: out at once), and with the key as soon as it can be he lives.
+  const roof = await p.evaluate((q) => {
+    const ph = VH.game.world.physics;
+    let best = null;
+    ph.query(q.x - 400, q.z - 400, q.x + 400, q.z + 400, (c) => {
+      if (!(c.flags & VH.COLLIDE.SOLID) || c.hx < 6 || c.hz < 6 || !(c.maxY > 0)) return;
+      const base = ph.terrain(c.cx, c.cz);
+      const top = ph.groundHeight(c.cx, c.cz, base + 60) - base;
+      if (top < 25 || top > 40) return;
+      const d = Math.hypot(c.cx - q.x, c.cz - q.z);
+      if (!best || d < best.d) best = { x: c.cx, z: c.cz, top, base, d, r: Math.hypot(c.hx, c.hz) };
+    });
+    return best;
+  }, spot);
+  if (roof) {
+    // (From 20 m short of its corner on the spot's side, flying at its middle, with whatever lies under the way there.)
+    const l = Math.hypot(spot.x - roof.x, spot.z - roof.z) || 1;
+    const ux = (spot.x - roof.x) / l;
+    const uz = (spot.z - roof.z) / l;
+    const o = { x: roof.x + ux * (roof.r + 20), z: roof.z + uz * (roof.r + 20), yaw: Math.atan2(-ux, -uz), speed: 40 };
+    o.y = (await p.evaluate((o) => VH.game.world.physics.groundHeight(o.x, o.z, 200), o)) + 49;
+    await setCine('full', true);
+    await aboardAt('skylark', o);
+    await p.evaluate(() => T.press('vehicle'));
+    await play(2 / 60);
+    const lr0 = await p.evaluate(() => ({ db: !!VH.game.player.doorBeat, c: VH.game.skyCine.c ? VH.game.skyCine.c.kind : null, st: VH.game.player.state }));
+    await pullChute(8);
+    await until((q) => q.state !== 'air', 60, 0.5);
+    const lr1 = await hurt();
+    record('F at 49 m flying at a 25-40 m roof: judged by the roof (no door beat, out at once) and, with the key as soon as he can, he lives',
+      !lr0.db && lr0.st === 'air' && lr1.st !== 'dead' && lr1.hp > 0, { roof, o, lr0, lr1 });
+    // The same from 75 m (over the roof by 35-50 m): if it plays at all, the film hands back the keys while he is still
+    // well over the roof he is drifting onto (its look ahead along his way), and he lives.
+    o.y += 26;
+    await aboardAt('skylark', o);
+    await p.evaluate(() => T.press('vehicle'));
+    await play(2 / 60);
+    const hr0 = await p.evaluate(() => ({ db: !!VH.game.player.doorBeat, c: VH.game.skyCine.c ? VH.game.skyCine.c.kind : null }));
+    let keysAt = null;
+    for (let t = 0; t < 8 && !keysAt; t += 0.05) {
+      await play(0.05);
+      keysAt = await p.evaluate((r) => {
+        const pl = VH.game.player;
+        if (pl.state !== 'air' || pl.skyHold) return null; // (the keys his again: the film gliding out, or over)
+        const ph = VH.game.world.physics;
+        let over = 1e9;
+        for (let d = 0; d <= 12; d += 2) over = Math.min(over, pl.pos.y - ph.groundHeight(pl.pos.x + (pl.vel.x / (Math.hypot(pl.vel.x, pl.vel.z) || 1)) * d, pl.pos.z + (pl.vel.z / (Math.hypot(pl.vel.x, pl.vel.z) || 1)) * d, pl.pos.y));
+        return { over: +over.toFixed(1), y: +pl.pos.y.toFixed(1) };
+      }, roof);
+    }
+    await pullChute(8);
+    await until((q) => q.state !== 'air', 60, 0.5);
+    const hr1 = await hurt();
+    record('F at 75 m flying at that roof: the keys back with 18 m+ to go over whatever is under his way, and he lives', keysAt && keysAt.over >= 18 && hr1.st !== 'dead' && hr1.hp > 0, { hr0, keysAt, hr1 });
+  } else record('a low jump at a roof (no 25-40 m roof near the spot to try it on)', false, { roof });
+  // The parachute key while he rides the seat with no film holding the keys (JUMP2-RECHECK 2: it was thrown away and he
+  // died where v3.2.0 opened): Off at 49 m, and on Full at 44 m (too low for the film): the canopy opens as he kicks free.
+  for (const [what, mode, h] of [['Off, 49 m', 'off', 49], ['Full, 44 m (no film)', 'full', 44]]) {
+    await setCine(mode, true);
+    await bailFrom('talon', h, 85, true);
+    await play(0.3);
+    const sk0 = await p.evaluate(() => { const c = VH.game.player.parachute; return { riding: !!(c && c.eject && !c.eject.done), film: !!VH.game.skyCine.c }; });
+    await p.evaluate(() => T.press('parachute'));
+    await play(0.7);
+    const sk1 = await p.evaluate(() => { const c = VH.game.player.parachute; return { kicked: !!(c && c.eject && c.eject.done), open: !!(c && c.open), opens: c ? c.opens : -1 }; });
+    await until((q) => q.state !== 'air', 60, 0.5);
+    const sk2 = await hurt();
+    record('the parachute key while riding the seat (' + what + '): kept, the canopy opens as he kicks free, and he lives',
+      sk0.riding && !sk0.film && sk1.kicked && sk1.open && sk1.opens === 1 && sk2.st !== 'dead' && sk2.hp > 0, { sk0, sk1, sk2 });
+  }
+  await setCine('full', true);
+  // Banked 90° either way (JUMP2-RECHECK 3: the launch shot sat high over the jet, at 0.97 of its distance up, and the
+  // orbit began from 0.95: a 0.47 m pop in one frame): the orbit starts exactly where the launch shot left the camera.
+  for (const roll of [90, -90]) {
+    await bailFrom('talon', 700, 85, true, { roll });
+    await play(1.4);
+    L = await takeLog();
+    const k = L.findIndex((f, i) => i > 0 && f.shot === 'orbit' && L[i - 1].shot === 'launch');
+    let pop = 99;
+    if (k > 0) {
+      pop = 0;
+      for (let i = Math.max(1, k - 2); i <= Math.min(L.length - 1, k + 2); i++) pop = Math.max(pop, Math.hypot(L[i].rx - L[i - 1].rx, L[i].ry - L[i - 1].ry, L[i].rz - L[i - 1].rz));
+    }
+    const up = k > 0 ? +(L[k - 1].ry / Math.hypot(L[k - 1].rx, L[k - 1].ry, L[k - 1].rz)).toFixed(3) : null;
+    record('the Talon banked ' + roll + '°: the launch shot hands over to the orbit with no pop (under 0.1 m a frame round it)', k > 0 && pop < 0.1, { at: k / 60, pop: +pop.toFixed(3), up });
+    await play(3);
+    await until((q) => q.state !== 'air', 120, 0.5);
+  }
+  // The airliner (JUMP2-RECHECK 4: the camera pulled in at 35 m/s in one frame and its aim flicked as the wing root and the
+  // gear swept past; and he himself went through the wing, put out by its middle 15 m behind the door he was drawn from):
+  // out beside the front door, never inside the wing (its model's own sections), the camera never inside the airliner,
+  // no step in the camera (round him) over 0.3 m a frame and no turn of its aim over 4° a frame (at 60 and 90 m/s).
+  for (const speed of [60, 90]) {
+    await bailFrom('albatross', 600, speed, true);
+    const al = await p.evaluate(() => {
+      const g = VH.game;
+      const pl = g.player;
+      const v = window.AIR;
+      const W = VH.AircraftDefs.albatross.wing.sections;
+      const cam = g.renderer.camera;
+      const r = g.renderer.render;
+      g.renderer.render = () => {};
+      const J = new THREE.Vector3();
+      const q = new THREE.Vector3();
+      const fw = new THREE.Vector3();
+      const pf = new THREE.Vector3();
+      const pr = new THREE.Vector3();
+      let jayIn = 0, camIn = 0, step = 0, aim = 0, startZ = null, n = 0, orbit = 0, lastI = -1;
+      try {
+        for (let i = 0; i < 240; i++) {
+          const wasAboard = !!pl.doorBeat;
+          g._update(1 / 60);
+          const sc = g.skyCine;
+          if (wasAboard && !pl.doorBeat && startZ === null) startZ = +(v.worldToLocal(pl.pos.x, pl.pos.z, {}).z - v.doorZ).toFixed(2);
+          if (!sc.c || v.removed) { pr.set(NaN, 0, 0); continue; }
+          if (sc.c.cur && sc.c.cur.id === 'orbit') orbit++;
+          pl.model.root.updateMatrixWorld(true);
+          for (const k in pl.model.joints) {
+            q.setFromMatrixPosition(pl.model.joints[k].matrixWorld);
+            const l = v.worldToLocal(q.x, q.z, {});
+            const ly = q.y - v.renderPos.y;
+            const ax = Math.abs(l.x);
+            if (ax < W[0].x || ax > W[W.length - 1].x) continue;
+            let s = 0;
+            while (s < W.length - 2 && ax > W[s + 1].x) s++;
+            const f = (ax - W[s].x) / (W[s + 1].x - W[s].x);
+            const le = W[s].z + (W[s + 1].z - W[s].z) * f;
+            const ch = W[s].c + (W[s + 1].c - W[s].c) * f;
+            const wy = W[s].y + (W[s + 1].y - W[s].y) * f;
+            const th = (ch * (W[s].t + (W[s + 1].t - W[s].t) * f)) / 2;
+            if (l.z < le && l.z > le - ch && Math.abs(ly - wy) < th) { jayIn++; break; }
+          }
+          if (sc.w > 0.01 && sc._inAircraftAt(cam.position, v, 0, 0, 0)) camIn++;
+          sc._focus(J);
+          fw.set(0, 0, -1).applyQuaternion(cam.quaternion);
+          const rel = q.subVectors(cam.position, J);
+          // (Not across a cut between the door's two shots; the orbit carries straight on from the last.)
+          if (pr.x === pr.x && !(sc.c.i !== lastI && sc.c.cur.id !== 'orbit')) {
+            step = Math.max(step, rel.distanceTo(pr));
+            aim = Math.max(aim, (Math.acos(Math.max(-1, Math.min(1, fw.dot(pf)))) * 180) / Math.PI);
+          }
+          lastI = sc.c.i;
+          pr.copy(rel);
+          pf.copy(fw);
+          n++;
+        }
+      } finally { g.renderer.render = r; }
+      return { jayIn, camIn, step: +step.toFixed(3), aim: +aim.toFixed(2), startZ, n, orbit };
+    });
+    record('out of the airliner at ' + speed + ' m/s: out beside its door, never through its wing, the camera never inside it, no step over 0.3 m or turn over 4° a frame',
+      al.orbit > 30 && al.jayIn === 0 && al.camIn === 0 && al.step <= 0.3 && al.aim <= 4 && al.startZ !== null && Math.abs(al.startZ) < 2, al);
+    await play(2);
+    await until((q) => q.state !== 'air', 120, 0.5);
+  }
   // The pause key mid-door (DOOR-CHECK 3): the menu over him still aboard, the beat carrying on afterwards.
   await bailFrom('sparrow', 600, 0, true);
   await play(0.6);

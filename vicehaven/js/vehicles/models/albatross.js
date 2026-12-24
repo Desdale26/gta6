@@ -58,6 +58,15 @@
   const METAL = 0xb4b9bf;
   const RUBBER = 0x17181a;
   const SUN = [0xffb347, 0xff7a59, 0xff4f8b]; // the Vicehaven sunset on the tail
+  // The wings' airfoil sections (Kit.wing), and the box under them near the body that the engines and the main gear
+  // fill (x out to the engines' sides, y up from their lowest, z from behind the gear to the intakes): the jump's camera
+  // keeps out of both (skycine.js _inAircraftAt, by VH.AircraftDefs.albatross.wing).
+  const WING = [
+    { x: 1.5, y: 2.25, z: 5.2, c: 8.4, t: 0.14 },
+    { x: 6.6, y: 2.6, z: 2.4, c: 5.6, t: 0.12 },
+    { x: 17.0, y: 3.55, z: -6.2, c: 2.0, t: 0.1 },
+  ];
+  const UNDER_WING = { x: 6.6 + 1.28, y: 0, z0: -0.85 - 0.62, z1: 6.05 };
 
   function shade(hex, k) {
     const r = Math.min(255, Math.round(((hex >> 16) & 255) * k));
@@ -152,11 +161,7 @@
     ], BELLY, { seg: 22, steps: 3 });
 
     // ------------------------------------------------------------- wings
-    k.wing([
-      { x: 1.5, y: 2.25, z: 5.2, c: 8.4, t: 0.14 },
-      { x: 6.6, y: 2.6, z: 2.4, c: 5.6, t: 0.12 },
-      { x: 17.0, y: 3.55, z: -6.2, c: 2.0, t: 0.1 },
-    ], SKIN, { mirror: true, camber: 0.012 });
+    k.wing(WING, SKIN, { mirror: true, camber: 0.012 });
     // Winglets in the airline's colour.
     k.wing([
       { x: 16.95, y: 3.5, z: -6.1, c: 2.05, t: 0.08 },
@@ -232,6 +237,7 @@
     };
   }
   VH.AircraftDefs.albatross = (c, Kit) => albatross(c, Kit, false);
+  VH.AircraftDefs.albatross.wing = { sections: WING, under: UNDER_WING };
   VH.AircraftDefs.albatrossFreighter = (c, Kit) => albatross(c, Kit, true);
 
   // ================================================== the front door and its stair
