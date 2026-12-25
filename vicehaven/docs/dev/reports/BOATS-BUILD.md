@@ -1,6 +1,6 @@
 # BOATS-BUILD report (wild/boats, from 8b89f01 = v3.2.2)
 
-Worktree /home/user/gta6-wild/boats/vicehaven. Commits 8b4dd32 (swimming), a231ce9 (boats, marinas), cd0c956 (WIP snapshot, re-checked: compiles and sound), then 54473f5..ae836ec (this resume). Notes: docs/dev/notes/BOATS-BUILD.md.
+Worktree /home/user/gta6-wild/boats/vicehaven. Commits 8b4dd32 (swimming), a231ce9 (boats, marinas), cd0c956 (WIP snapshot, re-checked: compiles and sound), then 54473f5..e4970a4 (this resume) and this report (8df88d6 and after). Notes: docs/dev/notes/BOATS-BUILD.md.
 
 ## What is built
 - **Swimming** (js/water.js, js/swim.js): Jay swims for real in the bay and Willow Lake: crawl (W, about 2 m/s), sprint stroke (Shift, about 3.3 m/s) on a stamina bar (spent: "out of breath", 0.8x until 35% back), treading water, dive in from any edge with Space (over railings), climb out with Space onto seawall/quays/jetties (vaults railings), ladders up jetty heads and quays (14), walk out up Paloma Cove's beach and the slipway, climb aboard a boat (F at its side or stern). Humanoid swim pose (humanoid.js), camera never under water, guns holstered and inert, knocks only hurt, a car or tank driven into deep water sinks and he swims up (no teleport); the old swim-to-shore rescue only when wedged 2.5 s. Out past the map edge a current pushes swimmers and boats back.
