@@ -788,7 +788,8 @@
       const m = this.menu;
       const g = this.game;
       const v = m.v;
-      if (v.wrecked || v.removed || !g.player.inVehicle || g.player.vehicle !== v || g.state === 'title') {
+      // (A scene starting, a job's camera, the car gone: the menu goes, as Space would.)
+      if (v.wrecked || v.removed || !g.player.inVehicle || g.player.vehicle !== v || g.state === 'title' || document.body.classList.contains('cutscene')) {
         this._close();
         return;
       }

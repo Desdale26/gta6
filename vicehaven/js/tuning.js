@@ -227,7 +227,7 @@
     /** 'car' (a road car: every row), 'bike' (the rows that suit one), or null. */
     kind(v) {
       if (!v || v.wrecked || v.isPolice) return null;
-      if (v.kind === 'bike') return 'bike';
+      if (v.isBike) return 'bike'; // (bikes.js: a bike drives as kind 'car')
       if (v.kind !== 'car' || !v.model || !(v.model instanceof VH.CarModels.CarModel)) return null; // (the bus, the kart, the monster truck: work vehicles of their own)
       return 'car';
     },
