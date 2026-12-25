@@ -136,6 +136,8 @@
   R.add({ host: 'rex', kind: 'fair' }, [
     "Wonder Wharf's open, darlings. If you see a man crying at the top of the Wonder Wheel, leave him be. That's how I process things. Three divorces, three goes on the Wheel. Cheaper than therapy, and the view's better.",
     { say: "Someone's just had a go at Wonder Wharf. Lovely. I went on the Skyhook once. Screamed so loud I set off a car alarm in Old Paloma. Proudest moment of my career.", when: { event: 'fair' } },
+    { say: "Somebody's just hit the jackpot at the Gilded Gull. Bells, lights, a man in a waistcoat clapping politely. Spend it on something beautiful, darling. Or someone.", when: { event: 'jackpot' } },
+    { say: "Police are all over the Gilded Gull tonight: the vault, I'm told, has gone on holiday. Whoever you are, sweetheart, I'm not judging. I'm only saying I'm free for dinner.", when: { event: 'heist' } },
   ]);
 
   R.add({ host: 'rex', kind: 'story' }, [

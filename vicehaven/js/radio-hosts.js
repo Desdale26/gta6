@@ -222,6 +222,8 @@
         if (e.robbed) this._event('holdup', e.amount);
       });
       on('carnival:end', () => this._event('fair'));
+      on('casino:jackpot', () => this._event('jackpot'));
+      on('heist:done', (e) => this._event('heist', e.take));
       on('respray:done', () => this._event('respray'));
       on('mission:pass', (e) => {
         if (e.m && e.m.id) this.news[e.m.id] = this.game.playTime || 0;

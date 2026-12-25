@@ -143,6 +143,8 @@
   R.add({ host: 'vern', kind: 'fair' }, [
     "Wonder Wharf. Rides, games, lights, candyfloss. Distraction, Vicehaven. Bread and circuses. Mostly candyfloss and dodgems. But it's the principle.",
     { say: [['vern', "Somebody's just had a go on the games at Wonder Wharf."], ['sable', "Vern thinks the prizes are bugged."], ['vern', "Every teddy, Sable. Every single one. Why do you think the eyes are so shiny?"]], when: { event: 'fair' } },
+    { say: [['vern', "Somebody's just hit the jackpot at the Gilded Gull."], ['sable', "Good for them."], ['vern', "Is it, Sable? Is it? Why do you think they call it a one-armed bandit? Who took the other arm?"]], when: { event: 'jackpot' } },
+    { say: "The Gilded Gull's vault has been cleaned out. Millions, gone. The casino says robbers. I say ask yourself who owns the robbers. Follow the gull, people. Always follow the gull.", when: { event: 'heist' } },
   ]);
 
   R.add({ host: 'vern', kind: 'story' }, [

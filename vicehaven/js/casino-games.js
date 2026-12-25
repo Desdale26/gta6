@@ -1053,9 +1053,10 @@
     _wheelShot() {
       const t = this.spot, w = t.wheel;
       const FY = this.casino.P.FY;
-      // Low over the wheel from the players' side.
-      const [px, pz] = VH.CasinoBuild.P(w.x, w.z, t.yaw, 0.25, 0.75);
-      this.casino.shot(px, FY + 1.75, pz, w.x, FY + 0.88, w.z, 42, false);
+      // Low over the wheel from the players' side (the screen shrinks to a strip meanwhile).
+      const [px, pz] = VH.CasinoBuild.P(w.x, w.z, t.yaw, 0.3, 0.95);
+      this.casino.shot(px, FY + 1.7, pz, w.x, FY + 0.72, w.z, 40, false);
+      this.ui.compact(true);
     }
 
     _chips() {
@@ -1260,6 +1261,7 @@
         this.t += dt;
         if (this.t > 2.6) {
           this.state = 'bet';
+          this.ui.compact(false);
           this.bets.clear();
           this.casino.endSpin(this.spot.id);
           this._boardShot(false);
@@ -1521,6 +1523,7 @@
     stop(why) {
       // Bets still on the felt when Jay gets up come back; a spin under way is settled first.
       if (this.state === 'spin') this._result();
+      this.ui.compact(false);
       if (this.state === 'bet' && this.bets.size) {
         this.casino.refund(this.total);
         this.bets.clear();

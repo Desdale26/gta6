@@ -73,7 +73,7 @@
   // Vault-level guards on the quiet night: their walks (the casino's vault level, y KERB).
   const PATROLS = [
     [{ x: 1004, z: -26 }, { x: 1016, z: -26 }, { x: 1016, z: 4 }, { x: 1004, z: 4 }],
-    [{ x: 1024, z: -0.2 }, { x: 1080, z: -0.2 }],
+    [{ x: 1023, z: -0.4 }, { x: 1055, z: -0.4 }],
     [{ x: 1062.5, z: -24 }, { x: 1069.5, z: -24 }, { x: 1069.5, z: -4 }, { x: 1062.5, z: -4 }],
   ];
   const BRENT_ROUTE = [
@@ -205,7 +205,7 @@
       });
       it.on('heistAct', (item) => {
         if (item.act) item.act();
-        return 0.5;
+        return 0.15; // (one prompt object for every act: a long cooldown would eat the next one)
       });
       VH.events.on('player:died', () => this.fail('You were killed.', 'died'));
       VH.events.on('player:arrested', () => this.fail('You were arrested.', 'arrest'));
@@ -960,8 +960,8 @@
         });
         // The checkpoint desk, and the office upstairs (sat at the monitors, his back to the door).
         const c = P.V.check;
-        const a1 = this._spawn(c.x, c.z + 1.0, KERB, { name: 'Security', look: look(5), faction: 'security', role: 'guard', health: 110 }, new PatrolBrain([{ x: c.x, z: c.z + 1.0 }], KERB));
-        if (a1) { a1.brain.face = 0; a1.weapon = 'pistol'; j.data.guards.push(a1); }
+        const a1 = this._spawn(c.x + 1.6, c.z - 1.0, KERB, { name: 'Security', look: look(5), faction: 'security', role: 'guard', health: 110 }, new PatrolBrain([{ x: c.x + 1.6, z: c.z - 1.0 }], KERB));
+        if (a1) { a1.brain.face = -PI / 2; a1.weapon = 'pistol'; j.data.guards.push(a1); }
         const sd = P.secDesk;
         const a2 = this._spawn(sd.x, sd.z - 1.3, P.FY, { name: 'Security', look: look(6), faction: 'security', role: 'guard', health: 110 }, new PatrolBrain([{ x: sd.x, z: sd.z - 1.3 }], P.FY));
         if (a2) { a2.brain.face = 0; a2.weapon = 'pistol'; a2.office = true; j.data.guards.push(a2); j.data.office = a2; }
@@ -1039,35 +1039,43 @@
         if (this._loot) {
           for (const l of this._loot) {
             g.scene.remove(l.mesh);
-            l.mesh.geometry.dispose();
+            for (const m of l.mesh.children) m.geometry.dispose();
           }
           this._loot = null;
         }
+        if (this._lootCols) for (const c of this._lootCols) c.flags = 0;
         return;
       }
       if (this._loot) this._lootMeshes(false);
       const mat = this.casino.gg.hallMat;
       this._loot = LOOT.map((L) => {
-        const b = new VH.GeometryBuilder({});
+        const fb = new VH.GeometryBuilder({}), gb = new VH.GeometryBuilder({});
         const y = KERB;
-        const box = (x0, y0, z0, x1, y1, z1, hex) => b.box(L.x + x0, y + y0, L.z + z0, L.x + x1, y + y1, L.z + z1, VH.col(hex));
+        const box = (b, x0, y0, z0, x1, y1, z1, hex) => b.box(L.x + x0, y + y0, L.z + z0, L.x + x1, y + y1, L.z + z1, VH.col(hex));
         if (L.kind === 'boxes') {
-          for (let k = 0; k < 6; k++) box(-0.9 + k * 0.32, 0.9, -0.2, -0.65 + k * 0.32, 1.2, 0.2, 0xd4a52a);
-          box(-1.0, 0, -0.25, 1.0, 0.85, 0.25, 0x6a6e72);
+          box(fb, -1.0, 0, -0.25, 1.0, 0.85, 0.25, 0x6a6e72);
+          for (let k = 0; k < 6; k++) box(gb, -0.9 + k * 0.32, 0.9, -0.2, -0.65 + k * 0.32, 1.2, 0.2, 0xd4a52a);
         } else {
-          // A steel trolley.
-          box(-0.55, 0.0, -0.35, 0.55, 0.08, 0.35, 0x8f969c);
-          for (const [sx, sz] of [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]]) box(sx - 0.03, 0.08, sz - 0.03, sx + 0.03, 0.9, sz + 0.03, 0x8f969c);
-          box(-0.55, 0.45, -0.35, 0.55, 0.5, 0.35, 0x8f969c);
-          box(-0.55, 0.88, -0.35, 0.55, 0.92, 0.35, 0x8f969c);
+          // A steel trolley (stays), its load (goes).
+          box(fb, -0.55, 0.0, -0.35, 0.55, 0.08, 0.35, 0x8f969c);
+          for (const [sx, sz] of [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]]) box(fb, sx - 0.03, 0.08, sz - 0.03, sx + 0.03, 0.9, sz + 0.03, 0x8f969c);
+          box(fb, -0.55, 0.45, -0.35, 0.55, 0.5, 0.35, 0x8f969c);
+          box(fb, -0.55, 0.88, -0.35, 0.55, 0.92, 0.35, 0x8f969c);
           const col = L.kind === 'gold' ? 0xffcc33 : 0x6abf6a;
-          for (const ly of [0.5, 0.92]) for (let ix = 0; ix < 4; ix++) for (let iz = 0; iz < 3; iz++) box(-0.5 + ix * 0.25, ly, -0.3 + iz * 0.2, -0.28 + ix * 0.25, ly + (L.kind === 'gold' ? 0.09 : 0.14), -0.12 + iz * 0.2, col);
+          for (const ly of [0.5, 0.92]) for (let ix = 0; ix < 4; ix++) for (let iz = 0; iz < 3; iz++) box(gb, -0.5 + ix * 0.25, ly, -0.3 + iz * 0.2, -0.28 + ix * 0.25, ly + (L.kind === 'gold' ? 0.09 : 0.14), -0.12 + iz * 0.2, col);
         }
-        const mesh = new THREE.Mesh(b.build(), mat);
+        const mesh = new THREE.Group();
         mesh.name = 'heist loot ' + L.id;
+        const frame = new THREE.Mesh(fb.build(), mat);
+        const goods = new THREE.Mesh(gb.build(), mat);
+        mesh.add(frame, goods);
         g.scene.add(mesh);
-        return { def: L, mesh, taken: false };
+        return { def: L, mesh, goods, taken: false };
       });
+      // Solid while they stand there (made once, switched on for each night).
+      const F = VH.COLLIDE;
+      if (!this._lootCols) this._lootCols = LOOT.map((L) => (L.kind === 'boxes' ? g.physics.addBox(L.x - 1.0, 0, L.z - 0.25, L.x + 1.0, KERB + 1.2, L.z + 0.25, 'metal', 0) : g.physics.addBox(L.x - 0.55, 0, L.z - 0.35, L.x + 0.55, KERB + 1.0, L.z + 0.35, 'metal', 0)));
+      for (const c of this._lootCols) c.flags = F.SOLID | F.SHOTS;
     }
 
     _stepFinale(dt, j) {
@@ -1078,7 +1086,10 @@
       const d = j.data;
       if (j.stage === 'fade') return;
       // The loot shows with the vault level.
-      if (this._loot) for (const l of this._loot) l.mesh.visible = !l.taken && C._shown === 'vault';
+      if (this._loot) for (const l of this._loot) {
+        l.mesh.visible = C._shown === 'vault';
+        l.goods.visible = !l.taken;
+      }
       // KO'd guards stay down.
       for (const a of d.ko) if (a.down && !a.dead && a.down.rest) a.down.t = Math.min(a.down.t, 1);
       // Police heat on its schedule once the alarm's up (the driver's skill buys time).

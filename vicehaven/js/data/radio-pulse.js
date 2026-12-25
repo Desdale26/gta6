@@ -130,6 +130,8 @@
   R.add({ host: 'benji', kind: 'fair' }, [
     "Wonder Wharf, babes! The Riptide! The Skyhook! I rode the Skyhook twenty times in a row for a video, then I was sick on a man from the council! CONTENT!",
     { say: [['benji', "Someone's just been down Wonder Wharf! Did you win anything, babe?"], ['shaz', "Nobody wins on the Hoopla, Benji. The pegs are wider than the rings."], ['benji', "Shaz! You can't SAY that on air!"], ['shaz', "I just did."]], when: { event: 'fair' } },
+    { say: [['benji', "Someone's just won BIG at the Gilded Gull, babes! Bells, lights, the lot!"], ['shaz', "And by Thursday the casino will have it back."], ['benji', "Let them have their moment, Shaz!"]], when: { event: 'jackpot' } },
+    { say: [['benji', "Breaking, babes: the Gilded Gull's been robbed! Like, properly robbed!"], ['shaz', "Good. They charge eighteen quid for a martini."], ['benji', "Shaz!"], ['shaz', "Eighteen, Benji. For a martini."]], when: { event: 'heist' } },
   ]);
 
   R.add({ host: 'benji', kind: 'story' }, [

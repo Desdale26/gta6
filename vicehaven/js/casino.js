@@ -208,11 +208,18 @@
       if (!this.isOpen) return;
       this.isOpen = false;
       window.removeEventListener('keydown', this._onKey, true);
-      this.root.classList.remove('is-open', 'hidden-pause');
+      this.root.classList.remove('is-open', 'hidden-pause', 'compact');
+      document.body.classList.remove('casino-compact');
       this.root.setAttribute('aria-hidden', 'true');
       document.body.classList.remove('casino-open');
       this.body.innerHTML = '';
       this.toastEl.classList.remove('show');
+    }
+
+    /** Just the title strip and the message (the roulette wheel turning: the table's in view). */
+    compact(on) {
+      this.root.classList.toggle('compact', !!on);
+      document.body.classList.toggle('casino-compact', !!on);
     }
 
     /** Hide while the game is paused (and back after). */
@@ -1346,7 +1353,7 @@
       const g = this.game;
       const p = g.player;
       const P = this.P;
-      const mp = !!(g.mp && g.mp.active);
+      const mp = this._mpActive();
       if (mp !== this.mpInert) {
         this.mpInert = mp;
         if (mp) {
@@ -1442,6 +1449,12 @@
           }
         }
       }
+    }
+
+    /** Online: the casino is shut (no new server messages for any of it; the heist is story-only). */
+    _mpActive() {
+      const g = this.game;
+      return !!(g.mp && g.mp.active);
     }
 
     // ------------------------------------------------------------- the rest of the system

@@ -675,3 +675,17 @@
   0% { opacity: 0.85; }
   100% { opacity: 0; }
 }
+
+/* While a table's screen is up, the subtitles sit above it; while the ball runs, the screen shrinks to a strip. */
+body.casino-open .dlg-sub {
+  bottom: 64vh;
+}
+
+body.casino-open.casino-compact .dlg-sub {
+  bottom: 18vh;
+}
+
+.cas-layer.compact .cas-body,
+.cas-layer.compact .cas-btns {
+  display: none;
+}
