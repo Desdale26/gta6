@@ -1,0 +1,71 @@
+{
+ "summary": "CASINO-REVIEW: code review of CASINO-BUILD (git diff 8b89f01 wild/casino, final 1cb96ad). Read-only, no browser; land checked by running the city generator in node. 11 real problems: 1 high (a save mid-heist strands Jay in sealed staff areas on load), 3 medium (frozen after dying in a loot grab; pause while seated leaves the table screen capturing the pause menu's keys, plus a blackjack refund of decided hands; the board wakes the casino's 43 NPCs 221 m away), 7 low. Report: /home/user/gta6-wild/casino/vicehaven/docs/dev/reports/CASINO-REVIEW.md.",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "A save during a heist job loads Jay inside sealed staff areas (and keeps heat, 02:30, the rifle)",
+   "file": "js/casino-heist.js",
+   "detail": "Heist.serialize returns the pre-job board (casino-heist.js:1693) but missions._saveData keeps the live position, hour, heat and weapons (missions.js:3451-3477); on load Heist.load fails the job and _resetParts/_cleanup shut the dock, gate, vault and drop staffAccess/liftPass, then missions.load teleports him to the saved spot (missions.js:3564). Vault level exits are only the dock door (casino.js:519) and the keycard lift (casino.js:1055). Trigger: quiet finale, lift to the vault level, pause or quit to title (both autosave, main.js:768/794), Continue: trapped; only pause > Get unstuck helps. _restoreHeat brings back 3-4 stars (main.js:627). Fix: a save hook that writes the dock apron/street when Jay is in staff areas without access, and pre-job pos/hour/heat/weapons during a job."
+  },
+  {
+   "severity": "medium",
+   "title": "Death or arrest during a loot grab leaves Jay frozen after respawn",
+   "file": "js/casino-heist.js",
+   "detail": "The grab sets p.frozen = true (casino-heist.js:1289); only finishing it clears it (1281). fail -> _cleanup (526-558) never unfreezes, and respawn/spawn/teleport don't either (player.js:158-178). Trigger: loud night, start a 1.8 s grab while security shoots, die: he wakes at the hospital unable to move (only pause > Get unstuck frees him). Same for a job ending inside the finale's 340 ms fade (918/920). Fix: unfreeze in _cleanup."
+  },
+  {
+   "severity": "medium",
+   "title": "Pausing while seated leaves the table screen over the pause menu and swallows its keys",
+   "file": "js/casino.js",
+   "detail": "Tab switch pauses (main.js:505); Casino.update doesn't run when paused (main.js:912/1768) so ui.hold never fires (casino.js:1437); the layer (z 28, casino.css:11) sits over .screen (z 20) and its window capture keydown (casino.js:279-304) preventDefaults every key: Enter-to-resume and keyboard button activation die, Esc gets up from the table. resume() re-enables input while seated (main.js:785). Pause > Get unstuck at blackjack -> leave('moved') (casino.js:1452) -> Blackjack.stop refunds a hand whose outcome is already decided (casino-games.js:967), then leave() puts him back by the stool. Fix: close/hold the table on pause and toTitle; refund only in 'deal'."
+  },
+  {
+   "severity": "medium",
+   "title": "Opening the planning board wakes the casino 221 m away (43 NPCs built and destroyed)",
+   "file": "js/casino.js",
+   "detail": "board() opens a casino menu which sets session (casino.js:1112); awake = d < ... || !!this.session (casino.js:1384), so at the lock-up (221 m from 1046,-12, past SLEEP 190) _spawnPeople builds ~43 crowd agents for a building out of sight, cleared again on close. Breaks WILD rule 3. Fix: only seats/minigames keep the casino awake."
+  },
+  {
+   "severity": "low",
+   "title": "The vault level is not drawn from outside when the dock door is open",
+   "file": "js/casino.js",
+   "detail": "The dock is in the vault group (casino-build.js:948-985), shown only with the camera inside IN or Jay in the vault level (casino.js:1397-1398). After the keycard or the charge opens the dock, looking in from Paloma Way shows an empty shell. Fix: a by-the-dock show case."
+  },
+  {
+   "severity": "low",
+   "title": "Death during the staff lift fade revives Jay at 0 health",
+   "file": "js/casino.js",
+   "detail": "ride()'s 650 ms timeout (casino.js:1074) only checks the reset token; teleport sets state 'ground' (player.js:173), so a death in that window means no hospital respawn. Loud waves spawn in the lift lobby (casino-heist.js:1143) and a Sparrow getaway needs that lift. Eyes throw-out timeout (892-897) has the same shape. Fix: return if dead."
+  },
+  {
+   "severity": "low",
+   "title": "The moved SOLSTICE sign floats about 1.3 m off the hotel facade",
+   "file": "js/districts/neonstrand.js",
+   "detail": "club(885, -73, 0) (neonstrand.js:860) is on hotel n_neonstrand_62_l16 whose south front is inset 1.325 m (wall at z -74.32, buildings.js:394-398, computed with the game RNG in node); the bracket (z -72.8..-70.6) and door strip (z -72.85) hang in the air. The old spot and the Moonwave are shophouses with no front inset."
+  },
+  {
+   "severity": "low",
+   "title": "The drill minigame leaks window listeners",
+   "file": "js/casino-heist.js",
+   "detail": "_openDrill adds window mouseup and capture keyup listeners on every open (casino-heist.js:1568-1571); _closeGame (1475) removes neither, and the drill reopens after every step-away or injury (1684-1687)."
+  },
+  {
+   "severity": "low",
+   "title": "During the Eyes prep a drawn gun on the floor draws no reaction",
+   "file": "js/casino.js",
+   "detail": "_watchGuns returns while any heist job is busy (casino.js:1268) and the Eyes prep has no gun check. Fix: skip only for the finale."
+  },
+  {
+   "severity": "low",
+   "title": "Roulette streets and six lines are mouse-only",
+   "file": "js/casino-games.js",
+   "detail": "_cursorSpot (casino-games.js:1092-1105) never yields st:/ln:; only a mouse click under the grid does (_hit 1127-1132, _click 1146-1151). WILD wants keyboard and controller too."
+  },
+  {
+   "severity": "low",
+   "title": "Per-frame closure allocation in hot paths",
+   "file": "js/casino.js",
+   "detail": "this.people.some((a) => ...) every frame while awake (casino.js:578); this._loot.filter/some every frame in the finale's loot stage (casino-heist.js:1253, 1261)."
+  }
+ ]
+}
