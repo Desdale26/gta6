@@ -51,4 +51,9 @@ max frame 14.4 ms, calls 631 (downtown), coralmarina 537 calls 12.2 ms, palomaco
   alongside head of jetty z -958 (north edge); 3 jet skis Paloma Cove shallows x~1064 z 1532..1541; Marsh Hog Willow jetty J(17.75).
 - Water map (scratch watermap.mjs): lagoon x424..780 z-288..790 is closed (bridge/causeway decks sit in the water: deck
   underside -1.6 < water -1.1, so nothing passes under the bridges; raising them = world.js road work, not done).
-- Next: race autopilot (race1.mjs) to set medal times; police boat test; lake/cove hire tests; boats-test.mjs; perf; smoke.
+- WIP snapshot cd0c956 re-checked after the usage-limit stop: node --check clean; boats.js airTime de-dup is right (_afterStep
+  at boats.js:1014 increments it); distanceSwum now rides missions.js playerStats (saved/loaded there); W.current() uses
+  layout.config.bounds (citygen.js:44). Sound.
+- Medal times (scratch race1.mjs autopilot, real keys): Lagoon 123.7/127.9 s -> gold 126; Marina Run 115.8 -> 118; Grand Tour
+  143.0 (current gates) -> gold 147/161/182; Willow 28.9/32.7 -> 30.5.
+- Next: boats-test.mjs run (bt1.log), perf after, smoke, save-test, mp-test --only 3,35, validate-story, dry-run --dlc, report.
