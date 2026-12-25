@@ -685,6 +685,11 @@ body.casino-open.casino-compact .dlg-sub {
   bottom: 18vh;
 }
 
+/* The planning board is taller: its lines go over the top of it. */
+body.casino-open:has(.cas-board) .dlg-sub {
+  bottom: 81vh;
+}
+
 .cas-layer.compact .cas-body,
 .cas-layer.compact .cas-btns {
   display: none;

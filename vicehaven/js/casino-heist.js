@@ -205,7 +205,7 @@
       });
       it.on('heistAct', (item) => {
         if (item.act) item.act();
-        return 0.15; // (one prompt object for every act: a long cooldown would eat the next one)
+        return 0; // (one prompt object for every act: a cooldown would eat the next one; a press fires once)
       });
       VH.events.on('player:died', () => this.fail('You were killed.', 'died'));
       VH.events.on('player:arrested', () => this.fail('You were arrested.', 'arrest'));
@@ -400,6 +400,7 @@
     // ------------------------------------------------------------- jobs: shared
     _canStart() {
       const g = this.game;
+      if (this.job) return false;
       if (g.police && g.police.level > 0) {
         g.hud.showToast('Lose the police first.');
         return false;

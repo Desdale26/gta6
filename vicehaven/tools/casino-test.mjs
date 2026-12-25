@@ -255,23 +255,38 @@ await key('Escape', 0.3);
 // --- prep: Eyes on the Prize
 r = await ev(() => {
   const g = VH.game;
+  const out = { heat: g.police.level, mission: !!(g.missions && g.missions.run) };
+  g.police.setLevel(0, 'test');
   H()._startPrep('eyes');
   step(0.3);
-  const out = { job: H().job && H().job.id };
+  out.job = H().job && H().job.id;
+  if (!out.job) return out;
   g.player.teleport(1046, -30, 0, 5.15);
   step(0.5);
-  for (const t of H().job.data.targets) {
+  const targets = H().job.data.targets;
+  // A guard within 9 m looking his way (what _snap counts).
+  const watched = () => (C().guards || []).some((a) => {
+    if (a.dead || a.removed) return false;
+    const dx = g.player.pos.x - a.pos.x, dz = g.player.pos.z - a.pos.z, d = Math.hypot(dx, dz);
+    return d < 9 && (dx * Math.sin(a.heading) + dz * Math.cos(a.heading)) / Math.max(0.01, d) > 0.25;
+  });
+  out.waits = [];
+  for (const t of targets) {
+    if (!H().job) break;
     g.player.teleport(t.at.x + 1.2, t.at.z + (t.id === 'keypad' ? -2.5 : 1.2), Math.PI, 5.15);
     // Face it.
     g.player.heading = g.player.prevHeading = Math.atan2(t.at.x - g.player.pos.x, t.at.z - g.player.pos.z);
-    // No guard watching: send them all to look the other way for the shot.
-    for (const a of C().guards || []) a.heading = Math.atan2(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z);
     step(0.4);
+    // Wait for a moment no guard's watching, as a player would.
+    let w = 0;
+    while (watched() && w < 60) { step(0.25); w++; }
+    out.waits.push(w);
     T.press('interact');
     step(0.4);
   }
-  out.done = H().job.data.targets.every((t) => t.done);
-  out.stage = H().job.stage;
+  out.done = targets.every((t) => t.done);
+  out.susp = H().job && +H().job.data.susp.toFixed(2);
+  out.stage = H().job && H().job.stage;
   const L = C().P.LOCKUP;
   g.player.teleport(L.x0 - 4, (L.door0 + L.door1) / 2, 0, 0.15);
   step(0.6);
@@ -287,6 +302,7 @@ r = await ev(() => {
   H()._startPrep('inside');
   step(0.5);
   const j = H().job;
+  if (!j) return { job: null, heat: g.police.level };
   const a = j.data.brent;
   const out = { job: j.id, brent: !!a };
   // Close in behind him while he walks (not while he glances back).
@@ -319,6 +335,7 @@ r = await ev(() => {
   H()._startPrep('wheels', 'car');
   step(0.5);
   const j = H().job;
+  if (!j) return { job: null, heat: g.police.level };
   const v = j.data.car;
   const out = { job: j.id, car: v && v.type, guards: j.data.guards.length };
   g.player.teleport(v.pos.x + 2, v.pos.z, 0, v.pos.y);
