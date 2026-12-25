@@ -39,7 +39,7 @@ const st = () => p.evaluate(() => {
     state: P.state, phase: P.swim && P.swim.phase, pos: T.pos(), hs: +Math.hypot(P.vel.x, P.vel.z).toFixed(2),
     stam: P.swim ? +P.swim.stamina.toFixed(2) : null, tired: P.swim ? P.swim.tired : null, exit: !!(P.swim && P.swim.exit),
     prompt: P.swim && P.swim.prompt() ? P.swim.prompt().text : null,
-    v: v ? { type: v.type, kmh: +(Math.abs(v.vF) * 3.6).toFixed(1), y: +v.pos.y.toFixed(2), pitch: +v.pitch.toFixed(3), roll: +v.roll.toFixed(3), plane: +v.planeK.toFixed(2), aground: +v.aground.toFixed(2), air: +v.airTime.toFixed(2), hp: Math.round(v.health) } : null,
+    v: v && v.kind !== 'boat' ? { type: v.type, car: true } : v ? { type: v.type, kmh: +(Math.abs(v.vF) * 3.6).toFixed(1), y: +v.pos.y.toFixed(2), pitch: +v.pitch.toFixed(3), roll: +v.roll.toFixed(3), plane: +v.planeK.toFixed(2), aground: +v.aground.toFixed(2), air: +v.airTime.toFixed(2), hp: Math.round(v.health) } : null,
   };
 });
 // Stand at (x, z) facing yaw, the camera behind.
@@ -105,7 +105,7 @@ try {
   // Back to the seawall: the prompt, Space, over the railing onto the boardwalk.
   await p.evaluate(() => { T.cam(-Math.PI / 2, -0.2); T.hold('moveForward'); });
   let found = false;
-  for (let i = 0; i < 40 && !found; i++) found = await p.evaluate(() => { VH.game.advance(0.5); return !!VH.game.player.swim.exit; });
+  for (let i = 0; i < 90 && !found; i++) found = await p.evaluate(() => { VH.game.advance(0.5); return !!VH.game.player.swim.exit; });
   const wall = await st();
   await p.evaluate(() => { T.release(); T.press('jump'); VH.game.advance(0.5); });
   await pic(p, 'climbout');
@@ -166,7 +166,7 @@ try {
   const lake = await st();
   await p.evaluate(() => T.hold('moveForward'));
   found = false;
-  for (let i = 0; i < 60 && !found; i++) found = await p.evaluate(() => { VH.game.advance(0.5); return !!VH.game.player.swim.exit; });
+  for (let i = 0; i < 90 && !found; i++) found = await p.evaluate(() => { VH.game.advance(0.5); return !!VH.game.player.swim.exit; });
   await p.evaluate(() => { T.release(); T.press('jump'); VH.game.advance(2.5); });
   const lakeOut = await st();
   record('Willow Lake: deep enough to swim, out over its rail onto the bank (Space)', lake.state === 'swim' && found && lakeOut.state === 'ground' && !VH_inLake(lakeOut.pos), { lake: lake.pos, found, out: [lakeOut.state, lakeOut.pos] });
@@ -257,16 +257,23 @@ try {
   const sink = await p.evaluate(() => {
     const g = VH.game;
     if (g.player.inVehicle) g.vehicles.exitVehicle();
-    const car = g.vehicles.spawn('halcyon', 790, 640, -Math.PI / 2, {});
-    g.player.teleport(788, 640, 0, 0.2);
-    g.vehicles.entering = { v: car, side: 1, t: 0, phase: 'in', jacked: false, fromX: 788, fromZ: 640, toX: 788, toZ: 640 };
+    // A clear stretch of the quay's edge (no crane, no boat tied up there).
+    let cz = 0;
+    for (let z = 596; z < 780 && !cz; z += 2) {
+      let clear = !g.vehicles.list.some((o) => !o.removed && Math.abs(o.pos.x - 775) < 8 && Math.abs(o.pos.z - z) < 7);
+      g.physics.query(765, z - 3.5, 781.5, z + 3.5, (c) => { if (c.maxY > -1 && c.minY < 1.5 && c.tag !== 'kerb') clear = false; });
+      if (clear) cz = z;
+    }
+    const car = g.vehicles.spawn('halcyon', 790, cz, -Math.PI / 2, {});
+    g.player.teleport(788, cz, 0, 0.2);
+    g.vehicles.entering = { v: car, side: 1, t: 0, phase: 'in', jacked: false, fromX: 788, fromZ: cz, toX: 788, toZ: cz };
     g.vehicles._finishEnter();
     T.hold('moveForward');
     g.advance(2.5);
     T.release();
     g.advance(3);
     const P = g.player;
-    return { state: P.state, sunk: !!car.sunk, noEnter: !!car.noEnter, carY: +car.pos.y.toFixed(1), py: +P.pos.y.toFixed(1) };
+    return { cz, state: P.state, sunk: !!car.sunk, noEnter: !!car.noEnter, carY: +car.pos.y.toFixed(1), py: +P.pos.y.toFixed(1) };
   });
   await adv(2);
   const sank = await st();

@@ -69,6 +69,12 @@
     floor(x, z, wy) {
       const ph = VH.game && VH.game.physics;
       let g = ph ? ph.groundHeight(x, z, wy + 0.05) : -8;
+      // A beach or a slipway carries on up out of the water: that is the bottom too (not a jetty's deck over it).
+      if (ph && g < wy - 0.3) {
+        const up = ph.groundHeight(x, z, wy + 1.6);
+        const col = ph.lastGround;
+        if (up > wy + 0.05 && col && col.minY < wy - 0.2) g = up;
+      }
       // (A lake's bed is painted on the meadow: under its water there is depth all the same, but a jetty is a jetty.)
       const l = lakes.length ? this.lakeAt(x, z) : null;
       if (l && g <= l.wy + 0.01) g = l.wy - l.depth;

@@ -899,7 +899,7 @@
         thrust = acc * P.thrust * pulse;
       } else if (acc > 0) thrust = acc * P.thrust;
       else if (acc < 0) thrust = this.vF > 0.6 ? acc * P.thrust * 0.9 : acc * P.thrust * 0.45 * (1 - smoothstep(top * 0.18, top * 0.28, -this.vF));
-      thrust *= wet * (1 - this.aground * 0.75);
+      thrust *= wet * (1 - this.aground * (acc < 0 ? 0.1 : 0.75)); // (aground, astern still shoves it off)
       const drag = k1 * this.vF + k2 * this.vF * Math.abs(this.vF) * (acc < 0 && this.vF > 0 ? 1.6 : 1);
       this.vF += (thrust - drag * (wet ? 1 : 0.05)) * dt;
       // Sideways: the hull bites (less in a power slide, less still on an airboat), and some of the slide carries on forward.
@@ -963,7 +963,7 @@
         const r = FX.ridgeAt(bowX, bowZ, this.id);
         if (r > 0.15) {
           this._hopT = 0.45;
-          this.vel.y += r * clamp(sp / 9, 1, 3.2) * 1.15;
+          this.vel.y += r * clamp(sp / 9, 1, 3.2) * 1.5;
           this.slap = 1;
         }
       }

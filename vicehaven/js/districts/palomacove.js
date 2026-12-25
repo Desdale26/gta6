@@ -555,6 +555,8 @@
     }
     const len = P.shore - P.sea - 0.5;
     world.physics.addRamp(P.sea + 0.5 + len / 2, (zA + zB) / 2, (zB - zA) / 2, len / 2, -PI / 2, -4, P.yShore, yTop, 'sand', F().SOLID);
+    // (3.3: and on under the water as drawn, down to 4 m: you wade out until you swim, boats run up it.)
+    world.physics.addRamp(P.shore + 3, (zA + zB) / 2, (zB - zA) / 2, 3, -PI / 2, -8, -4, P.yShore, 'sand', F().SOLID);
     // The ends of the opening: a groyne of rocks each side (where the railing starts again).
     for (const z of [zA, zB]) for (let x = P.x1 - 1; x < P.shore + 4; x += 2.2) {
       const y = x < P.sea ? KERB : yTop + (P.yShore - yTop) * Math.min(1, (x - P.sea) / len);

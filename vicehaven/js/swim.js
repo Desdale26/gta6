@@ -214,7 +214,7 @@
       const fast = want && inp.down('sprint') && !this.tired && this.stamina > 0.01;
       if (fast) {
         this.stamina -= S.drain * dt;
-        if (this.stamina <= 0) {
+        if (this.stamina <= 0.01) { // (the same floor the stroke needs: spent is spent)
           this.stamina = 0;
           this.tired = true;
           VH.events.emit('player:swimTired', {});
