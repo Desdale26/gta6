@@ -733,6 +733,7 @@ try {
         const q = g.safeSpotNear(sp.x + 10, sp.z + 10);
         let x = q.x;
         let z = q.z;
+        let moored = null;
         if (kind === 'plane' || kind === 'heli' || kind === 'tank') {
           const s = g.vehicles.fixedSpots.find((f) => VH.Vehicle.typeSpec(f.type) && VH.Vehicle.typeSpec(f.type).kind === kind);
           if (s) {
@@ -740,13 +741,15 @@ try {
             z = s.z;
           }
         } else if (kind === 'boat') {
-          const s = g.vehicles.fixedSpots.find((f) => VH.Vehicle.typeSpec(f.type) && VH.Vehicle.typeSpec(f.type).kind === 'boat');
+          // (One moored on its own spot, 3.3: that boat itself, not a second one on top of it.)
+          const s = g.vehicles.fixedSpots.find((f) => f.type === type && f.v && !f.v.removed && !f.v.driver) || g.vehicles.fixedSpots.find((f) => VH.Vehicle.typeSpec(f.type) && VH.Vehicle.typeSpec(f.type).kind === 'boat');
           if (!s) return null;
           x = s.x;
           z = s.z;
+          if (s.v && !s.v.removed && s.v.type === type) moored = s.v;
         }
         const y = g.world.physics.groundHeight(x, z, 60);
-        const v = g.vehicles.spawn(type, x, z, kind === 'plane' || kind === 'heli' || kind === 'tank' ? 0 : q.yaw || 0, { y: kind === 'boat' ? undefined : y });
+        const v = moored || g.vehicles.spawn(type, x, z, kind === 'plane' || kind === 'heli' || kind === 'tank' ? 0 : q.yaw || 0, { y: kind === 'boat' ? undefined : y });
         const side = (v.hx || 1) + (v.doorX ? Math.abs(v.doorX) : 0.9);
         const px = x - side;
         g.player.teleport(px, z, 0, g.world.physics.groundHeight(px, z, y + 2));
