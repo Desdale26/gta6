@@ -36,3 +36,14 @@ Every browser run through /home/user/gta6-wild/vb.
 - Willow Slalom start ring (r 9.6 on a ~72x56 m lake) starts a race when cruising <32 km/h through it (boat warped to face gate 2,
   controls frozen 3 s). low.
 - Running: perf.mjs (builder spots + drive + bridge) -> scratch perf/boats-check.md
+
+## Step 6-7 done: perf, p6 (race death/arrest, water perf, swim pose), mpx (two players online)
+- perf.mjs medium, builder spots + drive + bridge (scratch perf/boats-check.md): downtown 13.4 ms/621 calls, harborpoint 13.3/584,
+  sandpiper 12.7/507 (p95 59 = machine noise: every timer spiked), coralmarina 13.3/554, oldpaloma 9.2/398, palomacove 10.2/360,
+  drive 10.2/502, bridge 10.6/420. Matches builder's after numbers within noise.
+- On the water: Thunderchild flat out turning with wakes: 492 calls (max 511), still at Coral Marina 240 calls; car downtown 625.
+- Dying mid-race / arrested mid-race: race ends, HUD and gates gone, controls free. OK.
+- Swim pose close up (p6-crawl-side, sprint, tread): reads fine.
+- Online (mpx.mjs, server/local.mjs): B sees A swimming (flag 32768, puppet root rotX 1.56, y at the surface); B sees A's Riptide
+  as a puppet at the right spot; A over the side: B sees A swimming. Hire online returns 0 (old trip); race rings hidden; no police boats.
+- Running boats-test on HEAD (bt.log). Then report.
