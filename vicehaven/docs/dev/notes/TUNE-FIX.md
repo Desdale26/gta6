@@ -16,3 +16,6 @@ Fixing TUNE-CHECK (94c75a5) and TUNE-REVIEW (a1183cc) findings. 12 distinct find
 
 ## Progress
 - started: read COMMON/WILD, made notes.
+- step 1 (commit 2): fixes in garage.js, tuning.js (paid(), respray base, bike _mu0, neon discard), tuneshops.js (v._paid, honkT), feedback.js (horn voice follows hornStyle), chopshops.js (_swap clears jays), missions.js (save uses Tuning.paid), vehicles.js (honkT holds horn).
+- fix-shop.mjs / fix-shop2.mjs / fix-horn.mjs (scratch TUNE-FIX/): R1 engine Mk IV tried, quit+continue → engine null, top 55, money unchanged; save while open mods null colour base. R1b bought part saved. R6 respray green kept after revisit (2795594). R10 neonOn stays true; U in car still toggles. R7 kestrel mu riding 1.375/1.458/1.554 stock/sport/slicks. R8: found try-on honk was overwritten by _playerControls (v.horn = inp.down) so it mostly never sounded; now honkT; each tried horn makes its voice; after Done street honk is stock.
+- next: fix-lockup.mjs (R2,R3,R4,R5,C3,C4), perf with filled lock-up (R9), smoke, save-test, tune-test, mp-test 3,5,35.
