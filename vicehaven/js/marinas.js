@@ -75,7 +75,7 @@
       id: 'grand_tour', name: 'Grand Tour', boat: 'thunder', place: 'Coral Marina',
       blurb: 'Five kilometres flat out: round the north of Isla Paloma, down its east coast, past the old town and on to Paloma Cove. There is a Thunderchild moored at the end of the Coral Marina\'s last jetty.',
       gates: [[720, -1080], [800, -700], [1100, -622], [1400, -620], [1590, -600], [1600, -300], [1600, 300], [1590, 620], [1450, 720], [1100, 950], [800, 920], [530, 950], [560, 1350], [700, 1420], [1100, 1440], [1105, 1520]],
-      medals: { gold: 151, silver: 165, bronze: 186 }, rewards: { gold: 1800, silver: 900, bronze: 400 }, r: 18,
+      medals: { gold: 147, silver: 161, bronze: 182 }, rewards: { gold: 1800, silver: 900, bronze: 400 }, r: 18,
     },
     {
       id: 'willow_slalom', name: 'Willow Lake Slalom', boat: 'marshhog', place: 'Willow Lake',
