@@ -102,6 +102,17 @@
     ['fair_midway', 'Life', '🎯', 'Midway Master', 'Win tickets at every stall game and arcade cabinet at Wonder Wharf.'],
     ['fair_arcade', 'Life', '🕹', 'Top of the Table', 'Beat the top score on an Arcade Row cabinet.'],
     ['fair_giant', 'Life', '🦀', 'Crab Champion', 'Win the giant plush crab at the Prize Shack.'],
+    ['casino_visit', 'Casino', '🎰', 'Big Night Out', 'Walk onto the floor of the Gilded Gull.'],
+    ['casino_first', 'Casino', '🪙', 'Feeling Lucky', 'Place your first bet at the Gilded Gull.'],
+    ['casino_blackjack', 'Casino', '🃏', 'Twenty-One', 'Get a blackjack.'],
+    ['casino_straight', 'Casino', '🎯', 'Single Number', 'Win a straight-up bet at roulette.'],
+    ['casino_jackpot', 'Casino', '💰', 'Jackpot!', 'Line up three jackpot symbols on a Gilded Gull slot machine.'],
+    ['casino_highroller', 'Casino', '🎩', 'High Roller', 'Win $50,000 on a single hand, spin or pull.'],
+    ['casino_ahead', 'Casino', '📈', 'Beating the House', 'Be $100,000 up at the Gilded Gull.'],
+    ['heist_preps', 'Casino', '🗂', 'Doing Your Homework', 'Finish all three prep jobs for the Gilded Cage.'],
+    ['heist_quiet', 'Casino', '🤫', 'Silent Partner', 'Pull off the Gilded Cage the quiet way without setting off the alarm.'],
+    ['heist_loud', 'Casino', '💥', 'Bringing the House Down', 'Pull off the Gilded Cage the loud way.'],
+    ['heist_max', 'Casino', '🏦', 'Cleaned Out', 'Take home $1,500,000 or more from one Gilded Cage.'],
     ['hundred', 'Life', '🏆', 'Vicehaven 100%', 'Reach 100% completion.'],
   ].map(([id, cat, icon, title, how]) => ({ id, cat, icon, title, how }));
   const BY_ID = new Map(LIST.map((a) => [a.id, a]));

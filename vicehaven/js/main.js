@@ -405,12 +405,12 @@
       VH.events.on('map:close', () => this.closeMap());
       VH.events.on('input:lockchange', (e) => {
         // The map keeps the mouse free, even if a lock asked for earlier arrives after it opened.
-        if (e.locked && ((this.minimap && this.minimap.isFullOpen) || (this.phone && this.phone.isOpen) || (this.fastTravel && this.fastTravel.isOpen))) {
+        if (e.locked && ((this.minimap && this.minimap.isFullOpen) || (this.phone && this.phone.isOpen) || (this.fastTravel && this.fastTravel.isOpen) || (this.casino && this.casino.keepFree && this.casino.keepFree()))) {
           this.input.exitLock();
           return;
         }
         if (!e.locked && this.state === 'playing' && this.carnival && this.carnival.escape()) return; // Esc on a ride: off at the next stop, no pause menu
-        if (!e.locked && this.state === 'playing' && !this.debug.inputEl.matches(':focus') && !(this.dialogue && this.dialogue._choice) && !(this.minimap && this.minimap.isFullOpen) && !(this.phone && this.phone.isOpen) && !(this.fastTravel && (this.fastTravel.isOpen || this.fastTravel.trip)) && !(this.mp && this.mp.keepLock())) this.pause(); // a choice, the map, the phone and the shuttle panel free the mouse on purpose
+        if (!e.locked && this.state === 'playing' && !this.debug.inputEl.matches(':focus') && !(this.dialogue && this.dialogue._choice) && !(this.minimap && this.minimap.isFullOpen) && !(this.phone && this.phone.isOpen) && !(this.fastTravel && (this.fastTravel.isOpen || this.fastTravel.trip)) && !(this.mp && this.mp.keepLock()) && !(this.casino && this.casino.keepFree && this.casino.keepFree())) this.pause(); // a choice, the map, the phone and the shuttle panel free the mouse on purpose
       });
       VH.events.on('input:lockerror', () => {
         if (this.state === 'playing') this.hud.showToast('Click the game to capture the mouse');
@@ -984,6 +984,8 @@
         else if (this.minimap && this.minimap.isFullOpen && (this.state === 'playing' || this.state === 'dialog')) this.closeMap();
         else if (this.state === 'playing' && this.carnival && this.carnival.escape()) {
           // On a ride or at a stall: Esc gets off at the next stop (carnival.js).
+        } else if (this.state === 'playing' && this.casino && this.casino.escape && this.casino.escape()) {
+          // At a Gilded Gull table: the pad's Menu gets up from it (casino.js; its screen reads Esc itself).
         } else if ((this.state === 'playing' || this.state === 'dialog') && !recent) this.pause();
       }
 

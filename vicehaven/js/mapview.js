@@ -91,6 +91,8 @@
     pickup: { name: 'Pickup', cat: 'shops', cluster: true, labelAt: 2.5, tip: 'Weapons, ammo, armour or health lying about. They come back a few minutes after you take them.' },
     spray: { name: 'Body shop', cat: 'shops', cluster: true, labelAt: 1.15, tip: 'Drive in and stop: a new colour and a full repair. If the police didn’t see you go in, they lose you.' },
     shop: { name: 'Club', cat: 'shops', cluster: true, labelAt: 0.7, tip: 'Open every night.' },
+    casino: { name: 'Casino', cat: 'shops', labelAt: 0.45, tip: 'The Gilded Gull: slots, blackjack and roulette upstairs, the bar and the Gilded Room. Chips are cash.' },
+    heist: { name: 'Heist', cat: 'jobs', edge: false, labelAt: 0.45, tip: 'Dolores Finch\'s planning board for the Gilded Cage: three prep jobs, a crew, then the vault.' },
     safehouse: { name: 'Safehouse', cat: 'places', labelAt: 0.5 },
     plane: { name: 'Aircraft', cat: 'vehicles', cluster: true, labelAt: 1.1, tip: 'Parked and unlocked. Walk up to it and get in.' },
     heli: { name: 'Helicopter', cat: 'vehicles', cluster: true, labelAt: 1.1, tip: 'Parked and unlocked. Walk up to it and get in.' },

@@ -649,7 +649,7 @@
     for (const s of PLAN.slots) slotCabinet(world, hb, hg, s);
     for (const bk of BANKS) {
       const z0 = BANK_Z0 - PITCH / 2, z1 = BANK_Z0 + (PER_SIDE - 0.5) * PITCH;
-      block(world, bk.x - 0.75, y - 0.1, z0, bk.x + 0.75, y + 2.3, z1, 'furniture', F().SOLID | F().SHOTS);
+      block(world, bk.x - 0.75, y - 0.1, z0, bk.x + 0.75, y + 2.3, z1, 'furniture', F().ALL);
       // End caps with the game's name lit up, both ends.
       const th = THEME[bk.theme];
       for (const [za, zb] of [[z0 - 0.25, z0], [z1, z1 + 0.25]]) {

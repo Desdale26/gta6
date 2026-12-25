@@ -214,6 +214,21 @@
     Gus: { gender: 'male', age: 55, name: 'Gus', color: '#c9b37a' },
     Nadia: { gender: 'female', age: 35, name: 'Nadia', color: '#7ad0c9' },
     Pete: { gender: 'male', age: 30, name: 'Pete', color: '#a7b8e0' },
+    // The Gilded Gull and the Gilded Cage (casino.js, casino-heist.js; data/casino-lines.js).
+    gg_dolores: { gender: 'female', age: 63, name: 'Dolores', color: '#ffd66a' },
+    gg_host: { gender: 'male', age: 50, name: 'The host', color: '#e8d6a8' },
+    gg_guard: { gender: 'male', age: 40, name: 'Security', color: '#b8c4d8' },
+    gg_croupier: { gender: 'female', age: 30, name: 'Croupier', color: '#9fe8de' },
+    gg_brent: { gender: 'male', age: 38, name: 'Brent', color: '#c8d0e0' },
+    gg_kenny: { gender: 'male', age: 24, name: 'Kenny', color: '#ff9a5a' },
+    gg_lupe: { gender: 'female', age: 32, name: 'Lupe', color: '#ff7ab0' },
+    gg_tex: { gender: 'male', age: 60, name: 'Tex', color: '#e8b06a' },
+    gg_norris: { gender: 'male', age: 26, name: 'Byte', color: '#7ad7ff' },
+    gg_juno: { gender: 'female', age: 34, name: 'Juno', color: '#a0f0c0' },
+    gg_odette: { gender: 'female', age: 40, name: 'Ghost', color: '#c8b0ff' },
+    gg_dougie: { gender: 'male', age: 30, name: 'Dougie', color: '#d8e070' },
+    gg_carmen: { gender: 'female', age: 36, name: 'Carmen', color: '#ff8a8a' },
+    gg_boone: { gender: 'male', age: 52, name: 'Sarge', color: '#b0c890' },
   };
 
   // Who talks together outside the jobs (Jay is in every one).
@@ -225,6 +240,7 @@
     ['jay', 'DISPATCH', 'cop', 'oj_dispatch'],
     ['jay', 'passenger', 'passenger2', 'parrot'],
     ['jay', 'Gus', 'Nadia', 'Pete'],
+    ['jay', 'gg_dolores', 'gg_host', 'gg_guard', 'gg_croupier', 'gg_brent', 'gg_kenny', 'gg_lupe', 'gg_tex', 'gg_norris', 'gg_juno', 'gg_odette', 'gg_dougie', 'gg_carmen', 'gg_boone'],
   ];
 
   // On air: heard over any job. The radio's hosts, adverts and callers talk whenever

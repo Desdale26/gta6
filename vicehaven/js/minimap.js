@@ -86,7 +86,7 @@
   const POLICE_BLUE = [47, 123, 255];
 
   // Drawing order: later types sit on top.
-  const PRIORITY = { car: 0, shop: 0, store: 0, spray: 0, gunshop: 0, chopshop: 0, property: 0, owned: 1, pickup: 0, stash: 1, oddjob: 1, plane: 0, heli: 0, tank: 0, safehouse: 1, race: 1, challenge: 1, enemy: 2, encounter: 3, hustle: 3, police: 3, waypoint: 4, mission: 4, dlc: 4, objective: 5 };
+  const PRIORITY = { casino: 0, heist: 1, car: 0, shop: 0, store: 0, spray: 0, gunshop: 0, chopshop: 0, property: 0, owned: 1, pickup: 0, stash: 1, oddjob: 1, plane: 0, heli: 0, tank: 0, safehouse: 1, race: 1, challenge: 1, enemy: 2, encounter: 3, hustle: 3, police: 3, waypoint: 4, mission: 4, dlc: 4, objective: 5 };
   const MAX_PRIORITY = 5;
 
   const LEGEND = [
@@ -110,6 +110,8 @@
     ['property', 'Business for sale'],
     ['owned', 'Your business'],
     ['chopshop', 'Busted Spanner chop shop'],
+    ['casino', 'The Gilded Gull casino'],
+    ['heist', 'The Gilded Cage (heist)'],
     ['oddjob', 'Odd job (work vehicle)'],
     ['encounter', 'Something happening'],
     ['hustle', 'Hustle target'],
@@ -596,6 +598,39 @@
       g.fillStyle = '#5d6b2c';
       g.fill();
       g.fillRect(-0.8, -8.2, 1.6, 8.6);
+    },
+    // A gold chip with a teal rim: the Gilded Gull casino.
+    casino(g) {
+      glow(g, 12, '255,200,80', 0.4);
+      g.beginPath();
+      g.arc(0, 0, 7, 0, TAU);
+      inkThenFill(g, '#0f6f73', 3);
+      g.beginPath();
+      g.arc(0, 0, 5, 0, TAU);
+      g.fillStyle = '#ffd66a';
+      g.fill();
+      g.strokeStyle = '#0f6f73';
+      g.lineWidth = 1.2;
+      g.setLineDash([1.6, 1.6]);
+      g.beginPath();
+      g.arc(0, 0, 3.4, 0, TAU);
+      g.stroke();
+      g.setLineDash([]);
+    },
+    // A gold padlock on black: the Gilded Cage, Dolores's lock-up.
+    heist(g) {
+      g.beginPath();
+      g.arc(0, -2.6, 3.2, Math.PI, 0);
+      g.lineWidth = 3.8;
+      g.strokeStyle = INK;
+      g.stroke();
+      g.lineWidth = 1.8;
+      g.strokeStyle = '#ffd66a';
+      g.stroke();
+      roundRectPath(g, -6, -3, 12, 9.6, 2);
+      inkThenFill(g, '#ffd66a', 3);
+      g.fillStyle = INK;
+      g.fillRect(-1, 0, 2, 3.6);
     },
     shop(g) {
       roundRectPath(g, -6.6, -6.6, 13.2, 13.2, 3.6);
