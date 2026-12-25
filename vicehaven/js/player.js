@@ -148,6 +148,8 @@
 
       this._resolveOut = { x: 0, z: 0, hit: false };
       this._next = { x: 0, z: 0 };
+      this._wade = 0; // 0..1: how deep he stands in the water (swim.js), slowing him down
+      this.swim = VH.Swim ? new VH.Swim(this) : null; // in the water: the 'swim' state (swim.js)
     }
 
     get params() {
@@ -175,6 +177,7 @@
       this._stepOffset = 0;
       this._runOut = 0;
       this._sky.reset();
+      if (this.swim) this.swim.reset();
     }
 
     currentHeight() {
@@ -182,6 +185,7 @@
     }
 
     eyeHeight() {
+      if (this.state === 'swim') return 1.9; // (the camera rides over the water, not in it)
       return lerp(P.eyeHeight, P.crouchEye, this.crouchAmount);
     }
 
@@ -275,6 +279,10 @@
         this._climbStep(dt);
         return;
       }
+      if (this.state === 'swim' && this.swim) {
+        this.swim.step(dt, camYaw);
+        return;
+      }
 
       const inp = this.input;
       const move = handsOff ? NO_MOVE : inp.moveVector();
@@ -310,6 +318,7 @@
       // A gently pushed analogue stick walks.
       if (inp.lastDevice === 'gamepad' && mag < 0.55 && !this.sprinting) target = Math.min(target, P.walkSpeed);
       if (this._stagger > 0) target *= 0.35;
+      if (this._wade > 0) target *= 1 - 0.45 * this._wade; // wading in the shallows (swim.js)
       if (this.carrySlow > 0) target *= 1 - this.carrySlow; // a minigun or a launcher weighs Jay down
       // Keys are all-or-nothing; a stick scales speed with how far it is pushed.
       const scale = mag < 0.05 ? 0 : inp.lastDevice === 'gamepad' ? mag : 1;
@@ -366,6 +375,8 @@
         }
         const dir = wl > 0.2 ? { x: wx, z: wz } : { x: Math.sin(this.heading), z: Math.cos(this.heading) };
         const hSpeed = Math.hypot(this.vel.x, this.vel.z);
+        // At the water's edge facing the water: a dive in (swim.js).
+        if (this.grounded && this.swim && this.swim.tryDive(dir.x, dir.z)) return;
         const climb = this._detectClimb(dir, hSpeed, P.climbMax);
         if (climb) {
           this._startClimb(climb);
@@ -443,6 +454,8 @@
           this._stepOffset += this.pos.y - g;
           this.pos.y = g;
           this.vel.y = 0;
+          // Walked down a beach or a slipway into deep water: swimming (swim.js; it also keeps _wade).
+          if (this.swim && this.swim.checkGround()) return;
         } else {
           this.grounded = false;
           this.state = 'air';
@@ -461,11 +474,15 @@
           }
         }
         const g = this._groundFootprint(this.pos.x, this.pos.z, Math.max(prevY, this.pos.y) + 0.02);
-        // The bay: a splash going in, then a slow sink (main.js swims him back to shore).
-        const wf = this._waterfront();
-        if (wf && this.pos.x > wf.seawallX && g < wf.waterLevel - 0.3) {
-          if (prevY >= wf.waterLevel && this.pos.y < wf.waterLevel) this._splash(wf.waterLevel);
-          if (this.pos.y < wf.waterLevel && this.vel.y < -2.5) this.vel.y = -2.5;
+        // Into deep water (the bay, Willow Lake): a splash and he swims (swim.js).
+        if (this.swim) {
+          if (this.swim.checkAir(prevY)) return;
+        } else {
+          const wf = this._waterfront();
+          if (wf && this.pos.x > wf.seawallX && g < wf.waterLevel - 0.3) {
+            if (prevY >= wf.waterLevel && this.pos.y < wf.waterLevel) this._splash(wf.waterLevel);
+            if (this.pos.y < wf.waterLevel && this.vel.y < -2.5) this.vel.y = -2.5;
+          }
         }
         if (this.pos.y <= g) {
           this._landOn(g);
@@ -1263,6 +1280,11 @@
 
     _climbStep(dt) {
       const c = this.climb;
+      if (c.type === 'ladder') {
+        // Up a ladder out of the water (swim.js), then over the top as an ordinary climb.
+        this.swim.ladderStep(c, dt);
+        return;
+      }
       c.t = Math.min(1, c.t + dt / c.duration);
       const t = c.t;
       if (c.type === 'climb') {
@@ -1338,6 +1360,11 @@
     /** Knocked off his feet (hit by a car, an explosion, bailing out): falls, then gets up. */
     knock(damage, source) {
       if (this.state === 'dead' || this.noclip) return;
+      if (this.state === 'swim') {
+        // Knocked about in the water: hurt, still afloat.
+        this.damage(damage, source);
+        return;
+      }
       if (this.parachute && this.state === 'air' && !this.grounded) {
         this._skyKnock(damage, source);
         return;
@@ -1557,6 +1584,11 @@
           this._pooled = true;
           if (VH.game && VH.game.fx && VH.game.fx.bloodPool) VH.game.fx.bloodPool(r.pelvis.x, r.pelvis.y, r.pelvis.z, 1.6);
         }
+        return rp;
+      }
+      if (this.state === 'swim' && this.swim) {
+        // In the water: the stroke, the body along the surface (swim.js).
+        this.swim.visual(dt, rp, lerpAngle(this.prevHeading, this.heading, alpha));
         return rp;
       }
       if (this.state === 'dead') {

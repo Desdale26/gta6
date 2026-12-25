@@ -275,7 +275,7 @@
         hits.push(col);
       });
       // (Cars and the tank only: an aircraft parked or taxiing among them is left to itself.)
-      if (v.kind === 'car' || v.kind === 'tank') for (const m of this.movers) {
+      if (v.kind === 'car' || v.kind === 'tank' || v.kind === 'boat') for (const m of this.movers) {
         if (Math.abs(m.x - v.pos.x) > m.r + ex || Math.abs(m.z - v.pos.z) > m.r + ez) continue;
         for (const col of m.cols) if (col.maxY > y0 && col.minY < y1) hits.push(col);
       }
@@ -770,17 +770,33 @@
       if (p.doorBeat) p.endDoorBeat(false); // (landed meanwhile: an ordinary getting out)
       const fast = v.speed > 9;
       // Find a free spot: driver door, passenger door, behind, on the roof.
-      const tries = [[v.hx + 0.75, 0.2], [-(v.hx + 0.75), 0.2], [v.hx + 0.75, -v.hz * 0.6], [0, -(v.hz + 0.9)], [0, v.hz + 0.9]];
+      // (A boat brings its own: up onto a jetty or a quay beside it, a step higher than its deck: vehicles/boats.js.)
+      const tries = v.exitTries || [[v.hx + 0.75, 0.2], [-(v.hx + 0.75), 0.2], [v.hx + 0.75, -v.hz * 0.6], [0, -(v.hz + 0.9)], [0, v.hz + 0.9]];
+      const rise = v.exitRise || 1.2;
       let spot = null;
       for (const [lx, lz] of tries) {
         const w = v.localToWorld(lx, lz, {});
-        const g = ph.groundHeight(w.x, w.z, v.pos.y + 1.2);
-        if (Math.abs(g - v.pos.y) > 1.2) continue;
+        const g = ph.groundHeight(w.x, w.z, v.pos.y + rise);
+        if (Math.abs(g - v.pos.y) > rise) continue;
         if (ph.overlaps(w.x, w.z, 0.3, g + 0.3, g + 1.7)) continue;
         spot = { x: w.x, z: w.z, y: g, side: lz > 0.1 ? Math.sign(lx) : 0 };
         break;
       }
-      if (!spot) spot = { x: v.pos.x, z: v.pos.z, y: v.pos.y + v.height + 0.05 };
+      // Out on deep water (a boat on the bay, a car going under): over the side into the water, swimming (swim.js).
+      let swim = null;
+      if (!spot && p.swim && VH.Water) {
+        const wy = VH.Water.surface(v.pos.x, v.pos.z);
+        if (wy !== null && VH.Water.depth(v.pos.x, v.pos.z) > 1.3) {
+          for (const sd of [1, -1]) {
+            const w = v.localToWorld(sd * (v.hx + 0.65), 0, {});
+            if (VH.Water.surface(w.x, w.z) === null || ph.overlaps(w.x, w.z, 0.3, wy - 1, wy + 0.6)) continue;
+            swim = { x: w.x, z: w.z, y: wy - 1.3 };
+            break;
+          }
+          if (!swim) swim = { x: v.pos.x, z: v.pos.z, y: wy - 1.3 };
+        }
+      }
+      if (!spot) spot = swim || { x: v.pos.x, z: v.pos.z, y: v.pos.y + v.height + 0.05 };
       p.vehicle = null;
       v.driver = null;
       v.input.accel = 0;
@@ -796,6 +812,16 @@
       p.state = 'ground';
       p.model.setVisible(true);
       p.teleport(spot.x, spot.z, v.yaw + (fast ? 0 : Math.PI / 2), spot.y);
+      if (swim) {
+        p.pos.y = spot.y;
+        p.prevPos.copy(p.pos);
+        p.swim.enter(v.kind === 'boat' ? 'boat' : 'sink');
+        p.vel.x = v.vel.x * 0.35;
+        p.vel.z = v.vel.z * 0.35;
+        VH.events.emit('vehicle:door', { v, open: true });
+        VH.events.emit('vehicle:exit', { v, bail: false, water: true });
+        return true;
+      }
       if (fast) {
         // Bail out: tumble clear of the car, carrying some of its speed.
         p.vel.x = v.vel.x * 0.45 + Math.cos(v.yaw) * 3;

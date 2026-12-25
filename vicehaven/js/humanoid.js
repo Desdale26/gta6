@@ -331,6 +331,8 @@
       if (s.sky && (s.sky.free > 0.001 || s.sky.canopy > 0.001)) this._skyPose(T, s.sky);
       // Up out of his seat and out of an aircraft's door to jump (player.js's door beat).
       if (s.door && s.door.w > 0.001) this._doorPose(T, s.door);
+      // In the water (swim.js): treading, the front crawl, a dive.
+      if (s.swim && s.swim.w > 0.001) this._swimPose(T, s.swim);
 
       // Landing: a knee dip proportional to the impact.
       const land = s.land || 0;
@@ -896,6 +898,68 @@
   };
 
   /** Shared see-through material for the challenge ghost. */
+  /**
+   * Swimming (swim.js), blended over the body by k.w: treading water upright (legs cycling, hands
+   * sculling at the surface) or the front crawl by k.crawl (swim.js turns the whole rig belly-down):
+   * the arms over in turn by k.stroke (rad: pull under the body, recover out of the water with the
+   * elbow high), a flutter kick, the body rolling and the head turning to breathe; k.fast a harder
+   * stroke; k.dive streamlined, arms over the head, for a dive in.
+   */
+  Humanoid.prototype._swimPose = function (T, k) {
+    const L = VH.math.lerp;
+    const w = k.w;
+    const c = clamp(k.crawl || 0, 0, 1);
+    const s = k.stroke || 0;
+    const t = k.t || 0;
+    const fast = k.fast || 0;
+    // Treading: an eggbeater kick, hands sculling out at the sides, leaning a little forward.
+    const tr = {
+      hipL: 0.75 + 0.3 * Math.sin(s * 1.6), hipR: 0.75 + 0.3 * Math.sin(s * 1.6 + Math.PI),
+      kneeL: 1.25 + 0.45 * Math.sin(s * 1.6 + 1.2), kneeR: 1.25 + 0.45 * Math.sin(s * 1.6 + 1.2 + Math.PI),
+      ankleL: -0.3, ankleR: -0.3,
+      shoulderL: 0.55 + 0.18 * Math.sin(s * 2), shoulderR: 0.55 + 0.18 * Math.sin(s * 2 + 0.6),
+      splay: 1.0 + 0.22 * Math.sin(s * 2 + 1.1),
+      elbowL: 0.75, elbowR: 0.75, lean: 0.18, twist: 0, roll: 0, headPitch: -0.25, headYaw: 0.25 * Math.sin(t * 0.35), legSplay: 0.18,
+    };
+    // The crawl: each arm round in turn (left on s, right half a turn behind).
+    const arm = (ph) => {
+      const a = ((ph % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      if (a < Math.PI) return [3.0 * (1 - a / Math.PI), 0.12, 0.3 + 0.35 * Math.sin(a)]; // the pull: from out ahead to the hip, under him
+      const r = (a - Math.PI) / Math.PI; // the recovery: up out of the water, elbow high, forward again
+      return [3.0 * r, 0.12 + 0.95 * Math.sin(r * Math.PI), 0.25 + 1.5 * Math.sin(r * Math.PI)];
+    };
+    const al = arm(s);
+    const ar = arm(s + Math.PI);
+    const kick = (0.12 + 0.1 * fast) * Math.sin(s * 3);
+    const cr = {
+      hipL: kick - 0.06, hipR: -kick - 0.06, kneeL: 0.08 + Math.max(0, kick) * 0.6, kneeR: 0.08 + Math.max(0, -kick) * 0.6,
+      ankleL: -0.65, ankleR: -0.65,
+      shoulderL: al[0], shoulderR: ar[0], splayL: al[1], splayR: ar[1], elbowL: al[2], elbowR: ar[2],
+      lean: 0, twist: 0.12 * Math.sin(s), roll: 0, headPitch: -0.75, headYaw: 0.55 * Math.max(0, Math.sin(s)) * (1 - fast * 0.5), legSplay: 0.05,
+    };
+    const set = (key, v) => {
+      T[key] = L(T[key] === undefined ? 0 : T[key], v, w);
+    };
+    for (const key of ['hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'lean', 'twist', 'roll', 'headPitch', 'headYaw', 'legSplay']) {
+      set(key, L(tr[key], cr[key], c));
+    }
+    const spl = L(tr.splay, (cr.splayL + cr.splayR) / 2, c);
+    set('splay', spl);
+    // (Each arm's own swing out to the side, as offsets from the splay: the stance code adds them.)
+    T.splayDL = L(T.splayDL || 0, L(tr.splay, cr.splayL, c) - T.splay, w);
+    T.splayDR = L(T.splayDR || 0, L(tr.splay, cr.splayR, c) - T.splay, w);
+    T.pelvisY = L(T.pelvisY, 0.97, w);
+    // A dive: straight as an arrow, arms together over the head.
+    const d = k.dive || 0;
+    if (d > 0.001) {
+      const dd = d * w;
+      for (const [key, v] of [['hipL', 0.05], ['hipR', 0.05], ['kneeL', 0.05], ['kneeR', 0.05], ['ankleL', -0.7], ['ankleR', -0.7], ['shoulderL', 3.05], ['shoulderR', 3.05], ['elbowL', 0.05], ['elbowR', 0.05], ['lean', 0], ['twist', 0], ['roll', 0], ['headPitch', 0.15], ['headYaw', 0], ['legSplay', 0]]) T[key] = L(T[key], v, dd);
+      T.splay = L(T.splay, 0.12, dd);
+      T.splayDL = L(T.splayDL, 0, dd);
+      T.splayDR = L(T.splayDR, 0, dd);
+    }
+  };
+
   Humanoid.ghostMaterial = function ghostMaterial() {
     if (!Humanoid._ghostMat) {
       Humanoid._ghostMat = new THREE.MeshStandardMaterial({

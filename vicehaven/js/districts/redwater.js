@@ -1124,6 +1124,15 @@
    */
   function buildLake(world, L, gaps) {
     const pts = lakeShore(L), N = pts.length;
+    // Swimmable, and the rowing boats row (water.js, swim.js, vehicles/boats.js): the water from the shore line in,
+    // 2.4 m deep (its bed is only painted on the meadow), up to the island's hump (solid: climb out onto it).
+    if (VH.Water) {
+      const I = WL.island;
+      VH.Water.addLake({
+        name: 'Willow Lake', x: L.x, z: L.z, rx: L.rx * 1.45, rz: L.rz * 1.45, wy: L.wy, depth: 2.4,
+        inside: (x, z) => nearLake(L, x, z, -0.25) && ((x - I.x) / (I.rx * 0.5)) ** 2 + ((z - I.z) / (I.rz * 0.5)) ** 2 > 1,
+      });
+    }
     // The bed and the water stand a hand's breadth over the meadow (the stones hide the step): the long
     // slices from the middle flickered in stripes against the grass from high up when they were closer.
     const bed = VH.col(0x2f4a3e), yb = L.wy - 0.06;
@@ -1524,6 +1533,9 @@
     const y = WL.lake.wy;
     ellipse(world, 'marks', I.x, I.z, I.rx + 1.2, I.rz + 1.0, 0.3, y + 0.025, VH.col(0xa89a72));
     ellipse(world, 'grassTop', I.x, I.z, I.rx, I.rz, 0.3, y + 0.07, VH.col(0xb8d890, 1.1));
+    // Its hump is ground to stand on (a swimmer climbs out onto it; a rowing boat runs aground on it).
+    world.physics.addBox(I.x - I.rx * 0.92, 0, I.z - I.rz * 0.55, I.x + I.rx * 0.92, y + 0.07, I.z + I.rz * 0.55, 'grass', F().SOLID | F().SHOTS);
+    world.physics.addBox(I.x - I.rx * 0.6, 0, I.z - I.rz * 0.9, I.x + I.rx * 0.6, y + 0.07, I.z + I.rz * 0.9, 'grass', F().SOLID | F().SHOTS);
     willow(world, I.x - 1.5, I.z + 0.5, 1.05, y + 0.07);
     const ctx = world.ctxAt(I.x, I.z);
     K.blob(ctx.hedge, I.x + 6, KERB + 0.6, I.z - 1.5, 1.6, 1.0, 1.4, VH.col(0x5a7a3a));
