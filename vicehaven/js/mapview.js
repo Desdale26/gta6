@@ -89,6 +89,8 @@
     owned: { name: 'Your business', cat: 'shops', cluster: true, labelAt: 1.15, tip: 'Yours. The takings arrive every payday.' },
     gunshop: { name: 'Gun shop', cat: 'shops', cluster: true, labelAt: 1.15, tip: 'Bayline Arms: guns, ammo and body armour. Press E at the counter. New guns come into stock as the story goes on.' },
     pickup: { name: 'Pickup', cat: 'shops', cluster: true, labelAt: 2.5, tip: 'Weapons, ammo, armour or health lying about. They come back a few minutes after you take them.' },
+    tune: { name: 'Tuning shop', cat: 'shops', cluster: true, labelAt: 1.15, tip: 'Torque Monkeys: drive into the bay and stop. Engine, turbo, brakes, suspension, nitro, tyres, rims, spoilers, paint, liveries, neon and more.' },
+    garage: { name: 'Lock-up', cat: 'shops', cluster: true, labelAt: 1.15, tip: 'Four bays for your cars, next to Torque Monkeys Ironside. Leave a car inside and it stays there, mods and all.' },
     spray: { name: 'Body shop', cat: 'shops', cluster: true, labelAt: 1.15, tip: 'Drive in and stop: a new colour and a full repair. If the police didn’t see you go in, they lose you.' },
     shop: { name: 'Club', cat: 'shops', cluster: true, labelAt: 0.7, tip: 'Open every night.' },
     safehouse: { name: 'Safehouse', cat: 'places', labelAt: 0.5 },

@@ -3693,6 +3693,9 @@
   // 21. Peregrine: the fastest car in Vicehaven. A long-tail hypercar, the canopy set well forward,
   // louvres in the engine cover, light blades front and back and a huge diffuser.
   WHEEL_STYLES.turbine = { spokes: 10, pair: 0, w0: 0.02, w1: 0.04, col: 0x1b1c1f, rm: [0.3, 0.8], lip: 0xc8a050, dish: 0.03 };
+  // Two more rims for the tuning shop (tuning.js): satin black five-spoke, gold mesh with a polished lip.
+  WHEEL_STYLES.blackout = { spokes: 5, pair: 0, w0: 0.085, w1: 0.11, col: 0x121314, rm: [0.5, 0.35], lip: 0x121314, dish: 0.05 };
+  WHEEL_STYLES.goldmesh = { spokes: 10, pair: 0.1, w0: 0.02, w1: 0.032, col: 0xc9a227, rm: [0.22, 0.95], lip: 0xe2e4e6, dish: 0.07 };
   (function () {
     const gh = greenhouse({ zb: 0.95, yb: 0.74, top: [0.0, 1.05], mid: [-0.45, 1.07, 0.3], rear: [-0.85, 1.03], base: [-2.05, 0.86], bot: 0.62, r: [0.02, 0.4, 0.45, 0.25] });
     DEFS.peregrine = {
@@ -4343,6 +4346,7 @@
 
     _syncDoorPaint() {
       if (this._doorPaint) for (const m of this._doorPaint) m.material = this.paintMesh.material;
+      if (this.kitPaint) this.kitPaint.material = this.paintMesh.material; // (a body kit's painted parts: tuning.js)
     }
 
     /** A new coat of paint (the body shop). Liveries can't be resprayed (false), unless their def says respray. */

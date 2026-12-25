@@ -21,7 +21,7 @@
  *   game.rep.total              XP earned in all
  *   game.rep.perk(id)           what a perk is worth right now:
  *     'payday' 'chop' 'oddjob' 'taxi' 'stash'   a multiplier on that pay (1 = no perk yet)
- *     'guns'                                     a multiplier on Bayline Arms prices (0.9 = 10% off)
+ *     'guns' 'tune'                              a multiplier on Bayline Arms / Torque Monkeys prices (0.9 = 10% off)
  *     'health' 'armor'                           extra max health / armour (0 = none yet);
  *                                                rep.js applies these to the player itself
  *   game.rep.perkList()         [{ level, label, unlocked, id, value }] for the phone
@@ -58,11 +58,13 @@
   const PERKS = [
     [3, 'taxi', 0.15],
     [5, 'health', 25],
+    [6, 'tune', 0.1],
     [7, 'payday', 0.1],
     [9, 'guns', 0.1],
     [11, 'chop', 0.15],
     [13, 'armor', 25],
     [15, 'oddjob', 0.15],
+    [17, 'tune', 0.1],
     [18, 'stash', 0.25],
     [20, 'payday', 0.2],
     [22, 'taxi', 0.2],
@@ -70,6 +72,7 @@
     [26, 'chop', 0.15],
     [28, 'guns', 0.1],
     [30, 'oddjob', 0.2],
+    [31, 'tune', 0.1],
     [32, 'armor', 25],
     [34, 'stash', 0.25],
     [36, 'payday', 0.2],
@@ -92,6 +95,7 @@
     taxi: (t) => 'Taxi fares and tips +' + pct(t),
     stash: (t) => 'Cash stash finds +' + pct(t),
     guns: (t) => pct(t) + ' off at Bayline Arms',
+    tune: (t) => pct(t) + ' off at Torque Monkeys',
     health: (t) => 'Max health +' + t,
     armor: (t) => 'Max armour +' + t,
   };
@@ -119,6 +123,8 @@
     stuntAgain: 10, //  (rate-limited)
     stash: 40,
     respray: 15,
+    tune: 10, //        a part fitted at Torque Monkeys (rate-limited)
+    lockup: 150, //     the lock-up bought
     gunshop: 5,
     pickup: 2,
     achievement: 75,
@@ -133,6 +139,7 @@
     car: [24, 300],
     stuntAgain: [40, 300],
     respray: [15, 300],
+    tune: [60, 300],
     gunshop: [15, 300],
     pickup: [20, 300],
     evade: [200, 300],
@@ -183,7 +190,7 @@
       for (const p of PERK_LIST) if (p.id === id && p.level <= this.level) sum += p.value;
       if (FLAT[id] && this.game.mp && this.game.mp.active) return 0; // Multiplayer: equal bodies (100 health, 100 armour)
       if (FLAT[id]) return sum;
-      if (id === 'guns') return Math.max(0.5, 1 - sum);
+      if (id === 'guns' || id === 'tune') return Math.max(0.5, 1 - sum);
       if (!PERK_TEXT[id]) return 1;
       return 1 + sum;
     }
@@ -336,6 +343,10 @@
         if (mine(e.v)) this.add(XP.nearMiss, 'nearMiss');
       });
       on('respray:done', () => this.add(XP.respray, 'respray'));
+      on('tune:bought', (e) => {
+        if (e.cost > 0) this.add(XP.tune, 'tune');
+      });
+      on('garage:bought', () => this.add(XP.lockup, 'lockup'));
       // Activities (activities.js).
       on('taxi:fare', (e) => this.add(25 + Math.min(45, Math.round((e.pay || 0) / 10)), 'taxi'));
       on('stunt:jump', (e) => {

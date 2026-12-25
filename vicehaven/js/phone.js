@@ -89,6 +89,7 @@
     rain: '<path d="M7.2 14.6a4.4 4.4 0 0 1-.6-8.8 5.7 5.7 0 0 1 10.9 1.5 3.7 3.7 0 0 1-.2 7.3zM8 16.4l1.6.6-1.4 4-1.6-.6zm4.4 0l1.6.6-1.4 4-1.6-.6zm4.4 0l1.6.6-1.4 4-1.6-.6z"/>',
     book: '<path d="M11.1 6.3C9.2 4.9 6.7 4.2 3.6 4.1c-.5 0-.9.4-.9.9v12.2c0 .5.4.9.9.9 3 .1 5.4.8 7.5 2.2zM12.9 6.3c1.9-1.4 4.4-2.1 7.5-2.2.5 0 .9.4.9.9v12.2c0 .5-.4.9-.9.9-3 .1-5.4.8-7.5 2.2z"/>',
     bolt: '<path d="M7.2 13.8a4.4 4.4 0 0 1-.6-8.8 5.7 5.7 0 0 1 10.9 1.5 3.7 3.7 0 0 1-.2 7.3h-3.7l1.2-3.2H11l-2 5.5h2.5L10 21.4l5.8-7.6z"/>',
+    wrench: '<path d="M20.6 6.2l-3.1 3.1-2.6-.4-.4-2.6 3.1-3.1a5.4 5.4 0 0 0-6.9 6.7L3.4 17.2a2 2 0 0 0 2.8 2.8l7.3-7.3a5.4 5.4 0 0 0 7.1-6.5z"/>',
     wheel: '<path fill-rule="evenodd" d="M12 2.4a7.6 7.6 0 1 0 0 15.2 7.6 7.6 0 0 0 0-15.2zm0 2a5.6 5.6 0 1 1 0 11.2 5.6 5.6 0 0 1 0-11.2z"/><path d="M11.2 4.4h1.6v11.2h-1.6zM6.4 9.2h11.2v1.6H6.4zM11 10l1-.4 1 .4 3.6 11h-2.1L12 13.6 9.5 21H7.4z"/>',
   };
 
@@ -123,8 +124,9 @@
     story: { name: 'Story', title: 'Story so far', icon: 'book' },
     map: { name: 'Map', title: 'Map', icon: 'map' },
     wharf: { name: 'Wharf', title: 'Wonder Wharf', icon: 'wheel' },
+    garage: { name: 'Garage', title: 'Lock-up', icon: 'wrench' },
   };
-  const GRID = ['hustles', 'rep', 'jobs', 'bank', 'wharf'];
+  const GRID = ['hustles', 'rep', 'jobs', 'bank', 'wharf', 'garage'];
   const DOCK = ['messages', 'story', 'map'];
   // Views inside an app: the app they belong to.
   const SUBVIEW = { thread: 'messages', storyjob: 'story' };
@@ -835,6 +837,7 @@
         story: () => this._appStory(box),
         storyjob: () => this._appStoryJob(box),
         wharf: () => VH.Carnival.phonePage(this, box), // the fair's page (carnival-shack.js)
+        garage: () => VH.Garage.phonePage(this, box), // the lock-up (garage.js)
       }[view];
       try {
         if (fill) fill();
@@ -1302,6 +1305,21 @@
           const off = Math.round((1 - perk('guns')) * 100);
           add({ id: 'guns', kind: 'gunshop', cat: 'buy', icon: 'gunshop', title: s0.name || 'Bayline Arms',
             how: 'Guns, ammo and body armour. Press ' + key('interact') + ' at the counter.' + (off > 0 ? ' Your Rep gets you ' + off + '% off.' : ''), pay: off > 0 ? off + '% off' : '', x: s0.door.x, z: s0.door.z });
+        }
+      }
+
+      // Torque Monkeys (tuneshops.js) and the lock-up (garage.js).
+      const tune = g.tuneShops;
+      if (tune && tune.list && tune.list.length) {
+        const s0 = this._nearest(tune.list, (s) => s.door);
+        const off = Math.round((1 - perk('tune')) * 100);
+        if (s0) add({ id: 'tune', kind: 'tune', cat: 'buy', icon: 'tune', title: s0.name, how: 'Drive into the bay and stop: engine, turbo, brakes, suspension, nitro, tyres, rims, spoilers, paint, liveries, neon, tint, horns and a custom plate.' + (off > 0 ? ' Your Rep gets you ' + off + '% off.' : ''), pay: off > 0 ? off + '% off' : '', x: s0.door.x, z: s0.door.z });
+        const G = g.garage;
+        if (G && G.ok && !G.mpOff) {
+          if (!G.owned) add({ id: 'lockup', kind: 'tune', cat: 'buy', icon: 'garage', title: 'Lock-up for sale', tag: g.player.money >= VH.Garage.PRICE ? 'YOU CAN AFFORD IT' : '', tone: g.player.money >= VH.Garage.PRICE ? 'good' : '',
+            how: 'Four bays next to Torque Monkeys Ironside: leave a car inside and it stays, mods and all. Press ' + key('interact') + ' at the board by its door.', pay: money(VH.Garage.PRICE), x: G.s.lockDoor.x, z: G.s.lockDoor.z, gps: 'The lock-up' });
+          else add({ id: 'lockup', kind: 'tune', cat: 'buy', icon: 'garage', title: 'Your lock-up · ' + G.cars.length + ' of ' + VH.Garage.SLOTS, info: !G.cars.length, open: 'garage',
+            how: 'Leave a car inside and get out to keep it. The Garage app has Dee bring one to you for ' + money(VH.Garage.FEE) + '.', x: G.s.lockDoor.x, z: G.s.lockDoor.z, gps: 'The lock-up' });
         }
       }
 

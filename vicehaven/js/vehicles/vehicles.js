@@ -111,6 +111,7 @@
       v.removed = true;
       v.dispose();
       if (this.onRemove) this.onRemove(v); // (Multiplayer: mp-session.js; null in single player)
+      if (v.jays) VH.events.emit('vehicle:removed', { v, clearing: !!this._clearing }); // (a car of Jay's own: garage.js tows it home)
     }
 
     /** Is the player driving? */
@@ -1028,10 +1029,12 @@
     clear(all) {
       if (this.entering && this.entry) this.entry.abort(this.entering);
       if (this.eject) this.eject.stop();
+      this._clearing = true;
       for (let i = this.list.length - 1; i >= 0; i--) {
         const v = this.list[i];
         if (all || !v.persistent) this.remove(v);
       }
+      this._clearing = false;
       for (const s of this.spots) {
         s.used = !!s.blocked; // (a driveway, a gate, a fixed spot's kerb: never parked in)
         s.vehicle = null;

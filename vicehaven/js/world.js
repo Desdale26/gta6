@@ -748,7 +748,8 @@
         if (block.alley) this._buildAlley(ctx, block);
         for (const lot of block.lots) {
           const lctx = this.ctxAt(lot.cx, lot.cz);
-          const top = VH.Buildings.buildLot(lctx, lot);
+          // A Torque Monkeys tuning shop stands on two of the car parks (tuneshops.js).
+          const top = lot.tune && VH.TuneShops ? VH.TuneShops.buildLot(this, lctx, lot) : VH.Buildings.buildLot(lctx, lot);
           lot.top = top || 0;
           if (top > 0) this.stats.buildings++;
           this.stats.tallest = Math.max(this.stats.tallest, top || 0);
