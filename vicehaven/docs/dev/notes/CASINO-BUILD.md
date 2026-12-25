@@ -63,5 +63,7 @@ floor (1088.7,2.6,y5.15), roof (1083.4,4.6,y12.65). Vault door (1072,-15) r1.6. 
   could never lose the police, so never finish); test's loud setup picks Juno (8 s gate).
 - casino-test.mjs 46/46 (ct9.log). validate-story: 0 problems (1 old warning).
 
+- Final checks: perf before/after done (scratch/perf/casino-build.md), save-test all passed, dry-run --dlc --once All clear.
+
 ## Next
-perf before/after (running: scratch/perf), save-test, dry-run --dlc --once, smoke; report.
+smoke, casino-test rerun (after da08583), report.
