@@ -31,5 +31,12 @@
   frame ms within noise (downtown 16.9→18.6 p50 noisy, ironside 13.4→13.4, southgate 17.7→17.1, drive 13.0→12.8).
 - validate-story: 0 problems. MISTAKE: ran dry-run once outside vb (timeout killed it after 600 s, no output); rerun under vb.
 
+- (step 4, after the usage-limit restart, on 03c6d1e) all under vb: smoke 73/73 (775 calls), save-test all passed, mp-test --only 3,5,35 46/46
+  (incl. the two new tuned-car checks), solidity Ironside (-315..-238 x 1395..1465, two rects) 0/0 and Southgate (-355..-328 x 528..564) 0/0,
+  dry-run --dlc 51/51 (08:50, after the last code commit), validate-story 0 problems, node --check on every touched file.
+  Visual (t9.mjs, shots2/): lock-up with 3 tuned cars on its floor, night, neon pools (no z-fighting now), night neon Vireo in the Ironside lot,
+  purple drift smoke, phone Lock-up app (3 of 4 bays, Deliver $500), For Sale board. perf re-run (high, base v3.2.2 vs src):
+  downtown 17.3->16.1 ms / 824->818 calls, ironside 13.3->11.6 / 606->615, southgate 14.9->14.5 / 778->794.
+
 ## Next
-- smoke, save-test (running), dry-run --dlc under vb, mp-test --only 3,35, solidity on both lots, visual checks (night neon, coloured smoke, lock-up interior, phone app), report.
+- Report written (docs/dev/reports/TUNE-BUILD.md). Done unless CHECK/REVIEW findings come back.
