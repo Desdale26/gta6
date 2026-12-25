@@ -372,9 +372,19 @@
       const ride = m.susp === 1 || m.susp === 3 ? 1 : m.susp === 2 ? 2 : m.susp === 4 ? 3 : 0;
       return ((m.wheels || 0) & 15) | (((m.spoiler || 0) & 7) << 4) | (((m.neon || 0) & 7) << 7) | ((ride & 3) << 10) | (((m.livery || 0) & 7) << 12);
     },
+    /** Another player's car (Multiplayer): its look from the 15 bits that travel (the rest stays stock). */
+    lookOnline(v, bits, c1) {
+      v._mpLook = bits;
+      if (!this.kind(v)) return;
+      // (Looks only: the physics of a car someone else drives are theirs.)
+      const keep = { topSpeed: v.topSpeed, accelG: v.accelG, mu: v.mu, tune: v.tune };
+      this.apply(v, this.unpack(bits, c1) || {});
+      Object.assign(v, keep);
+    },
     unpack(bits, c1) {
       const ride = (bits >> 10) & 3;
       const m = { wheels: bits & 15, spoiler: (bits >> 4) & 7, neon: (bits >> 7) & 7, susp: [0, 1, 2, 4][ride], livery: (bits >> 12) & 7 };
+      if (typeof c1 === 'number') m.c1 = c1;
       if (m.livery) {
         const c = new THREE.Color(c1 || 0);
         m.c2 = c.r + c.g + c.b > 1.2 ? 0x0c0c0e : 0xf2f1ec; // (the second colour doesn't travel: one that stands out)
@@ -477,7 +487,10 @@
     let i = 0;
     while (i < N && fit.top[i] < 0) i++;
     const z = -fit.L / 2 + (fit.L * (i + 1.2)) / N;
-    return { z, y: topAt(fit, z) };
+    // (The highest point of the last half metre or so: a pickup's tailgate, not the bed floor behind it.)
+    let y = topAt(fit, z);
+    for (let k = i; k <= Math.min(N, i + 4); k++) y = Math.max(y, fit.top[k]);
+    return { z, y };
   }
 
   const kitCache = new Map();
@@ -542,7 +555,7 @@
     if (bu) {
       const look = bu === 3 ? CARBON : BLACK;
       const ny = Math.max(0.1, fit.noseUnder);
-      T.box(0, ny - 0.012, fit.noseZ - 0.12, W * 0.9, 0.025, 0.42, 0, look); // the splitter
+      T.box(0, ny - 0.012, fit.noseZ - 0.2, W * 0.84, 0.025, 0.3, 0, look); // the splitter
       if (bu >= 2) {
         const wz = B.wheels.map((w) => w.z), R = B.wheels[0].radius;
         const zF = Math.max(...wz) - R - 0.12, zR = Math.min(...wz) + R + 0.12;

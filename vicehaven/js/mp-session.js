@@ -588,11 +588,12 @@
       return this.id * 65536 + this._nidN;
     }
 
-    /** D: [nid, type, color, seed, kindBits, spot, gen]. */
+    /** D: [nid, type, color, seed, kindBits, spot, gen]. kindBits: 1 police, the rest a tuned look (tuning.js pack, << 1). */
     _descriptor(v, nid) {
       const s = v._mpSpot;
       const c = v.model && typeof v.model.color === 'number' ? v.model.color : 0;
-      return [nid, v.type, c, v.seed || 0, v.isPolice ? 1 : 0, s ? s.id : 0, s ? s.gen : 0];
+      const look = v.mods && VH.Tuning ? VH.Tuning.pack(v.mods) << 1 : 0;
+      return [nid, v.type, c, v.seed || 0, (v.isPolice ? 1 : 0) | look, s ? s.id : 0, s ? s.gen : 0];
     }
 
     /** Which spot (and generation) this vehicle stands on, if it is still the spot's own. */
@@ -683,7 +684,7 @@
       for (const [nid, v] of this.owned) {
         if (v === driving) {
           const D = this.descriptors.get(nid);
-          if (D && v.model && typeof v.model.color === 'number' && v.model.color !== D[2]) {
+          if (D && v.model && typeof v.model.color === 'number' && (v.model.color !== D[2] || (v.mods && VH.Tuning ? VH.Tuning.pack(v.mods) << 1 : 0) !== (D[4] & ~1))) {
             const nd = this._descriptor(v, nid);
             this.descriptors.set(nid, nd);
             this.pendingD.set(nid, nd);
@@ -1049,6 +1050,7 @@
           this.descriptors.set(D[0], D);
           const v = P.vehicles.get(D[0]);
           if (v && typeof D[2] === 'number' && v.model && v.model.color !== D[2] && v.model.setColor) v.model.setColor(D[2]);
+          if (v && VH.Tuning && typeof D[4] === 'number' && (D[4] >> 1) !== (v._mpLook || 0)) VH.Tuning.lookOnline(v, D[4] >> 1, D[2]); // (a tuned look: tuning.js)
         }
       }
       if (Array.isArray(m.ev)) for (const e of m.ev) if (Array.isArray(e)) this._event(e);

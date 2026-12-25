@@ -738,7 +738,8 @@
       this._cam = null;
       this._shown = '';
       this.el.classList.add('visible');
-      document.body.classList.add('shop-open');
+      document.body.classList.add('shop-open', 'tune-open');
+      this._doneHeld = true; // (Space must come up and go down again to leave)
       if (!this.visited[s.id]) {
         this.visited[s.id] = true;
         VH.events.emit('tune:visit', { shop: s.id });
@@ -762,7 +763,7 @@
       g.cameraShot = null;
       this._used = m.s;
       this.el.classList.remove('visible');
-      document.body.classList.remove('shop-open');
+      document.body.classList.remove('shop-open', 'tune-open');
       const p = g.player;
       if (p.inVehicle && g.cameraRig.snapToCar) g.cameraRig.snapToCar(p.vehicle);
       if (m.spent) g.hud.notify({ title: 'Torque Monkeys', text: 'Nice work. ' + VH.util.formatMoney(m.spent) + ' on the bill.', icon: '🔧', duration: 4500 });
@@ -796,10 +797,14 @@
       m.t += dt;
       if (g.state !== 'playing' || m.typing) return;
       const inp = g.input;
-      if (inp.consume('jump') || inp.consume('vehicle')) {
+      // Done: Space (or B). (The car's controls take the queued jump press every step, so the key itself.)
+      const done = inp.down('jump') || (inp.pad && inp.pad.connected && inp.pad.down.has('jump'));
+      if (done && !this._doneHeld) {
+        this._doneHeld = true;
         this._close();
         return;
       }
+      this._doneHeld = !!done;
       // Up and down the rows (a held key repeats), left and right through the options.
       const pad = inp.pad && inp.pad.connected ? inp.pad : null;
       let dy = 0;

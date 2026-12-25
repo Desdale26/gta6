@@ -487,6 +487,7 @@
         y = s.y;
       }
       const v = g.vehicles.spawn(type, x, z, yaw, { color: D[2], seed: D[3] || undefined, persistent: true, role: 'remote', y });
+      if (VH.Tuning && typeof D[4] === 'number' && D[4] >> 1) VH.Tuning.lookOnline(v, D[4] >> 1, D[2]); // (its tuned look: tuning.js)
       this.adopt(v, nid, owner, D);
       // A kerb spot's twin: the puppet stands in it (the spot stays filled while it exists).
       const s = D[5] ? this.session.spotById(D[5]) : null;

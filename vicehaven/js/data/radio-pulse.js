@@ -99,6 +99,7 @@
     { say: "Somebody just jumped a car, babes! Huge air! That's what I call a BIG DROP! Like the one in this next track! Like my followers last month!", when: { event: 'stunt' } },
     { say: [['benji', "A shop's just been held up, babes!"], ['shaz', "He means robbed."], ['benji', "Robbed, held up, same thing. Shout-out to the shopkeeper. Stay strong. Get insurance."]], when: { event: 'holdup' } },
     { say: "Someone's just had their car resprayed at Fresh Coat! New colour, new you, babe! Glow up! Even if the police are looking for the old you!", when: { event: 'respray' } },
+    { say: [['benji', "Someone's just pimped their ride at Torque Monkeys, babes! Neon, wing, the works!"], ['shaz', "That car's had more work done than you, Benji."], ['benji', "Impossible. I've had my eyebrows done twice this WEEK."]], when: { event: 'tuned' } },
   ]);
 
   R.add({ host: 'benji', kind: 'vehicle' }, [

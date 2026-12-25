@@ -157,7 +157,7 @@
     chop_sell: 'chop', chop_hot: 'chop', chop_cash: 'chop', taxi: 'taxi', oddjob_cash: 'oddjob',
     paramedic: 'odd:paramedic', vigilante: 'odd:vigilante', courier: 'odd:courier',
     stash: 'stash', lantern: 'lantern', holdup: 'holdup', holdup_safe: 'holdup', race: 'race', stunt: 'stunt',
-    story: 'story', side_job: 'side', help: 'street', encounters: 'street', gunshop: 'gunshop', upgrade: 'up:',
+    story: 'story', side_job: 'side', help: 'street', encounters: 'street', gunshop: 'gunshop', upgrade: 'up:', tune: 'tune',
   };
 
   // Where money comes from (the Bank), by money:changed reason.

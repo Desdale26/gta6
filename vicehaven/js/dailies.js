@@ -197,6 +197,10 @@
     { id: 'respray', group: 'respray', icon: '🎨', diff: 1,
       label: () => 'Respray a car', hint: 'Drive into a spray shop.',
       need: (g) => !!(g.sprayShops && g.sprayShops.ok), on: { 'respray:done': () => 1 } },
+    { id: 'tune', group: 'respray', icon: '🔧', diff: 1, w: 0.8,
+      make: (L) => ({ goal: span(L, 1, 3, 1) }), label: (n) => (n > 1 ? 'Have ' + n + ' parts fitted at Torque Monkeys' : 'Have a part fitted at Torque Monkeys'),
+      hint: 'The tuning shops in Ironside and Southgate: drive into the bay.',
+      need: (g) => !!(g.tuneShops && g.tuneShops.ok), on: { 'tune:bought': (e) => (e.cost > 0 ? 1 : 0) } },
     // --- jobs
     { id: 'story', group: 'jobs', icon: '🎬', diff: 2,
       label: () => 'Finish a story job', hint: 'The yellow markers on the map.',

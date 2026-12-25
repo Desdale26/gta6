@@ -113,6 +113,7 @@
     { say: "A shop's been robbed. Good. Wait, no. Not good. Unless it was a Halberd shop. Was it a Halberd shop? Somebody find out. I may need to change my position.", when: { event: 'holdup' } },
     { say: "Somebody just flew a car over a ramp. Higher than a seagull. That'll show them who rules the skies. Not the gulls. Not today.", when: { event: 'stunt' } },
     { say: "Fresh Coat have just resprayed a car the police were after. Proper heroes, Fresh Coat. Every car in this city should change colour once a week. Confuse the satellites.", when: { event: 'respray' } },
+    { say: "Somebody's just had a car done up at Torque Monkeys. Big wing on the back. You know what a spoiler really is, brother? An aerial. Pointed straight at the sky. Enjoy your downforce. They're enjoying your conversations.", when: { event: 'tuned' } },
   ]);
 
   R.add({ host: 'vern', kind: 'vehicle' }, [
