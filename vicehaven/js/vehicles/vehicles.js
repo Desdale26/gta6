@@ -223,12 +223,13 @@
       }
       // Nitro drains while boosting and fills from style.
       const boosting = v.boostFx > 0.9 && v.input.boost;
-      if (boosting) this.nitro = Math.max(0, this.nitro - dt * 0.3);
+      // (A tuned tank lasts longer and fills faster: v.nitroDrain, v.nitroFill from tuning.js.)
+      if (boosting) this.nitro = Math.max(0, this.nitro - dt * 0.3 * (v.nitroDrain || 1));
       // Refills from empty in about 11 s of ordinary driving; drifts and jumps fill it faster.
       let gain = boosting ? 0 : 0.09;
       if (v.drifting > 0.5 && v.speed > 12) gain += 0.13 * v.drifting;
       if (!v.grounded) gain += 0.12;
-      this._nitroRegen(dt, gain);
+      this._nitroRegen(dt, gain * (v.nitroFill || 1));
       // Near misses: pass close to another car at speed.
       if (v.speed > 14) {
         for (const o of this.list) {

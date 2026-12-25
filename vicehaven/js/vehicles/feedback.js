@@ -161,7 +161,7 @@
             const wz = v.renderPos.z - wheels[i].x * s + wheels[i].z * c;
             fx.skids.add(v.id * 4 + i, wx, v.renderPos.y, wz, 0, 0, k, 0.24, false);
             if (k > 0.3 && Math.random() < k * (v.surface === 'asphalt' ? 0.3 : 0.6) * dt * 60 * 0.5) {
-              fx.tyreSmoke(wx, v.renderPos.y, wz, k, v.vel.x, v.vel.z, v.surface);
+              fx.tyreSmoke(wx, v.renderPos.y, wz, k, v.vel.x, v.vel.z, v.surface, v.smokeTint); // (coloured: tuning.js)
             }
           }
         }
@@ -178,6 +178,16 @@
             const ex = v.localToWorld(side, -v.hz - 0.1, this._w);
             fx.nitro(ex.x, v.renderPos.y + 0.35, ex.z, s, c);
           }
+        }
+        // Neon underglow (tuning.js: v.neon is its colour, v.neonOn the switch): a pool of light under the car.
+        if (v.neon && v.neonOn && !v.wrecked && d < 130) {
+          const sx = (v.hx + 0.85) / 4.5;
+          const sz = (v.hz + 0.95) / 4.5;
+          this._q.setFromAxisAngle(this._y, v.renderYaw);
+          this._p.set(v.renderPos.x - s * 11 * sz, v.renderPos.y + 0.012, v.renderPos.z - c * 11 * sz);
+          this._s.set(sx, 1, sz);
+          this._m.compose(this._p, this._q, this._s);
+          fx.carPool(this._m, 0, 11, 4.5, 0.9 + 2.6 * night, v.neon);
         }
         // Night lights on the road.
         if (night > 0.05 && !v.wrecked && d < 130) {
@@ -273,7 +283,7 @@
             vo.siren.stop();
             vo.siren = null;
           }
-          if (v.horn && !vo.horn) vo.horn = audio.createHorn();
+          if (v.horn && !vo.horn) vo.horn = audio.createHorn(v.hornStyle); // (a fitted horn: tuning-audio.js)
           if (v.burning > 0 && !vo.fire && audio.createFire) vo.fire = audio.createFire();
           if (!needEngine && !needSiren && !v.horn && !vo.fire) {
             for (const k of Object.keys(vo)) if (vo[k] && vo[k].stop) vo[k].stop();

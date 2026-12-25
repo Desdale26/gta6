@@ -158,6 +158,12 @@
       this.lastImpact = 0;
       this.spawnTime = system.time;
       this.boostFx = 0;
+      // The tuning shop's work (tuning.js sets these): engine pull (a turbo's boost on top), nitro's kick,
+      // and how far the tail lets go in a drift (drift tyres). this.mods: what was fitted (null for none).
+      this.powerMul = 1;
+      this.nitroMul = 1;
+      this.driftGrip = 1;
+      this.mods = null;
 
       this._wheelPos = [
         { x: this.track / 2, z: this.a }, // FL (left is +X)
@@ -333,7 +339,7 @@
       let engineF = 0;
       if (drive > 0) {
         const r = clamp(vF / vt, 0, 1.2);
-        engineF = drive * m * G * this.accelG * Math.max(0, 1 - Math.pow(r, 2.6)) * (boosting ? 1.75 : 1);
+        engineF = drive * m * G * this.accelG * Math.max(0, 1 - Math.pow(r, 2.6)) * (boosting ? 1.75 * this.nitroMul : 1) * this.powerMul;
         if (this._shiftTimer > 0) engineF *= 0.55;
       } else if (drive < 0) {
         const r = clamp(-vF / 9, 0, 1.2);
@@ -375,7 +381,7 @@
       const peak = 0.15;
       let rearGrip = 1;
       if (hand) rearGrip = player ? 0.42 : 0.5;
-      else if (this.drifting > 0 && player) rearGrip = lerp(1, 0.78, this.drifting);
+      else if (this.drifting > 0 && player) rearGrip = lerp(1, 0.78 * this.driftGrip, this.drifting);
       let FyF = -mu * NF * tyre(alphaF / peak);
       let FyR = -mu * NR * rearGrip * tyre(alphaR / peak);
 
@@ -672,7 +678,7 @@
       // Body: terrain attitude plus the suspension springs.
       m.body.rotation.x = this.pitch + this._visPitch;
       m.body.rotation.z = this.roll + this._visRoll;
-      m.body.position.y = this._bounce * 0.12;
+      m.body.position.y = this._bounce * 0.12 + (m.rideY || 0); // (rideY: lowered or raised, tuning.js)
       const wheels = m.wheels;
       for (let i = 0; i < wheels.length; i++) {
         const w = wheels[i];
