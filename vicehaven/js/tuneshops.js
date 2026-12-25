@@ -759,6 +759,7 @@
       this.menu = null;
       const g = this.game;
       m.v._paid = null;
+      m.v.honkT = 0;
       if (!m.v.removed) VH.Tuning.apply(m.v, m.saved);
       g.frozenControls = false;
       g.cameraShot = null;
@@ -876,7 +877,7 @@
       if (id === 'livery' && opt && typeof m.cur.c2 !== 'number') m.cur.c2 = VH.Tuning.CATS.find((q) => q.id === 'c2').opts[VH.Tuning.C2_DEFAULT].hex;
       VH.Tuning.apply(m.v, m.cur);
       if (!quiet) {
-        if (id === 'horn' && opt) this._honk(m.v);
+        if (id === 'horn') this._honk(m.v); // (Stock too: it's heard as it'll be)
         if (id === 'neon' && opt) m.v.neonOn = true;
       }
       this._shown = '';
@@ -884,9 +885,7 @@
 
     /** Give the new horn a blast so it can be heard (feedback.js rebuilds the voice for the new style). */
     _honk(v) {
-      v.horn = true;
-      clearTimeout(this._honkT);
-      this._honkT = setTimeout(() => (v.horn = false), v.hornStyle === 'tune' ? 2200 : 700);
+      v.honkT = v.hornStyle === 'tune' ? 2.2 : 0.7; // (seconds of play: vehicles.js holds the horn down that long)
     }
 
     /** What the row's previewed option would cost now (0 when it's what's fitted). */

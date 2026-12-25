@@ -206,7 +206,8 @@
       v.input.steer = steer;
       v.input.handbrake = inp.down('jump') ? 1 : 0;
       v.input.boost = (inp.down('sprint') || inp.down('crouch')) && this.nitro > 0.02 ? 1 : 0;
-      v.horn = inp.down('horn');
+      v.horn = inp.down('horn') || v.honkT > 0; // (honkT: a horn tried on at Torque Monkeys, tuneshops.js)
+      if (v.honkT > 0) v.honkT -= dt;
       if (inp.consume('lights')) {
         v.lightsOn = !v.lightsOn;
         if (v.isPolice) v.siren = !v.siren;
