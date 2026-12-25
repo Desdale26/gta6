@@ -58,6 +58,10 @@ floor (1088.7,2.6,y5.15), roof (1083.4,4.6,y12.65). Vault door (1072,-15) r1.6. 
 - casino-test.mjs: finale start and lift rides await their real-time setTimeouts (async evaluate); the
   Eyes prep waits for an unwatched moment before each photo.
 
+- More fixes: Casino.reset()/Heist.reset() clear the figures and the board (new game, title; a continue
+  loads after, like chopshops' _fresh); the finale's heat floor stops once Jay is in the getaway (loud runs
+  could never lose the police, so never finish); test's loud setup picks Juno (8 s gate).
+- casino-test.mjs 46/46 (ct9.log). validate-story: 0 problems (1 old warning).
+
 ## Next
-casino-test green; perf before/after (base copy in scratch/base); smoke; save-test; validate-story/dry-run;
-report.
+perf before/after (running: scratch/perf), save-test, dry-run --dlc --once, smoke; report.
