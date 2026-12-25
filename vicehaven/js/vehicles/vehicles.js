@@ -341,6 +341,21 @@
         px = bx + bc * bhx * sx + bs * bhz * sz;
         pz = bz - bs * bhx * sx + bc * bhz * sz;
       }
+      // Face to face (square on into a long wall, or a hull's flank flat against a post): that corner lies
+      // off the other box, so the contact is the middle of where the two overlap along the face. (A corner
+      // 16 m along a causeway turned a head-on hit into a spin, and the boat hit again a step later.)
+      const tx = -bnz;
+      const tz = bnx;
+      const oc = bi >= 2 ? bx * tx + bz * tz : ax * tx + az * tz; // (the box whose face it is)
+      const oh = bi >= 2 ? bhx * Math.abs(bc * tx - bs * tz) + bhz * Math.abs(bs * tx + bc * tz) : ahx * Math.abs(ac * tx - as * tz) + ahz * Math.abs(as * tx + ac * tz);
+      const t = px * tx + pz * tz;
+      if (t < oc - oh - 1e-3 || t > oc + oh + 1e-3) {
+        const pc = bi >= 2 ? ax * tx + az * tz : bx * tx + bz * tz; // (the box whose corner it was)
+        const ph = bi >= 2 ? ahx * Math.abs(ac * tx - as * tz) + ahz * Math.abs(as * tx + ac * tz) : bhx * Math.abs(bc * tx - bs * tz) + bhz * Math.abs(bs * tx + bc * tz);
+        const m = (Math.max(oc - oh, pc - ph) + Math.min(oc + oh, pc + ph)) * 0.5;
+        px += (m - t) * tx;
+        pz += (m - t) * tz;
+      }
       return { nx: bnx, nz: bnz, depth: best, px, pz };
     }
 
