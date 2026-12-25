@@ -963,7 +963,7 @@
         const r = FX.ridgeAt(bowX, bowZ, this.id);
         if (r > 0.15) {
           this._hopT = 0.45;
-          this.vel.y += r * clamp(sp / 9, 1, 3.2) * 1.5;
+          this.vel.y += Math.min(5.5, 1.2 + r * sp * 0.25); // (the faster and the bigger the wake, the higher)
           this.slap = 1;
         }
       }

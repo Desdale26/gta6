@@ -252,7 +252,7 @@ try {
     T.release();
     return { maxAir: +maxAir.toFixed(2), maxVy: +maxVy.toFixed(2) };
   });
-  record('crossing a wake at speed throws it up (the hop)', hop.maxVy > 1.5, hop);
+  record('crossing a wake at speed throws it up, clear of the water (the hop)', hop.maxVy > 2.5 && hop.maxAir > 0.2, hop);
 
   // A car off the quay: it sinks, he swims.
   const sink = await p.evaluate(() => {

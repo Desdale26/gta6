@@ -815,7 +815,7 @@
       const v = p.inVehicle ? p.vehicle : null;
       if (v && v.kind === 'boat') {
         if (Math.abs(v.vF) * 3.6 >= 120) this._ach('boat_120');
-        if (v.airTime > 1) this._ach('boat_air');
+        if (v.airTime > 0.6) this._ach('boat_air');
       }
     }
 

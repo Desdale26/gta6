@@ -97,7 +97,7 @@
     ['boat_first', 'Water', '🚤', 'Sea Legs', 'Take a boat out.'],
     ['boat_all', 'Water', '⚓', 'Admiral', 'Take out every kind of boat: the jet ski, the launch, the speedboat, the powerboat, the police boat, the airboat, a rowing boat and a kayak.'],
     ['boat_120', 'Water', '💨', 'Full Throttle', 'Hit 120 km/h on the water.'],
-    ['boat_air', 'Water', '🌊', 'Wave Hopper', 'Get a boat a second into the air.'],
+    ['boat_air', 'Water', '🌊', 'Wave Hopper', 'Hop a boat off a wake and keep it out of the water for over half a second.'],
     ['police_boat', 'Water', '🚨', 'Coastguard', 'Take a police boat.'],
     ['boat_race', 'Water', '🏁', 'Bow Wave', 'Finish a boat race.'],
     ['boat_race_gold', 'Water', '🥇', 'Harbour Master', 'Win gold in every boat race.'],
