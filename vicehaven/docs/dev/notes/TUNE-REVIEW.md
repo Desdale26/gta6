@@ -22,4 +22,4 @@ Branch wild/tune, review of 8b89f01..6610f22 (TUNE-BUILD's report lists the hunk
 10. LOW: U pressed on foot is queued (input.js 310, up to 4) and toggles the neon on next entering a neon car (tuning.js 729 consumes only in a car).
 
 ## Next
-- write report + JSON, commit notes/report
+- done: report and JSON written and committed
