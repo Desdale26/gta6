@@ -963,7 +963,17 @@
     canLeave() { return this.state === 'bet' || this.state === 'result'; }
     leaveHint() { return 'Play this hand out first.'; }
     stop(why) {
-      // Forced up mid-hand: the stakes on the table come back (nothing was decided).
+      // Forced up mid-hand (a death, the alarm, Get unstuck): the hand is played out as it stands, the
+      // cards still to come dealt now and any live hand standing, so a losing hand can't be taken back.
+      for (let guard = 64; guard > 0 && (this.state === 'deal' || this.state === 'play' || this.state === 'dealer'); guard--) {
+        if (this.queue.length) this.queue.shift()();
+        else if (this.state === 'play') {
+          for (const h of this.hands) h.done = true;
+          this._next();
+        } else break;
+      }
+      this.queue.length = 0;
+      // (Only if something went wrong on the way: the stakes come back.)
       if (this.state !== 'bet' && this.state !== 'result' && this.staked) {
         this.casino.refund(this.staked);
         this.staked = 0;

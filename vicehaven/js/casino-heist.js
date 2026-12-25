@@ -421,6 +421,17 @@
       const g = this.game;
       this.casino._closeMenu();
       this._pre = JSON.parse(JSON.stringify(this.state)); // what a save during the job keeps
+      // ...and where Jay was, the hour, his guns and health (casino.fixSave writes these during the job, like a mission's rewind).
+      const p = g.player, v = p.vehicle;
+      this._preSave = {
+        pos: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.heading },
+        hours: g.environment.hours,
+        heat: 0, // (no job starts with the police after him)
+        weapons: g.combat.serialize(),
+        health: p.health,
+        armor: p.armor,
+        vehicle: v && !v.wrecked && !v.removed && !v.burning && !v.flying ? { type: v.type, color: v.model.color, x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: v.yaw } : null,
+      };
       this.job = { id, title, stage: '', t: 0, st: 0, spawned: [], cars: [], data: {} };
       this._prevFilter = g.interaction.filter;
       const prev = this._prevFilter;
@@ -534,6 +545,10 @@
       this._uniform(false);
       this._lootMeshes(false);
       this._closeGame();
+      // A grab (or the finale's opening fade) freezes Jay: a job that ends mid-grab (killed, arrested, reset)
+      // must not leave him frozen at the hospital or the station. A casino menu he's in keeps its own freeze.
+      if (j.data && j.data.grab) j.data.grab = null;
+      if (!this.casino.session) g.player.frozen = false;
       g.hud.setObjectiveText('');
       g.hud.trackObjective(null);
       g.hud.setSuspicion(null);
@@ -554,6 +569,7 @@
       }
       this.job = null;
       this._pre = null;
+      this._preSave = null;
       if (g.missions && g.missions.refreshMarkers) g.missions.refreshMarkers();
     }
 
@@ -1718,6 +1734,7 @@
       this._closeGame();
       this.state = fresh(); // (a continued game loads its own after this)
       this._pre = null;
+      this._preSave = null;
     }
   }
 

@@ -278,6 +278,9 @@
 
     _key(e) {
       if (!this.isOpen || this.root.classList.contains('hidden-pause')) return;
+      // Paused (a tab switch, the pause menu): the keys are the menu's.
+      const gs = this.casino.game.state;
+      if (gs !== 'playing' && gs !== 'dialog') return;
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
       const code = e.code;
@@ -851,7 +854,7 @@
       p.enterLift = 0;
       p.model.root.quaternion.identity();
       // On his feet beside the stool (it is solid), facing away from the game.
-      if (why !== 'died' && why !== 'load' && p.state !== 'dead') {
+      if (why !== 'died' && why !== 'load' && why !== 'unstuck' && why !== 'moved' && p.state !== 'dead') {
         const st = this._standSpot(s.spot);
         p.pos.set(st.x, this.P.FY, st.z);
         p.prevPos.copy(p.pos);
@@ -894,6 +897,46 @@
     /** main.js keeps the mouse free (no pause) while Jay is at a table. */
     keepFree() {
       return !!this.session;
+    }
+
+    /**
+     * missions._saveData: a save never puts Jay where the next load locks him in. During a heist job it keeps
+     * where he was when the job began (with that hour, those guns, no heat: the job starts over from the board,
+     * like a mission's rewind); otherwise, in the vault level, the staff side or on foot on the roof (doors only
+     * the heist or a keycard opens), he comes back outside the dock, inside the front doors or on the Strand.
+     */
+    fixSave(data) {
+      if (!this.ok || !data || !data.pos) return;
+      const h = this.heist;
+      if (h && h.job && h._preSave) {
+        const S = JSON.parse(JSON.stringify(h._preSave));
+        for (const k in S) data[k] = S[k];
+        return;
+      }
+      const P = this.P, IN = P.IN, q = data.pos;
+      const inRect = q.x > IN.x0 - 0.2 && q.x < IN.x1 + 0.2 && q.z > IN.z0 - 0.2 && q.z < IN.z1 + 0.2;
+      let to = null;
+      if (inRect && q.y < P.SLAB) to = { x: P.dockApron.x - 3, y: KERB, z: P.dockApron.z + 6, yaw: PI / 2 };
+      else if (inRect && q.y < P.CEIL && q.x > P.CAGE.x1 && q.z > P.staffDoor.z) to = { x: P.entrance.inside.x, y: P.FY, z: P.entrance.inside.z, yaw: 0 };
+      else if (!data.vehicle && q.y > P.ROOF - 1 && q.x > P.B.x0 && q.x < P.B.x1 && q.z > P.B.z0 && q.z < P.B.z1) to = { x: P.street.x, y: KERB, z: P.street.z, yaw: PI };
+      if (to) data.pos = to;
+    }
+
+    /** main.js pause(): the table's screen steps aside for the pause menu (its keys and buttons are the menu's). */
+    onPause() {
+      if (this.ui && this.ui.isOpen) this.ui.hold(true);
+    }
+
+    /** main.js resume(): back to the table, its screen reading the keys again and Jay's own controls still off. */
+    onResume() {
+      if (!this.session) return;
+      this.ui.hold(false);
+      this.ui._padPrev = this.ui._readPad().slice(); // (the button that resumed doesn't also bet)
+      const inp = this.game.input;
+      inp.enabled = false;
+      inp.releaseAll();
+      inp.clearPresses();
+      if (inp.locked) inp.exitLock();
     }
 
     // ------------------------------------------------------------- the camera at a game
@@ -1221,6 +1264,8 @@
         if (this._inBuilding(e.x, e.z) && this.where !== 'out') this.raiseAlarm('shots');
       });
       VH.events.on('player:died', () => this.leave('died'));
+      // Pause → "Stuck? Back to the street" while seated: up from the table where he now is (not back to the stool).
+      VH.events.on('player:unstuck', () => this.leave('unstuck'));
       VH.events.on('player:arrested', () => this.leave('arrest'));
     }
 

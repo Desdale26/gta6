@@ -3474,6 +3474,7 @@
         activities: g.activities ? g.activities.serialize() : null,
         systems: g.saveSystems ? g.saveSystems() : null,
       };
+      if (g.casino && g.casino.fixSave) g.casino.fixSave(data); // never into the Gilded Gull's locked staff side (casino.js)
       return JSON.parse(JSON.stringify(data));
     }
 

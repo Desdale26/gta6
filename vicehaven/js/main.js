@@ -772,6 +772,7 @@
       this.ui.show('pause');
       document.body.classList.add('in-menu');
       this._needsRender = true;
+      if (this.casino && this.casino.onPause) this.casino.onPause(); // a Gilded Gull table's screen steps aside
       if (this.mp && this.mp.active) this.mp.onPause();
     },
 
@@ -786,6 +787,7 @@
       this.input.clearPresses();
       this.input.takeMouseDelta();
       this._acc = 0;
+      if (this.casino && this.casino.onResume) this.casino.onResume(); // still seated: the table keeps the keys
       if (this.mp && this.mp.active) this.mp.onResume();
     },
 
