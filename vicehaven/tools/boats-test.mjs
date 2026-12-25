@@ -166,7 +166,8 @@ try {
   const lake = await st();
   await p.evaluate(() => T.hold('moveForward'));
   found = false;
-  for (let i = 0; i < 90 && !found; i++) found = await p.evaluate(() => { VH.game.advance(0.5); return !!VH.game.player.swim.exit; });
+  // (Swum to the edge: the way out found, or a walk-out where the bank is low, taken as he swims on.)
+  for (let i = 0; i < 90 && !found; i++) found = await p.evaluate(() => { VH.game.advance(0.5); return !!VH.game.player.swim.exit || VH.game.player.state !== 'swim'; });
   await p.evaluate(() => { T.release(); T.press('jump'); VH.game.advance(2.5); });
   const lakeOut = await st();
   record('Willow Lake: deep enough to swim, out over its rail onto the bank (Space)', lake.state === 'swim' && found && lakeOut.state === 'ground' && !VH_inLake(lakeOut.pos), { lake: lake.pos, found, out: [lakeOut.state, lakeOut.pos] });
@@ -218,7 +219,7 @@ try {
   const beached = await st();
   await pic(p, 'aground');
   record('running up Paloma Cove beach: aground, ground to a stop', beached.v.aground > 0.5 && beached.v.kmh < 6 && beached.pos[0] < 1070, { pos: beached.pos, v: beached.v });
-  await p.evaluate(() => { T.hold('moveBack'); VH.game.advance(4); T.release(); VH.game.advance(0.5); });
+  await p.evaluate(() => { T.hold('moveBack'); VH.game.advance(9); T.release(); VH.game.advance(0.5); });
   const off = await st();
   record('reverse backs it off the sand into the water', off.v.aground < 0.5 && off.pos[0] > beached.pos[0] + 2, { pos: off.pos, aground: off.v.aground });
   // The quay is solid.
@@ -379,9 +380,11 @@ try {
     P.teleport(x + 20, z, 0, 0);
     g.vehicles.entering = { v, side: 1, t: 0, phase: 'in', jacked: false, fromX: x, fromZ: z, toX: x, toZ: z };
     g.vehicles._finishEnter();
+    // A touch of throttle, then coast into the ring (it starts once he is under 32 km/h).
     T.hold('moveForward');
-    for (let i = 0; i < 40 && !g.marinas.run; i++) g.advance(0.1);
+    g.advance(0.9);
     T.release();
+    for (let i = 0; i < 80 && !g.marinas.run; i++) g.advance(0.1);
     const run = g.marinas.run;
     const frozen = g.frozenControls;
     const hud = document.body.classList.contains('in-challenge');

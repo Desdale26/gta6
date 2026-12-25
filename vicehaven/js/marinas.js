@@ -603,7 +603,14 @@
           }
           return;
         }
-        if (v.speed > 9) return;
+        if (v.speed > 9) {
+          // (Too fast to line up: say so once, the ring starts it once he eases off.)
+          if (this._promptRace !== R.id + ':fast') {
+            this._promptRace = R.id + ':fast';
+            g.hud.popText('Ease off to start the ' + R.name);
+          }
+          return;
+        }
         this._start(R, v);
         return;
       }
@@ -886,6 +893,12 @@
     stop() {
       if (this.run) this._stop();
       this._clearBoats();
+      // (Quit to the title in the water: nothing of the swim left, the stroke bar included.)
+      const P = this.game.player;
+      if (P && P.swim && P.state === 'swim') {
+        P.swim.reset();
+        P.state = 'ground';
+      }
     }
 
     /** Police boats and hired boats go; the wakes are wiped (a new game, the title, a respawn of the world). */
