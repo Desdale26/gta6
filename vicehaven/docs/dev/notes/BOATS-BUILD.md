@@ -36,3 +36,19 @@ max frame 14.4 ms, calls 631 (downtown), coralmarina 537 calls 12.2 ms, palomaco
 
 ## Progress
 - (step log below)
+- Step 1 DONE (commit 8b4dd32): water.js, swim.js, humanoid _swimPose, player.js hooks (swim state, checkAir/checkGround/tryDive,
+  ladder climb, knock in water = damage only, eyeHeight 1.9 swimming), camera _aboveWater, combat holsters while swimming,
+  main.js _vehicleInput (F boards a boat from the water) / _vehiclePrompt (swim + dive prompts) / _waterRescue (cars sink,
+  Jay swims; rescue only when wedged 2.5 s), vehicles.exitVehicle (exitTries/exitRise, over the side into the water),
+  redwater.js Willow Lake registered (VH.Water.addLake) + island hump collider. Tested: dive off the seawall, crawl, sprint
+  stamina, climb out over the railing, Paloma Cove walk-in/out, Willow Lake swim.
+- Step 2 DONE (commit a231ce9): vehicles/boats.js (8 types, BoatFX wakes ring 640 quads one draw call, wash voice, Helmsman AI),
+  marinas.js (district builder 'marinas' + System = game.marinas), audio-water.js, coralmarina.js (marinaPlan, solid fingers),
+  bay.js (jet ski loops moved to [500,-1180] and [1300,1690]; b.hold when rammed), redwater/palomacove hire -> real boats,
+  achievements (9 'Water'), phone.js phoneJobs hook, radio events boatrace/boatwreck (+lines), mp-session flag 32768 = swimming,
+  mp-puppets remote swim pose. Harbour quay railing opened (island shoreGaps axis 'z' at x 780, z 591.4..782).
+- Moorings: stern-to (doorX 0, doorZ -hz+0.45) at Coral Marina empty slips and Paloma Harbour quay (bows out); Thunderchild
+  alongside head of jetty z -958 (north edge); 3 jet skis Paloma Cove shallows x~1064 z 1532..1541; Marsh Hog Willow jetty J(17.75).
+- Water map (scratch watermap.mjs): lagoon x424..780 z-288..790 is closed (bridge/causeway decks sit in the water: deck
+  underside -1.6 < water -1.1, so nothing passes under the bridges; raising them = world.js road work, not done).
+- Next: race autopilot (race1.mjs) to set medal times; police boat test; lake/cove hire tests; boats-test.mjs; perf; smoke.
