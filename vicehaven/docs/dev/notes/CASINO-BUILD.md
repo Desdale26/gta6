@@ -30,7 +30,23 @@ Story place neon_strand (1070, -48) is a pavement/street point: unaffected.
 - tools/casino-test.mjs
 
 ## Done
-(nothing yet)
+- Step 1 (commit 1c5921f): js/casino-build.js (plan + building + interior + lock-up), main.js plan line,
+  index.html tag, neonstrand.js Solstice moved to (885,-73) (club sign + places extra).
+- Step 2 WIP (commit 4340bdc): js/casino.js (system as the 'gildedgull' district System; game.casino),
+  js/casino-games.js (Slot/Blackjack/Roulette), js/casino-heist.js, js/data/casino-lines.js, css/casino.css;
+  shared edits: main.js (lockchange keepFree, pause chain casino.escape), achievements.js (11 entries,
+  'Casino' category), minimap.js (casino/heist glyphs, legend, priority), mapview.js (TYPES), phone.js
+  (casino.phoneItems), voice-cast.js (PEOPLE gg_*, a GROUP).
+
+## Map of key coordinates (PLAN in casino-build.js)
+B x1000..1092 z-32..8; FY 5.15 (floor), SLAB 4.75, CEIL 11.65, ROOF 12.65. Doors x1041..1051 at z-32.
+Stairs x1046 z-47..-37 w20. Dock door x1000 z-20..-14. Lift call points: vault (1088.7,2.4,y0.15),
+floor (1088.7,2.6,y5.15), roof (1083.4,4.6,y12.65). Vault door (1072,-15) r1.6. Lock-up x1203..1221 z113..135.
+
+## Test notes
+- VH.game.advance does NOT run the scheduler: interaction prompts need g.scheduler.update(dt) in tests.
+- Slot seats can be taken by NPC gamblers (s.taken='npc'): pick a free one in tests.
+- Browser lock waits can be 15+ min: use timeout 3000 and run in the background.
 
 ## Next
-Step 1: building.
+Play-test games; then heist preps and finale; casino-test.mjs; perf; smoke; report.
