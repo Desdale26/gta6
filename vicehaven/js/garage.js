@@ -27,8 +27,8 @@
   const SLOTS = 4;
   const FEE = 500; //        a delivery
   // (Only once the door could be opening: beyond it the shut door hides them, so they'd only cost frame time.)
-  const NEAR = 60; //        metres: the stored cars are in their bays within this
-  const FAR = 90; //         and taken away past this
+  const NEAR = 50; //        metres: the stored cars are in their bays within this
+  const FAR = 70; //         and taken away past this
   const DOOR_OPEN = 22; //   the door opens when Jay is this close
   const FROM = 'Dee · Torque Monkeys';
 
