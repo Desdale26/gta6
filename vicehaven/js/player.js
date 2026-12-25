@@ -1512,6 +1512,8 @@
     /** Called every frame with the fixed-step interpolation factor. */
     updateVisual(dt, alpha, lookPitch) {
       const rp = this.renderPos.lerpVectors(this.prevPos, this.pos, alpha);
+      // Out of the water by some other way (killed, knocked, put in a car): nothing of the swim left (swim.js).
+      if (this.swim && this.swim.phase && this.state !== 'swim') this.swim.reset();
       this._stepOffset = damp(this._stepOffset, 0, 16, dt);
       if (Math.abs(this._stepOffset) > 0.5) this._stepOffset = 0;
       this.crouchAmount = damp(this.crouchAmount, this.crouched ? 1 : 0, 10, dt);

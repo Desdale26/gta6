@@ -607,30 +607,27 @@
     /** A wake point behind a boat: (x, z) at the stern, its heading's direction, the width, how fast it spreads, how white. */
     add(id, x, y, z, fx, fz, w0, spread, strength) {
       const t = this.t;
-      const px = fz;
-      const pz = -fx; // (square to the heading)
-      const last = this.trail.get(id);
-      const pt = { x, y, z, px, pz, t, w: w0 };
-      this.trail.set(id, pt);
-      if (!last || t - last.t > 0.6 || Math.hypot(x - last.x, z - last.z) > 12) return;
+      let last = this.trail.get(id);
+      if (!last) {
+        last = { x, z, px: fz, pz: -fx, t: -99, w: w0 };
+        this.trail.set(id, last);
+      }
+      const join = t - last.t <= 0.6 && Math.hypot(x - last.x, z - last.z) <= 12;
       const i = this.head;
-      this.head = (this.head + 1) % SEG;
-      const set = (k, p) => {
-        const v = i * 4 + k;
-        this.pos[v * 3] = p.x;
-        this.pos[v * 3 + 1] = y + 0.04;
-        this.pos[v * 3 + 2] = p.z;
-        this.dir[v * 2] = p.px;
-        this.dir[v * 2 + 1] = p.pz;
-        this.w[v * 4] = p.t;
-        this.w[v * 4 + 1] = p.w;
-        this.w[v * 4 + 2] = spread;
-        this.w[v * 4 + 3] = strength;
-      };
-      set(0, last);
-      set(1, last);
-      set(2, pt);
-      set(3, pt);
+      if (join) {
+        this.head = (this.head + 1) % SEG;
+        this._set(i * 4, last.x, y, last.z, last.px, last.pz, last.t, last.w, spread, strength);
+        this._set(i * 4 + 1, last.x, y, last.z, last.px, last.pz, last.t, last.w, spread, strength);
+        this._set(i * 4 + 2, x, y, z, fz, -fx, t, w0, spread, strength); // (square to the heading)
+        this._set(i * 4 + 3, x, y, z, fz, -fx, t, w0, spread, strength);
+      }
+      last.x = x;
+      last.z = z;
+      last.px = fz;
+      last.pz = -fx;
+      last.t = t;
+      last.w = w0;
+      if (!join) return;
       const P = this.pts;
       P[i * 7] = x;
       P[i * 7 + 1] = z;
@@ -644,6 +641,19 @@
       this.lastT = t;
     }
 
+    /** One vertex of a quad (buffers only: nothing allocated). */
+    _set(v, x, y, z, px, pz, t, w0, spread, strength) {
+      this.pos[v * 3] = x;
+      this.pos[v * 3 + 1] = y + 0.04;
+      this.pos[v * 3 + 2] = z;
+      this.dir[v * 2] = px;
+      this.dir[v * 2 + 1] = pz;
+      this.w[v * 4] = t;
+      this.w[v * 4 + 1] = w0;
+      this.w[v * 4 + 2] = spread;
+      this.w[v * 4 + 3] = strength;
+    }
+
     update(dt) {
       this.t += dt;
       this.mat.uniforms.uTime.value = this.t;
@@ -653,13 +663,20 @@
       // Upload only what changed (two ranges when the ring wrapped round).
       const a = this._dirty0;
       const b = this._dirty1;
-      const ranges = b >= a ? [[a, b - a + 1]] : [[a, SEG - a], [0, b + 1]];
-      for (const [attr, size] of [[this.aPos, 3], [this.aDir, 2], [this.aW, 4]]) {
-        attr.clearUpdateRanges();
-        for (const [s, c] of ranges) attr.addUpdateRange(s * 4 * size, c * 4 * size);
-        attr.needsUpdate = true;
-      }
+      this._range(this.aPos, 3, a, b);
+      this._range(this.aDir, 2, a, b);
+      this._range(this.aW, 4, a, b);
       this._dirty0 = this._dirty1 = -1;
+    }
+
+    _range(attr, size, a, b) {
+      attr.clearUpdateRanges();
+      if (b >= a) attr.addUpdateRange(a * 4 * size, (b - a + 1) * 4 * size);
+      else {
+        attr.addUpdateRange(a * 4 * size, (SEG - a) * 4 * size);
+        attr.addUpdateRange(0, (b + 1) * 4 * size);
+      }
+      attr.needsUpdate = true;
     }
 
     /** The strongest wake ridge under (x, z) now (0 if none): the wave hop. Not the boat's own fresh wake. */
@@ -909,6 +926,12 @@
       const c2 = Math.cos(this.yaw);
       this.vel.x = s2 * this.vF + c2 * this.vL;
       this.vel.z = c2 * this.vF - s2 * this.vL;
+      // Out past the edge of the map, the sea pushes it back (water.js).
+      const cur = W.current(this.pos.x, this.pos.z, this._cur || (this._cur = { x: 0, z: 0 }));
+      if (cur.x || cur.z) {
+        this.vel.x += cur.x * dt * 2;
+        this.vel.z += cur.z * dt * 2;
+      }
       this.pos.x += this.vel.x * dt;
       this.pos.z += this.vel.z * dt;
 
@@ -945,7 +968,6 @@
         }
       }
       this.pos.y += this.vel.y * dt;
-      if (!this.grounded) this.airTime += dt;
 
       // The bottom: aground where it comes up under the hull (a beach, a slipway, the island's hump).
       this._groundCheck(wy, dt);
@@ -1019,17 +1041,9 @@
       const ph = this.sys.physics;
       const P = this.P;
       const keel = this.pos.y - P.draft;
-      const s = Math.sin(this.yaw);
-      const c = Math.cos(this.yaw);
-      const probe = (lx, lz) => {
-        const x = this.pos.x + lx * c + lz * s;
-        const z = this.pos.z - lx * s + lz * c;
-        const wy2 = W.surface(x, z);
-        return wy2 !== null ? W.floor(x, z, wy2) : ph.groundHeight(x, z, this.pos.y + 0.6);
-      };
-      const fBow = probe(0, this.hz * 0.8);
-      const fMid = probe(0, 0);
-      const fStern = probe(0, -this.hz * 0.8);
+      const fBow = this._floorAt(this.hz * 0.8, W, ph);
+      const fMid = this._floorAt(0, W, ph);
+      const fStern = this._floorAt(-this.hz * 0.8, W, ph);
       const fl = Math.max(fBow, fMid, fStern);
       if (fl > keel - 0.02) {
         // Up on the bottom: the hull rests on it, tilted along it, and the water (or the sand) stops it.
@@ -1054,6 +1068,14 @@
         }
       } else this.aground = Math.max(0, this.aground - dt * 2);
       this._scrapeT -= dt;
+    }
+
+    /** The bottom (or the ground, out of the water) under a point on the keel lz along it. */
+    _floorAt(lz, W, ph) {
+      const x = this.pos.x + lz * Math.sin(this.yaw);
+      const z = this.pos.z + lz * Math.cos(this.yaw);
+      const wy = W.surface(x, z);
+      return wy !== null ? W.floor(x, z, wy) : ph.groundHeight(x, z, this.pos.y + 0.6);
     }
 
     _land(impact) {

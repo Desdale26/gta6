@@ -256,6 +256,14 @@
       // (From just under the surface: not the meadow under Willow Lake, nor anything on the bottom.)
       const y0 = Math.max(p.pos.y + 0.35, wy - 0.15);
       const y1 = p.pos.y + 1.75;
+      // (Out past the edge of the map, the sea carries him back: water.js.)
+      const cur = VH.Water.current(p.pos.x, p.pos.z, this._cur || (this._cur = { x: 0, z: 0 }));
+      if (cur.x || cur.z) {
+        p.vel.x += cur.x * dt;
+        p.vel.z += cur.z * dt;
+        next.x = p.pos.x + p.vel.x * dt;
+        next.z = p.pos.z + p.vel.z * dt;
+      }
       const res = p.physics.resolveCircle(next, S.radius, y0, y1, 0, this._out);
       if (p.dynamicResolver) {
         const hit = p.dynamicResolver(next, S.radius, y0, y1, res);

@@ -194,7 +194,7 @@
    */
   const BOATS = [
     { id: 'ferry', kind: 'ferry', c: [1150, -1150], r: [320, 280], v: 6, t0: 0.1, o: { hull: 0x1f4f7a, funnel: 0xd8b04a } },
-    { id: 'yacht-n1', kind: 'yacht', c: [700, -1300], r: [140, 220], v: 3.2, t0: 0.6, o: { stripe: 0x1f4f7a } },
+    { id: 'yacht-n1', kind: 'yacht', c: [700, -1380], r: [140, 180], v: 3.2, t0: 0.6, o: { stripe: 0x1f4f7a } }, // (3.3: north, off the boat races' start)
     { id: 'yacht-n2', kind: 'yacht', c: [1500, -800], r: [160, 130], v: 2.8, t0: 0.3, dir: -1, o: { hull: 0x1d2a4a, stripe: 0xf4f2ec } },
     { id: 'motor-n', kind: 'motor', c: [1000, -730], r: [200, 70], v: 5, t0: 0.8 },
     { id: 'fishing-n', kind: 'fishing', c: [1650, -1500], r: [200, 150], v: 2.2, t0: 0.45, o: { hull: 0x2d5e8c } },
@@ -204,7 +204,7 @@
     { id: 'yacht-e', kind: 'yacht', c: [1760, 0], r: [110, 380], v: 3.4, t0: 0.2, o: { stripe: 0xb8412c } },
     { id: 'yacht-s', kind: 'yacht', c: [1000, 1150], r: [300, 150], v: 3.0, t0: 0.7, dir: -1, o: { stripe: 0x2f7f86 } },
     { id: 'motor-s', kind: 'motor', c: [1420, 1180], r: [120, 160], v: 4.5, t0: 0.15, o: { hull: 0xe8e2d4 } },
-    { id: 'fishing-s', kind: 'fishing', c: [600, 1150], r: [90, 140], v: 2.0, t0: 0.55 },
+    { id: 'fishing-s', kind: 'fishing', c: [512, 1630], r: [55, 90], v: 2.0, t0: 0.55 }, // (3.3: off the Grand Tour's line, by the Cove Causeway)
     { id: 'jetski-s1', kind: 'jetski', c: [1300, 1690], r: [60, 45], fig8: true, v: 8.5, t0: 0.25, o: { hull: 0x2f7f86, vest: 0xd8262e } },
     { id: 'jetski-s2', kind: 'jetski', c: [1300, 1690], r: [60, 45], fig8: true, v: 8.5, t0: 0.75, o: { hull: 0xf4f2ec, vest: 0x2a55a8 } },
   ];

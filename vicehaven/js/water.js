@@ -88,6 +88,24 @@
       return k * (0.13 * Math.sin(x * 0.061 + z * 0.023 + t * 1.05) + 0.08 * Math.sin(z * 0.083 - x * 0.031 - t * 1.37 + 1.7) + 0.04 * Math.sin((x + z) * 0.19 + t * 2.3));
     },
 
+    /**
+     * Out past the edge of the map (the open sea beyond it): how hard the current pushes back, as a
+     * velocity change (m/s² along x and z) into out. Zero inside. The map is 3.2 x 3.6 km; past 60 m
+     * beyond its edge the sea pushes, harder the further out.
+     */
+    current(x, z, out) {
+      const b = VH.game && VH.game.layout && VH.game.layout.config ? VH.game.layout.config.bounds : null;
+      out.x = 0;
+      out.z = 0;
+      if (!b) return out;
+      const m = 60;
+      if (x > b.maxX + m) out.x = -Math.min(12, (x - b.maxX - m) * 0.25);
+      else if (x < b.minX - m) out.x = Math.min(12, (b.minX - m - x) * 0.25);
+      if (z > b.maxZ + m) out.z = -Math.min(12, (z - b.maxZ - m) * 0.25);
+      else if (z < b.minZ - m) out.z = Math.min(12, (b.minZ - m - z) * 0.25);
+      return out;
+    },
+
     /** The nearest ladder within r metres of (x, z), or null. */
     ladderNear(x, z, r) {
       let best = null;

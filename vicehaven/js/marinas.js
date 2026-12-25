@@ -63,25 +63,25 @@
       id: 'lagoon_sprint', name: 'Lagoon Sprint', boat: 'riptide', place: 'Paloma Harbour',
       blurb: 'Out of the harbour, round the lagoon between the bridges and back in. Jet skis only: there are Riptides on the quay.',
       gates: [[730, 742], [640, 745], [520, 690], [482, 540], [520, 300], [482, 120], [625, 22], [600, -62], [500, -160], [470, -240], [620, -252], [742, -150], [722, 150], [650, 420], [650, 640], [702, 745], [740, 742]],
-      medals: { gold: 151, silver: 166, bronze: 190 }, rewards: { gold: 900, silver: 450, bronze: 200 }, r: 12,
+      medals: { gold: 126, silver: 139, bronze: 158 }, rewards: { gold: 900, silver: 450, bronze: 200 }, r: 12,
     },
     {
       id: 'marina_run', name: 'Marina Run', boat: 'swift', place: 'Coral Marina',
-      blurb: 'Into the marina between the jetties, round and out, under the Paloma Bridge\'s nose and back round the north bay. A Swift 22 waits in the marina.',
-      gates: [[700, -1110], [650, -995], [520, -993], [640, -989], [720, -850], [640, -700], [500, -600], [482, -400], [600, -322], [740, -420], [740, -650], [900, -622], [820, -820], [700, -1000], [700, -1110]],
+      blurb: 'Round the lighthouse, a slalom through the marina\'s jetty heads, down to the Paloma Bridge and back round the north bay. A Swift 22 waits in the marina.',
+      gates: [[700, -1110], [615, -1082], [592, -993], [660, -958], [592, -923], [660, -888], [592, -853], [660, -818], [575, -768], [480, -650], [482, -400], [600, -322], [740, -420], [740, -650], [900, -622], [820, -820], [700, -1000], [700, -1110]],
       medals: { gold: 118, silver: 132, bronze: 152 }, rewards: { gold: 1100, silver: 550, bronze: 250 }, r: 13,
     },
     {
-      id: 'grand_tour', name: 'Grand Tour', boat: 'thunder', place: 'Coral Yacht Club',
-      blurb: 'Five kilometres flat out: round the north of Isla Paloma, down its east coast, past the old town and on to Paloma Cove. The yacht club keeps a Thunderchild on its jetty.',
-      gates: [[720, -1080], [800, -700], [1100, -640], [1400, -640], [1600, -500], [1620, 0], [1600, 500], [1450, 700], [1100, 950], [800, 920], [530, 950], [560, 1350], [700, 1420], [1100, 1440], [1105, 1520]],
-      medals: { gold: 152, silver: 168, bronze: 192 }, rewards: { gold: 1800, silver: 900, bronze: 400 }, r: 18,
+      id: 'grand_tour', name: 'Grand Tour', boat: 'thunder', place: 'Coral Marina',
+      blurb: 'Five kilometres flat out: round the north of Isla Paloma, down its east coast, past the old town and on to Paloma Cove. There is a Thunderchild moored at the end of the Coral Marina\'s last jetty.',
+      gates: [[720, -1080], [800, -700], [1100, -622], [1400, -620], [1590, -600], [1600, -300], [1600, 300], [1590, 620], [1450, 720], [1100, 950], [800, 920], [530, 950], [560, 1350], [700, 1420], [1100, 1440], [1105, 1520]],
+      medals: { gold: 151, silver: 165, bronze: 186 }, rewards: { gold: 1800, silver: 900, bronze: 400 }, r: 18,
     },
     {
       id: 'willow_slalom', name: 'Willow Lake Slalom', boat: 'marshhog', place: 'Willow Lake',
       blurb: 'Two laps round the island in the Marsh Hog airboat. It slides like a tea tray on a wet floor: brake early.', laps: 2,
-      gates: [[-1428, 1352], [-1460, 1312], [-1515, 1318], [-1543, 1355], [-1525, 1392], [-1470, 1398], [-1428, 1352]],
-      medals: { gold: 46, silver: 54, bronze: 66 }, rewards: { gold: 500, silver: 250, bronze: 100 }, r: 8,
+      gates: [[-1440, 1352], [-1460, 1385], [-1505, 1392], [-1535, 1365], [-1515, 1336], [-1492, 1343], [-1460, 1345], [-1440, 1352]],
+      medals: { gold: 30.5, silver: 35, bronze: 42 }, rewards: { gold: 500, silver: 250, bronze: 100 }, r: 8,
     },
   ];
   const MEDALS = ['gold', 'silver', 'bronze'];
@@ -262,9 +262,9 @@
           add({ type, x: (slip.x0 + slip.x1) / 2, z: slip.z + slip.s * (0.5 + hz), yaw: slip.s > 0 ? 0 : PI, side: 1, stern: true });
           n++;
         }
-        // The Thunderchild alongside the north edge of the second jetty's head, bow east to open water (the yacht club's is Day One's).
-        const jz = M.jetties[1];
-        add({ type: 'thunder', x: M.headX0 + 8, z: jz - M.headHalf - 0.5 - 1.4, yaw: PI / 2, side: -1, color: 0xd8202a });
+        // The Thunderchild alongside the south edge of the last jetty's head, bow east to open water (clear of the Marina Run's slalom).
+        const jz = M.jetties[M.jetties.length - 1];
+        add({ type: 'thunder', x: M.headX0 + 8, z: jz + M.headHalf + 0.5 + 1.4, yaw: PI / 2, side: 1, color: 0xd8202a });
       }
       // Paloma Harbour: stern-to the quay, bows west out into the harbour.
       for (const h of HARBOUR) {
@@ -858,7 +858,7 @@
     }
 
     serialize() {
-      return { records: this.records, hires: this.hires, swum: Math.round(this.game.player.stats.distanceSwum || 0) };
+      return { records: this.records, hires: this.hires }; // (the distance swum is one of the player's stats: missions.js saves those)
     }
 
     load(d) {
@@ -872,7 +872,6 @@
         }
       }
       this.hires = (d && +d.hires) || 0;
-      this.game.player.stats.distanceSwum = (d && +d.swum) || 0;
       this._swimDone = false;
     }
 
@@ -880,7 +879,6 @@
       if (this.run) this._stop();
       this.records = {};
       this.hires = 0;
-      this.game.player.stats.distanceSwum = 0;
       this._swimDone = false;
       this._clearBoats();
     }
