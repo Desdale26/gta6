@@ -304,7 +304,13 @@ r = await ev(() => {
   const j = H().job;
   if (!j) return { job: null, heat: g.police.level };
   const a = j.data.brent;
-  const out = { job: j.id, brent: !!a };
+  const out = { job: j.id, brent: !!a, stage0: j.stage };
+  // From the lock-up to the Moonwave: he waits on his phone, and sets off once Jay's on the Strand.
+  step(3);
+  out.waited = j.stage === 'go' && Math.hypot(a.pos.x - 1214, a.pos.z + 71) < 1;
+  g.player.teleport(a.pos.x - 30, a.pos.z - 4, Math.PI / 2, a.pos.y);
+  step(0.5);
+  out.stage1 = j.stage;
   // Close in behind him while he walks (not while he glances back).
   for (let i = 0; i < 80 && j.stage === 'tail'; i++) {
     const B = a.brain;
@@ -327,7 +333,7 @@ r = await ev(() => {
   out.susp = j.data.susp;
   return out;
 });
-record('prep Inside Man: Brent tailed, knocked out from behind, keycard and uniform home', r.down && r.stage2 === 'home' && r.prep, r);
+record('prep Inside Man: Brent waits at the Moonwave, is tailed, knocked out from behind, keycard and uniform home', r.stage0 === 'go' && r.waited && r.stage1 === 'tail' && r.down && r.stage2 === 'home' && r.prep, r);
 
 // --- prep: Wheels (the car)
 r = await ev(() => {
@@ -358,7 +364,7 @@ r = await ev(() => H().state.preps);
 record('all three preps done (and the board says so)', r.inside && r.wheels && r.eyes, r);
 
 // ------------------------------------------------------------------ the quiet finale
-r = await ev(() => {
+r = await ev(async () => {
   const g = VH.game;
   const s = H().state;
   s.crew = { driver: 'kenny', hacker: 'norris', gunman: 'boone' };
@@ -367,6 +373,7 @@ r = await ev(() => {
   step(1);
   const money0 = g.player.money;
   H()._startFinale();
+  await new Promise((res) => setTimeout(res, 500)); // (the fade's own timer)
   step(1.2);
   const j = H().job;
   return { job: j && j.id, stage: j && j.stage, hour: +g.environment.hours.toFixed(1), uniform: !!H()._uni && H()._uni.length > 0, guards: j && j.data.guards.length, money0, bag: j && j.data.bag };
@@ -374,7 +381,7 @@ r = await ev(() => {
 record('the quiet finale: 02:30 at the dock, in uniform, the vault level guarded', r.job === 'finale' && r.stage === 'q_dock' && Math.abs(r.hour - 2.5) < 0.2 && r.uniform && r.guards === 5 && r.bag === 7, r);
 const money0 = r.money0;
 await pic('finale-dock');
-r = await ev(() => {
+r = await ev(async () => {
   const g = VH.game;
   const P = C().P;
   const j = H().job;
@@ -385,6 +392,7 @@ r = await ev(() => {
   const out = { dock: +C().dockOpen.toFixed(2), stage: j.stage };
   // Up the staff lift to the office (the ride itself).
   C().ride('floor');
+  await new Promise((res) => setTimeout(res, 800)); // (the lift's own timer)
   step(1.2);
   out.where = C().where;
   // Behind the office guard: the knock-out.
@@ -415,11 +423,12 @@ for (let i = 0; i < 4; i++) {
 r = await ev(() => { const j = H().job; return { hacked: j.data.hacked, loop: Math.round(j.data.loop), stage: j.stage, game: !!H()._game }; });
 record('four locks: cameras looping (Byte: 120 s) and the time lock off', r.hacked && r.loop > 110 && r.stage === 'q_vault' && !r.game, r);
 await pic('finale-office');
-r = await ev(() => {
+r = await ev(async () => {
   const g = VH.game;
   const P = C().P;
   const j = H().job;
   C().ride('vault');
+  await new Promise((res) => setTimeout(res, 800)); // (the lift's own timer)
   step(1.2);
   const G = P.anteGate;
   g.player.teleport((G.x0 + G.x1) / 2, G.z + 1.4, Math.PI, 0.15);
@@ -470,7 +479,7 @@ r = await ev(() => ({ uni: !!H()._uni, filter: !!VH.game.interaction.filter, obj
 record('afterwards: no uniform, no job prompts, the casino locked up again', !r.uni && !r.filter && !r.access && r.vault === 0, r);
 
 // ------------------------------------------------------------------ the loud finale
-r = await ev(() => {
+r = await ev(async () => {
   const g = VH.game;
   if (g.player.inVehicle) g.vehicles.exitVehicle();
   step(1);
@@ -481,6 +490,7 @@ r = await ev(() => {
   s.crew.gunman = 'carmen';
   g.player.health = g.player.maxHealth;
   H()._startFinale();
+  await new Promise((res) => setTimeout(res, 500)); // (the fade's own timer)
   step(1.2);
   const j = H().job;
   const out = { stage: j.stage, gunman: !!j.data.gunman, armor: g.player.armor, rifle: g.combat.has('rifle'), enemies: j.spawned.filter((a) => a.heistHostile).length };

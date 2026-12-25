@@ -1055,7 +1055,7 @@
       const FY = this.casino.P.FY;
       // Low over the wheel from the players' side (the screen shrinks to a strip meanwhile).
       const [px, pz] = VH.CasinoBuild.P(w.x, w.z, t.yaw, 0.3, 0.95);
-      this.casino.shot(px, FY + 1.7, pz, w.x, FY + 0.72, w.z, 40, false);
+      this.casino.shot(px, FY + 1.8, pz, w.x, FY + 0.82, w.z, 40, false);
       this.ui.compact(true);
     }
 

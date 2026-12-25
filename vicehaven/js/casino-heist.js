@@ -140,6 +140,7 @@
       this.next = 4 + Math.random() * 3;
       this.atCar = 0;
       this.witness = true;
+      this.wait = true; // outside the Moonwave on his phone until Jay turns up
     }
     update(a, dt) {
       a.anim.pose = null;
@@ -148,6 +149,12 @@
         a.anim.sprint = true;
         return;
       }
+      if (this.wait) {
+        a.moveSpeed = 0;
+        a.anim.phone = 1;
+        return;
+      }
+      a.anim.phone = 0;
       if (this.i >= this.route.length) {
         // At the car: patting his pockets.
         a.moveSpeed = 0;
@@ -607,8 +614,8 @@
         j.data.brent = a;
         j.data.susp = 0;
         j.data.car = this._car('halcyon', BRENT_CAR.x, BRENT_CAR.z, BRENT_CAR.yaw, { color: 0x1d2e52 });
-        this._stage('tail');
-        this._objective('Tail Brent from the Moonwave. Keep back, and stay out of sight when he looks round.', { x: r.x, z: r.z, y: KERB });
+        this._stage('go');
+        this._objective('Go to the Moonwave on the Strand. Brent\'s outside, finishing a call.', { x: r.x, z: r.z, y: KERB });
       } else if (id === 'wheels') {
         this.state.getaway = variant;
         const j = this._begin('wheels', variant === 'heli' ? 'Wheels: the Sparrow' : 'Wheels: the Peregrine', 'The Gilded Cage · prep');
@@ -667,6 +674,20 @@
       const B = a && a.brain;
       if (!a || a.removed) return this.fail('Brent got away.', 'lost');
       const down = a.dead || a.state === 'down';
+      if (j.stage === 'go') {
+        // He sets off for his car once Jay's on the street (on foot or driving by).
+        const d = Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z);
+        this._objective('Go to the Moonwave on the Strand. Brent\'s outside, finishing a call.', { x: a.pos.x, z: a.pos.z, y: a.pos.y });
+        if (down) {
+          this._say(D().L.insideKO);
+          this._stage('take');
+        } else if (d < 40) {
+          B.wait = false;
+          B.next = 6 + Math.random() * 3;
+          this._stage('tail');
+        }
+        return;
+      }
       if (j.stage === 'tail') {
         j.mark = { x: a.pos.x, z: a.pos.z, y: a.pos.y, moving: true };
         const dx = p.pos.x - a.pos.x, dz = p.pos.z - a.pos.z;

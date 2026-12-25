@@ -152,7 +152,7 @@
         const [wx, wz] = P(t.x, t.z, t.yaw, -1.0, 0);
         o.seat = { x: sx, z: sz, yaw: t.yaw + PI };
         o.dealer = { x: dx, z: dz, yaw: t.yaw };
-        o.wheel = { x: wx, z: wz, y: FY + 0.9, r: 0.44 };
+        o.wheel = { x: wx, z: wz, y: FY + 1.0, r: 0.44 };
         o.others = [-0.55, 1.15].map((lx) => {
           const [x, z] = P(t.x, t.z, t.yaw, lx, 1.2);
           return { x, z, yaw: t.yaw + PI };
@@ -914,15 +914,15 @@
     for (let k = 0; k < 6; k++) obox(hb, cx, cz, yaw, gx0 + cw * (1 + 2 * k), rz0 + rh * 3 + 0.2, cw - 0.006, 0.055, y + 0.906, y + 0.909, k === 2 ? 0xb3121e : k === 3 ? 0x161616 : 0x1b6b3a); // even-money
     // The wheel's bowl (the head and ball turn in casino.js), at the far end.
     const [wx, wz] = P(cx, cz, yaw, -1.0, 0);
-    // (An open bowl: its floor sits under the head's pockets, its rim stands round them.)
-    hb.cylinder(wx, y + 0.8, wz, 0.5, 0.52, 0.03, 22, C(COL.wood), true, C(0x3a2010));
-    hb.cylinder(wx, y + 0.83, wz, 0.52, 0.52, 0.07, 22, C(COL.wood), false);
+    // (An open bowl on the rail: its floor sits under the head's pockets, its rim stands round them.)
+    hb.cylinder(wx, y + 0.9, wz, 0.52, 0.52, 0.03, 22, C(COL.wood), true, C(0x3a2010));
+    hb.cylinder(wx, y + 0.93, wz, 0.52, 0.52, 0.07, 22, C(COL.wood), false);
     for (let i = 0; i < 22; i++) {
       const a0 = (i / 22) * PI * 2, a1 = ((i + 1) / 22) * PI * 2;
       const R = (r, a, yy) => [wx + Math.sin(a) * r, yy, wz + Math.cos(a) * r];
-      hb.quad(R(0.43, a1, y + 0.9), R(0.43, a0, y + 0.9), R(0.52, a0, y + 0.9), R(0.52, a1, y + 0.9), [0, 1, 0], C(COL.wood));
+      hb.quad(R(0.43, a1, y + 1.0), R(0.43, a0, y + 1.0), R(0.52, a0, y + 1.0), R(0.52, a1, y + 1.0), [0, 1, 0], C(COL.wood));
       const am = (a0 + a1) / 2;
-      hb.quad(R(0.43, a0, y + 0.9), R(0.43, a1, y + 0.9), R(0.43, a1, y + 0.855), R(0.43, a0, y + 0.855), [-Math.sin(am), 0, -Math.cos(am)], C(0x5a3418));
+      hb.quad(R(0.43, a0, y + 1.0), R(0.43, a1, y + 1.0), R(0.43, a1, y + 0.955), R(0.43, a0, y + 0.955), [-Math.sin(am), 0, -Math.cos(am)], C(0x5a3418));
     }
     // The croupier's rake rest and a marker dolly.
     obox(hb, cx, cz, yaw, -0.3, -0.62, 0.3, 0.03, y + 0.9, y + 0.93, COL.brass);

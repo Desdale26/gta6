@@ -554,7 +554,7 @@
         if (t.kind !== 'rl') continue;
         const head = new THREE.Mesh(wg, mat);
         head.name = 'gilded gull wheel ' + t.id;
-        head.position.set(t.wheel.x, P.FY + 0.81, t.wheel.z);
+        head.position.set(t.wheel.x, P.FY + 0.91, t.wheel.z);
         head.visible = false;
         scene.add(head);
         const ball = new THREE.Mesh(bg, this.game.world.materials.emissiveScreen);
@@ -1069,7 +1069,11 @@
       if (g.audio && g.audio.click) g.audio.click();
       g.hud.setFade(1, 280);
       g.player.frozen = true;
+      const tok = this._rideTok = (this._rideTok || 0) + 1;
+      this._riding = true;
       setTimeout(() => {
+        if (tok !== this._rideTok) return; // (a new game or a load came first)
+        this._riding = false;
         const p = g.player;
         const yaw = s.id === 'roof' ? -PI / 2 : PI;
         p.teleport(s.callX, s.callZ, yaw, s.y);
@@ -1332,7 +1336,7 @@
         w.head.rotation.y = w.angle;
         w.head.updateMatrix();
         if (show) {
-          w.ball.position.set(w.table.wheel.x + bx, this.P.FY + 0.81 + by, w.table.wheel.z + bz);
+          w.ball.position.set(w.table.wheel.x + bx, this.P.FY + 0.91 + by, w.table.wheel.z + bz);
           w.ball.updateMatrix();
         }
         w.ball.visible = show && this._shown === 'floor';
@@ -1543,6 +1547,11 @@
       this.awake = false;
       this._shown = undefined;
       for (const w of this.wheels) w.spin = null;
+      if (this._riding) {
+        this._riding = false;
+        this._rideTok++;
+        this.game.player.frozen = false;
+      }
     }
 
     stop() {

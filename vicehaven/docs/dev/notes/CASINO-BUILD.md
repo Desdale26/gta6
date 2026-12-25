@@ -48,5 +48,16 @@ floor (1088.7,2.6,y5.15), roof (1083.4,4.6,y12.65). Vault door (1072,-15) r1.6. 
 - Slot seats can be taken by NPC gamblers (s.taken='npc'): pick a free one in tests.
 - Browser lock waits can be 15+ min: use timeout 3000 and run in the background.
 
+- Resume (after the usage limit): snapshot dfd1265 re-checked (compact roulette strip, loot frames solid,
+  patrol/guard moves, radio jackpot/heist lines, perf spots gullstreet/gullfloor) and kept.
+- Fixes after resuming: heistAct cooldown 0 (a real-time cooldown ate alternate presses); _canStart refuses
+  while a job runs; roulette wheel raised onto the rail with an open bowl (the rail's top hid the pockets);
+  board subtitles above the board (css); Inside Man got a 'go' stage (Brent waits outside the Moonwave on
+  his phone until Jay is within 40 m: from the lock-up he was 196 m away and the 90 m "lost" check failed
+  the job at once); casino.ride() has a token so a reset during the 650 ms fade can't teleport/unfreeze late.
+- casino-test.mjs: finale start and lift rides await their real-time setTimeouts (async evaluate); the
+  Eyes prep waits for an unwatched moment before each photo.
+
 ## Next
-Play-test games; then heist preps and finale; casino-test.mjs; perf; smoke; report.
+casino-test green; perf before/after (base copy in scratch/base); smoke; save-test; validate-story/dry-run;
+report.
