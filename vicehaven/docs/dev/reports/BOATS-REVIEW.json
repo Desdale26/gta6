@@ -1,0 +1,72 @@
+{
+ "key": "BOATS-REVIEW",
+ "summary": "Code review of wild/boats (8b89f01..6c9b379), read-only, no browser: 2 high, 3 medium, 6 low findings.",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "Skydive into the water leaves canopy, sky camera, wind and altimeter on while swimming",
+   "file": "js/player.js",
+   "detail": "updateVisual returns at the swim branch (player.js:1591-1595) before _skyVisual/_updateSky; _skyQuiet only for vehicle/knocked/dead (1528). skyView.on stays true (camera.js:263-271 keeps turning by sky.turn, eye raised by canopy*2.5), skyAudio.wind/warn frozen (audio.js:228-252), canopy mesh frozen. Trigger: skydive or parachute into the bay."
+  },
+  {
+   "severity": "high",
+   "title": "Jay can walk on Willow Lake",
+   "file": "js/swim.js",
+   "detail": "Lake bed is only painted; physics ground is the meadow ~0.2 m under wy (redwater.js:1027). exitVehicle picks the meadow as an exit spot (vehicles.js:778-785) when leaving a rowing boat/airboat mid-lake; checkGround (swim.js:160-173) and checkAir (swim.js:153) never switch to swim, so stepping off the island hump or vaulting a jetty rail also stands him on the water."
+  },
+  {
+   "severity": "medium",
+   "title": "Police on foot (and pedestrians) follow a swimmer along the sea bed and can arrest him",
+   "file": "js/police.js",
+   "detail": "No swim handling: OfficerBrain chases at 5.4 m/s (police.js:285-290), crowd agents snap to the sea bed (crowd.js:862-864), bust check is horizontal only (police.js:676-686). marinas.js:54-58 removes ~190 m of quay railing at Paloma Harbour. Brief: 'Police on foot cannot follow quickly'."
+  },
+  {
+   "severity": "medium",
+   "title": "Stopping after the finish restarts the race",
+   "file": "js/marinas.js",
+   "detail": "Marina Run and Willow Lake Slalom finish on the start, Lagoon Sprint 10 m from it (ring 14.4 m) (marinas.js:65,71,83). _raceStartCheck runs the next update with no cooldown (582-617, 810): under 9 m/s in the ring the boat is teleported back and a frozen countdown starts while results show."
+  },
+  {
+   "severity": "medium",
+   "title": "Harbour Patrol boat cannot be taken; Coastguard and Admiral achievements unobtainable",
+   "file": "js/marinas.js",
+   "detail": "No patrol mooring (marinas.js:253-285); chasing boat stops 10 m from a swimmer (497-500); F in water ignores driven boats (swim.js:653); ashore want=0 and the boat idles (443, 452-455), never within findEnterable's 3.2 m (vehicles.js:621-632)."
+  },
+  {
+   "severity": "low",
+   "title": "Boat race Rep is uncapped",
+   "file": "js/marinas.js",
+   "detail": "rep.add(...,'boatrace') at marinas.js:743 gives 25 Rep per finish even without a medal; 'boatrace' is not in rep.js LIMITS (131-141). Repeating the 30 s Slalom farms ~3000 Rep/h vs challenges capped 300/10 min (rep.js:309-311)."
+  },
+  {
+   "severity": "low",
+   "title": "Wrecked boats never sink",
+   "file": "js/vehicles/boats.js",
+   "detail": "pos.y -= 0.35*dt after sinkT>6 (boats.js:1000-1003) is cancelled by the float spring (943-954): the wreck floats ~8 cm lower forever, contrary to the header and radio lines."
+  },
+  {
+   "severity": "low",
+   "title": "Multiplayer passenger in a sunk car is no longer rescued",
+   "file": "js/main.js",
+   "detail": "When p.vehicle is a puppet the new branch returns (main.js:1657-1677); the old swim-to-shore path (1679-1687) is unreachable, so the passenger sits under water until pressing F."
+  },
+  {
+   "severity": "low",
+   "title": "Per-frame array allocation in Marinas._updatePolice",
+   "file": "js/marinas.js",
+   "detail": "this.police.filter(...) twice every update even with no police boats (marinas.js:438, 457)."
+  },
+  {
+   "severity": "low",
+   "title": "VH.Boats.prebuild is never called",
+   "file": "js/vehicles/boats.js",
+   "detail": "Defined at boats.js:1360 but unused: each type/colour's geometry is built on first spawn (police boat at 3 stars, hire, moorings streaming in), against WILD rule 3 (no first-use hitch)."
+  },
+  {
+   "severity": "low",
+   "title": "Boat races labelled 'Street race' on the big map",
+   "file": "js/marinas.js",
+   "detail": "Blips use type 'race' (marinas.js:836), whose mapview entry is 'Street race' / 'Drive into the marker' (mapview.js:79)."
+  }
+ ]
+}
