@@ -273,7 +273,9 @@ r = await ev(() => {
   out.waits = [];
   for (const t of targets) {
     if (!H().job) break;
-    g.player.teleport(t.at.x + 1.2, t.at.z + (t.id === 'keypad' ? -2.5 : 1.2), Math.PI, 5.15);
+    // (The keypad from along the cage front: the guard by the staff door looks out at the floor, not sideways.)
+    if (t.id === 'keypad') g.player.teleport(t.at.x - 5.5, t.at.z - 0.8, Math.PI / 2, 5.15);
+    else g.player.teleport(t.at.x + 1.2, t.at.z + 1.2, Math.PI, 5.15);
     // Face it.
     g.player.heading = g.player.prevHeading = Math.atan2(t.at.x - g.player.pos.x, t.at.z - g.player.pos.z);
     step(0.4);
@@ -294,7 +296,7 @@ r = await ev(() => {
   out.job2 = !!H().job;
   return out;
 });
-record('prep Eyes on the Prize: five photos unseen, back to Dolores', r.job === 'eyes' && r.done && r.prep && !r.job2, r);
+record('prep Eyes on the Prize: five photos unseen, back to Dolores', r.job === 'eyes' && r.done && r.susp < 0.5 && r.prep && !r.job2, r);
 
 // --- prep: Inside Man
 r = await ev(() => {
