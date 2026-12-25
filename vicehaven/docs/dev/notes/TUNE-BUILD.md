@@ -24,5 +24,12 @@
 - NB headless: groundHeight(x,z,50) at a shop hits its roof (7.65): use groundHeight(x, z, 2). advance() ignores g.cameraShot: call it before shot().
 - Looked at: exterior shots of both shops; kit sheets (vireo, halcyon, pipit, mesa, porter, lowrider) in the bay: wings, kits, liveries, neon all OK.
 
+- (step 3) tools/tune-test.mjs 31/31 (drive in, menu, buy, plate filter, Space, speeds, save, old save, police, bike, lock-up, delivery, tow, MP bits, every car, new game).
+  Speeds (Halcyon 0-100 s / top km/h): stock 4.7/187, L1 4.25/193, L2 3.85/200, L3 3.5/207, L4 3.2/215, L4+turbo 3.0/225.
+  Vireo stock 3.25 s / 240 km/h / 27.9 m from 100; fully tuned 2.1 s / 287 km/h / 22.5 m.
+- perf (high, before = v3.2.2 extracted to scratch base/, after = src): calls downtown 800→798, ironside 605→614, southgate 785→785, drive 629→635;
+  frame ms within noise (downtown 16.9→18.6 p50 noisy, ironside 13.4→13.4, southgate 17.7→17.1, drive 13.0→12.8).
+- validate-story: 0 problems. MISTAKE: ran dry-run once outside vb (timeout killed it after 600 s, no output); rerun under vb.
+
 ## Next
-- tools/tune-test.mjs; 0-100 / top speed per engine level; perf.mjs before/after; garage play test; bikes; smoke/save-test/mp-test/validate/dry-run.
+- smoke, save-test (running), dry-run --dlc under vb, mp-test --only 3,35, solidity on both lots, visual checks (night neon, coloured smoke, lock-up interior, phone app), report.
