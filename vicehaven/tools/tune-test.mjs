@@ -467,7 +467,8 @@ try {
     g.advance(1.5);
     const sl = G.slots.find((q) => q.v);
     const back = sl && sl.v && JSON.stringify(sl.v.mods) === JSON.stringify(G.cars[0].mods) && !!sl.v.model.kitPaint;
-    const spot = sl && Math.hypot(sl.v.pos.x - s.lockSpots[0].x, sl.v.pos.z - s.lockSpots[0].z) + Math.abs(sl.v.pos.y - 0.15);
+    const at = sl && s.lockSpots[G.slots.indexOf(sl)]; // (the bay it was left in)
+    const spot = sl && Math.hypot(sl.v.pos.x - at.x, sl.v.pos.z - at.z) + Math.abs(sl.v.pos.y - 0.15);
     // Save and load it.
     G.load(saved);
     g.advance(1);
@@ -508,6 +509,129 @@ try {
     return { removed: !!v.removed, cars: G.cars.length, towed: G.towed, mods: G.cars[0] && G.cars[0].mods && G.cars[0].mods.engine };
   });
   record('a tuned car of Jay\'s left behind and cleared away is towed home to the lock-up', tow.removed && tow.cars === 1 && tow.towed === 1 && tow.mods === 4, tow);
+
+  // ------------------------------------------------------------------ the holes TUNE-CHECK and TUNE-REVIEW found
+  const holes = await p.evaluate(() => {
+    const g = VH.game, G = g.garage, L = G.s;
+    const r = {};
+    g.player.money = 1000000;
+    // A part tried on (Mk IV, A/D) is not in a save made while the menu is up; the bought ones are.
+    let v = TT.carAt('pipit', 0, 18);
+    g.tuneShops._used = null;
+    TT.driveIn(v, 0);
+    TT.goRow('engine');
+    TT.opt(4);
+    const d1 = g.missions._saveData().vehicle;
+    r.tryOn = { menu: !!g.tuneShops.menu, tried: v.mods && v.mods.engine, saved: d1.mods ? d1.mods.engine || 0 : 0 };
+    // A horn tried on is heard (held for its time in play seconds), and gone after Space.
+    TT.goRow('horn');
+    TT.opt(1);
+    r.horn = { held: v.honkT > 0 && v.horn, style: v.hornStyle };
+    TT.done();
+    r.horn.after = [v.hornStyle, v.honkT];
+    // A respray after a visit is kept at the next visit (the car's own colour is the new one).
+    v.model.setColor(0x2aa84a);
+    VH.events.emit('respray:done', { v, color: 0x2aa84a, name: 'Green' });
+    g.tuneShops._used = null; // (as if driven out and back in)
+    g.advance(0.6);
+    r.respray = { menu: !!g.tuneShops.menu, colour: v.model.color };
+    TT.done();
+    r.respray.after = v.model.color;
+    // U on foot is dropped, not kept for the next car.
+    g.vehicles.exitVehicle(); g.advance(0.6);
+    VH.Tuning.apply(v, Object.assign({}, v.mods, { neon: 2 }));
+    v.neonOn = true;
+    T.press('neon'); g.advance(0.2);
+    TT.enter(v);
+    r.neonOn = v.neonOn;
+    // A bike's tyres hold their grip on the road.
+    const P = g.player.pos;
+    const bk = g.vehicles.spawn('kestrel', P.x + 6, P.z + 6, 0, { persistent: true, y: g.physics.groundHeight(P.x + 6, P.z + 6, 2) });
+    g.advance(0.2);
+    const mu0 = bk.mu;
+    VH.Tuning.apply(bk, { tyres: 2 });
+    TT.enter(bk);
+    T.hold('moveForward'); g.advance(1); T.release('moveForward'); g.advance(0.3);
+    r.bike = { mu0: +mu0.toFixed(3), riding: +bk.mu.toFixed(3), surface: bk.surface };
+    g.vehicles.exitVehicle(true); g.advance(0.3);
+    g.vehicles.remove(bk);
+    // The lock-up: two cars in their bays.
+    const fill = () => {
+      if (g.player.inVehicle) g.vehicles.exitVehicle(true);
+      G.load({ owned: true, cars: [{ type: 'halcyon', mods: { engine: 2 } }, { type: 'vireo', mods: { engine: 4, neon: 2 } }] });
+      for (const o of g.vehicles.list.slice()) if (Math.hypot(o.pos.x - L.lockCentre.x, o.pos.z - L.lockCentre.z) < 40) { o.jays = false; g.vehicles.remove(o); }
+      g.player.teleport(L.lockDoor.x, L.lockDoor.z + 8, 0, g.physics.groundHeight(L.lockDoor.x, L.lockDoor.z + 8, 2));
+      g.advance(1);
+      return G.slots.filter((q) => q.v).length;
+    };
+    // Every car reset (a retry nearby): they stay, parked again.
+    fill();
+    g.resetCars(); g.advance(1);
+    r.reset = [G.cars.length, G.slots.filter((q) => q.v && !q.v.removed).length];
+    // Sat in and got out of in its bay: still parked, kept when Jay walks far off.
+    const a = G.slots[0].v;
+    TT.enter(a); g.vehicles.exitVehicle(); g.advance(0.6);
+    r.sat = [a.role, a.persistent];
+    g.player.teleport(L.lockCentre.x, L.lockCentre.z + 180, 0, g.physics.groundHeight(L.lockCentre.x, L.lockCentre.z + 180, 30)); g.advance(3);
+    r.sat.push(G.cars.length);
+    // Not there behind the shut door 75 m off (perf.mjs's Ironside spot), there at 40 m.
+    g.player.teleport(-320, 1500, 0, g.physics.groundHeight(-320, 1500, 2)); g.advance(1);
+    const far = G.slots.filter((q) => q.v).length;
+    g.player.teleport(L.lockDoor.x, L.lockDoor.z + 30, 0, g.physics.groundHeight(L.lockDoor.x, L.lockDoor.z + 30, 2)); g.advance(1);
+    r.near = { at75: far, d75: Math.round(Math.hypot(-320 - L.lockCentre.x, 1500 - L.lockCentre.z)), near: G.slots.filter((q) => q.v).length };
+    // A save made sitting in a bay car keeps it once (as his car), and its bay.
+    fill();
+    TT.enter(G.slots[1].v);
+    const sd = g.missions._saveData();
+    r.inBay = { vehicle: sd.vehicle && sd.vehicle.type, lockup: sd.systems.garage.cars.map((c) => c.type + '@' + c.bay) };
+    g.vehicles.exitVehicle(); g.advance(0.6);
+    // A job car, the King of the Road car or a story car left in a bay is not the lock-up's.
+    fill();
+    G.load({ owned: true, cars: [] });
+    const mk = (i, f) => { const at = L.lockSpots[i]; const o = g.vehicles.spawn('vireo', at.x, at.z, at.yaw, { y: g.physics.groundHeight(at.x, at.z, 1.5) }); f(o); return o; };
+    mk(0, (o) => { o.missionOwned = true; o.role = 'mission'; o.persistent = true; });
+    mk(1, (o) => { o.keep = true; o.storyName = 'Gold Vireo'; o.persistent = true; });
+    g.advance(1.2);
+    r.notMine = G.cars.length;
+    // Dee's car waiting at the kerb is in a save (and comes again).
+    fill();
+    const t = TT.shop(1);
+    g.player.teleport(t.door.x, t.door.z - 6, 0, g.physics.groundHeight(t.door.x, t.door.z - 6, 2)); g.advance(1.5);
+    r.dee = { r: G.deliver(0) };
+    g.advance(16);
+    r.dee.waiting = !!(G.delivery && G.delivery.v);
+    const gs = g.missions._saveData().systems.garage;
+    r.dee.saved = gs.delivery && gs.delivery.type;
+    G.load(gs);
+    g.advance(10);
+    r.dee.again = !!(G.delivery && G.delivery.v);
+    if (r.dee.again) TT.enter(G.delivery.v);
+    // A car of Jay's sold at a chop shop is gone, not towed home.
+    const c = g.player.vehicle;
+    const C = g.chopShops, cs = C.list[0];
+    C.until = {};
+    const towed = G.towed;
+    if (c) {
+      const cx = cs.door.x - Math.sin(cs.yawIn) * 12, cz = cs.door.z - Math.cos(cs.yawIn) * 12;
+      c.place(cx, cz, cs.yawIn, g.physics.groundHeight(cx, cz, 2)); g.player.pos.copy(c.pos); g.advance(2);
+      c.place(cs.centre.x, cs.centre.z, cs.yawIn, g.physics.groundHeight(cs.centre.x, cs.centre.z, 2)); g.player.pos.copy(c.pos);
+      g.advance(9);
+    }
+    r.chop = { jays: !!(c && c.mods), sold: !!(c && c.removed), towed: G.towed - towed };
+    return r;
+  });
+  record('a part only tried on is not in a save made with the menu up (Mk IV tried, nothing bought)', holes.tryOn.menu && holes.tryOn.tried === 4 && holes.tryOn.saved === 0, holes.tryOn);
+  record('a horn tried on is held for its time, and gone (with its voice) after Space', holes.horn.held && holes.horn.style === 'truck' && holes.horn.after[0] === null && holes.horn.after[1] === 0, holes.horn);
+  record('a respray after a visit stays at the next visit', holes.respray.menu && holes.respray.colour === 0x2aa84a && holes.respray.after === 0x2aa84a, holes.respray);
+  record('U pressed on foot does not flip the neon of the next car', holes.neonOn === true, holes.neonOn);
+  record('a bike\'s slicks keep their grip while riding', holes.bike.riding > holes.bike.mu0 * 1.1, holes.bike);
+  record('the lock-up keeps its cars through a car reset nearby (a retry), parked again', holes.reset[0] === 2 && holes.reset[1] === 2, holes.reset);
+  record('a stored car sat in and left in its bay stays parked and kept when Jay goes far', holes.sat[0] === 'parked' && holes.sat[1] === true && holes.sat[2] === 2, holes.sat);
+  record('stored cars are not spawned behind the shut door at the Ironside perf spot, and are by the door', holes.near.at75 === 0 && holes.near.near === 2, holes.near);
+  record('a save made sitting in a bay car holds it once (his car), the other in its bay', holes.inBay.vehicle === 'vireo' && holes.inBay.lockup.join() === 'halcyon@0', holes.inBay);
+  record('a job car or the King of the Road car left in a bay is not kept', holes.notMine === 0, holes.notMine);
+  record('Dee\'s car waiting at the kerb is in the save, and she brings it again after a load', holes.dee.r === true && holes.dee.waiting && holes.dee.saved === 'halcyon' && holes.dee.again, holes.dee);
+  record('a car of Jay\'s sold at a chop shop is gone, not towed home', holes.chop.jays && holes.chop.sold && holes.chop.towed === 0, holes.chop);
 
   // ------------------------------------------------------------------ every road car
   const all = await p.evaluate(() => {
