@@ -307,6 +307,16 @@
       return i < 0 ? (cat === 'c1' ? 0 : C2_DEFAULT) : i;
     },
 
+    /**
+     * What a save keeps of v: the work paid for (not a part being tried on in a Torque Monkeys menu, which
+     * puts what's paid for on v._paid while it's up: tuneshops.js) and the colour under any paint.
+     */
+    paid(v) {
+      const mods = v._paid ? this.clean(v._paid) : this.clean(v.mods);
+      const b = v._tuneBase;
+      return { mods, color: b && typeof b.color === 'number' ? b.color : v.model ? v.model.color : undefined };
+    },
+
     /** Fit mods to v: the physics, the looks, the sounds. Returns v.mods. */
     apply(v, mods) {
       const k = this.kind(v);
@@ -320,6 +330,7 @@
       v.topSpeed = b.topSpeed * E.top * (m.turbo && k === 'car' ? 1.04 : 1);
       v.accelG = b.accelG * E.acc;
       v.mu = b.mu * Ty.mu * S.mu;
+      if (v._mu0 !== undefined) v._mu0 = v.mu; // (a bike works its grip out from this every step: bikes.js)
       v.tune = Object.assign({}, b.tune, {
         brake: b.tune.brake * BRAKES[m.brakes || 0].k,
         h: b.tune.h * S.h,
@@ -377,7 +388,7 @@
       v._mpLook = bits;
       if (!this.kind(v)) return;
       // (Looks only: the physics of a car someone else drives are theirs.)
-      const keep = { topSpeed: v.topSpeed, accelG: v.accelG, mu: v.mu, tune: v.tune };
+      const keep = { topSpeed: v.topSpeed, accelG: v.accelG, mu: v.mu, tune: v.tune, _mu0: v._mu0 };
       this.apply(v, this.unpack(bits, c1) || {});
       Object.assign(v, keep);
     },
@@ -399,7 +410,8 @@
 
   /** What the car was before any work: its own numbers and colour (kept on it). */
   function baseOf(v) {
-    if (!v._tuneBase) v._tuneBase = { topSpeed: v.topSpeed, accelG: v.accelG, mu: v.mu, tune: v.tune, color: v.model ? v.model.color : undefined };
+    // (A bike's own grip is _mu0: its mu is that times what's under the wheels right now.)
+    if (!v._tuneBase) v._tuneBase = { topSpeed: v.topSpeed, accelG: v.accelG, mu: v._mu0 !== undefined ? v._mu0 : v.mu, tune: v.tune, color: v.model ? v.model.color : undefined };
     return v._tuneBase;
   }
 
@@ -707,7 +719,9 @@
       this._compiled = false;
       this._lastV = null;
       VH.events.on('respray:done', (e) => {
-        // Fresh Coat painted a tuned car: the new colour is its colour now (finish and livery stay).
+        // Fresh Coat painted a tuned car: the new colour is its colour now (finish and livery stay),
+        // and the car's own colour too (the paint row's first option, and a car with nothing fitted).
+        if (e && e.v && e.v._tuneBase && typeof e.color === 'number') e.v._tuneBase.color = e.color;
         if (e && e.v && e.v.mods) {
           e.v.mods.c1 = e.color;
           if (e.v.mods.livery && e.v.model._liv) e.v.model.setPaint(e.color, e.v.model._finishSet, { id: e.v.model._liv.id, c2: e.v.model._liv.c2 });
@@ -725,9 +739,12 @@
         this.spool = 0;
         this._quiet();
       }
-      if (!v) return;
-      // The neon switch.
+      // The neon switch (a press on foot is dropped, not kept for the next car he gets into).
       const inp = g.input;
+      if (!v) {
+        inp.discard('neon');
+        return;
+      }
       if (inp.consume('neon') && g.state === 'playing') {
         if (v.neon) {
           v.neonOn = !v.neonOn;

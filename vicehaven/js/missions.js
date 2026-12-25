@@ -3452,6 +3452,7 @@
       const g = this.game;
       const p = g.player;
       const v = p.vehicle;
+      const tp = v && VH.Tuning ? VH.Tuning.paid(v) : null; // (the work paid for, not a part being tried on)
       const data = {
         version: 1,
         savedAt: Date.now(),
@@ -3468,7 +3469,7 @@
         // The car Jay is sitting in comes back with him.
         // An aircraft in the air isn't saved (Jay comes back on the ground below).
         // (With its tuning, tuning.js.)
-        vehicle: v && !v.wrecked && !v.removed && !v.burning && !v.flying ? { type: v.type, color: v.model.color, x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: v.yaw, mods: v.mods || undefined, neonOn: v.neon ? v.neonOn !== false : undefined } : null,
+        vehicle: v && !v.wrecked && !v.removed && !v.burning && !v.flying ? { type: v.type, color: tp ? tp.color : v.model.color, x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: v.yaw, mods: (tp ? tp.mods : v.mods) || undefined, neonOn: v.neon ? v.neonOn !== false : undefined } : null,
         // Closing the tab is not a way to lose the police.
         heat: g.police.level || 0,
         weapons: g.combat.serialize(),

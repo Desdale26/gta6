@@ -26,8 +26,9 @@
   const PRICE = 40000;
   const SLOTS = 4;
   const FEE = 500; //        a delivery
-  const NEAR = 150; //       metres: the stored cars are in their bays within this
-  const FAR = 190; //        and taken away past this
+  // (Only once the door could be opening: beyond it the shut door hides them, so they'd only cost frame time.)
+  const NEAR = 60; //        metres: the stored cars are in their bays within this
+  const FAR = 90; //         and taken away past this
   const DOOR_OPEN = 22; //   the door opens when Jay is this close
   const FROM = 'Dee · Torque Monkeys';
 
@@ -214,12 +215,19 @@
     /** Cars left inside are taken in; cars driven out are out. */
     _watchInside() {
       const g = this.game;
+      const pv = g.player.vehicle;
       for (const sl of this.slots) {
         const v = sl.v;
         if (!v) continue;
-        if (v.removed || v.wrecked) {
+        if (v.wrecked) {
           if (sl.car) this.cars.splice(this.cars.indexOf(sl.car), 1);
           sl.car = null;
+          sl.v = null;
+          continue;
+        }
+        if (v.removed) {
+          // Cleared away in its bay (the cars reset for a retry): still kept, parked again next time round.
+          this._record(sl);
           sl.v = null;
           continue;
         }
@@ -233,14 +241,20 @@
           v.jays = true;
           v.keep = false;
           g.hud.showToast('Out of the lock-up.');
+        } else if (v !== pv) {
+          // Still in its bay (Jay sat in it and got out again): parked, not an abandoned car the streets clear away.
+          v.persistent = true;
+          v.role = 'parked';
         }
       }
       for (const v of g.vehicles.list) {
         if (v.removed || v.wrecked || v.puppet || v.driver === 'player' || v.driver === 'ai' || v.speed > 0.6) continue;
         if (this.slots.some((sl) => sl.v === v) || !VH.Tuning.kind(v)) continue;
+        // A job's car, a duty vehicle, the King of the Road prize or a story car: not the lock-up's to keep.
+        if (v.missionOwned || v.role === 'mission' || v.keep || v.storyName || v.encounter) continue;
         if (!this._inside(v.pos.x, v.pos.z, -0.2)) continue;
         if (g.player.inVehicle && g.player.vehicle === v) continue;
-        const sl = this.slots.find((q) => !q.car);
+        const sl = this._freeBay(v);
         if (!sl) {
           if (!this._fullTold) {
             this._fullTold = true;
@@ -264,8 +278,25 @@
       }
     }
 
+    /** The free bay nearest v (it's parked there when it comes back), or null. */
+    _freeBay(v) {
+      let best = null;
+      let bd = Infinity;
+      for (let i = 0; i < this.slots.length; i++) {
+        if (this.slots[i].car) continue;
+        const at = this.s.lockSpots[i];
+        const d = at ? Math.hypot(at.x - v.pos.x, at.z - v.pos.z) : i;
+        if (d < bd) {
+          bd = d;
+          best = this.slots[i];
+        }
+      }
+      return best;
+    }
+
     _entry(v) {
-      return { type: v.type, color: v.model && typeof v.model.color === 'number' ? v.model.color : null, mods: VH.Tuning.clean(v.mods), health: Math.round(v.health), neonOn: v.neonOn !== false };
+      const p = VH.Tuning.paid(v); // (the work paid for, and the colour under the paint)
+      return { type: v.type, color: typeof p.color === 'number' ? p.color : null, mods: p.mods, health: Math.round(v.health), neonOn: v.neonOn !== false };
     }
 
     /** Bring a bay's entry up to date from its car. */
@@ -399,8 +430,9 @@
         return;
       }
       d.v = v;
-      this.delivered++;
       g.hud.notify({ title: '✉ ' + FROM, text: "It's here. Keys are in it.", icon: '🔧', duration: 5000 });
+      if (d.again) return; // (brought again after a load: counted the first time)
+      this.delivered++;
       VH.events.emit('garage:delivered', { v });
     }
 
@@ -477,11 +509,20 @@
     }
 
     serialize() {
-      for (const sl of this.slots) this._record(sl);
-      // A car on its way is still his: kept in the list.
-      const cars = this.cars.slice();
-      if (this.delivery && !this.delivery.v) cars.push(this.delivery.car);
-      return { owned: this.owned, cars: cars.map((c) => Object.assign({}, c)), towed: this.towed, delivered: this.delivered };
+      const pv = this.game.player.vehicle;
+      const cars = [];
+      for (let i = 0; i < this.slots.length; i++) {
+        const sl = this.slots[i];
+        if (!sl.car) continue;
+        this._record(sl);
+        // Jay's sitting in it: the save keeps it as his car (missions.js), not twice. Out again in its bay, it's kept again.
+        if (sl.v && sl.v === pv && !sl.v.wrecked && !sl.v.burning) continue;
+        cars.push(Object.assign({}, sl.car, { bay: i }));
+      }
+      // A car Dee is bringing, or that's waiting at the kerb, is still his (and paid for): she brings it again after a load.
+      const d = this.delivery;
+      const delivery = d && !(d.v && (d.v.removed || d.v.wrecked)) ? Object.assign({}, d.car) : null;
+      return { owned: this.owned, cars, delivery, towed: this.towed, delivered: this.delivered };
     }
 
     load(d) {
@@ -490,11 +531,19 @@
       this._clearCars();
       this.owned = !!d.owned;
       this.cars = [];
+      const later = [];
       for (const c of Array.isArray(d.cars) ? d.cars : []) {
-        if (!c || typeof c.type !== 'string' || !VH.Vehicle.typeSpec(c.type) || this.cars.length >= SLOTS) continue;
-        this.cars.push({ type: c.type, color: typeof c.color === 'number' ? c.color : null, mods: VH.Tuning.clean(c.mods), health: Math.max(150, Math.min(1000, +c.health || 1000)), neonOn: c.neonOn !== false });
+        const e = checked(c);
+        if (!e || this.cars.length >= SLOTS) continue;
+        this.cars.push(e);
+        // Back in its own bay (older saves: in order).
+        const b = c.bay;
+        if (Number.isInteger(b) && b >= 0 && b < SLOTS && !this.slots[b].car) this.slots[b].car = e;
+        else later.push(e);
       }
-      this.cars.forEach((c, i) => (this.slots[i].car = c));
+      for (const e of later) this.slots.find((q) => !q.car).car = e;
+      const dc = this.owned ? checked(d.delivery) : null;
+      if (dc) this.delivery = { car: dc, t: 6, v: null, again: true };
       this.towed = d.towed || 0;
       this.delivered = d.delivered || 0;
       this._syncSign();
@@ -527,6 +576,12 @@
       this.delivered = 0;
       this._syncSign();
     }
+  }
+
+  /** A saved car entry, checked (or null). */
+  function checked(c) {
+    if (!c || typeof c.type !== 'string' || !VH.Vehicle.typeSpec(c.type)) return null;
+    return { type: c.type, color: typeof c.color === 'number' ? c.color : null, mods: VH.Tuning.clean(c.mods), health: Math.max(150, Math.min(1000, +c.health || 1000)), neonOn: c.neonOn !== false };
   }
 
   Garage.PRICE = PRICE;

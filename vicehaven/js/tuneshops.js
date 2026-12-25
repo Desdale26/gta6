@@ -729,6 +729,7 @@
       const saved = Object.assign({}, v.mods || {});
       if (!v._tuneBase) VH.Tuning.apply(v, saved); // (records what the car came as)
       this.menu = { s, v, row: 0, saved, cur: Object.assign({}, saved), typing: false, t: 0, spent: 0 };
+      v._paid = saved; // (a save while the menu's up keeps what's paid for, not what's being tried on: Tuning.paid)
       this.menu.rows = this._rows(v);
       g.frozenControls = true;
       v.vel.x = 0;
@@ -757,6 +758,7 @@
       if (m.typing) this._plateDone(false);
       this.menu = null;
       const g = this.game;
+      m.v._paid = null;
       if (!m.v.removed) VH.Tuning.apply(m.v, m.saved);
       g.frozenControls = false;
       g.cameraShot = null;
@@ -880,13 +882,8 @@
       this._shown = '';
     }
 
-    /** Give the new horn a blast so it can be heard (the voice is rebuilt for the new style). */
+    /** Give the new horn a blast so it can be heard (feedback.js rebuilds the voice for the new style). */
     _honk(v) {
-      const vo = this.game.vehicles.voices ? this.game.vehicles.voices.get(v.id) : null;
-      if (vo && vo.horn) {
-        vo.horn.stop();
-        vo.horn = null;
-      }
       v.horn = true;
       clearTimeout(this._honkT);
       this._honkT = setTimeout(() => (v.horn = false), v.hornStyle === 'tune' ? 2200 : 700);

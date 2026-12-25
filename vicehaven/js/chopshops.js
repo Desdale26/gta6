@@ -924,6 +924,7 @@
       j.swapped = true;
       V.exitVehicle();
       if (V.lastPlayerCar === v) V.lastPlayerCar = null;
+      v.jays = false; // (sold: not a car of his for Torque Monkeys to tow home, garage.js)
       V.remove(v);
       const o = j.s.out;
       p.teleport(o.x, o.z, o.heading, g.physics.groundHeight(o.x, o.z, 2));

@@ -283,7 +283,15 @@
             vo.siren.stop();
             vo.siren = null;
           }
-          if (v.horn && !vo.horn) vo.horn = audio.createHorn(v.hornStyle); // (a fitted horn: tuning-audio.js)
+          // (A fitted horn: tuning-audio.js. A different one fitted, or one tried on and put back: a new voice.)
+          if (vo.horn && vo.hornStyle !== v.hornStyle) {
+            vo.horn.stop();
+            vo.horn = null;
+          }
+          if (v.horn && !vo.horn) {
+            vo.horn = audio.createHorn(v.hornStyle);
+            vo.hornStyle = v.hornStyle;
+          }
           if (v.burning > 0 && !vo.fire && audio.createFire) vo.fire = audio.createFire();
           if (!needEngine && !needSiren && !v.horn && !vo.fire) {
             for (const k of Object.keys(vo)) if (vo[k] && vo[k].stop) vo[k].stop();
