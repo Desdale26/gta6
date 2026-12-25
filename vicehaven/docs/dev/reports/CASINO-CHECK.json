@@ -1,0 +1,59 @@
+{
+ "summary": "CASINO-CHECK on wild/casino 1cb96ad: casino-test 46/46. 1 high (frozen after death or arrest mid-grab), 3 medium (pause with a table screen open, hidden casino people drawn from the street (+29%/+64% pixel cost), preps can't be dropped), 5 low.",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "Killed or arrested mid-grab: Jay stays frozen after respawn or bail",
+   "file": "js/casino-heist.js:1288",
+   "detail": "A grab sets p.frozen=true (1288-1290). fail() runs _cleanup (526), which never clears it, and neither respawn nor arrested() does. Evidence: c.log 'death mid-grab' and e.log 'after arrest' show frozen:true with 0 m moved after holding W for 1.5 s. Only the pause menu's 'Stuck? Back to the street' frees him (f.log)."
+  },
+  {
+   "severity": "medium",
+   "title": "Pausing at a table leaves the table screen live over the pause menu",
+   "file": "js/casino.js:1437",
+   "detail": "Overlay.hold() is only called from Casino.update, which doesn't run while paused, and Overlay._key (279) still takes every key. A tab switch (visibilitychange) pauses the game. Enter, which the pause menu says resumes, dealt a $100 hand while paused; Esc did nothing mid-hand; the panel covers the lower half of the menu (b.log, cc-b-paused-enter_1280.png). resume() also turns input back on while Jay is seated (main.js:785)."
+  },
+  {
+   "severity": "medium",
+   "title": "The 43 casino people are drawn from the street through the walls (main and shadow pass)",
+   "file": "js/casino.js:1387",
+   "detail": "They are drawn whenever Jay is within 160 m. At gullstreet: peds 16->60, crowd triangles 18.9k->75.5k in the main pass and the same in the shadow pass, render.gpu (pixel cost) 200.5->257.9 ms (+29%), sim +1.0 ms. At gullfloor: render.gpu 174.6->285.7 ms (+64%). Controls are flat (downtown 216.7->216.9, neonstrand 229.2->224.3). The builder's own perf JSON shows the same rise, but render.gpu was left out of its report."
+  },
+  {
+   "severity": "medium",
+   "title": "A prep job can't be dropped; story missions and casino seats stay blocked",
+   "file": "js/casino-heist.js:427",
+   "detail": "Eyes on the Prize (and, from the code, Wheels by car) never fails if Jay walks away, and the pause menu has no Abandon button. The job's filter hides mission and casinoSeat prompts meanwhile. c.log 'eyes: walk away for good': after 90 s at (300, 0) the job was still running, with missionItemsAllowed false, seatAllowed false and abandonShown false."
+  },
+  {
+   "severity": "low",
+   "title": "Roulette streets and six lines can't be bet with keyboard or controller",
+   "file": "js/casino-games.js:1092",
+   "detail": "_cursorSpot never returns st: or ln:; only _click does. In b2.log the key cursor never reached a street or a six line; in c.log mouse clicks placed st:10-11-12 and ln:10-15."
+  },
+  {
+   "severity": "low",
+   "title": "The Gilded Room rope can be jumped",
+   "file": "js/casino.js:513",
+   "detail": "Its collider is 1.0 m high. a.log 'jump over rope': a jump from x 1031 landed at (1021.73, 5.15, -2.7) inside the room with hlAccess false. No staff reaction (the seats still refuse)."
+  },
+  {
+   "severity": "low",
+   "title": "The slot camera looks at the back of Jay's head",
+   "file": "js/casino-games.js:296",
+   "detail": "The camera is 0.75 m behind the stool at FY+1.75 and looks through Jay's head at the machine. All six bank and side seats in sheetB-slotcams.jpg; the machine is never visible (the panel covers the rest)."
+  },
+  {
+   "severity": "low",
+   "title": "Eyes on the Prize: a photo in a guard's face still counts",
+   "file": "js/casino-heist.js:866",
+   "detail": "t.done is set before the seen check; being seen adds +0.6 suspicion, which wears off at 0.035/s. c.log 'eyes seen': a photo 2 m in front of the facing door guard took suspicion to 0.58 and the job carried on."
+  },
+  {
+   "severity": "low",
+   "title": "The drill's window listeners are never removed",
+   "file": "js/casino-heist.js:1568",
+   "detail": "_openDrill adds window mouseup (G.up) and keyup (this._keyUp) listeners; _closeGame (1475) never removes them, so each drill leaves two behind."
+  }
+ ]
+}
