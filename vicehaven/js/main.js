@@ -183,6 +183,7 @@
       // And Bayline Arms, the gun shops (gunshops.js).
       if (VH.GunShops && VH.GunShops.plan) VH.GunShops.plan(this.layout);
       if (VH.ChopShops && VH.ChopShops.plan) VH.ChopShops.plan(this.layout);
+      if (VH.CasinoBuild && VH.CasinoBuild.plan) VH.CasinoBuild.plan(this.layout); // the Gilded Gull takes its block on the Strand (casino-build.js)
       this.physics = new VH.CollisionWorld(16);
       this.world = new VH.World(scene, materials, this.physics, settings);
       await this.world.build(this.layout, (p, label) => Loading.set(0.16 + p * 0.72, label));
