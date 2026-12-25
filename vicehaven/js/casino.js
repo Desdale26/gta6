@@ -1547,6 +1547,10 @@
       this.awake = false;
       this._shown = undefined;
       for (const w of this.wheels) w.spin = null;
+      // A new game starts with fresh figures (a continued one loads its own after this).
+      this.stats = Casino.freshStats();
+      this.visited = false;
+      this.hlAccess = false;
       if (this._riding) {
         this._riding = false;
         this._rideTok++;

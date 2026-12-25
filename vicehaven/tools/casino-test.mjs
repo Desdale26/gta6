@@ -204,7 +204,7 @@ r = await ev(() => {
   return { warned, alarm: C().alarm > 0, heat: g.police.level, guards: (C().guards || []).filter((a) => a.brain && a.brain.constructor === VH.CombatBrain).length };
 });
 record('a gun kept out on the floor: one warning, then the alarm (heat 2, the guards draw)', r.alarm && r.heat >= 2 && r.guards >= 3, r);
-await ev(() => { const g = VH.game; g.player.aiming = false; g.combat.select('fists'); g.police.setLevel(0, 'test'); C().reset(); g.player.teleport(1046, -60, 0, 0.2); step(1); });
+await ev(() => { const g = VH.game; g.player.aiming = false; g.combat.select('fists'); g.police.setLevel(0, 'test'); const keep = C().serialize(); C().reset(); C().load(keep); g.player.teleport(1046, -60, 0, 0.2); step(1); });
 
 // ------------------------------------------------------------------ Multiplayer: shut
 r = await ev(() => {
@@ -488,6 +488,7 @@ r = await ev(async () => {
   s.preps = { inside: true, wheels: true, eyes: true };
   s.approach = 'loud';
   s.crew.gunman = 'carmen';
+  s.crew.hacker = 'juno';
   g.player.health = g.player.maxHealth;
   H()._startFinale();
   await new Promise((res) => setTimeout(res, 500)); // (the fade's own timer)
@@ -563,8 +564,10 @@ r = await ev(() => {
   g.police.setLevel(0, 'test');
   const L = C().P.LOCKUP;
   v.place(L.x0 - 6, (L.door0 + L.door1) / 2, 0);
+  v.vel && v.vel.set(0, 0, 0);
   step(1.0);
   out.done = !H().job;
+  if (!out.done) out.left = { stage: j.stage, heat: g.police.level, speed: +(v.speed || 0).toFixed(2), inCar: g.player.vehicle === v, at: H()._atLockup(10) };
   out.last = H().state.last;
   out.loud = g.achievements.has('heist_loud');
   g.player.godMode = false;

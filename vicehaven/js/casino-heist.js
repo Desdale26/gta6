@@ -1115,8 +1115,9 @@
       // KO'd guards stay down.
       for (const a of d.ko) if (a.down && !a.dead && a.down.rest) a.down.t = Math.min(a.down.t, 1);
       // Police heat on its schedule once the alarm's up (the driver's skill buys time).
-      if ((d.alarm || !d.quiet) && d.heatAt && j.t > d.heatAt) {
-        const lvl = d.out ? 4 : d.quiet ? 3 : j.t > d.heatAt + 90 ? 4 : 3;
+      // (Not once he's in the getaway: the exit set the chase going, and it has to be possible to lose it.)
+      if ((d.alarm || !d.quiet) && d.heatAt && j.t > d.heatAt && !d.out) {
+        const lvl = d.quiet ? 3 : j.t > d.heatAt + 90 ? 4 : 3;
         if (g.police.level < lvl) {
           g.police.setLevel(lvl, 'heist');
           g.police._sawPlayer();
@@ -1715,6 +1716,8 @@
     reset() {
       if (this.job) this.fail('', 'reset');
       this._closeGame();
+      this.state = fresh(); // (a continued game loads its own after this)
+      this._pre = null;
     }
   }
 
