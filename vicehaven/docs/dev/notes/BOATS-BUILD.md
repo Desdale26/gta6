@@ -63,4 +63,8 @@ max frame 14.4 ms, calls 631 (downtown), coralmarina 537 calls 12.2 ms, palomaco
   (aground cuts reverse thrust 10% not 75%); wake hop x1.5; marinas.js 'Ease off to start' popText in a start ring at speed
   (> 9 m/s never started, silently); marinas.stop() clears a swim on quit to title. Test fixes: timings, clear quay spot.
 - boats-test 31/31 (bt3.log). validate-story 0 problems.
-- Next: perf after (boats-after), smoke, save-test, mp-test --only 3,35, dry-run --dlc, report.
+- Wake hop made real (1.2 + r*sp*0.25 m/s, max 5.5; air 0.4 s in the test); Wave Hopper at 0.6 s.
+- perf after: docs/dev/perf/boats-after.md (numbers in the report). smoke 73/73 (769 calls), save-test passed,
+  dry-run --dlc 51/51, boats-test 31/31 (bt4). mp-test 3,5,35: 44/45, the fail was mp-test 5's boat case boarding the
+  Swift moored on the spot it spawned a Riptide on: test fixed to take the moored boat (ae836ec); rerun 3,5 (mp2.log).
+- Report: docs/dev/reports/BOATS-BUILD.md.

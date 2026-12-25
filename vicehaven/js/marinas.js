@@ -235,6 +235,8 @@
         const B = VH.Boats && VH.Boats.TYPES[s.type];
         if (!B) return;
         s.r = s.r || Math.max(4, B.spec.length * 0.7);
+        // The same colour in every game (online, the boat another player takes is the one you see moored there).
+        if (s.color === undefined) s.color = B.spec.palette[Math.abs(Math.round(s.x * 7 + s.z * 13)) % B.spec.palette.length];
         const side = s.side;
         const stern = s.stern;
         s.onSpawn = (v) => {
