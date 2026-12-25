@@ -47,3 +47,6 @@ Every browser run through /home/user/gta6-wild/vb.
 - Online (mpx.mjs, server/local.mjs): B sees A swimming (flag 32768, puppet root rotX 1.56, y at the surface); B sees A's Riptide
   as a puppet at the right spot; A over the side: B sees A swimming. Hire online returns 0 (old trip); race rings hidden; no police boats.
 - Running boats-test on HEAD (bt.log). Then report.
+
+## Done
+- boats-test on HEAD: 31/31. Report: docs/dev/reports/BOATS-CHECK.md and .json (7 findings: 2 high, 2 medium, 3 low).
