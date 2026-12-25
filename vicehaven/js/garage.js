@@ -139,7 +139,7 @@
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9, 0.08), new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.6 }));
       post.position.y = 0.95;
       const board = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.75, 0.04), [null, null, null, null, null, null].map((_, i) => (i === 4 || i === 5 ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }) : new THREE.MeshStandardMaterial({ color: 0x1b1b1f }))));
-      board.position.y = 1.55;
+      board.position.set(0, 1.55, 0.07); // (in front of its post)
       grp.add(post, board);
       grp.position.set(s.forSale.x, g.physics.groundHeight(s.forSale.x, s.forSale.z, 2), s.forSale.z);
       grp.rotation.y = Math.atan2(-s.f.vx, -s.f.vz);
@@ -280,14 +280,16 @@
       for (let i = 0; i < this.slots.length; i++) {
         const sl = this.slots[i];
         if (!sl.car || sl.v) continue;
-        sl.v = this._spawn(sl.car, this.s.lockSpots[i]);
+        sl.v = this._spawn(sl.car, this.s.lockSpots[i], true);
       }
     }
 
-    _spawn(car, at) {
+    _spawn(car, at, inside) {
       const g = this.game;
       if (!VH.Vehicle.typeSpec(car.type)) return null;
-      const v = g.vehicles.spawn(car.type, at.x, at.z, at.yaw, { color: car.color === null ? undefined : car.color, persistent: true, sleeping: true, role: 'parked' });
+      // (In a bay, on the floor: the ground from high up there is the lock-up's roof.)
+      const y = inside ? g.physics.groundHeight(at.x, at.z, 1.5) : undefined;
+      const v = g.vehicles.spawn(car.type, at.x, at.z, at.yaw, { color: car.color === null ? undefined : car.color, persistent: true, sleeping: true, role: 'parked', y });
       v.role = 'parked';
       v.jays = true;
       if (car.mods) VH.Tuning.apply(v, car.mods);

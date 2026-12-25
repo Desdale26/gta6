@@ -467,7 +467,7 @@ try {
     g.advance(1.5);
     const sl = G.slots.find((q) => q.v);
     const back = sl && sl.v && JSON.stringify(sl.v.mods) === JSON.stringify(G.cars[0].mods) && !!sl.v.model.kitPaint;
-    const spot = sl && Math.hypot(sl.v.pos.x - s.lockSpots[0].x, sl.v.pos.z - s.lockSpots[0].z);
+    const spot = sl && Math.hypot(sl.v.pos.x - s.lockSpots[0].x, sl.v.pos.z - s.lockSpots[0].z) + Math.abs(sl.v.pos.y - 0.15);
     // Save and load it.
     G.load(saved);
     g.advance(1);

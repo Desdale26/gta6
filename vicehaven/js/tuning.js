@@ -412,8 +412,9 @@
   const MESH = { col: 0x070707, rm: [0.8, 0.2] };
 
   class KitGeo {
-    constructor(trim) {
+    constructor(trim, tint) {
       this.trim = trim;
+      this.tint = tint || null; // (painted parts on a livery body: its paint is white, the colour is per vertex)
       this.p = [];
       this.n = [];
       this.c = [];
@@ -437,7 +438,7 @@
         [[0, 0, 1], [[hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz], [-hx, -hy, hz]]],
         [[0, 0, -1], [[-hx, -hy, -hz], [-hx, hy, -hz], [hx, hy, -hz], [hx, -hy, -hz]]],
       ];
-      const col = this.trim ? VH.col(look.col) : [1, 1, 1];
+      const col = this.trim ? VH.col(look.col) : this.tint || [1, 1, 1];
       for (const [nn, quad] of faces) {
         const base = this.p.length / 3;
         const n = rot(nn[0], nn[1], nn[2]);
@@ -499,11 +500,11 @@
   function kitGeometry(model, m) {
     const B = model._B, fit = B.fit;
     if (!fit) return null;
-    const key = model.id + '|' + (m.spoiler || 0) + (m.bonnet || 0) + (m.bumper || 0);
+    const d = VH.CarModels.DEFS[model.id];
+    const key = model.id + '|' + (m.spoiler || 0) + (m.bonnet || 0) + (m.bumper || 0) + (d.livery ? '|' + model.color : '');
     let g = kitCache.get(key);
     if (g) return g;
-    const P = new KitGeo(false), T = new KitGeo(true);
-    const d = VH.CarModels.DEFS[model.id];
+    const P = new KitGeo(false, d.livery ? VH.col(model.color) : null), T = new KitGeo(true);
     const W = d.W, hw = W / 2;
     // --- spoiler
     const sp = m.spoiler || 0;

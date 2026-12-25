@@ -261,7 +261,9 @@ body.tune-open .hud-speedo {
 }
 
 body.cutscene .tune-menu,
-body.map-open .tune-menu {
+body.map-open .tune-menu,
+body.phone-open .tune-menu,
+body.in-menu .tune-menu {
   visibility: hidden;
 }
 

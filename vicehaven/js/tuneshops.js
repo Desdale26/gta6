@@ -128,17 +128,18 @@
     wallBox(a1 - T, v0, a1, v1 - T, y0, yTop, ['left', 'front']);
     if (leftStreet) D.facade(a0, v1, a0, v0, y0, WALL_H, -1, 0, wallCol, blankF);
     if (rightStreet) D.facade(a1, v0, a1, v1, y0, WALL_H, 1, 0, wallCol, blankF);
-    // Inside walls between the rooms.
+    // Inside walls between the rooms (each room draws its own side: only their colliders here).
     const parts = [s.bay.u1];
     if (s.lock) parts.push(s.lock.u1);
-    for (const u of parts) if (u < a1 - T - 0.5) wallBox(u, v0 + T, u + T, v1 - T, y0, yc, ['front', 'back']);
     // The front: wall pieces between the doors, the lintels over them, a fascia band.
     const cuts = doors.slice().sort((p, q) => p[0] - q[0]);
     let u = a0 + T;
+    // (The office's front is glass: shop windows in the facade.)
+    const faceOf = (u0) => (s.office && u0 >= s.office.u0 - T - 0.01 ? shopF : blankF);
     for (const [d0, d1, h] of cuts) {
       if (d0 - u > 0.02) {
         wallBox(u, v0, d0, v0 + T, y0, yTop, ['front', 'back']);
-        D.facade(u, v0, d0, v0, y0, WALL_H, 0, -1, wallCol, blankF);
+        D.facade(u, v0, d0, v0, y0, WALL_H, 0, -1, wallCol, faceOf(u));
       }
       wallBox(d0, v0, d1, v0 + T, y0 + h, yTop, ['back'], true);
       D.facade(d0, v0, d1, v0, y0 + h, WALL_H - h, 0, -1, wallCol, blankF);
@@ -146,7 +147,7 @@
     }
     if (a1 - T - u > 0.02) {
       wallBox(u, v0, a1 - T, v0 + T, y0, yTop, ['front', 'back']);
-      D.facade(u, v0, a1, v0, y0, WALL_H, 0, -1, wallCol, blankF);
+      D.facade(u, v0, a1, v0, y0, WALL_H, 0, -1, wallCol, faceOf(u));
     }
     D.facade(a0, v0, a0 + T, v0, y0, WALL_H, 0, -1, wallCol, blankF);
     // The fascia: an orange band with a dark trim line, the length of the front.
@@ -416,8 +417,6 @@
       D.box('interior', cu - 0.3, y0 + 0.45, q0 + 1.1, cu + 0.3, y0 + 0.95, q0 + 1.2, VH.col(0x1b1b1f));
     }
     D.collide(i0 + 0.9, 0, q0 + 0.6, i0 + 2.7, y0 + 0.95, q0 + 1.2, 'furniture', FLAGS);
-    // The glass front's frame (the facade drew the wall; the window panes are its own).
-    D.facade(i0, s.vb0, s.office.d0, s.vb0, y0, 3.0, 0, -1, VH.col(0x9aa0a6), { ww: 0.86, wh: 0.75, style: 4, bay: 1.6, seed: 3 });
   }
 
   /** The yard behind and beside: tyre stacks, a project car under a cover, oil drums, a fence. */
