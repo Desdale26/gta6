@@ -56,4 +56,11 @@ max frame 14.4 ms, calls 631 (downtown), coralmarina 537 calls 12.2 ms, palomaco
   layout.config.bounds (citygen.js:44). Sound.
 - Medal times (scratch race1.mjs autopilot, real keys): Lagoon 123.7/127.9 s -> gold 126; Marina Run 115.8 -> 118; Grand Tour
   143.0 (current gates) -> gold 147/161/182; Willow 28.9/32.7 -> 30.5.
-- Next: boats-test.mjs run (bt1.log), perf after, smoke, save-test, mp-test --only 3,35, validate-story, dry-run --dlc, report.
+- boats-test first full run 13/20: fixed real bugs it found: swim.js stamina never reached 0 (stroke needs > 0.01, so
+  tired never set: now spent at <= 0.01); water.js floor() ignored a beach above the water line (boats sailed up the sand,
+  through the ramp into the berm): now a ground whose collider reaches under the water counts; palomacove.js sand ramp
+  continued under the water as drawn (P.shore..+6, -1.3 -> -4): real wading; boats.js astern shoves a beached boat off
+  (aground cuts reverse thrust 10% not 75%); wake hop x1.5; marinas.js 'Ease off to start' popText in a start ring at speed
+  (> 9 m/s never started, silently); marinas.stop() clears a swim on quit to title. Test fixes: timings, clear quay spot.
+- boats-test 31/31 (bt3.log). validate-story 0 problems.
+- Next: perf after (boats-after), smoke, save-test, mp-test --only 3,35, dry-run --dlc, report.
