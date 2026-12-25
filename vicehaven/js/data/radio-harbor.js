@@ -112,6 +112,8 @@
     { say: "A car's just gone up in flames. They'll say petrol. It's always petrol. You know what else burns like that? Paperwork. Somebody's records just went up, mark my words.", when: { event: 'explode' } },
     { say: "A shop's been robbed. Good. Wait, no. Not good. Unless it was a Halberd shop. Was it a Halberd shop? Somebody find out. I may need to change my position.", when: { event: 'holdup' } },
     { say: "Somebody just flew a car over a ramp. Higher than a seagull. That'll show them who rules the skies. Not the gulls. Not today.", when: { event: 'stunt' } },
+    { say: "A boat race in the bay just now. The winner gets a medal. Or does he? Who makes the medals, Vicehaven? Who melts them down? Follow the bronze. Always follow the bronze.", when: { event: 'boatrace' } },
+    { say: [['vern', "A boat's just gone down in the bay."], ['sable', "An accident?"], ['vern', "Nothing sinks by accident, Sable. Not boats, not soufflés, not my credit rating."]], when: { event: 'boatwreck' } },
     { say: "Fresh Coat have just resprayed a car the police were after. Proper heroes, Fresh Coat. Every car in this city should change colour once a week. Confuse the satellites.", when: { event: 'respray' } },
   ]);
 

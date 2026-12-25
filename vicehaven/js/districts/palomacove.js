@@ -804,6 +804,10 @@
 
     /** The kayak hire: pay at the hut, paddle out to the end of the jetty and back (as Willow Lake's rowing boats). */
     _kayak(item, player) {
+      // A real kayak beside the end of the jetty (marinas.js); online, the paddle out and back as before.
+      const g = this.game;
+      const hired = g.marinas && g.marinas.hire ? g.marinas.hire('kayak', item, player) : 0;
+      if (hired) return hired;
       if (player.money < item.price) {
         VH.events.emit('notify', { title: 'Not enough cash', text: 'A kayak is ' + VH.util.formatMoney(item.price) + ' an hour.', icon: '✕', tone: 'bad' });
         return 1;

@@ -97,6 +97,8 @@
     { say: "Someone just clipped a pedestrian! Babe! Pavements are for FEET! Your car doesn't have feet! It's got WHEELS! Learn the difference!", when: { event: 'hitped' } },
     { say: [['benji', "A car's just EXPLODED, babes!"], ['shaz', "He's just done the airhorn. Please don't do the airhorn for explosions."]], when: { event: 'explode' } },
     { say: "Somebody just jumped a car, babes! Huge air! That's what I call a BIG DROP! Like the one in this next track! Like my followers last month!", when: { event: 'stunt' } },
+    { say: [['benji', "Somebody's just won a boat race, babes! Full send across the bay!"], ['shaz', "Do you even know which end of a boat is the front?"], ['benji', "The pointy end, Shaz. Everyone knows that. It's the end that goes first."]], when: { event: 'boatrace' } },
+    { say: "A boat's just EXPLODED out on the water, babes! Somewhere an insurance man is crying into his oat latte! Stay hydrated! Not like that!", when: { event: 'boatwreck' } },
     { say: [['benji', "A shop's just been held up, babes!"], ['shaz', "He means robbed."], ['benji', "Robbed, held up, same thing. Shout-out to the shopkeeper. Stay strong. Get insurance."]], when: { event: 'holdup' } },
     { say: "Someone's just had their car resprayed at Fresh Coat! New colour, new you, babe! Glow up! Even if the police are looking for the old you!", when: { event: 'respray' } },
   ]);

@@ -1339,6 +1339,9 @@
         }
       }
 
+      // Anything else a world system offers (marinas.js: the boat races).
+      for (const sys of g.systems || []) if (sys.phoneJobs) safe(() => sys.phoneJobs(add, run), null);
+
       // The club: dancing for tips at night.
       for (const b of blips) {
         if (b.type !== 'shop' || !/club/i.test(b.label || '')) continue;

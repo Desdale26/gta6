@@ -102,6 +102,8 @@
     { say: "Somebody's just mounted the pavement and flattened a pedestrian. Shocking. The last time I mounted anything that fast it was a Pilates instructor. Sorry. Inappropriate. Music.", when: { event: 'hitped' }, adult: true },
     { say: "Breaking news: a car's just exploded. Not mine. Mine's at the garage having its ego polished.", when: { event: 'explode' } },
     { say: "Somebody's just jumped a car clean off a ramp. Darling, I did that once. Off a jetty. Into the marina. They still talk about it at the yacht club. They've also banned me.", when: { event: 'stunt' } },
+    { say: "Somebody just won a boat race round the bay. Spray in their hair, salt on their lips, a medal round their neck. Darling, that used to be my Saturdays. Now it's a bath and a crossword.", when: { event: 'boatrace' } },
+    { say: "A boat's just gone up in flames out on the bay. It'll be down on the bottom by now, with every promise my second husband ever made me.", when: { event: 'boatwreck' } },
     { say: "A shop's been held up. The robber got away with the cash and, according to the owner, some very rude language. Language, sweetheart. Manners cost nothing. Which is all the shop has left.", when: { event: 'holdup' } },
     { say: "The police are after a car that's just had a lightning-fast respray at Fresh Coat. Officers are looking for a different colour. Darling, I've been doing that with my hair for years. Never caught.", when: { event: 'respray' } },
   ]);

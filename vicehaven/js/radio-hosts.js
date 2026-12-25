@@ -48,7 +48,7 @@
   const LINK_KINDS = { outro: 18, intro: 16, ident: 9, link: 20, weather: 6, time: 4, vehicle: 9, district: 9, fair: 4, story: 14, mp: 14 };
   const SEG_KINDS = { ad: 40, callin: 13, news: 11, competition: 7, horoscope: 6, advice: 8, dedication: 6, argue: 9 };
   const PH = ['title', 'artist', 'next', 'nextArtist', 'time', 'daypart', 'district', 'road', 'car', 'a_car', 'make', 'model', 'speed', 'stars', 'player', 'me'];
-  const EVENTS = ['crash', 'evaded', 'busted', 'wasted', 'rampage', 'hitped', 'stunt', 'holdup', 'fair', 'explode', 'respray'];
+  const EVENTS = ['crash', 'evaded', 'busted', 'wasted', 'rampage', 'hitped', 'stunt', 'holdup', 'fair', 'explode', 'respray', 'boatrace', 'boatwreck'];
 
   const SMALL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
   const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
@@ -218,6 +218,11 @@
         }
       });
       on('stunt:jump', () => this._event('stunt'));
+      // Open water (marinas.js): a boat race won, a boat gone up.
+      on('boat:race', (e) => {
+        if (e.medal) this._event('boatrace');
+      });
+      on('boat:wreck', () => this._event('boatwreck'));
       on('holdup:end', (e) => {
         if (e.robbed) this._event('holdup', e.amount);
       });

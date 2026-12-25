@@ -730,7 +730,12 @@
       an.beat = fl & 1024 ? (Date.now() / 1000) * (124 / 60) : undefined;
       an.handsUp = fl & 2048 ? 1 : 0;
       an.sky = this._skyPose(r, dt);
+      // Swimming (swim.js, flag 32768): the crawl or treading water, the body tilted along the surface.
+      const swim = fl & 32768 && VH.Swim ? r._swim || (r._swim = VH.Swim.remoteState()) : null;
+      if (swim) VH.Swim.remotePose(swim, an, hs, dt);
+      else an.swim = null;
       rig.animate(dt, an);
+      if (swim) VH.Swim.remoteRoot(swim, root, r.pos, r.heading);
       if (r._recoil > 0) r._recoil = Math.max(0, r._recoil - dt * 9);
       if (r._swing > 0) r._swing = Math.max(0, r._swing - dt * 3.2);
       if (an.sky) r.sky.applyRoot(root, r.pos, r.heading);

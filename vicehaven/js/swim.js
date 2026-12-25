@@ -827,6 +827,26 @@
     return VH.game;
   }
 
+  // Another player swimming (Multiplayer: mp-puppets.js, P[8] flag 32768): the same stroke and tilt from their speed.
+  Swim.remoteState = () => ({ w: 1, crawl: 0, stroke: 0, fast: 0, dive: 0, t: 0, kick: 0, board: 0 });
+  Swim.remotePose = (k, anim, hs, dt) => {
+    k.t += dt;
+    k.crawl = damp(k.crawl, smoothstep(0.3, 1.1, hs), 3.2, dt);
+    k.fast = damp(k.fast, hs > 2.6 ? 1 : 0, 4, dt);
+    k.stroke += dt * Math.PI * 2 * lerp(0.62, 0.55 + 0.21 * hs, k.crawl);
+    anim.swim = k;
+  };
+  Swim.remoteRoot = (k, root, pos, heading) => {
+    _qa.setFromAxisAngle(UP, heading);
+    _qb.setFromAxisAngle(AX, lerp(0.12, 1.56, k.crawl));
+    _qa.multiply(_qb);
+    _qb.setFromAxisAngle(_v.set(0, 0, 1), k.crawl * Math.sin(k.stroke) * 0.32);
+    _qa.multiply(_qb);
+    root.quaternion.copy(_qa);
+    _v.set(0, 1.2, 0).applyQuaternion(_qa);
+    root.position.set(pos.x - _v.x - Math.sin(heading) * k.crawl * 0.45, pos.y + 1.2 - _v.y - k.crawl * 0.02, pos.z - _v.z - Math.cos(heading) * k.crawl * 0.45);
+  };
+
   Swim.S = S;
   VH.Swim = Swim;
 })();

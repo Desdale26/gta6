@@ -1559,6 +1559,7 @@
     const x0 = s.x - Math.sin(s.yaw) * 1.5, z0 = s.z - Math.cos(s.yaw) * 1.5;
     const J = jetty(world, x0, z0, s.yaw, w, len, KERB + 0.32);
     P.jetty = { x0, z0, len, w, P: J };
+    world.willowJetty = { J, yaw: s.yaw, w, len }; // (the hire boats and the airboat tie up along it: marinas.js)
     const cols = [0xf2efe6, 0x2f6f9a, 0xc8402c, 0x2f7a4a, 0xf2c318];
     [[9, 1], [16, 1], [23, -1], [12.5, -1], [30, 1]].forEach(([f, r], i) => {
       const [bx, bz] = J(f, r * (w / 2 + 0.95));
@@ -3205,6 +3206,9 @@
           return 4;
         });
         game.interaction.on('redwaterBoat', (item, player) => {
+          // A real rowing boat, tied up at the end of the jetty (marinas.js); online, the trip round the island as before.
+          const hired = game.marinas && game.marinas.hire ? game.marinas.hire('rowboat', item, player) : 0;
+          if (hired) return hired;
           if (player.money < item.price) {
             VH.events.emit('notify', { title: 'Not enough cash', text: 'A rowing boat is ' + VH.util.formatMoney(item.price) + ' an hour.', icon: '✕', tone: 'bad' });
             return 1;
