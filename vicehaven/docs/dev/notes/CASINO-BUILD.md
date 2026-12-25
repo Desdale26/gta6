@@ -65,5 +65,7 @@ floor (1088.7,2.6,y5.15), roof (1083.4,4.6,y12.65). Vault door (1072,-15) r1.6. 
 
 - Final checks: perf before/after done (scratch/perf/casino-build.md), save-test all passed, dry-run --dlc --once All clear.
 
+- smoke 73/73 (782 calls), casino-test 46/46 on the final test (ct10.log). Report written: docs/dev/reports/CASINO-BUILD.md.
+
 ## Next
-smoke, casino-test rerun (after da08583), report.
+Nothing: CASINO-BUILD finished; over to CASINO-CHECK / CASINO-REVIEW.
