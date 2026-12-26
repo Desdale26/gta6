@@ -55,4 +55,4 @@ Every browser run through /home/user/gta6-wild/vb.
   (copiesBefore 2: traffic car within 6 m) -> rerun --only 3,5 queued; mpr8.mjs (R8 online passenger) passes; validate-story 0 problems.
 - WILD.md had been committed by mistake in 446b826: untracked again (git rm --cached), file kept.
 - Report drafted: docs/dev/reports/BOATS-FIX.md (placeholders MPRERUN / DRYRUN / PERF).
-- Next: dry-run --dlc, perf (label boats-fix, out scratch perf/), mp rerun, fill report, commit, hand back.
+- Done: dry-run --dlc 51/51; mp-test --only 3,5 rerun 29/29; perf after (scratch perf/boats-fix.md) vs BOATS-CHECK: calls same or lower, ms within noise. Report final.

@@ -114,11 +114,32 @@ Screenshots are in /tmp/vicehaven-shots (fix1-*, br1-*, br2-*, br4-*, br5-*, mpr
   - Everything passed except "5. B's copy of that car became the puppet". Its `copiesBefore` counts every vehicle within 6 m, and was 2: a traffic car passing by.
   - The part that matters passed: one puppet of the right type and colour.
   - The rerun of --only 3,5 is below.
-- MPRERUN
-- DRYRUN
+- **mp-test --only 3,5, rerun:** 29/29, and check 5 passes (copiesBefore 1).
+- **dry-run --dlc:** 51/51 runs pass (45 jobs). I ran it because I touched world.js and neonstrand.js.
+- **mpr8.mjs (R8):** passes.
+- **node --check:** clean on every file I touched.
 
 ## Perf
-PERF
+perf.mjs, medium preset, on BOATS-CHECK's spots. Before is BOATS-CHECK's run of the same build without these fixes; after is this run (scratch perf/boats-fix.md).
+
+| spot | before ms / calls | after ms / calls |
+|---|---|---|
+| downtown | 13.4 / 621 | 12.8 / 613 |
+| harborpoint | 13.3 / 584 | 12.0 / 560 |
+| sandpiper | 12.7 / 507 | 10.2 / 507 |
+| coralmarina | 13.3 / 554 | 11.3 / 551 |
+| oldpaloma | 9.2 / 398 | 9.6 / 399 |
+| palomacove | 10.2 / 360 | 8.0 / 357 |
+| drive | 10.2 / 502 | 8.8 / 493 |
+| bridge | 10.6 / 420 | 8.1 / 414 |
+
+- The bridge spot now stands on the raised span at y 5.4.
+- Draw calls are the same or lower everywhere, because the span merges into the chunk surfaces. Frame-time differences are within machine noise.
+- Downtown's p95 of 49.8 ms was one frame where every timer spiked together, which is machine noise. BOATS-CHECK saw the same thing at Sandpiper.
+- The new per-frame work has no allocation and costs little:
+  - Each moving person does one `Water.surface` test, which is a comparison on dry land.
+  - The bay check runs only below y -1.9.
+  - `_via` is a few comparisons for each police boat.
 
 ## Files changed (afa2c62 → HEAD)
 js/vehicles/vehicles.js, js/vehicles/boats.js, js/marinas.js, js/swim.js, js/police.js, js/crowd.js, js/player.js, js/main.js, js/rep.js, js/island.js, js/world.js, js/districts/neonstrand.js, tools/boats-test.mjs, docs/WORLD.md, plus these notes and this report.
