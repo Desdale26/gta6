@@ -849,6 +849,14 @@
       next.z = a.pos.z + a.vel.z * dt;
       if (a.vel.x * a.vel.x + a.vel.z * a.vel.z > 0.0001) {
         const res = this.physics.resolveCircle(next, a.radius, a.pos.y, a.pos.y + 1.7, 0.45, this._resolveOut);
+        // Nobody walks off a quay or a beach into deep water (the open quay at Paloma Harbour, a chase after a
+        // swimmer): they stop at the edge. (Only near water does this cost anything: water.js.)
+        if (VH.Water && this._deepAhead(a, next)) {
+          next.x = a.pos.x;
+          next.z = a.pos.z;
+          a.vel.x = a.vel.z = 0;
+          res.hit = true;
+        }
         if (res.hit) {
           const vn = a.vel.x * res.x + a.vel.z * res.z;
           if (vn < 0) {
@@ -869,6 +877,15 @@
         a.blocked = 0;
         this._rejoinWalk(a);
       }
+    }
+
+    /** Would this step take someone on dry ground (or in the shallows) out of their depth? */
+    _deepAhead(a, next) {
+      const W = VH.Water;
+      const wy = W.surface(next.x, next.z);
+      if (wy === null || a.pos.y < wy - 0.7) return false; // (dry land; or already in it: let them out)
+      if (this.physics.groundHeight(next.x, next.z, a.pos.y + 0.5) > wy - 0.05) return false; // (a jetty, a quay, a bridge over it)
+      return W.floor(next.x, next.z, wy) < wy - 0.6;
     }
 
     /** Is someone standing in the road at this point? (traffic brakes for them) The person, or null. `except`: one a car is already going round. */

@@ -432,10 +432,18 @@
       return 'bay';
     }
 
+    /** The police boats still in the world (in place: this runs every frame). */
+    _dropRemoved() {
+      const L = this.police;
+      let n = 0;
+      for (let i = 0; i < L.length; i++) if (!L[i].removed) L[n++] = L[i];
+      L.length = n;
+    }
+
     _updatePolice(dt) {
       const g = this.game;
       const pol = g.police;
-      this.police = this.police.filter((v) => !v.removed);
+      this._dropRemoved();
       if (!pol || (g.mp && g.mp.active)) return;
       const p = g.player;
       const at = this._water(p);
@@ -454,7 +462,7 @@
           if (v.controller) v.controller.target = () => null;
         }
       }
-      this.police = this.police.filter((v) => !v.removed);
+      this._dropRemoved();
       // Officers on deck: a burst at him when they are close and can see him.
       for (const v of this.police) {
         if (v.wrecked || v.driver !== 'ai' || !at) continue;
@@ -475,7 +483,8 @@
       this._polT -= dt;
       if (this._polT > 0 || !want) return;
       this._polT = 2.5;
-      const alive = this.police.filter((v) => !v.wrecked && v.driver === 'ai').length;
+      let alive = 0;
+      for (const v of this.police) if (!v.wrecked && v.driver === 'ai') alive++;
       if (alive >= want) return;
       // Out of sight, 150-230 m off on open water he can be reached across (no bridge deck in between).
       const basin = this._basin(at.x, at.z);
@@ -494,9 +503,16 @@
         v.isPolice = true;
         v.siren = true;
         v.lightsOn = true;
+        // (A swimmer it stands off from, 16 m, and the officers shoot; a boat it comes alongside. It eases off in time: Helmsman.)
+        const tgt = { x: 0, z: 0, close: 10 };
         v.controller = new VH.Boats.Helmsman(g, () => {
-          const t = this._water(g.player);
-          return t ? { x: t.x, z: t.z, close: 10 } : null;
+          const P = g.player;
+          const t = this._water(P);
+          if (!t) return null;
+          tgt.x = t.x;
+          tgt.z = t.z;
+          tgt.close = P.inVehicle ? 10 : 16;
+          return tgt;
         });
         v.setSpeed(10);
         this.police.push(v);
@@ -550,6 +566,13 @@
         this.raceGroup.add(grp);
         return { R, grp };
       });
+      // Every boat built now, and their shaders with the gates' (vehicles/boats.js): no hitch when the first one appears.
+      if (VH.Boats && VH.Boats.prebuild) {
+        this._warmBoats = new THREE.Group();
+        this._warmBoats.position.set(this.starts[0].grp.position.x, -1.1, this.starts[0].grp.position.z);
+        VH.Boats.prebuild(this._warmBoats);
+        this.raceGroup.add(this._warmBoats);
+      }
       g.scene.add(this.raceGroup);
       this._warm = true;
     }
@@ -578,22 +601,35 @@
       gate.visible = true;
     }
 
-    /** Off a race: in the right boat in a start ring, slow: it starts. */
-    _raceStartCheck() {
+    /**
+     * Off a race: in the right boat, come into a start ring from outside it and stop there a moment: it starts.
+     * (Cruising through one never does, nor sitting in it after a finish or after getting aboard in it: a ring
+     * arms again only once the boat has been outside it.)
+     */
+    _raceStartCheck(dt) {
       const g = this.game;
       const p = g.player;
       if (this.run || (g.missions && g.missions.run) || (g.challenges && g.challenges.active) || (g.mp && g.mp.active)) return;
       const v = p.inVehicle ? p.vehicle : null;
+      if (v !== this._ringBoat) {
+        // Aboard (or ashore) somewhere new: whichever ring he is in waits until he has left it.
+        this._ringBoat = v;
+        for (const S of this.starts) S.armed = false;
+      }
       for (const S of this.starts) {
         const R = S.R;
         const [x, z] = R.gates[0];
         const pos = v ? v.pos : p.pos;
         const d = Math.hypot(pos.x - x, pos.z - z);
-        if (d > R.r * 1.2) continue;
+        if (d > R.r * 1.2) {
+          if (v && v.kind === 'boat' && d > R.r * 1.35) S.armed = true;
+          else if (!v || v.kind !== 'boat') S.armed = false;
+          continue;
+        }
         if (!v || v.kind !== 'boat') {
           if (this._promptRace !== R.id) {
             this._promptRace = R.id;
-            VH.events.emit('notify', { title: R.name, text: 'A boat race: drive into this ring in a ' + VH.Boats.TYPES[R.boat].spec.make + ' ' + VH.Boats.TYPES[R.boat].spec.name + '. ' + R.blurb, icon: '🏁' });
+            VH.events.emit('notify', { title: R.name, text: 'A boat race: bring a ' + VH.Boats.TYPES[R.boat].spec.make + ' ' + VH.Boats.TYPES[R.boat].spec.name + ' into this ring and stop to start. ' + R.blurb, icon: '🏁' });
           }
           return;
         }
@@ -605,14 +641,20 @@
           }
           return;
         }
-        if (v.speed > 9) {
-          // (Too fast to line up: say so once, the ring starts it once he eases off.)
-          if (this._promptRace !== R.id + ':fast') {
-            this._promptRace = R.id + ':fast';
-            g.hud.popText('Ease off to start the ' + R.name);
+        if (!S.armed) return;
+        if (v.speed > 1.5) {
+          // (Moving: say so once; stopping in the ring starts it.)
+          S.stillT = 0;
+          if (this._promptRace !== R.id + ':stop') {
+            this._promptRace = R.id + ':stop';
+            g.hud.popText('Stop in the ring to start the ' + R.name);
           }
           return;
         }
+        S.stillT = (S.stillT || 0) + dt;
+        if (S.stillT < 0.8) return;
+        S.stillT = 0;
+        S.armed = false;
         this._start(R, v);
         return;
       }
@@ -631,6 +673,7 @@
       g.cameraRig.snapToCar(v);
       this.run = { R, v, phase: 'count', t: 0, time: 0, next: 1, lap: 1, laps: R.laps || 1, last: 4 };
       g.frozenControls = true;
+      this._froze = true;
       g.hud.showChallenge(true, { name: R.name, kind: 'freerun' });
       g.hud.setChallengeTimer(fmt(0));
       this._showGates();
@@ -666,6 +709,7 @@
           run.phase = 'go';
           run.time = 0;
           g.frozenControls = false;
+          this._froze = false;
           g.hud.bigText('GO!', true);
           if (g.audio.countdown) g.audio.countdown(0);
           if (g.audio.startMusic) g.audio.startMusic();
@@ -740,7 +784,11 @@
       if (better) rec.best = t;
       if (rank < prevRank) rec.medal = medal;
       if (reward) g.giveMoney(reward, R.name);
-      if (g.rep && g.rep.add) g.rep.add(rank < prevRank ? { gold: 160, silver: 100, bronze: 60 }[medal] : 25, 'boatrace');
+      // Rep: a better medal than before pays well; a repeat a little, only with a medal, and capped (rep.js LIMITS.boatrace).
+      if (g.rep && g.rep.add) {
+        if (rank < prevRank) g.rep.add({ gold: 160, silver: 100, bronze: 60 }[medal], 'boatraceMedal');
+        else if (medal) g.rep.add({ gold: 30, silver: 20, bronze: 12 }[medal], 'boatrace');
+      }
       this._ach('boat_race');
       if (RACES.every((q) => this.records[q.id] && this.records[q.id].medal === 'gold')) this._ach('boat_race_gold');
       if (g.audio.success) g.audio.success(medal);
@@ -761,7 +809,7 @@
       const g = this.game;
       if (why) {
         g.hud.popText(why, 'bad');
-        VH.events.emit('notify', { title: this.run.R.name, text: why + ' Drive back into the start ring to try again.', icon: '✕', tone: 'bad' });
+        VH.events.emit('notify', { title: this.run.R.name, text: why + ' Stop in the start ring to try again.', icon: '✕', tone: 'bad' });
       }
       if (g.audio.stopMusic) g.audio.stopMusic(0.8);
       this._stop();
@@ -769,7 +817,8 @@
 
     _stop() {
       const g = this.game;
-      if (this.run && this.run.phase === 'count') g.frozenControls = false;
+      if (this.run && this.run.phase === 'count' && this._froze) g.frozenControls = false;
+      this._froze = false;
       this.run = null;
       g.hud.showChallenge(false);
       for (const gt of this.gates) gt.visible = false;
@@ -785,6 +834,10 @@
         this._warm = false;
         for (const gt of this.gates) gt.visible = false;
         for (const S of this.starts) S.grp.visible = false;
+        if (this._warmBoats) {
+          this.raceGroup.remove(this._warmBoats);
+          this._warmBoats = null; // (their geometry stays cached for the real boats; the models go)
+        }
       }
       if (this.fx) this.fx.update(dt);
       this._updateMovers();
@@ -807,7 +860,7 @@
         if (S.grp.visible !== show) S.grp.visible = show;
       }
       if (this.run) this._raceUpdate(dt);
-      else this._raceStartCheck();
+      else this._raceStartCheck(dt);
       // Swum a kilometre (this save's swimming counts).
       if (!this._swimDone && (p.stats.distanceSwum || 0) >= 1000) {
         this._swimDone = true;
@@ -833,7 +886,7 @@
       for (const R of RACES) {
         const [x, z] = R.gates[0];
         const rec = this.records[R.id];
-        out.push({ x, z, type: 'race', label: R.name + ' (boat race' + (rec && rec.medal ? ', your best: ' + rec.medal : '') + ')' });
+        out.push({ x, z, type: 'boatrace', label: R.name + ' (boat race' + (rec && rec.medal ? ', your best: ' + rec.medal : '') + ')' });
       }
       // Where the boats are: one marker for each harbour.
       const P = this.game.player;
@@ -916,6 +969,7 @@
       if (this.fx) this.fx.clear();
       if (this.bay) for (const b of this.bay.boats) b.hold = 0;
       if (g.frozenControls && this._froze) g.frozenControls = false;
+      this._froze = false;
     }
   }
 
@@ -946,8 +1000,12 @@
     };
     MK.PRIORITY.boat = 0;
     MK.LEGEND.push(['boat', 'Boats to take']);
+    // Boat races: the race flag, named as boat races on the big map.
+    if (MK.GLYPHS.race) MK.GLYPHS.boatrace = MK.GLYPHS.race;
+    MK.PRIORITY.boatrace = MK.PRIORITY.race !== undefined ? MK.PRIORITY.race : 1;
   }
   const MV = VH.MapView;
+  if (MV && MV.TYPES) MV.TYPES.boatrace = { name: 'Boat race', cat: 'jobs', cluster: true, labelAt: 0.75, tip: 'A boat race on the water. Bring the boat it names into the start ring and stop there to start.' };
   if (MV && MV.TYPES) MV.TYPES.boat = { name: 'Boats', cat: 'places', labelAt: 0.5, tip: 'Boats moored here: walk up to one alongside and press F (or swim up to it). Boat races start from the rings on the water.' };
 
   VH.Marinas = Marinas;

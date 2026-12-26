@@ -1526,6 +1526,12 @@
       root.position.set(rp.x, rp.y + this._stepOffset, rp.z);
       // Out of a skydive some other way (knocked down, killed): nothing left to see or hear of it.
       if (this.skyView.on && (this.state === 'vehicle' || this.state === 'knocked' || this.state === 'dead')) this._skyQuiet();
+      // Down into the water under the canopy (or in freefall): the canopy, the skydive camera and its wind go with it.
+      if (this.state === 'swim' && (this.skyView.on || this._sky.active)) {
+        this._sky.reset();
+        this.skyDoor = null;
+        this._skyQuiet();
+      }
       if (this.state === 'vehicle') {
         // Astride a bike (vehicles/bikes.js) he's on show; in a car, he's out of sight; up at an aircraft's
         // door to jump, there.

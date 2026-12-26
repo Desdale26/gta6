@@ -940,8 +940,10 @@
       const hump = P.plane > 0 ? smoothstep(P.plane * 0.35, P.plane, sp) * (1 - 0.55 * smoothstep(P.plane, P.plane * 1.9, sp)) : 0;
       const liftY = P.lift * this.planeK;
 
-      // Floating: a spring up to the water line (with gravity), so it can leave the water and land again.
-      const target = (wy !== null ? hMid : this.pos.y) + liftY;
+      // Floating: a spring up to the water line (with gravity), so it can leave the water and land again. A wreck,
+      // once it has burnt a while, loses its buoyancy and goes down to the bottom (the spring's line sinks with it).
+      const sunk = this.wrecked ? Math.max(0, this.sinkT - 6) * 0.35 : 0;
+      const target = (wy !== null ? hMid - sunk : this.pos.y) + liftY;
       const kb = 34;
       const e = target - this.pos.y;
       const inWater = wy !== null && e > -G / kb;
@@ -996,11 +998,8 @@
       // Solid things: the city (jetties, the seawall, hulls, piers) and the bay's moving boats.
       this.sys.collideStatic(this);
 
-      // Wrecked: it burns, then goes down.
-      if (this.wrecked) {
-        this.sinkT += dt;
-        if (this.sinkT > 6) this.pos.y -= dt * 0.35;
-      }
+      // Wrecked: it burns, then goes down (the float line above sinks; the bottom stops it: _groundCheck).
+      if (this.wrecked) this.sinkT = Math.min(this.sinkT + dt, 60);
 
       // Sound and the HUD.
       this.throttle = damp(this.throttle, Math.abs(acc), 4, dt);
@@ -1336,7 +1335,12 @@
       }
       inp.steer = clamp(err * 1.8, -1, 1);
       const close = t.close || 14;
-      inp.accel = d < close ? (v.speed > 3 ? -0.4 : 0) : clamp((d - close) / 30, 0.35, 1) * (Math.abs(err) > 1.4 ? 0.45 : 1);
+      // The speed it can still stop from before `close` (about 2.5 m/s² hard astern, a heavy hull carries its way):
+      // it eases off in time instead of running down whoever it is after.
+      const vMax = Math.sqrt(5 * Math.max(0, d - close));
+      if (d < close) inp.accel = v.vF > 1 ? -1 : 0;
+      else if (v.vF > vMax + 1) inp.accel = -1;
+      else inp.accel = clamp((vMax - v.vF) / 4, 0.35, 1) * (Math.abs(err) > 1.4 ? 0.45 : 1);
       inp.handbrake = Math.abs(err) > 1.1 && v.speed > 8 ? 1 : 0;
     }
 
@@ -1357,5 +1361,22 @@
     for (const id of IDS) PR[id] = { door: 'none', climb: id === 'riptide' || id === 'kayak' ? 0.1 : -0.35, low: 0, jack: 'shove', openT: 0.1, inT: id === 'thunder' || id === 'patrol' ? 0.7 : 0.55 };
   }
   VH.Boat = Boat;
-  VH.Boats = { TYPES, IDS, Helmsman, fx, prebuild() { for (const id of IDS) geometryFor(id, TYPES[id].spec.palette[0]); } };
+  VH.Boats = {
+    TYPES, IDS, Helmsman, fx,
+    /**
+     * Every boat's geometry in every colour, built while the game loads (marinas.js), not when one first streams in
+     * or the police boat first comes out; and, into `group`, a model of each kind of material a boat uses, drawn
+     * once at load so their shaders are built then too (marinas.js hides and drops them on its first update).
+     */
+    prebuild(group) {
+      for (const id of IDS) for (const c of TYPES[id].spec.palette) geometryFor(id, c);
+      if (group) {
+        for (const id of ['patrol', 'marshhog']) {
+          const m = new BoatModel(id, {}, 1);
+          m.setHeadlights(true);
+          group.add(m.root);
+        }
+      }
+    },
+  };
 })();

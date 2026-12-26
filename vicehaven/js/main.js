@@ -438,8 +438,8 @@
         this._autoSaveSoon();
         this.cameraRig.snapToCar(e.v);
         this.vehicles.lastPlayerCar = e.v;
-        if (e.jacked) this.player.stats.carsStolen++;
-        else if (e.v.role !== 'mission') this.player.stats.carsStolen++;
+        // (Boats are not cars: marinas.js keeps its own tally, and climbing back aboard from the water is no theft.)
+        if (e.v.kind !== 'boat' && (e.jacked || e.v.role !== 'mission')) this.player.stats.carsStolen++;
         this.hud.showVehicle(e.v);
         if (this.radio) this.radio.setActive(true);
       });
@@ -1656,14 +1656,17 @@
       }
       if (p.swim && VH.Water) {
         const v = p.inVehicle ? p.vehicle : null;
-        if (v && !v.puppet && !(v.kind === 'plane' || v.kind === 'heli' || v.kind === 'boat')) {
+        // (Online, a passenger in another player's car that sinks gets out and swims up too: that car is theirs to mark.)
+        if (v && (!v.puppet || p.passengerOf) && !(v.kind === 'plane' || v.kind === 'heli' || v.kind === 'boat')) {
           const wy = VH.Water.surface(v.pos.x, v.pos.z);
           const sunk = wy !== null && v.pos.y < wy - 0.6 && VH.Water.depth(v.pos.x, v.pos.z) > 1.3;
           this._wetT = sunk ? (this._wetT || 0) + dt : 0;
           if (this._wetT > 1.1) {
             this._wetT = 0;
-            v.sunk = true;
-            v.noEnter = true; // (gone to the bottom)
+            if (!v.puppet) {
+              v.sunk = true;
+              v.noEnter = true; // (gone to the bottom)
+            }
             if (!this.vehicles.exitVehicle()) this.returnToCity('water');
             else if (p.state === 'swim') this.hud.showToast('It\'s going down: swim for it!');
           }

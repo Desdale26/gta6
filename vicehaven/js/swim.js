@@ -74,6 +74,8 @@
       this._probeT = 0;
       this._splashT = 0;
       this._bobY = 0;
+      this._hitT = 0; //      after a knock: nothing hurts him again for a moment (_struck)
+      this._hitBy = null;
       this.pose = { w: 0, crawl: 0, stroke: 0, fast: 0, dive: 0, t: 0, kick: 0, board: 0 };
       this._anim = { speed: 0, grounded: true, vy: 0, crouch: 0, aim: 0, reload: 0, climb: -1, pose: null, sprint: false, backwards: false, land: 0, lookPitch: 0, weaponPose: null, swim: this.pose };
       this._next = { x: 0, z: 0 };
@@ -167,7 +169,10 @@
         return false;
       }
       this.wy = wy;
-      const d = wy - p.pos.y;
+      let d = wy - p.pos.y;
+      // Under a lake's surface he is standing on the meadow its bed is painted on (out of a rowing boat mid-lake,
+      // off the island's hump, over a jetty's rail): the water there is its real depth (water.js floor).
+      if (d > 0.05 && W.lakes.length && W.lakeAt(p.pos.x, p.pos.z)) d = Math.max(d, wy - W.floor(p.pos.x, p.pos.z, wy));
       p._wade = clamp((d - 0.2) / 0.85, 0, 1);
       if (d > S.stand + 0.1) return this.enter('wade');
       return false;
@@ -178,6 +183,7 @@
       const p = this.p;
       const inp = p.input;
       const g = VH.game;
+      this._hitT -= dt;
       if (this.phase === 'dive') return this._diveStep(dt);
       if (this.phase === 'board') return this._boardStep(dt);
       if (!this.phase) this.phase = 'swim';
@@ -342,6 +348,11 @@
     /** Hit by a car or a boat in the water: hurt and shoved, no knock-down (he is already floating). */
     _struck(hit) {
       const p = this.p;
+      // Once per knock: a hull still over him on the next steps shoves him clear but does not hit him again (four hits
+      // in 0.05 s killed him), and the same boat not for a good while (a driverless one sliding on over him).
+      if (this._hitT > (hit.v === this._hitBy ? -1.7 : 0)) return;
+      this._hitT = 0.8;
+      this._hitBy = hit.v;
       p.vel.x = hit.v.vel.x * 0.6 + hit.nx * 2.5;
       p.vel.z = hit.v.vel.z * 0.6 + hit.nz * 2.5;
       p.vel.y = -2;
@@ -642,7 +653,7 @@
     }
 
     // ------------------------------------------------------------- boats
-    /** A boat alongside he could climb aboard (empty, nearly still): its side or stern within reach. */
+    /** A boat alongside he could climb aboard (empty, or a police boat lying to: he throws the crew over the side), nearly still. */
     _findBoat() {
       const g = VH.game;
       const p = this.p;
@@ -650,7 +661,8 @@
       let best = null;
       let bd = 2.1;
       for (const v of g.vehicles.list) {
-        if (v.kind !== 'boat' || v.wrecked || v.driver || v.noEnter || v.puppet || v.speed > 3.5) continue;
+        if (v.kind !== 'boat' || v.wrecked || v.noEnter || v.puppet || v.speed > 3.5) continue;
+        if (v.driver && !(v.driver === 'ai' && v.isPolice)) continue;
         if (Math.abs(v.pos.x - p.pos.x) > v.hz + 3 || Math.abs(v.pos.z - p.pos.z) > v.hz + 3) continue;
         const l = v.worldToLocal(p.pos.x, p.pos.z, this._l || (this._l = {}));
         const ox = Math.max(0, Math.abs(l.x) - v.hx);
@@ -686,10 +698,15 @@
       const b = this.bd;
       const v = b.v;
       const gm = g();
-      if (v.removed || v.wrecked || v.driver) {
+      if (v.removed || v.wrecked || (v.driver && v.driver !== 'ai')) {
         this.phase = 'swim';
         this.bd = null;
         return;
+      }
+      if (v.driver === 'ai') {
+        // (The crew hold her where she lies while he hauls himself up.)
+        v.input.accel = 0;
+        v.input.steer = 0;
       }
       b.t += dt;
       const k = clamp(b.t / b.dur, 0, 1);
@@ -706,7 +723,16 @@
         this._leave();
         p.state = 'ground';
         if (V.entering) return;
-        V.entering = { v, side: b.side || 1, t: 0, phase: 'in', jacked: false, fromX: p.pos.x, fromZ: p.pos.z, toX: p.pos.x, toZ: p.pos.z };
+        // A police boat: the crew go over the side (a splash off the far rail; they swim for the shore unseen).
+        const jacked = v.driver === 'ai';
+        if (jacked) {
+          const o = v.localToWorld(-(b.side || 1) * (v.hx + 0.8), 0, this._w2 || (this._w2 = {}));
+          this._splash(o.x, v.wy, o.z, 1.6, 10);
+          v.driver = null;
+          v.siren = false;
+          gm.hud.popText('The crew went over the side', 'good');
+        }
+        V.entering = { v, side: b.side || 1, t: 0, phase: 'in', jacked, fromX: p.pos.x, fromZ: p.pos.z, toX: p.pos.x, toZ: p.pos.z };
         V._finishEnter();
       }
     }
@@ -716,7 +742,7 @@
     prompt() {
       if (this.phase !== 'swim') return null;
       const inp = this.p.input;
-      if (this.boat) return { text: 'Climb aboard the ' + (this.boat.storyName || this.boat.name), key: inp.labelFor('vehicle') };
+      if (this.boat) return { text: (this.boat.driver === 'ai' ? 'Take the ' : 'Climb aboard the ') + (this.boat.storyName || this.boat.name), key: inp.labelFor('vehicle') };
       const e = this.exit;
       if (e && !e.walk) return { text: e.ladder ? 'Climb the ladder' : 'Climb out', key: inp.labelFor('jump') };
       return null;
