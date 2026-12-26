@@ -587,6 +587,26 @@
       VH.events.emit('heist:fail', { why: why || reason });
     }
 
+    /** The pause menu's "Abandon job" (main.js): the board stays as it was before the job. */
+    abandon() {
+      if (this.job) this.fail('You dropped the job.', 'abandon');
+    }
+
+    /**
+     * Has Jay walked (or driven) away from the job for good? Further from (x, z) than he was when this stage
+     * began (at least 250 m) by another `slack` metres (default 300).
+     */
+    _walkedAway(j, x, z, slack) {
+      const p = this.game.player;
+      const q = p.inVehicle && p.vehicle ? p.vehicle.pos : p.pos;
+      const d = Math.hypot(q.x - x, q.z - z);
+      if (j.data.awayStage !== j.stage) {
+        j.data.awayStage = j.stage;
+        j.data.away0 = d;
+      }
+      return d > Math.max(j.data.away0, 250) + (slack || 300);
+    }
+
     _passPrep(id, lines) {
       const g = this.game;
       const j = this.job;
@@ -770,6 +790,7 @@
         const v = j.data.heli;
         if (!v || v.removed || v.wrecked) return this.fail('The Sparrow was wrecked.', 'wrecked');
         const P = this.casino.P;
+        if (p.vehicle !== v && (j.stage === 'steal' || j.stage === 'fly') && this._walkedAway(j, v.pos.x, v.pos.z)) return this.fail('You left the Sparrow behind.', 'lost');
         if (j.stage === 'steal') {
           if (p.vehicle === v) {
             if (g.police.level < 1) {
@@ -804,6 +825,7 @@
       }
       const v = j.data.car;
       if (!v || v.removed || v.wrecked) return this.fail('The Peregrine was wrecked.', 'wrecked');
+      if (p.vehicle !== v && this._walkedAway(j, v.pos.x, v.pos.z)) return this.fail('You left the Peregrine behind.', 'lost');
       if (j.stage === 'steal') {
         if (j.data.guards.some((a) => a.brain && a.brain.state === 'fight') && !j.data.loud) {
           j.data.loud = true;
@@ -835,6 +857,7 @@
       const P = C.P;
       const p = g.player;
       const T = j.data.targets;
+      if ((j.stage === 'go' || j.stage === 'snap') && this._walkedAway(j, C.cx, C.cz)) return this.fail('You walked away from the job.', 'lost');
       if (j.stage === 'go') {
         if (C.where === 'floor') this._stage('snap');
         else this._objective('Go into the Gilded Gull.', { x: P.street.x, z: P.street.z + 6, y: KERB });
@@ -880,7 +903,6 @@
     _snap(t, j) {
       const g = this.game;
       const p = g.player;
-      t.done = true;
       this._flash.classList.remove('on');
       void this._flash.offsetWidth;
       this._flash.classList.add('on');
@@ -899,13 +921,21 @@
         if (dot > 0.25) seen = Math.max(seen, d < 5 ? 0.6 : 0.4);
       }
       j.data.susp = clamp(j.data.susp + (seen || 0.06), 0, 1);
-      if (seen) this._say(D().L.eyesWarn);
-      else this._say([['jay', pick(D().L.eyesSnap)]]);
+      // A photo a guard saw doesn't count ("not while a guard's watching"): he's on to Jay, and it's another go unseen.
+      if (seen) {
+        this._say(D().L.eyesWarn);
+        g.hud.showToast('A guard saw that: the shot\'s no good. Try again when nobody\'s looking.');
+      } else {
+        t.done = true;
+        this._say([['jay', pick(D().L.eyesSnap)]]);
+      }
       if (j.data.susp >= 1) {
         this._say(D().L.eyesOut);
         const P = this.casino.P;
         g.hud.setFade(1, 300);
+        const ep = this._epoch;
         setTimeout(() => {
+          if (ep !== this._epoch || g.player.isDead || g._arresting) return; // (a load, a new game, a death came first)
           g.player.teleport(P.street.x, P.street.z - 1, PI, KERB);
           g.cameraRig.snapBehind(g.player);
           g.hud.setFade(0, 600);
@@ -1125,7 +1155,7 @@
       if (j.stage === 'fade') return;
       // The loot shows with the vault level.
       if (this._loot) for (const l of this._loot) {
-        l.mesh.visible = C._shown === 'vault';
+        l.mesh.visible = !!C._vaultOn;
         l.goods.visible = !l.taken;
       }
       // KO'd guards stay down.
@@ -1712,6 +1742,7 @@
     }
 
     load(d) {
+      this._epoch = (this._epoch || 0) + 1;
       if (this.job) this.fail('', 'load');
       this.state = fresh();
       if (d && typeof d === 'object') {
@@ -1730,6 +1761,7 @@
     }
 
     reset() {
+      this._epoch = (this._epoch || 0) + 1;
       if (this.job) this.fail('', 'reset');
       this._closeGame();
       this.state = fresh(); // (a continued game loads its own after this)

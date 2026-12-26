@@ -1022,7 +1022,7 @@
       this.bets = new Map(); // spot id → amount
       this.last = null;
       this.state = 'bet';
-      this.cursor = { cx: 10, cy: 2 }; // on the lattice: even cx/cy are numbers (cx 0..22, cy 0..4); cy 5 dozens, cy 6 outside
+      this.cursor = { cx: 10, cy: 2 }; // on the lattice: even cx/cy are numbers (cx 0..22, cy 0..4); cy 5 streets (odd cx: six lines), cy 6 dozens, cy 7 outside
       const C = this.casino;
       this.history = C._rlHistory || (C._rlHistory = {});
       this.hist = this.history[this.spot.id] || (this.history[this.spot.id] = []);
@@ -1101,8 +1101,14 @@
     /** The bet spot under the cursor. */
     _cursorSpot() {
       const { cx, cy } = this.cursor;
-      if (cy === 5) return spotFor('doz:' + (clamp(Math.floor(cx / 8), 0, 2) + 1));
-      if (cy === 6) return spotFor(['low', 'even', 'red', 'black', 'odd', 'high'][clamp(Math.floor(cx / 4), 0, 5)]);
+      if (cy === 5) {
+        // Under the bottom row: a street (three numbers) on a column, a six line on the line between two.
+        const col = clamp(Math.floor(cx / 2), 0, 11);
+        if (cx % 2 && col < 11) return spotFor('ln:' + [1, 2, 3, 4, 5, 6].map((k) => col * 3 + k).join('-'));
+        return spotFor('st:' + [1, 2, 3].map((k) => col * 3 + k).join('-'));
+      }
+      if (cy === 6) return spotFor('doz:' + (clamp(Math.floor(cx / 8), 0, 2) + 1));
+      if (cy === 7) return spotFor(['low', 'even', 'red', 'black', 'odd', 'high'][clamp(Math.floor(cx / 4), 0, 5)]);
       if (cx < 0) return spotFor('n:0');
       if (cx > 22) return spotFor('col:' + (3 - Math.floor(cy / 2)));
       const col = Math.floor(cx / 2), row = Math.floor(cy / 2);
@@ -1116,8 +1122,8 @@
 
     /** A canvas point → the lattice (and so the spot). Edges of a cell are splits, its corners corners; below the bottom row a street, at its corner a six line. */
     _hit(x, y) {
-      if (y >= OY && y < OY + OH && x >= GX && x < COLX) return { cx: clamp(Math.floor((x - GX) / (CW * 2)), 0, 5) * 4, cy: 6 };
-      if (y >= DY && y < DY + DH && x >= GX && x < COLX) return { cx: clamp(Math.floor((x - GX) / (CW * 4)), 0, 2) * 8, cy: 5 };
+      if (y >= OY && y < OY + OH && x >= GX && x < COLX) return { cx: clamp(Math.floor((x - GX) / (CW * 2)), 0, 5) * 4, cy: 7 };
+      if (y >= DY && y < DY + DH && x >= GX && x < COLX) return { cx: clamp(Math.floor((x - GX) / (CW * 4)), 0, 2) * 8, cy: 6 };
       if (y >= GY && y < GY + RH * 3) {
         if (x >= ZX && x < GX) return { cx: -1, cy: 2 };
         if (x >= COLX && x < COLX + CW) return { cx: 23, cy: Math.floor((y - GY) / RH) * 2 };
@@ -1136,8 +1142,8 @@
       // Under the grid's bottom edge: a street (or a six line at a column line).
       if (y >= GY + RH * 3 - 8 && y < DY + 4 && x >= GX && x < COLX) {
         const fx = (x - GX) / CW;
-        const col = Math.floor(fx);
-        return { street: true, col, line: fx - col > 0.8 && col < 11 };
+        const col = clamp(Math.floor(fx), 0, 11);
+        return { cx: col * 2 + (fx - col > 0.8 && col < 11 ? 1 : 0), cy: 5 };
       }
       return null;
     }
@@ -1153,13 +1159,6 @@
       const { x, y } = this._evtXY(e);
       const h = this._hit(x, y);
       if (!h) return;
-      if (h.street) {
-        const c = h.col;
-        const id = h.line ? 'ln:' + [1, 2, 3, 4, 5, 6].map((k) => c * 3 + k).join('-') : 'st:' + [1, 2, 3].map((k) => c * 3 + k).join('-');
-        if (e.button === 2) this.remove(id);
-        else this.place(id);
-        return;
-      }
       this.cursor = h;
       const sp = this._cursorSpot();
       if (!sp) return;
@@ -1171,7 +1170,7 @@
       if (this.state !== 'bet') return;
       const { x, y } = this._evtXY(e);
       const h = this._hit(x, y);
-      if (h && !h.street) {
+      if (h) {
         this.cursor = h;
         this._side();
         this.draw();
@@ -1336,18 +1335,19 @@
       if (dy) {
         let cy = c.cy + dy;
         if (c.cx < 0 || c.cx > 22) cy = c.cy + dy * 2; // the zero and the column bets: whole rows
-        cy = clamp(cy, 0, 6);
+        cy = clamp(cy, 0, 7);
         let cx = c.cx;
         if (cy >= 5 && c.cy < 5) cx = clamp(c.cx, 0, 22);
-        if (cy === 5) cx = clamp(Math.floor(cx / 8), 0, 2) * 8;
-        if (cy === 6) cx = clamp(Math.floor(cx / 4), 0, 5) * 4;
+        if (cy === 6) cx = clamp(Math.floor(cx / 8), 0, 2) * 8;
+        if (cy === 7) cx = clamp(Math.floor(cx / 4), 0, 5) * 4;
         if (cy < 5 && c.cy >= 5) cx = clamp(c.cx, 0, 22);
         if ((cx < 0 || cx > 22) && cy % 2) cy = clamp(cy + dy, 0, 4);
         this.cursor = { cx, cy };
       } else {
         let cx = c.cx;
-        if (c.cy === 5) cx = clamp(cx + dx * 8, 0, 16);
-        else if (c.cy === 6) cx = clamp(cx + dx * 4, 0, 20);
+        if (c.cy === 5) cx = clamp(cx + dx, 0, 22); // streets and six lines
+        else if (c.cy === 6) cx = clamp(cx + dx * 8, 0, 16);
+        else if (c.cy === 7) cx = clamp(cx + dx * 4, 0, 20);
         else {
           cx = clamp(cx + dx, -1, 23);
           let cy = c.cy;

@@ -237,6 +237,7 @@
           getProgress: () => (this.achievements ? this.achievements.progress() : null),
           abandonChallenge: () => {
             if (this.missions && this.missions.run) this.missions.fail('You abandoned the job.');
+            else if (this.casinoHeist && this.casinoHeist.job && !this.challenges.active) this.casinoHeist.abandon(); // a Gilded Cage job (casino-heist.js)
             else this.challenges.abandon();
             this.resume();
           },
@@ -768,7 +769,8 @@
       const saved = this._autoSave() ? ' · Saved ' + this._lastSaveAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
       this.ui.setPauseMeta(this.player.name + ' · ' + VH.util.formatMoney(this.player.money) + ' · ' + (this._place || d.name) + saved);
       this.ui.hideAll();
-      this.ui.setChallengeActive(this.challenges.active);
+      const heistJob = !this.challenges.active && this.casinoHeist && this.casinoHeist.job;
+      this.ui.setChallengeActive(this.challenges.active || !!heistJob, heistJob ? 'Abandon job' : undefined);
       this.ui.show('pause');
       document.body.classList.add('in-menu');
       this._needsRender = true;

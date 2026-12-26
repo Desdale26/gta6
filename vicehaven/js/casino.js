@@ -438,6 +438,7 @@
       // Built shaders before the first frame: the inside is shown for the load's precompile, hidden at the first update.
       gg.hall.visible = gg.vault.visible = true;
       this._shown = null;
+      this._hallOn = this._vaultOn = undefined; // (so the first update hides them)
       this._shotFn = (dt, cam) => this._shot(dt, cam);
       this._warned = 0;
       this._gunT = 0;
@@ -605,7 +606,7 @@
       this.secCol.flags = this.secOpen > 0.6 ? 0 : F.ALL;
       // The rope: down for Jay when the host lets him in (hlAccess), up otherwise.
       const ropeDown = this.hlAccess && !this.mpInert;
-      this.rope.visible = !ropeDown && this._shown === 'floor';
+      this.rope.visible = !ropeDown && !!this._hallOn;
       this.ropeCol.flags = ropeDown ? 0 : F.SOLID | F.SHOTS;
       // The dock door and the gate: the heist opens them (dockTarget / gateTarget).
       this.dockOpen = clamp(this.dockOpen + ((this.dockTarget || 0) > this.dockOpen ? dt * 0.6 : -dt * 0.6), 0, 1);
@@ -1115,9 +1116,10 @@
       const tok = this._rideTok = (this._rideTok || 0) + 1;
       this._riding = true;
       setTimeout(() => {
-        if (tok !== this._rideTok) return; // (a new game or a load came first)
+        if (tok !== this._rideTok) return; // (a new game, a load, a death or an arrest came first)
         this._riding = false;
         const p = g.player;
+        if (p.isDead || p.state === 'dead' || g._arresting) return;
         const yaw = s.id === 'roof' ? -PI / 2 : PI;
         p.teleport(s.callX, s.callZ, yaw, s.y);
         g.cameraRig.snapBehind(p);
@@ -1183,6 +1185,7 @@
         a.pos.y = y;
         a.brain = brain;
         a.casino = true;
+        a.occluded = true; // (until the next update looks: _hidePeople)
         this.people.push(a);
         n++;
         return a;
@@ -1248,6 +1251,31 @@
       return n;
     }
 
+    /**
+     * The floor's people behind solid walls and doors aren't drawn (nor their shadows): all of them with the
+     * camera in the hall, from outside only those seen through the open front doors (a.occluded, crowd.js).
+     * They still stand, walk, block and take bullets as usual.
+     */
+    _hidePeople(camInHall, cam) {
+      const list = this.people;
+      if (!list.length) return;
+      const P = this.P, D = P.DOOR, IN = P.IN;
+      const through = !camInHall && this.doorOpen > 0.02 && cam.z < D.z;
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        // (Anyone who has run out onto the terrace or the street is drawn as usual.)
+        let occ = !camInHall && a.pos.x > IN.x0 && a.pos.x < IN.x1 && a.pos.z > IN.z0 && a.pos.z < IN.z1;
+        if (occ && through) {
+          // Where the line from the camera to their middle crosses the doorway's plane.
+          const t = (D.z - cam.z) / (a.pos.z - cam.z);
+          const x = cam.x + (a.pos.x - cam.x) * t;
+          const y = cam.y + (a.pos.y + 0.9 - cam.y) * t;
+          occ = !(x > D.x0 - 0.8 && x < D.x1 + 0.8 && y > P.FY - 1 && y < P.FY + D.h + 1);
+        }
+        a.occluded = occ;
+      }
+    }
+
     _clearPeople() {
       const c = this.game.crowd;
       for (const a of this.people) if (!a.removed && c) c.remove(a);
@@ -1263,10 +1291,18 @@
         if (!e.byPlayer || !this.ok || this.mpInert) return;
         if (this._inBuilding(e.x, e.z) && this.where !== 'out') this.raiseAlarm('shots');
       });
-      VH.events.on('player:died', () => this.leave('died'));
+      VH.events.on('player:died', () => { this._cancelRide(); this.leave('died'); });
       // Pause → "Stuck? Back to the street" while seated: up from the table where he now is (not back to the stool).
-      VH.events.on('player:unstuck', () => this.leave('unstuck'));
-      VH.events.on('player:arrested', () => this.leave('arrest'));
+      VH.events.on('player:unstuck', () => { this._cancelRide(); this.leave('unstuck'); });
+      VH.events.on('player:arrested', () => { this._cancelRide(); this.leave('arrest'); });
+    }
+
+    /** A lift ride under way (its fade) is called off: the hospital, the station or the street takes Jay instead. */
+    _cancelRide() {
+      if (!this._riding) return;
+      this._riding = false;
+      this._rideTok++;
+      if (!this.session) this.game.player.frozen = false;
     }
 
     _inBuilding(x, z) {
@@ -1384,7 +1420,7 @@
           w.ball.position.set(w.table.wheel.x + bx, this.P.FY + 0.91 + by, w.table.wheel.z + bz);
           w.ball.updateMatrix();
         }
-        w.ball.visible = show && this._shown === 'floor';
+        w.ball.visible = show && !!this._hallOn;
       }
     }
 
@@ -1426,30 +1462,36 @@
         this.where = where;
       }
       const d = Math.hypot(px - this.cx, pz - this.cz);
-      const awake = d < (this.awake ? SLEEP : WAKE) || !!this.session;
+      // Awake by distance, or while Jay sits at a game or plays a heist screen in here (not for a menu: the
+      // planning board in the lock-up is 220 m away and needs none of the floor).
+      const s0 = this.session;
+      const awake = d < (this.awake ? SLEEP : WAKE) || !!(s0 && !s0.menu);
       if (awake !== this.awake) {
         this.awake = awake;
         if (awake && !this.mpInert) this._spawnPeople();
         if (!awake) this._clearPeople();
       }
-      // What to draw: the floor from inside or by the doors (or with the camera in the hall), the vault level from inside it.
+      // What to draw. The doors are solid: the floor from inside it, or from outside only through the front
+      // doors once they open; the vault level from inside it, or through the dock's roller door once it's up.
       const cam = g.renderer.camera.position;
       const camIn = cam.x > IN.x0 - 0.5 && cam.x < IN.x1 + 0.5 && cam.z > IN.z0 - 0.5 && cam.z < IN.z1 + 0.5;
       const D = P.DOOR;
-      const byDoor = Math.hypot(cam.x - (D.x0 + D.x1) / 2, cam.z - D.z) < 45 && cam.y > P.FY - 6 && cam.y < P.CEIL + 4;
-      let show = null;
-      if (awake) {
-        if ((camIn && cam.y < P.SLAB) || where === 'vault') show = 'vault';
-        else if ((camIn && cam.y < P.CEIL) || where === 'floor' || byDoor) show = 'floor';
+      const byDoor = this.doorOpen > 0 && cam.z < D.z + 0.5 && Math.hypot(cam.x - (D.x0 + D.x1) / 2, cam.z - D.z) < 45 && cam.y > P.FY - 6 && cam.y < P.CEIL + 4;
+      const K = P.DOCK;
+      const byDock = this.dockOpen > 0 && cam.x < K.x + 0.5 && Math.hypot(cam.x - K.x, cam.z - (K.z0 + K.z1) / 2) < 45 && cam.y < P.SLAB + 6;
+      const hallOn = awake && ((camIn && cam.y >= P.SLAB && cam.y < P.CEIL) || where === 'floor' || byDoor);
+      const vaultOn = awake && ((camIn && cam.y < P.SLAB) || where === 'vault' || byDock);
+      if (hallOn !== this._hallOn || vaultOn !== this._vaultOn) {
+        this._hallOn = hallOn;
+        this._vaultOn = vaultOn;
+        this._shown = hallOn && !(camIn && cam.y < P.SLAB) && where !== 'vault' ? 'floor' : vaultOn ? 'vault' : hallOn ? 'floor' : null;
+        this.gg.hall.visible = hallOn;
+        this.gg.vault.visible = vaultOn;
+        for (const w of this.wheels) w.head.visible = hallOn;
+        this.staffLeaf.visible = this.secLeaf.visible = hallOn;
+        this.gate.visible = this.vaultPivot.visible = vaultOn;
       }
-      if (show !== this._shown) {
-        this._shown = show;
-        this.gg.hall.visible = show === 'floor';
-        this.gg.vault.visible = show === 'vault';
-        for (const w of this.wheels) w.head.visible = show === 'floor';
-        this.staffLeaf.visible = this.secLeaf.visible = show === 'floor';
-        this.gate.visible = this.vaultPivot.visible = show === 'vault';
-      }
+      this._hidePeople(camIn && cam.y >= P.SLAB - 0.5 && cam.y < P.CEIL + 0.5, cam);
       // The front doors and the dock door are outside too: drawn whenever the building is.
       const outsideNear = d < 320;
       this.doorL.visible = this.doorR.visible = outsideNear;
@@ -1459,6 +1501,7 @@
       this.gg.lift.value = 0.3 + 0.18 * night;
       if (this.liftPass && where === 'out' && !(this.heist && this.heist.busy())) this.liftPass = false; // (one ride down after the Sparrow went on the roof)
       if (this.heist && !this.mpInert) this.heist.update(dt);
+      this._stepSession(dt); // (a menu far from here too: the planning board)
       if (!awake) return;
       if (this.alarm > 0) {
         this.alarm -= dt;
@@ -1475,7 +1518,12 @@
         this._prompts();
       }
       this._watchGuns(dt);
-      // The game Jay is playing.
+    }
+
+    /** The game (or menu) Jay is at: its screen's controller, its update, and him kept on the stool. */
+    _stepSession(dt) {
+      const g = this.game;
+      const p = g.player;
       const s = this.session;
       if (s) {
         const paused = g.state !== 'playing' && g.state !== 'dialog';
@@ -1591,6 +1639,7 @@
       this.alarm = 0;
       this.awake = false;
       this._shown = undefined;
+      this._hallOn = this._vaultOn = undefined;
       for (const w of this.wheels) w.spin = null;
       // A new game starts with fresh figures (a continued one loads its own after this).
       this.stats = Casino.freshStats();

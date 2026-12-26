@@ -824,8 +824,8 @@
           this._move(a, dt);
           this._carCheck(a);
         } else if (a.puppet && a.state !== 'down' && !a.held && movers.length) this._carCheck(a, true); // (only the car we drive: mp-world.js)
-        // Draw and animate only what can be seen.
-        a.visible = dist < 115 && (dist < 12 || game.isVisible(a.pos.x, a.pos.y + 1, a.pos.z, 1.2)) && !a.hidden;
+        // Draw and animate only what can be seen. (occluded: a building's walls hide them from the camera; casino.js.)
+        a.visible = dist < 115 && !a.occluded && (dist < 12 || game.isVisible(a.pos.x, a.pos.y + 1, a.pos.z, 1.2)) && !a.hidden;
         if (a.visible) this._animate(a, dt, dist);
         if (a.gun && (a.dead || !a.visible)) {
           if (a.dead) this._dropGun(a);
