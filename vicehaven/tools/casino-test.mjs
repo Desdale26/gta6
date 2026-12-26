@@ -484,9 +484,10 @@ record('afterwards: no uniform, no job prompts, the casino locked up again', !r.
 // (The drill's window listeners: every one it adds must go again when its screen closes.)
 await ev(() => {
   window.lis = { add: 0, rem: 0 };
+  const added = new Set();
   const A = window.addEventListener, R = window.removeEventListener;
-  window.addEventListener = function (t, f, o) { if ((t === 'mouseup' || t === 'keyup') && H() && H()._game && H()._game.kind === 'drill') window.lis.add++; return A.call(this, t, f, o); };
-  window.removeEventListener = function (t, f, o) { if ((t === 'mouseup' || t === 'keyup') && H() && (f === H()._keyUp || (H()._game && f === H()._game.up))) window.lis.rem++; return R.call(this, t, f, o); };
+  window.addEventListener = function (t, f, o) { if ((t === 'mouseup' || t === 'keyup') && H() && H()._game && H()._game.kind === 'drill') { window.lis.add++; added.add(f); } return A.call(this, t, f, o); };
+  window.removeEventListener = function (t, f, o) { if (added.delete(f)) window.lis.rem++; return R.call(this, t, f, o); };
 });
 r = await ev(async () => {
   const g = VH.game;
