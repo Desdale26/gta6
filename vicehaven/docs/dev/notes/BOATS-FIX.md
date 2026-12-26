@@ -23,4 +23,12 @@ Every browser run through /home/user/gta6-wild/vb.
 - R11 low: big map says 'Street race' for boat races
 
 ## Progress
-(none yet)
+- C1 verified real (c1.mjs: contact point 16 m along the causeway's 0.3 m parapet box -> impulse into spin, vel 20.3 -> 20.2, second hit next step).
+  Fixed in vehicles.js _satBox: face-to-face contact = middle of the overlap along the face. After: one hit (hp 499), vel.z -3.65. Commit 1.
+- Code fixes committed (not yet play-verified): C2 (Helmsman vMax=sqrt(5*(d-close)), close 16 for a swimmer; swim._struck 0.8 s / same boat 2.5 s),
+  R5 (swim._findBoat allows a police boat with driver 'ai'; board = crew over the side, jacked), C5/R4 (S.armed per ring, stop <1.5 m/s for 0.8 s),
+  C7/R9 (_dropRemoved in place, alive count loop, _froze set/cleared), R6 (rep 'boatraceMedal' + 'boatrace' [120,600] in rep.js),
+  R11 (type 'boatrace', MV.TYPES.boatrace, glyph alias), R1 (player.js swim -> _sky.reset + _skyQuiet), R2 (swim.checkGround lake floor),
+  R3/C3 (crowd._deepAhead stops agents at deep water; police officers hold; _updateBust: no swim, |dy|<=1.2), C6 (main.js boats not cars),
+  R7 (boats float line sinks after 6 s), R8 (main.js passenger of a puppet car), R10 (VH.Boats.prebuild(group) all palettes + warm models).
+- Next: verification play script (fix1.mjs), boats-test update (race start = stop in ring), then C4 bridges (raised navigation spans).
