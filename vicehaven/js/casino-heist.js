@@ -449,10 +449,19 @@
       j.st = 0;
     }
 
-    _objective(text, mark) {
+    /** The objective line and its target: (text, x, z, y), or (text, null) for none, or (text, mark) as set. */
+    _objective(text, x, z, y) {
       const g = this.game;
       g.hud.setObjectiveText(text);
-      this.job.mark = mark || null;
+      if (x === null || x === undefined || typeof x === 'object') this.job.mark = x || null;
+      else this._target(x, z, y);
+    }
+
+    /** The job's target point, in one reused object (the stages set it every frame). */
+    _target(x, z, y, moving) {
+      const m = this._tgt || (this._tgt = { x: 0, z: 0, y: 0, moving: false });
+      m.x = x; m.z = z; m.y = y; m.moving = !!moving;
+      this.job.mark = m;
     }
 
     _say(lines) {
@@ -489,6 +498,82 @@
         g.route = Math.hypot(m.x - p.x, m.z - p.z) > 30 ? VH.Minimap.route(g.layout, p.x, p.z, m.x, m.z) : [];
         this._routed = true;
       }
+    }
+
+    /**
+     * The finale's prompts' actions, made once (a stage sets its prompt every frame): each reads the job as it
+     * stands when E is pressed.
+     */
+    _fn(name) {
+      const k = '_act' + name;
+      const fns = this._fns || (this._fns = {});
+      return fns[k] || (fns[k] = () => {
+        const j = this.job;
+        if (j && j.id === 'finale') this[k](j, j.data);
+      });
+    }
+
+    _actDock(j) {
+      if (j.stage !== 'q_dock') return;
+      const g = this.game;
+      this._noAct();
+      this.casino.dockTarget = 1;
+      if (g.audio && g.audio.click) g.audio.click();
+      this._stage('q_office');
+    }
+
+    _actHack(j) {
+      if (j.stage === 'q_office' && !this._game) this._openHack(j);
+    }
+
+    _actGate(j) {
+      if (j.stage !== 'q_vault') return;
+      const C = this.casino;
+      this._noAct();
+      C.gateTarget = 1;
+      C.vaultTarget = 1;
+      this._say(D().L.vaultOpen);
+      this._stage('loot');
+    }
+
+    _actCharge(j, d) {
+      if (j.stage !== 'l_charge') return;
+      const g = this.game;
+      this._noAct();
+      d.fuse = 4;
+      this._stage('l_fuse');
+      if (g.audio && g.audio.click) g.audio.click();
+    }
+
+    _actDrill(j) {
+      if (j.stage === 'l_drill' && !this._game) this._openDrill(j);
+    }
+
+    _actKO(j, d) {
+      const a = d.koTarget;
+      if (!a || a.dead || a.removed || a.state === 'down' || d.ko.includes(a)) return;
+      const g = this.game;
+      const p = g.player;
+      a.knock(Math.sin(p.heading) * 1.4, 1, Math.cos(p.heading) * 1.4, 0, 'player', 0);
+      d.ko.push(a);
+      if (g.audio && g.audio.meleeHit) g.audio.meleeHit('blunt');
+    }
+
+    /** Is any of these guards in a fight (a plain loop: called every frame)? */
+    _anyFighting(list) {
+      for (let i = 0; i < list.length; i++) if (list[i].brain && list[i].brain.state === 'fight') return true;
+      return false;
+    }
+
+    /** E at the loot nearest Jay (the loot stage's prompt): a grab of a second or two, standing still. */
+    _grab() {
+      const j = this.job;
+      const d = j && j.data;
+      if (!d || !d.best || d.best.taken || d.grab) return;
+      const p = this.game.player;
+      d.grab = { l: d.best, t: 0, T: d.quiet ? 2.6 : 1.8 };
+      p.frozen = true;
+      p.vel.set(0, 0, 0);
     }
 
     /** A context prompt for the job ("Knock Brent out", "Grab the cash"): one at a time. */
@@ -651,7 +736,7 @@
         j.data.susp = 0;
         j.data.car = this._car('halcyon', BRENT_CAR.x, BRENT_CAR.z, BRENT_CAR.yaw, { color: 0x1d2e52 });
         this._stage('go');
-        this._objective('Go to the Moonwave on the Strand. Brent\'s outside, finishing a call.', { x: r.x, z: r.z, y: KERB });
+        this._objective('Go to the Moonwave on the Strand. Brent\'s outside, finishing a call.', r.x, r.z, KERB);
       } else if (id === 'wheels') {
         this.state.getaway = variant;
         const j = this._begin('wheels', variant === 'heli' ? 'Wheels: the Sparrow' : 'Wheels: the Peregrine', 'The Gilded Cage · prep');
@@ -663,7 +748,7 @@
           if (!v) v = this._car('sparrow', pad.x, pad.z, PI / 2, { color: 0xf2f2ee });
           j.data.heli = v;
           this._stage('steal');
-          this._objective('Steal the Sparrow from the helipad at Paloma Field.', { x: pad.x, z: pad.z, y: KERB });
+          this._objective('Steal the Sparrow from the helipad at Paloma Field.', pad.x, pad.z, KERB);
         } else {
           this._say(D().L.wheelsCar);
           const pl = this.game.places && this.game.places.get('paloma_estate');
@@ -682,7 +767,7 @@
             }
           }
           this._stage('steal');
-          this._objective('Steal the Peregrine from the forecourt of Villa Castellane.', { x: v.pos.x, z: v.pos.z, y: KERB });
+          this._objective('Steal the Peregrine from the forecourt of Villa Castellane.', v.pos.x, v.pos.z, KERB);
         }
       } else if (id === 'eyes') {
         const j = this._begin('eyes', 'Eyes on the Prize', 'The Gilded Cage · prep');
@@ -698,7 +783,7 @@
         ].map((t) => Object.assign(t, { done: false }));
         j.data.susp = 0;
         this._stage('go');
-        this._objective('Go into the Gilded Gull.', { x: P.street.x, z: P.street.z + 6, y: KERB });
+        this._objective('Go into the Gilded Gull.', P.street.x, P.street.z + 6, KERB);
       }
     }
 
@@ -710,10 +795,11 @@
       const B = a && a.brain;
       if (!a || a.removed) return this.fail('Brent got away.', 'lost');
       const down = a.dead || a.state === 'down';
+      if ((j.stage === 'go' || j.stage === 'take') && this._walkedAway(j, a.pos.x, a.pos.z)) return this.fail('You walked away from the job.', 'lost');
       if (j.stage === 'go') {
         // He sets off for his car once Jay's on the street (on foot or driving by).
         const d = Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z);
-        this._objective('Go to the Moonwave on the Strand. Brent\'s outside, finishing a call.', { x: a.pos.x, z: a.pos.z, y: a.pos.y });
+        this._objective('Go to the Moonwave on the Strand. Brent\'s outside, finishing a call.', a.pos.x, a.pos.z, a.pos.y);
         if (down) {
           this._say(D().L.insideKO);
           this._stage('take');
@@ -725,7 +811,7 @@
         return;
       }
       if (j.stage === 'tail') {
-        j.mark = { x: a.pos.x, z: a.pos.z, y: a.pos.y, moving: true };
+        this._target(a.pos.x, a.pos.z, a.pos.y, true);
         const dx = p.pos.x - a.pos.x, dz = p.pos.z - a.pos.z;
         const d = Math.hypot(dx, dz);
         if (down) {
@@ -756,10 +842,13 @@
         }
         // Behind him and close: the takedown.
         const behind = d < 1.9 && !inView;
-        if (behind && !B.looking) this._act(a.pos.x, a.pos.y, a.pos.z, 2.0, 'Knock Brent out', () => {
-          a.knock(Math.sin(p.heading) * 1.5, 1, Math.cos(p.heading) * 1.5, 0, 'player', 0);
-          if (g.audio && g.audio.meleeHit) g.audio.meleeHit('blunt');
-        });
+        if (behind && !B.looking) this._act(a.pos.x, a.pos.y, a.pos.z, 2.0, 'Knock Brent out', this._koFn || (this._koFn = () => {
+          const jj = this.job, b = jj && jj.data.brent;
+          if (!b || b.removed || b.dead || b.state === 'down') return;
+          const pp = this.game.player;
+          b.knock(Math.sin(pp.heading) * 1.5, 1, Math.cos(pp.heading) * 1.5, 0, 'player', 0);
+          if (this.game.audio && this.game.audio.meleeHit) this.game.audio.meleeHit('blunt');
+        }));
         else this._noAct();
         if (B.i >= BRENT_ROUTE.length && B.atCar > 22) return this.fail('Brent found his keys and drove home.', 'lost');
         if (j.st < 1) this._objective('Tail Brent. When he\'s alone and not looking, knock him out from behind.', j.mark);
@@ -767,16 +856,17 @@
         g.hud.setSuspicion(null);
         // Keep him down while Jay goes through his pockets.
         if (a.down && !a.dead && a.down.rest) a.down.t = Math.min(a.down.t, 1);
-        this._objective('Take Brent\'s keycard and uniform.', { x: a.pos.x, z: a.pos.z, y: a.pos.y });
-        this._act(a.pos.x, a.pos.y, a.pos.z, 2.2, 'Take the keycard and uniform', () => {
+        this._objective('Take Brent\'s keycard and uniform.', a.pos.x, a.pos.z, a.pos.y);
+        this._act(a.pos.x, a.pos.y, a.pos.z, 2.2, 'Take the keycard and uniform', this._takeFn || (this._takeFn = () => {
+          if (!this.job || this.job.id !== 'inside' || this.job.stage !== 'take') return;
           this._noAct();
           this._say(D().L.insideGot);
           this._stage('home');
-        });
+        }));
       } else if (j.stage === 'home') {
         if (a.down && !a.dead && a.down.rest) a.down.t = Math.min(a.down.t, 1);
         const L = this.casino.P.LOCKUP;
-        this._objective(g.police.level > 0 ? 'Lose the police, then take them to the lock-up.' : 'Take the keycard and uniform to the lock-up.', { x: L.x0 - 4, z: (L.door0 + L.door1) / 2, y: KERB });
+        this._objective(g.police.level > 0 ? 'Lose the police, then take them to the lock-up.' : 'Take the keycard and uniform to the lock-up.', L.x0 - 4, (L.door0 + L.door1) / 2, KERB);
         if (g.police.level === 0 && this._atLockup(9)) this._passPrep('inside', D().L.insideDone);
       }
     }
@@ -800,9 +890,9 @@
             this._stage('fly');
           }
         } else if (j.stage === 'fly') {
-          this._objective('Land the Sparrow on the Gilded Gull\'s roof helipad.', { x: P.PAD.x, z: P.PAD.z, y: P.ROOF });
+          this._objective('Land the Sparrow on the Gilded Gull\'s roof helipad.', P.PAD.x, P.PAD.z, P.ROOF);
           if (p.vehicle !== v && !v.flying && Math.hypot(v.pos.x - P.PAD.x, v.pos.z - P.PAD.z) > 12) {
-            j.mark = { x: v.pos.x, z: v.pos.z, y: v.pos.y };
+            this._target(v.pos.x, v.pos.z, v.pos.y);
             g.hud.setObjectiveText('Get back in the Sparrow.');
           }
           const onPad = Math.hypot(v.pos.x - P.PAD.x, v.pos.z - P.PAD.z) < 9 && Math.abs(v.pos.y - P.ROOF) < 2.5 && !v.flying && Math.abs(v.speed || 0) < 1.5;
@@ -827,7 +917,7 @@
       if (!v || v.removed || v.wrecked) return this.fail('The Peregrine was wrecked.', 'wrecked');
       if (p.vehicle !== v && this._walkedAway(j, v.pos.x, v.pos.z)) return this.fail('You left the Peregrine behind.', 'lost');
       if (j.stage === 'steal') {
-        if (j.data.guards.some((a) => a.brain && a.brain.state === 'fight') && !j.data.loud) {
+        if (!j.data.loud && this._anyFighting(j.data.guards)) {
           j.data.loud = true;
           if (g.police.level < 2) {
             g.police.setLevel(2, 'heist');
@@ -835,14 +925,15 @@
           }
         }
         if (p.vehicle === v) this._stage('drive');
-        else this._objective('Steal the Peregrine from the forecourt of Villa Castellane.', { x: v.pos.x, z: v.pos.z, y: v.pos.y });
+        else this._objective('Steal the Peregrine from the forecourt of Villa Castellane.', v.pos.x, v.pos.z, v.pos.y);
       } else if (j.stage === 'drive') {
         if (p.vehicle !== v) {
-          this._objective('Get back in the Peregrine.', { x: v.pos.x, z: v.pos.z, y: v.pos.y });
+          this._objective('Get back in the Peregrine.', v.pos.x, v.pos.z, v.pos.y);
           return;
         }
         if (v.health < 350) g.hud.showToast && j.data.warned !== true && (j.data.warned = true, g.hud.showToast('Careful: Dolores wants it in one piece.'));
-        this._objective(g.police.level > 0 ? 'Lose the police.' : 'Bring the Peregrine to the lock-up on Lantana Avenue.', g.police.level > 0 ? null : { x: L.x0 - 6, z: (L.door0 + L.door1) / 2, y: KERB });
+        if (g.police.level > 0) this._objective('Lose the police.', null);
+        else this._objective('Bring the Peregrine to the lock-up on Lantana Avenue.', L.x0 - 6, (L.door0 + L.door1) / 2, KERB);
         if (g.police.level === 0 && this._atLockup(9) && Math.abs(v.speed || 0) < 2) {
           if (v.health < 250) return this.fail('The Peregrine is a wreck. Dolores won\'t touch it.', 'damaged');
           this._passPrep('wheels', D().L.wheelsCarDone);
@@ -860,41 +951,56 @@
       if ((j.stage === 'go' || j.stage === 'snap') && this._walkedAway(j, C.cx, C.cz)) return this.fail('You walked away from the job.', 'lost');
       if (j.stage === 'go') {
         if (C.where === 'floor') this._stage('snap');
-        else this._objective('Go into the Gilded Gull.', { x: P.street.x, z: P.street.z + 6, y: KERB });
+        else this._objective('Go into the Gilded Gull.', P.street.x, P.street.z + 6, KERB);
         return;
       }
       if (j.stage === 'snap') {
         if (C.alarm > 0) return this.fail('Security is on to you.', 'alarm');
-        const left = T.filter((t) => !t.done);
-        if (!left.length) {
+        // (Plain loops and strings made once: this runs every frame on the floor.)
+        let nLeft = 0, best = null, bd = 7.5, near = null;
+        for (let i = 0; i < T.length; i++) {
+          const t = T[i];
+          if (t.done) continue;
+          nLeft++;
+          if (!near) near = t;
+          // The nearest target not yet taken: its prompt within 7 m of the spot under it.
+          const d = Math.hypot(t.at.x - p.pos.x, t.at.z - p.pos.z);
+          if (d < bd) { bd = d; best = t; }
+        }
+        if (!nLeft) {
           this._say(D().L.eyesDone);
           this._stage('home');
           g.hud.setSuspicion(null);
           return;
         }
         if (C.where !== 'floor' && j.st > 3) {
-          g.hud.setObjectiveText('Back onto the floor: ' + left.length + ' to go.');
-          j.mark = { x: P.street.x, z: P.street.z + 6, y: KERB };
+          g.hud.setObjectiveText('Back onto the floor: ' + nLeft + ' to go.');
+          this._target(P.street.x, P.street.z + 6, KERB);
           this._noAct();
           return;
         }
-        // The nearest target not yet taken: its prompt within 7 m of the spot under it.
-        let best = null, bd = 7.5;
-        for (const t of left) {
-          const d = Math.hypot(t.at.x - p.pos.x, t.at.z - p.pos.z);
-          if (d < bd) { bd = d; best = t; }
+        const aim = best || near;
+        if (j.data.aim !== aim || j.data.aimN !== nLeft) {
+          j.data.aim = aim;
+          j.data.aimN = nLeft;
+          j.data.aimText = 'Photograph ' + aim.label + ' (' + (T.length - nLeft) + '/' + T.length + '). Not while a guard\'s watching.';
         }
-        const near = left[0];
-        this._objective('Photograph ' + (best || near).label + ' (' + (T.length - left.length) + '/' + T.length + '). Not while a guard\'s watching.', { x: (best || near).at.x, z: (best || near).at.z, y: P.FY });
-        if (best) this._act(best.at.x, P.FY, best.at.z, 7.5, 'Take a photo of ' + best.label, () => this._snap(best, j));
-        else this._noAct();
+        this._objective(j.data.aimText, aim.at.x, aim.at.z, P.FY);
+        if (best) {
+          if (!best.prompt) best.prompt = 'Take a photo of ' + best.label;
+          j.data.snapAt = best;
+          this._act(best.at.x, P.FY, best.at.z, 7.5, best.prompt, this._snapFn || (this._snapFn = () => {
+            const jj = this.job;
+            if (jj && jj.id === 'eyes' && jj.data.snapAt && !jj.data.snapAt.done) this._snap(jj.data.snapAt, jj);
+          }));
+        } else this._noAct();
         j.data.susp = Math.max(0, j.data.susp - dt * 0.035);
         g.hud.setSuspicion(j.data.susp > 0.01 ? j.data.susp : null);
         return;
       }
       if (j.stage === 'home') {
         const L = P.LOCKUP;
-        this._objective('Take the photos to Dolores at the lock-up.', { x: L.x0 - 4, z: (L.door0 + L.door1) / 2, y: KERB });
+        this._objective('Take the photos to Dolores at the lock-up.', L.x0 - 4, (L.door0 + L.door1) / 2, KERB);
         if (this._atLockup(9)) this._passPrep('eyes', D().L.eyesHome);
       }
     }
@@ -1191,60 +1297,45 @@
       switch (j.stage) {
         // --- quiet
         case 'q_dock': {
-          const at = { x: P.DOCK.x - 1.2, z: (P.DOCK.z0 + P.DOCK.z1) / 2 };
-          this._objective('Badge in at the loading dock (the keycard opens it).', { x: at.x, z: at.z, y: KERB });
-          this._act(at.x, KERB, at.z, 2.4, 'Use Brent\'s keycard', () => {
-            this._noAct();
-            C.dockTarget = 1;
-            if (g.audio && g.audio.click) g.audio.click();
-            this._stage('q_office');
-          });
+          const ax = P.DOCK.x - 1.2, az = (P.DOCK.z0 + P.DOCK.z1) / 2;
+          this._objective('Badge in at the loading dock (the keycard opens it).', ax, az, KERB);
+          this._act(ax, KERB, az, 2.4, 'Use Brent\'s keycard', this._fn('Dock'));
           break;
         }
         case 'q_office': {
           if (C.where === 'floor' || (p.pos.y > P.FY - 1 && C.where !== 'out')) {
             const o = d.office;
             const desk = P.secDesk;
-            this._objective(o && !o.dead && o.state !== 'down' && !d.ko.includes(o) ? 'The security office: knock out the guard at the monitors, then hack the console.' : 'Hack the console in the security office.', { x: desk.x, z: desk.z, y: P.FY });
+            this._objective(o && !o.dead && o.state !== 'down' && !d.ko.includes(o) ? 'The security office: knock out the guard at the monitors, then hack the console.' : 'Hack the console in the security office.', desk.x, desk.z, P.FY);
             if (Math.hypot(p.pos.x - desk.x, p.pos.z - desk.z) < 2.2) {
               if (o && !o.dead && o.state !== 'down' && !d.ko.includes(o)) this._noAct();
-              else this._act(desk.x, P.FY, desk.z, 2.2, 'Hack the cameras and the time lock', () => this._openHack(j));
+              else this._act(desk.x, P.FY, desk.z, 2.2, 'Hack the cameras and the time lock', this._fn('Hack'));
             }
           } else {
             const s = P.liftStops[0];
-            this._objective('Find the staff lift and go up to the security office.', { x: s.callX, z: s.callZ, y: KERB });
+            this._objective('Find the staff lift and go up to the security office.', s.callX, s.callZ, KERB);
           }
           break;
         }
         case 'q_vault': {
           if (C.where !== 'vault') {
             const s = P.liftStops[1];
-            this._objective('Back down to the vault level (the staff lift).', C.where === 'floor' ? { x: s.callX, z: s.callZ, y: P.FY } : null);
+            if (C.where === 'floor') this._objective('Back down to the vault level (the staff lift).', s.callX, s.callZ, P.FY);
+            else this._objective('Back down to the vault level (the staff lift).', null);
             break;
           }
           const G = P.anteGate;
           if (C.gateTarget !== 1) {
-            this._objective('Badge through the gate to the vault.', { x: (G.x0 + G.x1) / 2, z: G.z + 1, y: KERB });
-            this._act((G.x0 + G.x1) / 2, KERB, G.z + 0.9, 2.4, 'Use Brent\'s keycard', () => {
-              this._noAct();
-              C.gateTarget = 1;
-              C.vaultTarget = 1;
-              this._say(D().L.vaultOpen);
-              this._stage('loot');
-            });
+            this._objective('Badge through the gate to the vault.', (G.x0 + G.x1) / 2, G.z + 1, KERB);
+            this._act((G.x0 + G.x1) / 2, KERB, G.z + 0.9, 2.4, 'Use Brent\'s keycard', this._fn('Gate'));
           }
           break;
         }
         // --- loud
         case 'l_charge': {
-          const at = { x: P.DOCK.x - 1.2, z: (P.DOCK.z0 + P.DOCK.z1) / 2 };
-          this._objective('Put a charge on the dock\'s roller door.', { x: at.x, z: at.z, y: KERB });
-          this._act(at.x, KERB, at.z, 2.4, 'Plant the charge', () => {
-            this._noAct();
-            d.fuse = 4;
-            this._stage('l_fuse');
-            if (g.audio && g.audio.click) g.audio.click();
-          });
+          const ax = P.DOCK.x - 1.2, az = (P.DOCK.z0 + P.DOCK.z1) / 2;
+          this._objective('Put a charge on the dock\'s roller door.', ax, az, KERB);
+          this._act(ax, KERB, az, 2.4, 'Plant the charge', this._fn('Charge'));
           break;
         }
         case 'l_fuse': {
@@ -1266,7 +1357,7 @@
         }
         case 'l_gate': {
           const G = P.anteGate;
-          this._objective('Fight your way to the vault gate.', { x: (G.x0 + G.x1) / 2, z: G.z + 1, y: KERB });
+          this._objective('Fight your way to the vault gate.', (G.x0 + G.x1) / 2, G.z + 1, KERB);
           if (Math.hypot(p.pos.x - (G.x0 + G.x1) / 2, p.pos.z - G.z) < 14) {
             d.gateT = (d.gateT || 0) + dt;
             if (!d.gateSaid) {
@@ -1289,33 +1380,44 @@
             this._stage('loot');
             break;
           }
-          this._objective('Drill the vault door (' + Math.round(d.drill * 100) + '%).', { x: V.x - 1.4, z: V.z, y: KERB });
-          if (!this._game) this._act(V.x - 1.3, KERB, V.z, 2.2, d.drill > 0 ? 'Back on the drill' : 'Set up the drill', () => this._openDrill(j));
+          this._objective('Drill the vault door (' + Math.round(d.drill * 100) + '%).', V.x - 1.4, V.z, KERB);
+          if (!this._game) this._act(V.x - 1.3, KERB, V.z, 2.2, d.drill > 0 ? 'Back on the drill' : 'Set up the drill', this._fn('Drill'));
           else this._noAct();
           break;
         }
         // --- both
         case 'loot': {
-          const left = this._loot.filter((l) => !l.taken);
+          // (Plain loops: this runs every frame under fire.)
+          const loot = this._loot;
+          let nLeft = 0, countLeft = false, best = null, bd = 2.2, firstLeft = null, firstVault = null;
+          for (let i = 0; i < loot.length; i++) {
+            const l = loot[i];
+            if (l.taken) continue;
+            nLeft++;
+            if (!firstLeft) firstLeft = l;
+            if (l.def.kind === 'count') countLeft = true;
+            else if (!firstVault) firstVault = l;
+            if (l.def.kind !== 'count' && C.vaultOpen < 0.5) continue;
+            const dd = Math.hypot(l.def.x - p.pos.x, l.def.z - p.pos.z);
+            if (dd < bd) { bd = dd; best = l; }
+          }
           const full = d.carried.length >= d.bag;
-          if (full || !left.length) {
+          if (full || !nLeft) {
             this._noAct();
             if (full) this._say(D().L.bagsFull);
             this._stage('exit');
             break;
           }
-          if (C.vaultOpen < 0.5 && !this._loot.some((l) => l.def.kind === 'count' && !l.taken)) {
+          if (C.vaultOpen < 0.5 && !countLeft) {
             this._objective('Wait for the vault door...', null);
             break;
           }
-          let best = null, bd = 2.2;
-          for (const l of left) {
-            if (l.def.kind !== 'count' && C.vaultOpen < 0.5) continue;
-            const dd = Math.hypot(l.def.x - p.pos.x, l.def.z - p.pos.z);
-            if (dd < bd) { bd = dd; best = l; }
+          const target = best || firstVault || firstLeft;
+          if (d.bagText === undefined || d.bagN !== d.carried.length) {
+            d.bagN = d.carried.length;
+            d.bagText = 'Fill the bags: ' + d.carried.length + ' / ' + d.bag + ' (' + money(this._gross()) + ').';
           }
-          const target = best || left.find((l) => l.def.kind !== 'count') || left[0];
-          this._objective('Fill the bags: ' + d.carried.length + ' / ' + d.bag + ' (' + money(this._gross()) + ').', { x: target.def.x, z: target.def.z, y: KERB });
+          this._objective(d.bagText, target.def.x, target.def.z, KERB);
           if (d.grab) {
             d.grab.t += dt;
             g.hud.popText && d.grab.t < dt * 1.5 && g.hud.popText('Grabbing...', 'good');
@@ -1330,11 +1432,12 @@
             }
             this._noAct();
           } else if (best) {
-            this._act(best.def.x, KERB, best.def.z, 2.2, 'Grab ' + best.def.label + '  (' + money(best.def.value) + ')', () => {
-              d.grab = { l: best, t: 0, T: d.quiet ? 2.6 : 1.8 };
-              p.frozen = true;
-              p.vel.set(0, 0, 0);
-            });
+            d.best = best;
+            if (best !== d.bestShown) {
+              d.bestShown = best;
+              d.bestLabel = 'Grab ' + best.def.label + '  (' + money(best.def.value) + ')';
+            }
+            this._act(best.def.x, KERB, best.def.z, 2.2, d.bestLabel, this._grabFn || (this._grabFn = () => this._grab()));
           } else this._noAct();
           break;
         }
@@ -1365,9 +1468,10 @@
           }
           if (heli) {
             const s = P.liftStops[2];
-            this._objective(C.where === 'roof' ? 'Get in the Sparrow.' : 'Up to the roof: the staff lift, then the Sparrow.', C.where === 'roof' ? { x: v.pos.x, z: v.pos.z, y: v.pos.y } : C.where === 'out' ? { x: v.pos.x, z: v.pos.z, y: v.pos.y } : { x: s.callX, z: s.callZ, y: C.where === 'floor' ? P.FY : KERB });
+            if (C.where === 'roof' || C.where === 'out') this._objective(C.where === 'roof' ? 'Get in the Sparrow.' : 'Up to the roof: the staff lift, then the Sparrow.', v.pos.x, v.pos.z, v.pos.y);
+            else this._objective('Up to the roof: the staff lift, then the Sparrow.', s.callX, s.callZ, C.where === 'floor' ? P.FY : KERB);
             C.staffAccess = true;
-          } else this._objective('Out through the dock to the car.', { x: v.pos.x, z: v.pos.z, y: v.pos.y });
+          } else this._objective('Out through the dock to the car.', v.pos.x, v.pos.z, v.pos.y);
           if (d.quiet && !d.alarm && C.where === 'out' && !d.toldOut) d.toldOut = true;
           break;
         }
@@ -1376,7 +1480,7 @@
           const L = P.LOCKUP;
           if (g.police.level > 0) this._objective('Lose the police.', null);
           else {
-            this._objective('Take the bags to the lock-up on Lantana Avenue.', { x: L.x0 - 6, z: (L.door0 + L.door1) / 2, y: KERB });
+            this._objective('Take the bags to the lock-up on Lantana Avenue.', L.x0 - 6, (L.door0 + L.door1) / 2, KERB);
             const pos = p.inVehicle ? p.vehicle.pos : p.pos;
             const fast = p.inVehicle && Math.abs(p.vehicle.speed || 0) > 3;
             if (this._atLockup(p.inVehicle && p.vehicle.kind === 'heli' ? 30 : 10) && !fast && !(p.vehicle && p.vehicle.flying)) this._finish(j);
@@ -1446,11 +1550,8 @@
         return;
       }
       if (koTarget && !d.grab && !this._game) {
-        this._act(koTarget.pos.x, koTarget.pos.y, koTarget.pos.z, 2.0, 'Knock the guard out', () => {
-          koTarget.knock(Math.sin(p.heading) * 1.4, 1, Math.cos(p.heading) * 1.4, 0, 'player', 0);
-          d.ko.push(koTarget);
-          if (g.audio && g.audio.meleeHit) g.audio.meleeHit('blunt');
-        });
+        d.koTarget = koTarget;
+        this._act(koTarget.pos.x, koTarget.pos.y, koTarget.pos.z, 2.0, 'Knock the guard out', this._fn('KO'));
       } else if (this.actItem.enabled && this.actItem.label === 'Knock the guard out') this._noAct();
     }
 
@@ -1522,7 +1623,12 @@
       if (!this._game) return;
       const C = this.casino;
       const g = this.game;
+      const G = this._game;
       this._game = null;
+      // The drill's window listeners go with it (it reopens each time Jay steps back to it).
+      if (G.up) window.removeEventListener('mouseup', G.up);
+      if (this._keyUp) window.removeEventListener('keyup', this._keyUp, true);
+      this._keyUp = null;
       if (C.session && C.session.heist) C.session = null;
       C.ui.close();
       g.player.frozen = false;

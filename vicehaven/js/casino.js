@@ -515,6 +515,8 @@
       }
       this.rope = mesh(rb, 'rope');
       this.ropeCol = ph.addBox(H.x + 0.8, y, H.z0 - 0.9, H.x + 1.0, y + 1.0, H.z1 + 0.9, 'railing', F.SOLID | F.SHOTS);
+      // Above it, for walking only (not for bullets or the camera; no floor to land on): no jumping the rope.
+      this.ropeTop = ph.addBox(H.x + 0.8, y + 1.0, H.z0 - 0.9, H.x + 1.0, y + 2.6, H.z1 + 0.9, 'railing', F.SOLID | F.NOFLOOR);
       // The loading dock's roller door.
       const K = P.DOCK;
       const kb = new VH.GeometryBuilder({});
@@ -571,6 +573,16 @@
     }
 
     /** The front doors, the staff doors, the rope, the dock and the vault, each frame while awake. */
+    /** Someone on their way out is at the front doors (a plain loop: this runs every frame). */
+    _leaverAtDoor(dz) {
+      const list = this.people;
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        if (!a.dead && a.brain && a.brain.exiting && Math.abs(a.pos.z - dz) < 3) return true;
+      }
+      return false;
+    }
+
     _moveParts(dt) {
       const g = this.game;
       const P = this.P;
@@ -579,7 +591,7 @@
       // Front doors: open for Jay within a few metres (either side), shut in Multiplayer.
       const D = P.DOOR;
       const near = !this.mpInert && p.x > D.x0 - 2 && p.x < D.x1 + 2 && Math.abs(p.z - D.z) < DOOR_NEAR && Math.abs(p.y - P.FY) < 2.5;
-      const want = near || (this.session === null && this.people.some((a) => !a.dead && a.brain && a.brain.exiting && Math.abs(a.pos.z - D.z) < 3)) ? 1 : 0;
+      const want = near || (this.session === null && this._leaverAtDoor(D.z)) ? 1 : 0;
       const was = this.doorOpen;
       this.doorOpen = clamp(this.doorOpen + (want ? dt * 2.4 : -dt * 1.6), 0, 1);
       if (this.doorOpen !== was) {
@@ -608,6 +620,7 @@
       const ropeDown = this.hlAccess && !this.mpInert;
       this.rope.visible = !ropeDown && !!this._hallOn;
       this.ropeCol.flags = ropeDown ? 0 : F.SOLID | F.SHOTS;
+      this.ropeTop.flags = ropeDown ? 0 : F.SOLID | F.NOFLOOR;
       // The dock door and the gate: the heist opens them (dockTarget / gateTarget).
       this.dockOpen = clamp(this.dockOpen + ((this.dockTarget || 0) > this.dockOpen ? dt * 0.6 : -dt * 0.6), 0, 1);
       if (Math.abs(this.dockOpen - (this.dockTarget || 0)) < 0.02) this.dockOpen = this.dockTarget || 0;
@@ -1346,7 +1359,7 @@
         this._gunT = 0;
         return;
       }
-      if (g.casinoHeist && g.casinoHeist.busy && g.casinoHeist.busy()) return; // the heist runs its own guards
+      if (g.casinoHeist && g.casinoHeist.ownsAlarm && g.casinoHeist.ownsAlarm()) return; // the finale runs its own guards (a prep doesn't: a gun out while casing the place still gets the warning)
       const w = g.combat && g.combat.weapon;
       const armed = p.aiming && w && w.slot !== 'unarmed' && w.slot !== 'melee';
       if (!armed) {

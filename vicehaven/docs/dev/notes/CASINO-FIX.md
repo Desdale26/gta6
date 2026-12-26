@@ -25,6 +25,15 @@ roulette st/ln (C5=R10), drill listeners (C9=R8).
   clicks use the same lattice.
 - C8 Eyes: a seen photo doesn't count.
 
+- C9/R8 drill listeners: _closeGame removes G.up (mouseup) and this._keyUp (keyup, capture).
+- C6 rope: ropeTop collider y+1.0..2.6 (SOLID|NOFLOOR, no shots/camera), toggled with ropeCol.
+- R11 allocations: casino.js _leaverAtDoor loop; heist loot/eyes/wheels stages plain loops, _objective(text,x,z,y)
+  + _target() reuse one mark object, prompt actions cached (_fn('Dock'|'Hack'|'Gate'|'Charge'|'Drill'|'KO'),
+  _koFn/_takeFn/_snapFn/_grabFn), objective strings cached (bagText, aimText).
+- R9: _watchGuns skips only for heist.ownsAlarm() (the finale); Eyes already fails on C.alarm.
+- Inside Man: _walkedAway on 'go'/'take' too.
+- R7: SOLSTICE club(885, -74.32) on the hotel's set-back front; place z -72.3.
+
 ## Next
-C6 rope height, C7 slot camera, C9/R8 drill listeners, R7 SOLSTICE sign, R9 Eyes gun, R11 allocations,
-Inside Man walk-away?, then tests (casino-test, smoke, save-test, validate-story, dry-run), perf, report.
+C7 slot camera (slotcam.mjs in scratch: configs [side, back, height, targetY, fov]), then tests
+(casino-test, smoke, save-test, validate-story, dry-run), perf (perf/casino-check.json spots), report.
