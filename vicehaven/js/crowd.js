@@ -67,7 +67,7 @@
         // Style parts only exist on instances that have them.
         if ((slot == 12.0 && iStyle.x < 0.5) || (slot == 13.0 && iStyle.y < 0.5) || (slot == 14.0 && iStyle.z < 0.5)) transformed = vec3(0.0);
         if (slot == 1.0 && iStyle.x > 0.5) transformed = vec3(0.0); // the cap replaces the hair cap
-        ${depthOnly ? '' : `
+        ${depthOnly ? 'if (iStyle.w > 0.5) transformed = vec3(0.0); // no shadow: indoors, under a roof (a.noShadow)' : `
         vec3 c = vec3(1.0);
         if (slot == 0.0) c = iSkin;
         else if (slot == 1.0 || slot == 13.0) c = iHair;
@@ -224,7 +224,7 @@
           set(pal.iShirt, L.shirt);
           set(pal.iBottom, L.bottom);
           set(pal.iShoes, L.shoes);
-          pal.iStyle.setXYZW(i, L.cap ? 1 : 0, L.longHair ? 1 : 0, L.bag ? 1 : 0, 0);
+          pal.iStyle.setXYZW(i, L.cap ? 1 : 0, L.longHair ? 1 : 0, L.bag ? 1 : 0, a.noShadow ? 1 : 0);
           a._slot = i;
           a._paletteDirty = false;
           this._palDirty = true;

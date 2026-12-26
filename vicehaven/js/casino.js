@@ -1277,7 +1277,13 @@
       for (let i = 0; i < list.length; i++) {
         const a = list[i];
         // (Anyone who has run out onto the terrace or the street is drawn as usual.)
-        let occ = !camInHall && a.pos.x > IN.x0 && a.pos.x < IN.x1 && a.pos.z > IN.z0 && a.pos.z < IN.z1;
+        const inside = a.pos.x > IN.x0 && a.pos.x < IN.x1 && a.pos.z > IN.z0 && a.pos.z < IN.z1;
+        // Under the roof no sun reaches them (and the hall's floor takes no shadows): none cast (crowd.js).
+        if (a.noShadow !== inside) {
+          a.noShadow = inside;
+          a._paletteDirty = true;
+        }
+        let occ = !camInHall && inside;
         if (occ && through) {
           // Where the line from the camera to their middle crosses the doorway's plane.
           const t = (D.z - cam.z) / (a.pos.z - cam.z);
