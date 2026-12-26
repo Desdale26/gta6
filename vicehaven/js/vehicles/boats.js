@@ -1338,7 +1338,7 @@
       // The speed it can still stop from before `close` (about 2.5 m/s² hard astern, a heavy hull carries its way):
       // it eases off in time instead of running down whoever it is after.
       const vMax = Math.sqrt(5 * Math.max(0, d - close));
-      if (d < close) inp.accel = v.vF > 1 ? -1 : 0;
+      if (d < close) inp.accel = v.vF > 0.4 ? -1 : 0;
       else if (v.vF > vMax + 1) inp.accel = -1;
       else inp.accel = clamp((vMax - v.vF) / 4, 0.35, 1) * (Math.abs(err) > 1.4 ? 0.45 : 1);
       inp.handbrake = Math.abs(err) > 1.1 && v.speed > 8 ? 1 : 0;

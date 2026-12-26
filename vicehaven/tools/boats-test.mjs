@@ -380,19 +380,36 @@ try {
     P.teleport(x + 20, z, 0, 0);
     g.vehicles.entering = { v, side: 1, t: 0, phase: 'in', jacked: false, fromX: x, fromZ: z, toX: x, toZ: z };
     g.vehicles._finishEnter();
-    // A touch of throttle, then coast into the ring (it starts once he is under 32 km/h).
+    // Cruise through the ring: nothing. Then come back in, stop in it a moment: it starts.
     T.hold('moveForward');
-    g.advance(0.9);
+    g.advance(2.5);
     T.release();
-    for (let i = 0; i < 80 && !g.marinas.run; i++) g.advance(0.1);
+    let cruised = false;
+    for (let i = 0; i < 30; i++) {
+      g.advance(0.1);
+      if (g.marinas.run) cruised = true;
+    }
+    v.yaw = Math.PI / 2;
+    v.vel.set(0, 0, 0);
+    v.pos.x = x - 22;
+    v.pos.z = z;
+    g.advance(0.3);
+    for (let i = 0; i < 150 && !g.marinas.run; i++) {
+      T.release();
+      const d = Math.hypot(v.pos.x - x, v.pos.z - z);
+      if (d > 7 && v.vF < 4) T.hold('moveForward');
+      else if (d < 9 && v.vF > 0.8) T.hold('moveBack');
+      g.advance(0.1);
+    }
+    T.release();
     const run = g.marinas.run;
     const frozen = g.frozenControls;
     const hud = document.body.classList.contains('in-challenge');
     g.advance(3.2);
-    return { started: !!run, frozen, hud, phase: g.marinas.run && g.marinas.run.phase, gates: g.marinas.gates.filter((q) => q.visible).length, frozenAfter: g.frozenControls };
+    return { cruised, started: !!run, frozen, hud, phase: g.marinas.run && g.marinas.run.phase, gates: g.marinas.gates.filter((q) => q.visible).length, frozenAfter: g.frozenControls };
   });
   await pic(p, 'race-start');
-  record('Lagoon Sprint: the start ring starts it (held for 3-2-1, the HUD, the next gates shown), then GO', ring.started && ring.frozen && ring.hud && ring.phase === 'go' && ring.gates === 2 && !ring.frozenAfter, ring);
+  record('Lagoon Sprint: cruising through the start ring does nothing; stopping in it starts it (held for 3-2-1, the HUD, the next gates shown), then GO', !ring.cruised && ring.started && ring.frozen && ring.hud && ring.phase === 'go' && ring.gates === 2 && !ring.frozenAfter, ring);
   const race = await p.evaluate(() => {
     const g = VH.game;
     const money0 = g.player.money;

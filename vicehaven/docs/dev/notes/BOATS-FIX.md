@@ -31,4 +31,17 @@ Every browser run through /home/user/gta6-wild/vb.
   R11 (type 'boatrace', MV.TYPES.boatrace, glyph alias), R1 (player.js swim -> _sky.reset + _skyQuiet), R2 (swim.checkGround lake floor),
   R3/C3 (crowd._deepAhead stops agents at deep water; police officers hold; _updateBust: no swim, |dy|<=1.2), C6 (main.js boats not cars),
   R7 (boats float line sinks after 6 s), R8 (main.js passenger of a puppet car), R10 (VH.Boats.prebuild(group) all palettes + warm models).
-- Next: verification play script (fix1.mjs), boats-test update (race start = stop in ring), then C4 bridges (raised navigation spans).
+- fix1.mjs / fix2.mjs (scratch) play-verified: C1 (riptide 1 hit 20.3 m/s hp 499; glancing 18.6 then 2.6; thunder 1 hit; car 22.2 one hit hp 350 as before),
+  C2 (patrol stands off 13-14.5 m, no hits; driverless Swift over a swimmer: one hit of 37), R5 (prompt 'Take the Harbour Patrol', aboard),
+  C3 (officer 1.7 m off, 2.7 m above: bust 0), C5 (cruise 21 km/h through ring: no start; stop: starts), R4 (no restart after finish),
+  R6 (rep 30 x4 then capped), R2 (out of rowing boat mid-lake: swim), R1 (no canopy/skyView/wind after chute into bay), R7 (wreck to -7.4),
+  C6 (moored launch boarded with F: count unchanged; car +1), R11 (Boat race), C7 (same array).
+  Helmsman: d<close now astern while vF > 0.4 (was 1: it crept to 8.7 m).
+- C4 (in progress): raised navigation spans. island.js SPANS {paloma_bridge, southbay_causeway: x 580-624}, RAMP 60 (eased), RISE 5.4,
+  SOFFIT 4.2 (5.3 m over the water); buildRaised: ramps in 6 m pieces (road/marks/walkways/parapets/railings, ramp colliders), embankment,
+  span underside, abutments x0-2.4..x0 / x1..x1+2.4 (sea floor to 5.1, proud 0.5), red/green lights. Piers skipped in the channel.
+  world.js _buildSegment: flat road/collider/marks cut at VH.Island.raisedGap(road) = [520, 684]. neonstrand.js festoon follows deckY.
+  marinas.js: MOUTHS (602,-288)/(602,790); _via routes police boats through a span between lagoon and bay; Lagoon Sprint re-gated
+  under both spans twice (24 gates) -> medal times to re-measure. boats-test race start: cruise through (no start), then stop in ring.
+- Next: br1.mjs results (profile, car over, boats under, walkway, stills, R3 quay with 'interceptor', police through span), race autopilot for
+  new Lagoon medals, then smoke, save-test, boats-test, mp-test --only 3,5,35, validate-story/dry-run (world/districts touched), perf, report.

@@ -17,7 +17,7 @@
  *              for you (Hask Harbour Patrol, officers firing from the deck)
  *   races      four timed courses with gates of buoys, medals, cash, Rep and
  *              records (saved), on the map and in the phone's Jobs app:
- *              the Lagoon Sprint (jet ski, the lagoon between the bridges),
+ *              the Lagoon Sprint (jet ski, the lagoon and under both bridges),
  *              the Marina Run (speedboat, in and out of the marina), the Grand
  *              Tour (the offshore powerboat round Isla Paloma) and the Willow
  *              Lake Slalom (the airboat)
@@ -61,8 +61,9 @@
   const RACES = [
     {
       id: 'lagoon_sprint', name: 'Lagoon Sprint', boat: 'riptide', place: 'Paloma Harbour',
-      blurb: 'Out of the harbour, round the lagoon between the bridges and back in. Jet skis only: there are Riptides on the quay.',
-      gates: [[730, 742], [640, 745], [520, 690], [482, 540], [520, 300], [482, 120], [625, 22], [600, -62], [500, -160], [470, -240], [620, -252], [742, -150], [722, 150], [650, 420], [650, 640], [702, 745], [740, 742]],
+      blurb: 'Out of the harbour and under the Southbay Causeway, a hairpin in the south bay and back under, up the lagoon and under the Paloma Bridge, a hairpin in the north bay and back under, then home. Jet skis only: there are Riptides on the quay.',
+      // (Under each bridge's navigation span twice, x 580-624: island.js. Gates 40-50 m off the decks, in line.)
+      gates: [[730, 742], [596, 748], [596, 835], [540, 905], [650, 905], [612, 840], [612, 748], [520, 690], [482, 540], [520, 300], [560, 40], [500, -160], [596, -240], [596, -335], [540, -400], [650, -410], [612, -335], [612, -240], [742, -150], [722, 150], [650, 420], [650, 640], [702, 745], [740, 742]],
       medals: { gold: 126, silver: 139, bronze: 158 }, rewards: { gold: 900, silver: 450, bronze: 200 }, r: 12,
     },
     {
@@ -85,6 +86,9 @@
     },
   ];
   const MEDALS = ['gold', 'silver', 'bronze'];
+  // The middle of each bridge's navigation span (island.js SPANS), where boats pass between the lagoon and the bays.
+  const MOUTHS = [{ x: 602, z: -288 }, { x: 602, z: 790 }];
+
 
   function fmt(t) {
     const m = Math.floor(t / 60);
@@ -425,7 +429,10 @@
       return null;
     }
 
-    /** Which stretch of water: the lagoon between the bridges is closed; everything else joins round the island; lakes are lakes. */
+    /**
+     * Which stretch of water: the lagoon between the bridges (open to the bays only under their spans: _via);
+     * everything else joins round the island; lakes are lakes.
+     */
     _basin(x, z) {
       if (x > 424 && x < 780 && z > -288 && z < 790) return 'lagoon';
       if (VH.Water && VH.Water.lakeAt(x, z)) return 'lake';
@@ -438,6 +445,38 @@
       let n = 0;
       for (let i = 0; i < L.length; i++) if (!L[i].removed) L[n++] = L[i];
       L.length = n;
+    }
+
+    /**
+     * By water from boat v to (x, z): straight there, or between the lagoon and a bay through the nearer bridge's
+     * navigation span (line up 40 m off it, then straight through). Fills `out` {x, z}; true for a waypoint.
+     */
+    _via(v, x, z, out) {
+      const vx = v.pos.x;
+      const vz = v.pos.z;
+      for (const M of MOUTHS) {
+        // Under one already: carry on through to the side he is on.
+        if (Math.abs(vx - M.x) < 24 && Math.abs(vz - M.z) < 16 && (z - M.z) * (vz - M.z) <= 0) {
+          out.x = M.x;
+          out.z = M.z + (z > M.z ? 40 : -40);
+          return true;
+        }
+      }
+      if ((this._basin(vx, vz) === 'lagoon') === (this._basin(x, z) === 'lagoon')) return false;
+      let best = MOUTHS[0];
+      let bd = Infinity;
+      for (const M of MOUTHS) {
+        const d = Math.hypot(M.x - vx, M.z - vz) + Math.hypot(M.x - x, M.z - z);
+        if (d < bd) {
+          bd = d;
+          best = M;
+        }
+      }
+      const side = vz < best.z ? -1 : 1;
+      const lined = Math.abs(vx - best.x) < 12 && Math.abs(vz - best.z) < 45;
+      out.x = best.x;
+      out.z = best.z + (lined ? -side : side) * 40;
+      return true;
     }
 
     _updatePolice(dt) {
@@ -512,6 +551,7 @@
           tgt.x = t.x;
           tgt.z = t.z;
           tgt.close = P.inVehicle ? 10 : 16;
+          if (this._via(v, t.x, t.z, tgt)) tgt.close = 4; // (through a bridge's span first)
           return tgt;
         });
         v.setSpeed(10);

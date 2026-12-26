@@ -147,6 +147,141 @@
     }
   }
 
+  // 3.3 (BOATS): each lagoon crossing rises over a navigation span in its middle, so boats pass between the
+  // lagoon and the bays (the Lagoon Sprint goes under both). The flat road stops at the ramps' feet (world.js
+  // asks raisedGap); buildRaised builds the ramps on their solid embankment, the span and its abutments.
+  const SPANS = { paloma_bridge: [580, 624], southbay_causeway: [580, 624] };
+  const RAMP = 60; //    each ramp's length (an eased rise, 13.5% at its steepest)
+  const RISE = 5.4; //   the road over the span
+  const SOFFIT = 4.2; // the span's underside: 5.3 m over the water
+
+  /** A bridge's raised stretch: the span [x0, x1] and the ramps' feet r0, r1 (or null). */
+  function spanOf(br) {
+    const s = br && SPANS[br.id];
+    return s ? { x0: s[0], x1: s[1], r0: s[0] - RAMP, r1: s[1] + RAMP, rise: RISE, soffit: SOFFIT } : null;
+  }
+
+  /** The road's height at x along a bridge (0 off its raised stretch). */
+  function deckY(br, x) {
+    const s = spanOf(br);
+    if (!s || x <= s.r0 || x >= s.r1) return 0;
+    if (x >= s.x0 && x <= s.x1) return RISE;
+    const t = x < s.x0 ? (x - s.r0) / RAMP : (s.r1 - x) / RAMP;
+    return RISE * t * t * (3 - 2 * t);
+  }
+
+  /**
+   * A bridge's raised stretch: two ramps on a solid embankment (the parapets are its sides, down into the
+   * water) up to the span on its two abutments, the navigation channel under it. Merged into the chunks like
+   * the rest of the bridge (no draw calls of its own); solid everywhere a boat, a car or Jay can reach.
+   */
+  function buildRaised(world, br, S, o) {
+    const ph = world.physics;
+    const F = VH.COLLIDE;
+    const { half, z, zIn0, zIn1, deck, walkCol } = o;
+    const P0 = zIn0 - 0.3; // the parapets' outer faces
+    const P1 = zIn1 + 0.3;
+    const PT = KERB + 0.55; // the parapet's top over the road
+    const segs = (world.layout && world.layout.segments) || [];
+    const sg = segs.find((q) => q.road.axis === 'x' && q.road.coord === z);
+    const road = sg ? sg.road : { median: 0, lanesPerDirection: 2 };
+    const M = road.median || 0;
+    const n = road.lanesPerDirection || 1;
+    const laneW = (half - M / 2 - 0.5) / n;
+    const asphalt = [0.97, 0.97, 0.97];
+    const WHITE = VH.col(0xe9e7df);
+    const YELLOW = VH.col(0xe0b12e);
+    const rail = VH.col(0xe8e4dc);
+    // The road's markings as on the flat (world.js): edge lines, the double yellow, dashed lane lines.
+    const bands = [[-(half - 0.4) - 0.075, -(half - 0.4) + 0.075, WHITE], [half - 0.4 - 0.075, half - 0.4 + 0.075, WHITE]];
+    if (!M) bands.push([-0.22, -0.1, YELLOW], [0.1, 0.22, YELLOW]);
+    const dashes = [];
+    for (let k = 1; k < n; k++) dashes.push(M / 2 + k * laneW, -(M / 2 + k * laneW));
+    const Y = (x) => deckY(br, x);
+    // A strip facing up across z0..z1, from xa (height ya) to xb (yb).
+    const top = (b, xa, ya, xb, yb, z0, z1, col) => b.polygon([[xa, ya, z1], [xb, yb, z1], [xb, yb, z0], [xa, ya, z0]], col);
+    // An upright face at zz from xa to xb, bottom ya0..yb0, top ya1..yb1, facing +z (s > 0) or -z.
+    const face = (b, xa, ya0, ya1, xb, yb0, yb1, zz, s, col) => {
+      if (s > 0) b.polygon([[xa, ya0, zz], [xb, yb0, zz], [xb, yb1, zz], [xa, ya1, zz]], col);
+      else b.polygon([[xb, yb0, zz], [xa, ya0, zz], [xa, ya1, zz], [xb, yb1, zz]], col);
+    };
+    // A ramp collider across z0..z1 from (xa, ya) to (xb, yb).
+    const slope = (xa, ya, xb, yb, z0, z1, tag) => {
+      if (Math.abs(yb - ya) < 1e-4) return ph.addBox(xa, S.soffit, z0, xb, ya, z1, tag);
+      const up = yb > ya;
+      return ph.addRamp((xa + xb) / 2, (z0 + z1) / 2, (z1 - z0) / 2, (xb - xa) / 2, up ? Math.PI / 2 : -Math.PI / 2, -1.6, Math.min(ya, yb), Math.max(ya, yb), tag);
+    };
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    const v = new THREE.Vector3();
+    const sc = new THREE.Vector3();
+
+    const piece = (xa, xb) => {
+      const ya = Y(xa);
+      const yb = Y(xb);
+      const onSpan = xa >= S.x0 - 1e-3 && xb <= S.x1 + 1e-3;
+      const bot = onSpan ? S.soffit : -1.6; // (over the channel, the deck; elsewhere the embankment, into the water)
+      const ctx = world.ctxAt((xa + xb) / 2, z);
+      // The carriageway and its markings.
+      top(ctx.road, xa, ya, xb, yb, z - half, z + half, asphalt);
+      for (const [c0, c1, col] of bands) top(ctx.marks, xa, ya + 0.005, xb, yb + 0.005, z + c0, z + c1, col);
+      for (const off of dashes) {
+        for (let p = Math.floor(xa / 8) * 8 + 1; p < xb; p += 8) {
+          const d0 = Math.max(p, xa);
+          const d1 = Math.min(p + 3, xb);
+          if (d1 - d0 > 0.05) top(ctx.marks, d0, Y(d0) + 0.005, d1, Y(d1) + 0.005, z + off - 0.07, z + off + 0.07, WHITE);
+        }
+      }
+      slope(xa, ya, xb, yb, z - half, z + half, 'road');
+      // The walkways, a kerb up from the road.
+      for (const [w0, w1, s] of [[zIn0, z - half, 1], [z + half, zIn1, -1]]) {
+        top(ctx.concrete, xa, ya + KERB, xb, yb + KERB, w0, w1, walkCol);
+        face(ctx.concrete, xa, ya, ya + KERB, xb, yb, yb + KERB, s > 0 ? w1 : w0, s, walkCol);
+        slope(xa, ya + KERB, xb, yb + KERB, w0, w1, 'kerb');
+      }
+      // The parapets (their outer faces are the embankment's sides, or the span's fascia) and the railing on top.
+      for (const [p0, p1, s] of [[P0, zIn0, -1], [zIn1, P1, 1]]) {
+        top(ctx.concrete, xa, ya + PT, xb, yb + PT, p0, p1, deck);
+        face(ctx.concrete, xa, bot, ya + PT, xb, bot, yb + PT, s < 0 ? p0 : p1, s, deck);
+        face(ctx.concrete, xa, ya + KERB, ya + PT, xb, yb + KERB, yb + PT, s < 0 ? p1 : p0, -s, deck);
+        ph.addBox(xa, bot, p0, xb, Math.max(ya, yb) + 2.2, p1, 'railing', F.SOLID | F.SHOTS);
+        const zr = s < 0 ? zIn0 - 0.15 : zIn1 + 0.15;
+        const len = Math.hypot(xb - xa, yb - ya);
+        const ang = Math.atan2(yb - ya, xb - xa);
+        for (const [h, th] of [[0.57, 0.06], [0.3, 0.04]]) {
+          v.set((xa + xb) / 2, (ya + yb) / 2 + PT + h, zr);
+          q.setFromAxisAngle(zAxis, ang);
+          sc.set(len + 0.02, th, 0.07);
+          m.compose(v, q, sc);
+          ctx.prop.merge(box, m, rail);
+        }
+        for (let px = Math.ceil(xa / 2.4) * 2.4; px < xb; px += 2.4) ctx.prop.box(px - 0.04, Y(px) + PT, zr - 0.04, px + 0.04, Y(px) + PT + 0.6, zr + 0.04, rail);
+      }
+    };
+
+    // The ramps, in 6 m pieces, and the span.
+    const STEP = 6;
+    for (let a = S.r0; a < S.x0 - 1e-3; a += STEP) piece(a, Math.min(S.x0, a + STEP));
+    piece(S.x0, S.x1);
+    for (let a = S.x1; a < S.r1 - 1e-3; a += STEP) piece(a, Math.min(S.r1, a + STEP));
+    // Under the ramps, the embankment (the parapets are its sides).
+    ph.addBox(S.r0, -1.6, P0, S.x0, 0, P1, 'concrete');
+    ph.addBox(S.x1, -1.6, P0, S.r1, 0, P1, 'concrete');
+    // The span's underside, and the two abutments down to the sea floor (a little proud of the parapets), with
+    // a red and a green light on each, either side of the channel.
+    const cs = world.ctxAt((S.x0 + S.x1) / 2, z);
+    cs.concrete.polygon([[S.x0, S.soffit, P0], [S.x1, S.soffit, P0], [S.x1, S.soffit, P1], [S.x0, S.soffit, P1]], VH.colMul(deck, 0.8));
+    for (const [a, b, out] of [[S.x0 - 2.4, S.x0, 1], [S.x1, S.x1 + 2.4, -1]]) {
+      const c = world.ctxAt((a + b) / 2, z);
+      c.concrete.box(a, SEA_FLOOR, P0 - 0.5, b, S.rise - 0.3, P1 + 0.5, deck, { uvScale: 4 });
+      ph.addBox(a, SEA_FLOOR, P0 - 0.5, b, S.rise - 0.3, P1 + 0.5, 'pier', F.ALL);
+      const fx = out > 0 ? b + 0.02 : a - 0.06;
+      for (const [zz, col] of [[P0 + 0.6, 0xff2a1e], [P1 - 0.6, 0x2aff5a]]) c.screen.box(fx, S.soffit - 1.0, zz - 0.2, fx + 0.04, S.soffit - 0.6, zz + 0.2, VH.col(col, 2.4));
+    }
+  }
+
   /** A bridge (or causeway) along an x-running road between the seawall and the island. */
   function buildBridge(world, br) {
     const L = VH.Landmarks;
@@ -157,8 +292,14 @@
     const steel = VH.col(0xe8e4dc);
     const zIn0 = z - half - WALK;
     const zIn1 = z + half + WALK;
-    for (let a = br.from; a < br.to - 0.01; a += 48) {
-      const b = Math.min(br.to, a + 48);
+    const S = spanOf(br);
+    if (S) buildRaised(world, br, S, { half, z, zIn0, zIn1, deck, walkCol });
+    // The flat deck, in 48 m pieces either side of the raised stretch.
+    const flat = [];
+    for (const [f, t] of S ? [[br.from, S.r0], [S.r1, br.to]] : [[br.from, br.to]]) {
+      for (let a = f; a < t - 0.01; a += 48) flat.push([a, Math.min(t, a + 48)]);
+    }
+    for (const [a, b] of flat) {
       const ctx = world.ctxAt((a + b) / 2, z);
       // The deck slab under the road and the walkways.
       ctx.concrete.box(a, -1.6, zIn0 - 0.3, b, -0.02, zIn1 + 0.3, deck, { uvScale: 4, bottom: true, skip: { top: true, w: a > br.from, e: b < br.to } });
@@ -176,14 +317,15 @@
     }
     // Piers every 36 m.
     for (let x = br.from + 30; x < br.to - 10; x += 36) {
+      if (S && x > S.x0 - 3 && x < S.x1 + 3) continue; // (the navigation channel)
       const ctx = world.ctxAt(x, z);
       ctx.concrete.box(x - 1.4, SEA_FLOOR, zIn0 + 1, x + 1.4, -1.6, zIn1 - 1, deck, { uvScale: 4 });
       world.physics.addBox(x - 1.4, SEA_FLOOR, zIn0 + 1, x + 1.4, -1.6, zIn1 - 1, 'pier');
     }
     // Lamps on the walkways.
     for (let x = br.from + 14; x < br.to - 8; x += 28) {
-      world.addProp('streetlight', x, KERB, zIn0 + 0.6, 0, 1);
-      world.addProp('streetlight', x + 14, KERB, zIn1 - 0.6, Math.PI, 1);
+      world.addProp('streetlight', x, deckY(br, x) + KERB, zIn0 + 0.6, 0, 1);
+      world.addProp('streetlight', x + 14, deckY(br, x + 14) + KERB, zIn1 - 0.6, Math.PI, 1);
     }
     // Suspension towers and cables (scenery: the deck carries the cars).
     const TOP = 52;
@@ -234,9 +376,9 @@
           }
           for (let x = x0 + 6; x < x1 - 3; x += 12) {
             const y = yAt((x - x0) / (x1 - x0));
-            if (y < KERB + 3) continue;
+            if (y < deckY(br, x) + KERB + 3) continue;
             const ctx = world.ctxAt(x, z);
-            ctx.prop.box(x - 0.06, KERB + 0.55, zz - 0.06, x + 0.06, y, zz + 0.06, steel);
+            ctx.prop.box(x - 0.06, deckY(br, x) + KERB + 0.55, zz - 0.06, x + 0.06, y, zz + 0.06, steel);
           }
         }
       }
@@ -274,6 +416,16 @@
     },
 
     shoreEdges,
+    spanOf,
+    deckY,
+
+    /** world.js: where the flat road along `road` stops for a bridge's raised stretch, [from, to] along it, or null. */
+    raisedGap(road) {
+      if (road.axis !== 'x') return null;
+      const br = ((VH.Data && VH.Data.island && VH.Data.island.bridges) || []).find((b) => b.axis === 'x' && b.coord === road.coord);
+      const s = spanOf(br);
+      return s ? [s.r0, s.r1] : null;
+    },
   };
 
   VH.Island = Island;
