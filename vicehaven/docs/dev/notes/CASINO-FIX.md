@@ -40,6 +40,9 @@ roulette st/ln (C5=R10), drill listeners (C9=R8).
   street/line by keys, slot camera miss distance, rope jump, saves vault/job, gun in prep, abandon/walk away,
   board asleep, people hidden from street) + drill listener count + vault seen through dock.
 
+- C7 slot camera: shot (side 0.25, back 0.8, FY+2.7) → machine (FY+0.3), fov 50 (slotcam.mjs sheets 1-6).
+- Tried noShadow for indoor people (79c1f14): no measurable GPU gain → reverted (44ec902).
+- Tests: casino-test 59/59, smoke 73/73, save-test ok, validate-story 0 problems, dry-run --dlc 51/51; perf casino-fix2.
+
 ## Next
-C7 slot camera (slotcam.mjs in scratch: configs [side, back, height, targetY, fov]), then tests
-(casino-test, smoke, save-test, validate-story, dry-run), perf (perf/casino-check.json spots), report.
+Done: report docs/dev/reports/CASINO-FIX.md.
