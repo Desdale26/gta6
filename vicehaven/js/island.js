@@ -11,7 +11,9 @@
  *             Causeway (Seabreeze Street, z = 790): a deck under the road,
  *             walkways, parapets and railings that cars can't jump, piers
  *             down to the sea floor and, on the Paloma Bridge, two
- *             suspension towers with cables (scenery)
+ *             suspension towers with cables (scenery); 3.3: each rises
+ *             on ramps over a navigation span in the middle (x 580-624,
+ *             5.3 m clear over the water) so boats pass under it
  *
  * The roads themselves (the asphalt, its markings and the 'road' collider
  * the cars drive on) are ordinary road segments from citygen.js, at y = 0
@@ -19,6 +21,8 @@
  *
  *   VH.Island.build(world, layout) -> { land, bridges, shore }
  *   VH.Island.bridgeAt(x, z)       -> the bridge under (x, z), or null
+ *   VH.Island.deckY(br, x)         -> the road's height along a bridge (0 off the rise)
+ *   VH.Island.raisedGap(road)      -> [x0, x1] where a road's flat paving stops for the rise (world.js)
  */
 (function () {
   'use strict';

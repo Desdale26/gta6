@@ -823,6 +823,11 @@
         if (a.state !== 'down' && !a.held && !a.puppet) {
           this._move(a, dt);
           this._carCheck(a);
+          // Out of their depth in the bay (shoved off a boat, over a quay in a scuffle): they swim off for the shore.
+          if (a.pos.y < -1.9 && !a.dead && VH.Water) {
+            const wy = VH.Water.surface(a.pos.x, a.pos.z);
+            if (wy !== null && a.pos.y < wy - 0.9) (this._sunk || (this._sunk = [])).push(a);
+          }
         } else if (a.puppet && a.state !== 'down' && !a.held && movers.length) this._carCheck(a, true); // (only the car we drive: mp-world.js)
         // Draw and animate only what can be seen.
         a.visible = dist < 115 && (dist < 12 || game.isVisible(a.pos.x, a.pos.y + 1, a.pos.z, 1.2)) && !a.hidden;
@@ -831,6 +836,14 @@
           if (a.dead) this._dropGun(a);
           else a.gun.visible = false;
         }
+      }
+      if (this._sunk && this._sunk.length) {
+        const sw = player && player.swim;
+        for (const a of this._sunk) {
+          if (sw && sw._splash) sw._splash(a.pos.x, VH.Water.surface(a.pos.x, a.pos.z), a.pos.z, 1.2, 6);
+          this.remove(a);
+        }
+        this._sunk.length = 0;
       }
       this._separate(dt);
       if (player && !player.inVehicle) this._scareNearCars();

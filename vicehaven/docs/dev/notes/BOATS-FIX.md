@@ -43,5 +43,11 @@ Every browser run through /home/user/gta6-wild/vb.
   world.js _buildSegment: flat road/collider/marks cut at VH.Island.raisedGap(road) = [520, 684]. neonstrand.js festoon follows deckY.
   marinas.js: MOUTHS (602,-288)/(602,790); _via routes police boats through a span between lagoon and bay; Lagoon Sprint re-gated
   under both spans twice (24 gates) -> medal times to re-measure. boats-test race start: cruise through (no start), then stop in ring.
-- Next: br1.mjs results (profile, car over, boats under, walkway, stills, R3 quay with 'interceptor', police through span), race autopilot for
-  new Lagoon medals, then smoke, save-test, boats-test, mp-test --only 3,5,35, validate-story/dry-run (world/districts touched), perf, report.
+- br1-br3 verified: profile 0 -> 5.4 eased, walkway 5.55, ceiling 4.2 over the channel; car Paloma Bridge at 138-180 km/h no hits
+  (Southbay runs hit traffic cars mesa/pipit only); Jay walks up the walkway; riptide, patrol (tallest) and Thunderchild under the spans: no hits;
+  riptide into the embankment: solid (18.6 m/s, one hit); swim under: fine; police boat follows a jet ski through the Southbay span (x 602) no hits;
+  R3: officers stop at the quay edge (x 780, y 0), no bust while he swims; out of the water they cuff him. Stills br2-* (daytime) looked at.
+- Lagoon Sprint: mid-lagoon zigzag kept (the Harbor Point pier at ~545,10). Autopilot 172.7 s, no impacts -> gold 177 / 195 / 222, pay 1200/600/260.
+- R3 (jacked crew): crowd.js: a non-down agent deep in the bay (y < wy-0.9) splashes and is removed (swims off).
+- WORLD.md and island.js header document the spans.
+- Next: br4 (clean car runs, quay jack, race shot under span), then smoke, save-test, boats-test, mp-test --only 3,5,35, dry-run --dlc, perf, report.

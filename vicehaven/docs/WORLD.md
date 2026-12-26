@@ -124,6 +124,13 @@ Bridge and the Southbay Causeway make a loop through Isla Paloma.
   It continues on the island as Bridge Street to Airfield Road (x 1300).
 - **Southbay Causeway**: Seabreeze Street, z = 790, x 424..780 (same deck,
   no towers), from Sandpiper Drive to Paloma Way at the spur.
+- 3.3 (BOATS): both rise over a navigation span in the middle so boats pass
+  between the lagoon and the bays: the road climbs 5.4 m on 60 m eased ramps
+  (x 520..580 and 624..684, on a solid embankment) to a flat span x 580..624
+  whose underside is 5.3 m over the water, on two abutments (x 577.6..580,
+  624..626.4) with a red and a green light each. `VH.Island.deckY(br, x)`
+  gives the road's height; world.js stops the flat paving at
+  `VH.Island.raisedGap(road)`. Anything placed along the decks follows deckY.
 - The mainland boardwalk and seawall are cut where the bridge leaves
   Harbor Point (z −297..−279); the causeway leaves from the Sandpiper beach
   strip.
