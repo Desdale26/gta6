@@ -1,6 +1,6 @@
 # BOATS-FIX report (wild/boats, afa2c62 → HEAD)
 
-I checked all 18 findings from BOATS-CHECK (C1-C7) and BOATS-REVIEW (R1-R11) in play. All 18 were real, and all are now fixed, the lows included. C4, the bridges, needed new world work: both lagoon crossings now rise over a navigation span. Smoke, save-test, boats-test and validate-story pass. mp-test --only 3,5,35 passes apart from one flaky count in check 5 (details under Tests).
+I checked all 18 findings from BOATS-CHECK (C1-C7) and BOATS-REVIEW (R1-R11) in play. All 18 were real, and all are now fixed, the lows included. C4, the bridges, needed new world work: both lagoon crossings now rise over a navigation span. Smoke, save-test, boats-test, validate-story and dry-run --dlc pass. mp-test --only 3,5,35 passes; one flaky count in check 5 passed on a rerun (details under Tests).
 
 Scratch scripts and logs: `/tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scratchpad/BOATS-FIX/`
 - Play scripts: fix1.mjs, fix2.mjs, br1.mjs to br6.mjs, race.mjs (autopilot), mpr8.mjs (two players online), each with a matching .log.
