@@ -293,9 +293,10 @@
       this.draw();
       const s = this.spot.seat;
       const fx = Math.sin(this.spot.yaw), fz = Math.cos(this.spot.yaw);
-      // Over Jay's shoulder at the screen.
+      // High over Jay's shoulder, looking down at the machine: its reels and topper sit above the screen's
+      // panel (which covers the lower half) and his head below them, not in front.
       const FY = this.casino.P.FY;
-      this.casino.shot(s.x + fz * 0.35 + fx * 0.75, FY + 1.75, s.z - fx * 0.35 + fz * 0.75, this.spot.x, FY + 1.35, this.spot.z, 50, true);
+      this.casino.shot(s.x + fz * 0.25 + fx * 0.8, FY + 2.7, s.z - fx * 0.25 + fz * 0.8, this.spot.x, FY + 0.3, this.spot.z, 50, true);
       this.ui.message(th.blurb);
     }
 
