@@ -668,6 +668,32 @@
         T.splayDR = L(T.splayDR, 1.15 - T.splay, th * f);
         T.elbowR = L(T.elbowR, 1.25, th * f);
       }
+      // The wingsuit (k.wing, wingsuit.js): arms straight out to the sides and a little back (the arm wings run
+      // from wrist to hip), legs spread and straight (the tail wing between them), head up to see ahead; a bank
+      // (k.roll) drops one arm and lifts the other.
+      const wg = (k.wing || 0) * f;
+      if (wg > 0) {
+        const roll = k.roll || 0;
+        const fw = 0.025 * (0.3 + wind);
+        T.shoulderL = L(T.shoulderL, -0.2 + Math.sin(t * 12.7) * fw, wg);
+        T.shoulderR = L(T.shoulderR, -0.2 + Math.sin(t * 13.3 + 1) * fw, wg);
+        T.splay = L(T.splay, 1.34, wg);
+        T.splayDL = L(T.splayDL, -roll * 0.16 + Math.sin(t * 11.1) * fw, wg);
+        T.splayDR = L(T.splayDR, roll * 0.16 + Math.sin(t * 10.3 + 2) * fw, wg);
+        T.elbowL = L(T.elbowL, 0.08, wg);
+        T.elbowR = L(T.elbowR, 0.08, wg);
+        T.hipL = L(T.hipL, -0.05 + Math.sin(t * 9.1) * fw, wg);
+        T.hipR = L(T.hipR, -0.05 + Math.sin(t * 9.7 + 2) * fw, wg);
+        T.kneeL = L(T.kneeL, 0.06, wg);
+        T.kneeR = L(T.kneeR, 0.06, wg);
+        T.ankleL = L(T.ankleL, -0.7, wg);
+        T.ankleR = L(T.ankleR, -0.7, wg);
+        T.legSplay = L(T.legSplay || 0, 0.34, wg);
+        T.lean = L(T.lean, -0.2, wg);
+        T.twist = L(T.twist, 0, wg);
+        T.headPitch = L(T.headPitch, -0.85, wg);
+        T.headYaw = L(T.headYaw, roll * 0.25, wg);
+      }
       // The dive out of a door (k.jump, seconds since the bail-out; skydive.js turns the body): crouched
       // on the sill, legs driving off with the arms thrown forward over the head, tucked through the
       // barrel roll, then opening out into the arch above.

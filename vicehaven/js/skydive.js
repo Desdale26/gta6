@@ -475,8 +475,9 @@ vec3 transformed;
       this.doorSide = 0;
       this.tip = 0; //       and how much further forward than usual it starts (rad)
       this.yawOff = 0;
+      this.wing = 0; //      the wingsuit spread (wingsuit.js): the glide's pose, the body along the flight path, rolled into turns
       this.active = false;
-      this.pose = { free: 0, canopy: 0, dive: 0, bank: 0, steer: 0, brake: 0, tumble: 0, throwArm: 0, t: 0, wind: 0, flare: 0, jump: -1, side: 1 };
+      this.pose = { free: 0, canopy: 0, dive: 0, bank: 0, steer: 0, brake: 0, tumble: 0, throwArm: 0, t: 0, wind: 0, flare: 0, jump: -1, side: 1, wing: 0, roll: 0 };
       this.chute = { pilot: 0, stream: 0, inflate: 0, flap: 0 };
       this._from = { pilot: 0, stream: 0, inflate: 0 }; // (how far out it still was when opened again)
       this._open = false;
@@ -493,6 +494,7 @@ vec3 transformed;
       this.yawOff = 0;
       this.swing = this.swingV = this.side = this.sideV = 0;
       this.pitch = this.rollY = this.rollZ = 0;
+      this.wing = 0;
       this.chute.pilot = this.chute.stream = this.chute.inflate = 0;
       this._from.pilot = this._from.stream = this._from.inflate = 0;
       this.active = false;
@@ -576,7 +578,11 @@ vec3 transformed;
       const settle = this.tumbleT < 3 ? 1 - Math.exp(-this.tumbleT * 4) * Math.cos(this.tumbleT * 6.5) : 1;
       // (Through the dive out of the door the keys only take over as it ends.)
       const ctl = mv ? smoothstep(0.85, 1.25, tau) : 1;
-      const pitchFree = (mv ? movePitch(tau) + this.tip * (1 - smoothstep(0.08, 0.3, tau)) : (Math.PI / 2) * settle) + this.dive * (this.dive > 0 ? 0.95 : 0.16) * ctl + Math.sin(this.knockT * 7.3) * 0.5 * kt;
+      let pitchFree = (mv ? movePitch(tau) + this.tip * (1 - smoothstep(0.08, 0.3, tau)) : (Math.PI / 2) * settle) + this.dive * (this.dive > 0 ? 0.95 : 0.16) * ctl + Math.sin(this.knockT * 7.3) * 0.5 * kt;
+      // In a wingsuit the body lies along the flight path (flatter than it: the wings take the air), head up in a flare.
+      this.wing = sky ? clamp(t.wing || 0, 0, 1) : damp(this.wing, 0, 6, dt);
+      const wg = this.wing * (1 - kt);
+      if (wg > 0) pitchFree = lerp(pitchFree, Math.PI / 2 - (t.gam || 0) * 0.5 + Math.sin(this.time * 1.7) * 0.015, wg);
       // Swing: a pendulum under the canopy, kicked by the opening and by braking and turning.
       const k = 10;
       const c = 2.4;
@@ -597,6 +603,7 @@ vec3 transformed;
       // (The barrel roll is a whole turn, so it ends where it began: dropped back to nought once done.)
       const roll = mv && tau < 0.85 ? side * Math.PI * 2 * smoothstep(0.3, 0.85, tau) : 0;
       this.rollY = this.free * (this.bank * 0.55 * ctl + Math.sin(tau * 5.2) * 0.9 * tumble) + roll;
+      if (wg > 0) this.rollY = lerp(this.rollY, -(t.roll || 0) * this.free, wg);
       this.yawOff = mv ? this.doorSide * (Math.PI / 2) * (1 - smoothstep(0.65, 1.15, tau)) * this.free : 0;
       this.rollZ = this.canopyW * this.side;
       this.pivotY = lerp(1.0, 1.5, this.canopyW / Math.max(1e-3, this.free + this.canopyW));
@@ -618,6 +625,8 @@ vec3 transformed;
       P.t = this.time;
       P.wind = this.wind;
       P.flare = this.brake;
+      P.wing = wg;
+      P.roll = t.roll || 0;
     }
 
     /** Turn and place a rig root for this pose: pos = the feet (Vector3), heading = yaw. */

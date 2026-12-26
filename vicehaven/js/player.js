@@ -110,8 +110,11 @@
       this.chutePack = false; // a parachute on his back (any aircraft has one): a long fall becomes a skydive
       this.skyAgl = 0; // metres above the ground (or the sea) under him while skydiving
       this.skyTurn = 0; // rad/s the view (and with it Jay) turns in a skydive (camera.js)
-      this.skyView = { on: false, free: 0, canopy: 0, speed: 0, speedK: 0, turn: 0 }; // for camera.js
-      this.skyAudio = { wind: 0, canopy: 0, flap: 0, warn: 0 }; // for audio.js
+      this.skyView = { on: false, free: 0, canopy: 0, speed: 0, speedK: 0, turn: 0, wing: 0, chaseYaw: 0, chasePitch: 0, prox: 0 }; // for camera.js
+      this.skyAudio = { wind: 0, canopy: 0, flap: 0, warn: 0, prox: 0, wing: 0 }; // for audio.js (prox, wing: skysports.js's whoosh)
+      this.hasWingsuit = false; // bought at Cloudbreak, Paloma Field (skysports.js): the wingsuit key spreads it in a freefall
+      this.skyPin = false; // held still in the air (a wingsuit course's countdown, challenges.js): not the hands-off canopy of a scene
+      this.jet = null; // the jetpack, worn (jetpack.js): { lit, ... }
       this.skyDoor = null; // the aircraft door he dived out of (skycine.js): { v, side, lx, ly, lz }
       this.doorBeat = null; // up out of his seat and out of the door before that dive (startDoorBeat; skycine.js films it)
       this.skyOffset = new THREE.Vector3(); // where he is drawn, from where he is (out of the door)
@@ -131,10 +134,13 @@
       // The parachute: the pack on his back, the canopy (drawn once while loading so its shader is
       // ready), the pose weights and the wind streaks (skydive.js).
       this._sky = new VH.Skydive.SkyVisual();
-      this._skyT = { sky: false, open: false, dive: 0, bank: 0, steer: 0, brake: 0, hSpeed: 0, vy: 0, deployT: -1, bail: false, door: 0 };
+      this._skyT = { sky: false, open: false, dive: 0, bank: 0, steer: 0, brake: 0, hSpeed: 0, vy: 0, deployT: -1, bail: false, door: 0, wing: 0, gam: 0, roll: 0 };
       this._chute = new VH.Skydive.Canopy(scene, VH.Skydive.SUNSET);
       this._chute.warm();
       this._streaks = new VH.Skydive.Streaks(scene);
+      // The wingsuit's wings (wingsuit.js), drawn once while loading too.
+      this._wings = VH.Wingsuit ? new VH.Wingsuit.Membrane(scene) : null;
+      if (this._wings) this._wings.warm();
       this._packMesh = this._buildPack();
       VH.events.on('vehicle:enter', (e) => {
         if (!(e && e.v && (e.v.kind === 'plane' || e.v.kind === 'heli'))) return;
@@ -249,6 +255,12 @@
       }
       if (this.noclip) {
         this._noclipStep(dt, camYaw);
+        return;
+      }
+      // A wingsuit course's countdown (challenges.js): held where he is in the air, the wings out, the keys waiting.
+      if (this.skyPin) {
+        this.vel.set(0, 0, 0);
+        for (const k of PIN_DROP) this.input.discard(k);
         return;
       }
       // A scene that starts in a skydive doesn't hang him in the air: hands off the keys, the canopy
@@ -423,6 +435,12 @@
       }
       if (res.hit) {
         const vn = this.vel.x * res.x + this.vel.z * res.z;
+        // Into a wall at wingsuit speed (a glancing blow slides along it): _wingCrash.
+        const wg = skyNow && this.parachute.wing;
+        if (wg && wg.on && wg.k > 0.5 && vn < -VH.Wingsuit.WS.crash) {
+          this._wingCrash(-vn, res.x, res.z, false);
+          return;
+        }
         if (vn < 0) {
           this.vel.x -= vn * res.x;
           this.vel.z -= vn * res.z;
@@ -865,6 +883,7 @@
       if (!c || c.open) return;
       c.open = true;
       c.deployT = 0;
+      if (c.wing) c.wing.on = false; // (the wings fold as the canopy comes out: wingsuit.js)
       // Opened again while it is still spilling air, it fills from there (skydive.js SkyVisual does the same).
       c.hold = c.inflate;
       c.snatched = c.inflate > 0.55;
@@ -1027,6 +1046,8 @@
         if (c.open) this._closeChute();
         else this._openChute(false);
       }
+      // The wingsuit key spreads the wings in a freefall and folds them again (wingsuit.js).
+      if (inp.consume('wingsuit') && !this.skyHold && !c.open) this._toggleWings();
       if (++c.n % 3 === 0) this.skyAgl = this.pos.y - this._surfaceBelow(this.pos.x, this.pos.z, this.pos.y);
       // A story job can pack an automatic opener (`chuteOpener` on the job: d20, Hob: "Door, out, count
       // three, the chute does the rest"): three seconds out of the door, or still falling free with 120 m
@@ -1047,6 +1068,22 @@
       // knocked about in the air (knock), they come back as he rights himself.
       if (c.knockT > 0) c.knockT -= dt;
       const ctl = (this.skyHold ? 0 : c.bail ? smoothstep(0.2, 0.75, c.t) : 1) * (c.knockT > 0 ? 1 - smoothstep(0.1, 0.8, c.knockT) : 1);
+      // Wings spread: the wingsuit flies him (wingsuit.js); folding, they come in over half a second.
+      const wing = c.wing;
+      if (wing && wing.on && !c.open) {
+        VH.Wingsuit.step(this, c, dt, move, mag, ctl);
+        VH.Wingsuit.probe(this, wing);
+        c.inflate = Math.max(0, c.inflate - dt * 4);
+        c.dive = damp(c.dive, 0, 3, dt);
+        c.bank = damp(c.bank, 0, 3, dt);
+        this.skyTurn = 0;
+        this._skyVy = this.vel.y;
+        return;
+      }
+      if (wing && !wing.on) {
+        wing.k -= dt / VH.Wingsuit.WS.spread;
+        if (wing.k <= 0) c.wing = null;
+      }
       const ix = mag > 0.05 ? move.x * ctl : 0;
       const iy = mag > 0.05 ? move.y * ctl : 0;
       // How much canopy is flying: its timeline after the press, or spilling air once released.
@@ -1095,6 +1132,48 @@
       this.heading = dampAngle(this.heading, camYaw, lerp(2.4, 1.4, infl), dt);
     }
 
+    /** The wingsuit key in a freefall: spread the wings (if he has a wingsuit and room below), or fold them. */
+    _toggleWings() {
+      const c = this.parachute;
+      if (!c || (c.eject && !c.eject.done)) return;
+      if (c.wing && c.wing.on) {
+        c.wing.on = false;
+        VH.events.emit('wingsuit:fold', {});
+        return;
+      }
+      if (!this.hasWingsuit) {
+        VH.events.emit('wingsuit:none', {});
+        return;
+      }
+      if (this.skyAgl < VH.Wingsuit.WS.lowFold) return;
+      const k = c.wing ? c.wing.k : 0;
+      c.wing = VH.Wingsuit.create(this);
+      c.wing.k = Math.max(0, k);
+      VH.events.emit('wingsuit:spread', { height: this.skyAgl, speed: c.wing.V });
+    }
+
+    /**
+     * Into something at wingsuit speed (a wall, a roof, the ground): knocked out of the sky and thrown as a
+     * ragdoll, hurt by how hard he hit (head on at 60 m/s it kills). (nx, nz): the wall's normal.
+     */
+    _wingCrash(speed, nx, nz, ground) {
+      const c = this.parachute;
+      this.parachute = null;
+      this.skyTurn = 0;
+      if (c && c.open) VH.events.emit('player:chute', { phase: 'close' });
+      VH.events.emit('wingsuit:crash', { speed, ground: !!ground });
+      const vn = this.vel.x * nx + this.vel.z * nz;
+      if (vn < 0) {
+        this.vel.x -= 1.5 * vn * nx;
+        this.vel.z -= 1.5 * vn * nz;
+      }
+      this.vel.multiplyScalar(0.3);
+      if (ground) this.vel.y = 2.5;
+      this.throwNext = true; // (a tumble as a ragdoll, as off a bike: _knockStep)
+      this.throwHit = null;
+      this.knock(clamp(8 + (speed - 10) * 1.9, 10, 100), 'fall');
+    }
+
     /** Into the bay: a splash (a belly-flop from high up stings), and the skydive is over. */
     _splash(waterY) {
       const c = this.parachute;
@@ -1122,6 +1201,15 @@
       // A parachute landing is a gentle one: its sink rate is 2-11 m/s, and a flare just before
       // touching down floats him in to run it out. Falling free into the ground is not.
       const c = this.parachute;
+      // A wingsuit into the ground: brought in slow and flat he skids it in, faster he crashes (_wingCrash).
+      if (c && c.wing && c.wing.on && c.wing.k > 0.5 && !c.open) {
+        const hs = Math.hypot(this.vel.x, this.vel.z);
+        if (hs > 15 || this.vel.y < -9) {
+          this.pos.y = g;
+          this._wingCrash(Math.hypot(hs * 0.6, this.vel.y), 0, 0, true);
+          return;
+        }
+      }
       const canopy = !!(c && c.open && c.inflate > 0.8);
       const impact = -this.vel.y;
       if (canopy && c.brake > 0.3 && c.flare > 0.05) this._runOut = 0.9;
@@ -1630,6 +1718,10 @@
       t.hSpeed = Math.hypot(this.vel.x, this.vel.z);
       t.vy = this.vel.y;
       t.deployT = on && c.open ? c.deployT : -1;
+      const wg = on ? c.wing : null;
+      t.wing = wg ? Math.max(0, wg.k) : 0;
+      t.gam = wg ? wg.gam : 0;
+      t.roll = wg ? wg.roll : 0;
       t.bail = this._skyBail;
       t.door = this.skyDoor ? this.skyDoor.side : 0;
       t.tip = this.skyDoor && this.skyDoor.tip ? this.skyDoor.tip : 0;
@@ -1686,6 +1778,14 @@
         sv.canopyQuat(heading, cv.q, dt);
       }
       this._chute.update(dt, ch, cv.org, cv.q, cv.pack, cv.shL, cv.shR, cv.haL, cv.haR);
+      // The wingsuit's wings, stretched over the posed body (wingsuit.js).
+      const wk = sv.active ? sv.wing : 0;
+      if (this._wings) {
+        if (wk > 0.02) {
+          if (!(ch.pilot > 0.01 || ch.stream > 0.01)) root.updateMatrixWorld(true);
+          this._wings.update(this.model, wk, sv.wind, sv.time);
+        } else this._wings.setVisible(false);
+      }
       // Wind streaks round him when he is falling fast.
       const speed = Math.hypot(this.vel.x, this.vel.y, this.vel.z);
       const fast = sv.free * smoothstep(22, 62, speed);
@@ -1698,25 +1798,33 @@
       v.speed = speed;
       v.speedK = smoothstep(20, 75, speed);
       v.turn = this.parachute ? this.skyTurn : 0;
+      const cw = this.parachute && this.parachute.wing;
+      v.wing = wk;
+      v.chaseYaw = heading;
+      v.chasePitch = cw ? cw.gam : 0;
+      v.prox = cw ? cw.prox : 0;
       const a = this.skyAudio;
+      a.wing = wk;
+      a.prox = v.prox * wk;
       a.wind = sv.free * smoothstep(6, 75, speed);
       a.canopy = sv.canopyW;
       a.flap = ch.stream * (1 - ch.inflate * 0.75);
       // The altimeter beeps low and fast with the canopy shut (as the HUD warns: hud.js).
       const c = this.parachute;
       const vs = -this.vel.y;
-      a.warn = c && !c.open && this.state === 'air' && vs > 22 ? (this.skyAgl < 110 ? 2 : this.skyAgl < 260 ? 1 : 0) : 0;
+      a.warn = c && !c.open && !(c.wing && c.wing.on) && this.state === 'air' && vs > 22 ? (this.skyAgl < 110 ? 2 : this.skyAgl < 260 ? 1 : 0) : 0;
     }
 
     /** The canopy, the streaks, the camera's and the wind's skydive off (the pose stays for a ragdoll to start from). */
     _skyQuiet() {
       this._chute.setVisible(false);
       this._streaks.update(0);
+      if (this._wings) this._wings.setVisible(false);
       const v = this.skyView;
       v.on = false;
-      v.free = v.canopy = v.speedK = v.turn = 0;
+      v.free = v.canopy = v.speedK = v.turn = v.wing = v.prox = 0;
       const a = this.skyAudio;
-      a.wind = a.canopy = a.flap = a.warn = 0;
+      a.wind = a.canopy = a.flap = a.warn = a.prox = a.wing = 0;
     }
 
     /** The parachute container on his back with its harness (one mesh, on the spine). */
@@ -1763,6 +1871,8 @@
 
   // No keys (a scene that starts in a skydive: fixedUpdate).
   const NO_MOVE = { x: 0, y: 0 };
+  // Presses dropped while he is held in the air for a wingsuit course's countdown (skyPin).
+  const PIN_DROP = ['jump', 'crouch', 'parachute', 'wingsuit', 'jetpack'];
 
   // The door beat (startDoorBeat), in game seconds from F, at normal speed (PARA.md point 13: quick, then the slow
   // motion as he falls): his hand to the handle (grip), the door yanked open over `open` (swinging on by itself once

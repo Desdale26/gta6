@@ -621,7 +621,12 @@
         this.skyKeyLabel = el('span', '', 'Open parachute');
         this.skyKeyRow.append(this.skyKey, this.skyKeyLabel);
         this.skyWarn = el('div', 'sky-warn', 'Open your parachute!');
-        this.sky.append(this.skyLabel, this.skyAlt, this.skyBar, this.skyVs, this.skyKeyRow, this.skyWarn);
+        // The wingsuit key (wingsuit.js), once he has one.
+        this.skyWingRow = el('div', 'sky-key sky-wing');
+        this.skyWingKey = el('kbd', '', 'Q');
+        this.skyWingLabel = el('span', '', 'Spread wingsuit');
+        this.skyWingRow.append(this.skyWingKey, this.skyWingLabel);
+        this.sky.append(this.skyLabel, this.skyAlt, this.skyBar, this.skyVs, this.skyKeyRow, this.skyWingRow, this.skyWarn);
         this.root.append(this.sky);
       }
       this._set('skyOn', on, (v) => {
@@ -639,8 +644,17 @@
         this.skyFill.style.height = Math.round((100 * v) / this._skyTop) + '%';
       });
       const vs = Math.max(0, Math.round(-p.vel.y));
-      this._set('skyVs', vs, (v) => {
-        this.skyVs.textContent = '↓ ' + v + ' m/s';
+      // In a wingsuit, the airspeed too.
+      const wing = c.wing && c.wing.on ? c.wing : null;
+      const kmh = wing ? Math.round(Math.hypot(p.vel.x, p.vel.y, p.vel.z) * 3.6) : -1;
+      this._set('skyVs', vs * 10000 + kmh, () => {
+        this.skyVs.textContent = (kmh >= 0 ? kmh + ' km/h  ·  ' : '') + '↓ ' + vs + ' m/s';
+      });
+      const wingKey = !p.hasWingsuit || c.open ? 0 : wing ? 2 : 1;
+      this._set('skyWing', wingKey + (this.input.lastDevice === 'gamepad' ? 3 : 0), () => {
+        this.skyWingRow.classList.toggle('visible', wingKey > 0);
+        this.skyWingKey.textContent = this.input.labelFor('wingsuit');
+        this.skyWingLabel.textContent = wingKey === 2 ? 'Fold the wings' : 'Spread wingsuit';
       });
       // The key: once the canopy is flying, near the ground, the flare instead.
       const flying = c.open && c.inflate > 0.9;
@@ -654,7 +668,8 @@
         this.skyKeyRow.classList.toggle('flare', flareNow);
       });
       // Low and fast with it shut: a gentle warning, then a red one.
-      const warn = !c.open && vs > 22 ? (agl < 110 ? 2 : agl < 260 ? 1 : 0) : 0;
+      // (In a wingsuit only right down near the ground: flying low is the point.)
+      const warn = wing ? (vs > 20 && agl < 25 ? 2 : 0) : !c.open && vs > 22 ? (agl < 110 ? 2 : agl < 260 ? 1 : 0) : 0;
       this._set('skyWarn', warn, (v) => {
         this.sky.classList.toggle('warn', v > 0);
         this.sky.classList.toggle('danger', v > 1);

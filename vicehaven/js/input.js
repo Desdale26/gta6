@@ -36,10 +36,10 @@
     7: 'fire', //        RT / R2
     8: 'map', //         View / Share
     9: 'pause', //       Menu / Options
-    10: 'sprint', //     Left stick press
+    10: ['sprint', 'wingsuit'], // Left stick press (the wingsuit in a freefall)
     11: 'lookBehind', // Right stick press
     12: 'phone', //      D-pad up (the phone; duty in a cab or work vehicle)
-    13: 'horn', //       D-pad down
+    13: ['horn', 'jetpack'], // D-pad down (the jetpack on foot)
     14: 'lights', //     D-pad left
     15: 'daytime', //    D-pad right
   };
@@ -128,7 +128,7 @@
     /** Label for the first key bound to an action, e.g. "E". */
     labelFor(action) {
       if (this.lastDevice === 'gamepad') {
-        const pad = { jump: 'A', parachute: 'A', crouch: 'B', reload: 'X', interact: 'Y', aim: 'LT', fire: 'RT', sprint: 'L3', camera: 'RB', pause: 'Menu', daytime: 'D-pad →', weaponWheel: 'LB', vehicle: 'Y', map: 'View' };
+        const pad = { jump: 'A', parachute: 'A', crouch: 'B', reload: 'X', interact: 'Y', aim: 'LT', fire: 'RT', sprint: 'L3', wingsuit: 'L3', jetpack: 'D-pad ↓', camera: 'RB', pause: 'Menu', daytime: 'D-pad →', weaponWheel: 'LB', vehicle: 'Y', map: 'View' };
         if (pad[action]) return pad[action];
       }
       const b = this.bindings[action];
