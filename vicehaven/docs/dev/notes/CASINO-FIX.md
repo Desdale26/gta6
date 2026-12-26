@@ -34,6 +34,12 @@ roulette st/ln (C5=R10), drill listeners (C9=R8).
 - Inside Man: _walkedAway on 'go'/'take' too.
 - R7: SOLSTICE club(885, -74.32) on the hotel's set-back front; place z -72.3.
 
+- Extra (found while fixing): Casino.load restores hlAccess after heist.load (a job ended by the load ran
+  _resetParts and dropped it); the finale's _cleanup keeps hlAccess (taller rope could trap him in the room).
+- casino-test.mjs: new CASINO-FIX block (death mid-grab, pause at table + Enter, forced up mid-hand, roulette
+  street/line by keys, slot camera miss distance, rope jump, saves vault/job, gun in prep, abandon/walk away,
+  board asleep, people hidden from street) + drill listener count + vault seen through dock.
+
 ## Next
 C7 slot camera (slotcam.mjs in scratch: configs [side, back, height, targetY, fov]), then tests
 (casino-test, smoke, save-test, validate-story, dry-run), perf (perf/casino-check.json spots), report.
