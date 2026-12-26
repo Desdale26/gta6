@@ -50,4 +50,9 @@ Every browser run through /home/user/gta6-wild/vb.
 - Lagoon Sprint: mid-lagoon zigzag kept (the Harbor Point pier at ~545,10). Autopilot 172.7 s, no impacts -> gold 177 / 195 / 222, pay 1200/600/260.
 - R3 (jacked crew): crowd.js: a non-down agent deep in the bay (y < wy-0.9) splashes and is removed (swims off).
 - WORLD.md and island.js header document the spans.
-- Next: br4 (clean car runs, quay jack, race shot under span), then smoke, save-test, boats-test, mp-test --only 3,5,35, dry-run --dlc, perf, report.
+- br4-br6: car both ways over Southbay with traffic cleared 109-176 km/h no hits, maxY 5.4; deep-water walker/officer removed; race shot under span.
+- Suite: smoke 73/73 (784 calls), save-test pass, boats-test 31/31 (autopilot 165.1 s -> gold 169/186/211), mp-test 3,5,35: one flaky count in 5
+  (copiesBefore 2: traffic car within 6 m) -> rerun --only 3,5 queued; mpr8.mjs (R8 online passenger) passes; validate-story 0 problems.
+- WILD.md had been committed by mistake in 446b826: untracked again (git rm --cached), file kept.
+- Report drafted: docs/dev/reports/BOATS-FIX.md (placeholders MPRERUN / DRYRUN / PERF).
+- Next: dry-run --dlc, perf (label boats-fix, out scratch perf/), mp rerun, fill report, commit, hand back.
