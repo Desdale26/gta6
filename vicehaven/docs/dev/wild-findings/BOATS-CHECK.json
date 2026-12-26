@@ -1,0 +1,49 @@
+{
+ "key": "BOATS-CHECK",
+ "branch": "wild/boats",
+ "at": "6c9b379",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "A single head-on wall hit wrecks a jet ski and kills Jay (impact counted twice)",
+   "file": "js/vehicles/vehicles.js:387 (via js/vehicles/boats.js:997)",
+   "detail": "Wall hits register twice in consecutive fixed steps at the same speed (p5: [9.10 s, 16.5 m/s, n(0,-1), hp 690] then [9.12 s, 16.8 m/s, n(0,-1), hp 362]). Riptide at 73 km/h into the north causeway: 626+650 crash damage, wrecked, explodes instantly, Jay dead ('You were still inside when it blew up'). A car at 80 km/h into a wall takes one 650 hit and survives."
+  },
+  {
+   "severity": "high",
+   "title": "Harbour Patrol boat runs a swimmer down: instant death at 3 stars",
+   "file": "js/marinas.js:499; js/vehicles/boats.js:1338-1339; js/swim.js:270,343-352",
+   "detail": "At 3 stars treading water in the lagoon, the patrol boat closes 50->8 m in 2 s and hits him 4 times in 0.05 s (55 each at 68 km/h): 100 hp to dead. Helmsman targets the swimmer with close 10 m (a 5200 kg boat at 20 m/s cannot stop), and swim._struck fires every fixed step with no cooldown. A driverless Swift at 54 km/h over a swimmer also killed him (p3)."
+  },
+  {
+   "severity": "medium",
+   "title": "Swimmer cuffed by an officer on the boardwalk 2.4 m above",
+   "file": "js/police.js:686",
+   "detail": "2 stars, treading water against the Harbor Point seawall: officer on the boardwalk (y 0.1) 1.6 m away horizontally, Jay at y -2.4; bust fills, 'Suspect in custody'. The on-foot branch of _updateBust has no height check (the car branch has |dy|>3). Brief: police on foot cannot follow a swimmer."
+  },
+  {
+   "severity": "medium",
+   "title": "Causeways sit in the water: no 'under the bridges', lagoon closed",
+   "file": "js/marinas.js:428-431",
+   "detail": "Both causeways (z -288, z 790) have colliders y -1.6..2.2 with the water at -1.1 (pier at x 600 to -8). Paloma Harbour's six boats and the Lagoon Sprint can never reach the open bay; the brief's races 'under the bridges' are not met. Known to BOATS-BUILD."
+  },
+  {
+   "severity": "low",
+   "title": "Willow Lake Slalom ring hijacks anyone cruising through it",
+   "file": "js/marinas.js:587-617",
+   "detail": "Start ring radius 9.6 m on a ~72x56 m lake; under 32 km/h in the Marsh Hog the race starts at once: boat warped to face gate 2, controls frozen 3 s (p2 'hog to the bank east', p2-hog-bank shows Gate 2/14). Existing challenges start on an Interact prompt."
+  },
+  {
+   "severity": "low",
+   "title": "Every boat boarding counts as a car taken",
+   "file": "js/main.js:441-442",
+   "detail": "Climbing back aboard your own boat from the water, a paid hire boat and any moored boat all increment carsStolen: the first boat unlocks 'Borrowed, Not Stolen: Take your first car', and 'Joyrider: Take 25 cars' can be farmed by hopping over the side and back."
+  },
+  {
+   "severity": "low",
+   "title": "Per-frame allocation in marinas.update; dead _froze check",
+   "file": "js/marinas.js:438,457,918",
+   "detail": "_updatePolice rebuilds this.police with .filter twice every frame even with no police (COMMON.md: no per-frame allocation in hot paths). this._froze is never set, so the check at marinas.js:918 never runs."
+  }
+ ]
+}
