@@ -1640,6 +1640,8 @@
         this.hlAccess = !!d.hl;
       }
       if (this.heist) this.heist.load(d && typeof d === 'object' ? d.heist : undefined);
+      // (A job ended by the load shuts the doors and drops every pass: the Gilded Room's membership is the save's.)
+      this.hlAccess = !!(d && typeof d === 'object' && d.hl);
     }
 
     reset() {

@@ -481,6 +481,13 @@ r = await ev(() => ({ uni: !!H()._uni, filter: !!VH.game.interaction.filter, obj
 record('afterwards: no uniform, no job prompts, the casino locked up again', !r.uni && !r.filter && !r.access && r.vault === 0, r);
 
 // ------------------------------------------------------------------ the loud finale
+// (The drill's window listeners: every one it adds must go again when its screen closes.)
+await ev(() => {
+  window.lis = { add: 0, rem: 0 };
+  const A = window.addEventListener, R = window.removeEventListener;
+  window.addEventListener = function (t, f, o) { if ((t === 'mouseup' || t === 'keyup') && H() && H()._game && H()._game.kind === 'drill') window.lis.add++; return A.call(this, t, f, o); };
+  window.removeEventListener = function (t, f, o) { if ((t === 'mouseup' || t === 'keyup') && H() && (f === H()._keyUp || (H()._game && f === H()._game.up))) window.lis.rem++; return R.call(this, t, f, o); };
+});
 r = await ev(async () => {
   const g = VH.game;
   if (g.player.inVehicle) g.vehicles.exitVehicle();
@@ -508,9 +515,14 @@ r = await ev(async () => {
   out.dock = C().dockOpen;
   out.stage2 = j.stage;
   out.alarm = C().alarm > 0;
+  // From the street outside the blown door, the vault level is drawn through it.
+  const cam = g.renderer.camera.position;
+  out.vaultSeen = !!C()._vaultOn && cam.x < P.DOCK.x;
   return out;
 });
 record('the loud finale: the gunman, a vest and a rifle; the charge blows the dock door', r.gunman && r.armor >= 100 && r.rifle && r.enemies === 4 && r.dock === 1 && r.stage2 === 'l_gate' && r.alarm, r);
+record('the vault level is drawn through the open dock door from outside', r.vaultSeen, r);
+await pic('finale-dock-open');
 r = await ev(() => {
   const g = VH.game;
   const P = C().P;
@@ -546,10 +558,21 @@ r = await ev(() => {
   return { drill: +j.data.drill.toFixed(2), waves: j.data.waves, stage: j.stage, jams };
 });
 record('the drill through the door with waves of security (two)', r.drill >= 1 && r.waves === 2 && r.stage === 'loot', r);
+r = await ev(() => Object.assign({ keyUp: !!H()._keyUp }, window.lis));
+record('the drill leaves no window listeners behind', r.add >= 2 && r.add === r.rem && !r.keyUp, r);
 r = await ev(() => {
   const g = VH.game;
   const j = H().job;
   step(7);
+  // (A grab is under way when the job ends: the freeze must not outlive it. A cancelled grab, then on.)
+  const l0 = H()._loot[0];
+  g.player.teleport(l0.def.x - 1.0, l0.def.z, Math.PI / 2, 0.15);
+  step(0.4);
+  T.press('interact');
+  step(0.3);
+  window.grabFrozen = g.player.frozen && !!j.data.grab;
+  j.data.grab = null;
+  g.player.frozen = false;
   for (const l of H()._loot) {
     if (j.stage !== 'loot') break;
     g.player.teleport(l.def.x - 1.0, l.def.z, Math.PI / 2, 0.15);
@@ -577,6 +600,225 @@ r = await ev(() => {
 });
 record('loud: six grabs (Carmen\'s extra bag), out with four stars, home', r.carried === 6 && r.heat >= 3 && r.done && r.last.approach === 'loud' && r.loud, r);
 record('loud pays less than quiet for the same haul (dye packs)', r.last.gross < 6 * 520000 * 0.81, r.last);
+
+// ------------------------------------------------------------------ CASINO-FIX: the play-test's and the review's cases
+// Killed mid-grab: up at the hospital and able to walk.
+r = await ev(async () => {
+  const g = VH.game;
+  if (g.player.inVehicle) g.vehicles.exitVehicle();
+  step(1);
+  const s = H().state;
+  s.cooldown = 0;
+  s.preps = { inside: true, wheels: true, eyes: true };
+  s.approach = 'loud';
+  H()._startFinale();
+  await new Promise((res) => setTimeout(res, 500));
+  step(1.2);
+  const j = H().job;
+  // Straight to the vault with the bags (what a real night gets to), then a grab, then a fatal shot.
+  j.data.drill = 1;
+  C().vaultTarget = 1;
+  C().vaultOpen = 1;
+  for (const a of j.spawned) if (a.heistHostile && !a.dead) a.damage(999, 'player', 'bullet');
+  H()._stage('loot');
+  const l0 = H()._loot[0];
+  g.player.teleport(l0.def.x - 1.0, l0.def.z, Math.PI / 2, 0.15);
+  step(0.4);
+  T.press('interact');
+  step(0.3);
+  const out = { grabbing: !!(j.data.grab && g.player.frozen) };
+  g.player.damage(9999, 'test');
+  step(8);
+  if (g.player.state === 'dead' && g.respawn) g.respawn();
+  step(2);
+  out.job = !!H().job;
+  out.frozen = g.player.frozen;
+  const x0 = g.player.pos.x, z0 = g.player.pos.z;
+  g.cameraRig.yaw = g.player.heading;
+  T.hold('moveForward');
+  step(1.5);
+  T.release('moveForward');
+  out.moved = +Math.hypot(g.player.pos.x - x0, g.player.pos.z - z0).toFixed(2);
+  return out;
+});
+record('killed mid-grab: the job ends and Jay walks away from the hospital (not frozen)', (r.grabbing || (await ev(() => window.grabFrozen))) && !r.job && !r.frozen && r.moved > 1, r);
+
+// Paused at a table: the screen steps aside, Enter resumes the game (not a hand), and he's still seated after.
+r = await ev(() => {
+  const g = VH.game;
+  g.player.money = Math.max(g.player.money, 2000);
+  g.police.setLevel(0, 'test');
+  g.player.teleport(1046, -20, 0, 5.15);
+  step(0.5);
+  C().sit(C().P.tables.find((q) => q.id === 'bj1'));
+  step(0.3);
+  window.m0 = g.player.money;
+  g.pause();
+  return { sat: !!C().session, state: g.state, held: C().ui.root.classList.contains('hidden-pause') };
+});
+await p.keyboard.press('Enter');
+await step(0.5);
+r = Object.assign(r, await ev(() => {
+  const g = VH.game;
+  return { after: g.state, delta: g.player.money - window.m0, bj: C().session && C().session.game.state, shown: !C().ui.root.classList.contains('hidden-pause'), input: g.input.enabled, frozen: g.player.frozen };
+}));
+record('paused at a table: the screen steps aside, Enter resumes (no hand dealt), still seated with Jay\'s keys off', r.sat && r.state === 'paused' && r.held && r.after === 'playing' && r.delta === 0 && r.bj === 'bet' && r.shown && !r.input && r.frozen, r);
+// Forced up mid-hand: the hand is played out, never handed back.
+r = await ev(() => {
+  const g = VH.game;
+  const bj = C().session.game;
+  const m0 = g.player.money, w0 = C().stats.wagered, p0 = C().stats.paid;
+  bj.bet = 100;
+  bj.deal();
+  step(0.3); // (mid-deal)
+  C().leave('alarm');
+  step(0.2);
+  return { session: !!C().session, net: g.player.money - m0, settled: C().stats.paid - p0 - (C().stats.wagered - w0) };
+});
+record('forced up mid-hand: the hand is played out (the cash moves by its result, no refund)', !r.session && r.net === r.settled, r);
+await ev(() => { VH.game.police.setLevel(0, 'test'); C().alarm = 0; });
+
+// Roulette by keys: a street and a six line from the row under the numbers.
+r = await sitAt('rl1');
+await key('ArrowDown'); await key('ArrowDown'); await key('ArrowDown'); // cy 2 → 5: the streets
+await key('Space');
+await key('ArrowRight');
+await key('Space');
+await pic('roulette-street-keys');
+r = await ev(() => [...C().session.game.bets.keys()]);
+record('roulette by keys: a street and a six line (st:, ln:) from the cursor', r.some((k) => k.startsWith('st:')) && r.some((k) => k.startsWith('ln:')), r);
+await key('KeyS', 3.5);
+await step(6);
+await key('Escape', 0.4);
+
+// The slot's camera: over his shoulder, the machine's screen clear of his head.
+r = await sitAt('s0w4');
+r = await ev(() => {
+  const g = VH.game, s = C().session;
+  if (!s) return { ok: false };
+  C()._shot(10, g.renderer.camera);
+  const c = g.renderer.camera.position, sp = s.spot, FY = C().P.FY;
+  // The line from the camera to the middle of the reels, and Jay's head (seated: about 1.45 m over the floor).
+  const ax = c.x, ay = c.y, az = c.z, bx = sp.x, by = FY + 1.37, bz = sp.z;
+  const hx = sp.seat.x, hy = FY + 1.45, hz = sp.seat.z;
+  const vx = bx - ax, vy = by - ay, vz = bz - az;
+  const t = Math.max(0, Math.min(1, ((hx - ax) * vx + (hy - ay) * vy + (hz - az) * vz) / (vx * vx + vy * vy + vz * vz)));
+  const miss = Math.hypot(ax + vx * t - hx, ay + vy * t - hy, az + vz * t - hz);
+  return { ok: true, miss: +miss.toFixed(2) };
+});
+record('the slot\'s camera sees the machine past Jay\'s head (over his shoulder)', r.ok && r.miss > 0.3, r);
+await pic('slot-camera');
+await key('Escape', 0.4);
+
+// The Gilded Room's rope: no jumping it.
+r = await ev(() => {
+  const g = VH.game;
+  const H0 = C().P.hlDoor;
+  C().hlAccess = false;
+  step(0.3);
+  g.player.teleport(H0.x + 1.7, (H0.z0 + H0.z1) / 2, -Math.PI / 2, 5.15);
+  step(0.3);
+  g.cameraRig.yaw = -Math.PI / 2;
+  T.hold('moveForward');
+  step(0.25);
+  T.press('jump');
+  step(1.5);
+  T.release('moveForward');
+  return { x: +g.player.pos.x.toFixed(2), rope: H0.x + 0.8, outside: g.player.pos.x > H0.x + 0.95 };
+});
+record('the Gilded Room\'s rope can\'t be jumped', r.outside, r);
+
+// Saves: never inside the locked staff side; during a job, where the job began.
+r = await ev(() => {
+  const g = VH.game, P = C().P;
+  const out = {};
+  g.player.teleport(1080, -10, Math.PI, 0.15); // the vault level, no job, no access
+  step(0.3);
+  out.where = C().where;
+  const d1 = g.missions._saveData();
+  out.vaultSave = { x: +d1.pos.x.toFixed(1), y: +d1.pos.y.toFixed(2), z: +d1.pos.z.toFixed(1) };
+  out.vaultOut = Math.abs(d1.pos.x - (P.dockApron.x - 3)) < 0.1 && Math.abs(d1.pos.z - (P.dockApron.z + 6)) < 0.1;
+  const L = P.LOCKUP;
+  g.player.teleport(L.x0 - 4, (L.door0 + L.door1) / 2, 0, 0.15);
+  step(0.3);
+  H().state.cooldown = 0;
+  H()._startPrep('eyes');
+  step(0.3);
+  out.job = H().job && H().job.id;
+  g.player.teleport(1080, -10, Math.PI, 0.15);
+  g.police.setLevel(3, 'test');
+  g.environment.hours = 2.5;
+  step(0.3);
+  const d2 = g.missions._saveData();
+  out.jobSave = { x: +d2.pos.x.toFixed(1), z: +d2.pos.z.toFixed(1), heat: d2.heat, hours: d2.hours };
+  out.jobOk = Math.abs(d2.pos.x - (L.x0 - 4)) < 0.5 && d2.heat === 0 && d2.hours !== 2.5;
+  g.police.setLevel(0, 'test');
+  return out;
+});
+record('a save in the vault level comes back outside the dock; one during a job, where the job began (no heat)', r.where === 'vault' && r.vaultOut && r.job === 'eyes' && r.jobOk, r);
+
+// A gun out on the floor during a prep: the warning still comes.
+r = await ev(() => {
+  const g = VH.game;
+  C().alarm = 0;
+  C()._warned = -999;
+  g.player.teleport(1046, -18, 0, 5.15);
+  g.combat.giveWeapon('pistol', 60, true);
+  g.combat.select('pistol');
+  step(0.5);
+  T.hold('aim');
+  step(1.0);
+  T.release('aim');
+  g.player.aiming = false;
+  g.combat.select('fists');
+  step(0.3);
+  return { job: H().job && H().job.id, warned: C()._warned > 0 };
+});
+record('a gun drawn during the Eyes prep gets the guards\' warning', r.job === 'eyes' && r.warned, r);
+
+// The pause menu drops a prep; walking away for good drops one too.
+r = await ev(() => {
+  const g = VH.game;
+  g.pause();
+  const btn = g.ui.abandonBtn;
+  const out = { shown: btn.style.display !== 'none', label: btn.textContent.trim() };
+  btn.click();
+  step(0.3);
+  out.job = !!H().job;
+  out.state = g.state;
+  const L = C().P.LOCKUP;
+  g.player.teleport(L.x0 - 4, (L.door0 + L.door1) / 2, 0, 0.15);
+  step(0.3);
+  H()._startPrep('eyes');
+  step(0.3);
+  out.job2 = !!H().job;
+  g.player.teleport(300, 0, 0, g.physics.groundHeight(300, 0, 40));
+  step(1);
+  out.job3 = !!H().job;
+  return out;
+});
+record('a prep can be dropped: "Abandon job" in the pause menu, or by walking away', r.shown && /Abandon job/.test(r.label) && !r.job && r.state === 'playing' && r.job2 && !r.job3, r);
+
+// The planning board, 220 m away, leaves the casino asleep.
+r = await toBoard();
+r = Object.assign(r, await ev(() => ({ awake: C().awake, people: C().people.length })));
+record('the planning board opens without waking the casino (no people built 220 m away)', r.open && !r.awake && r.people === 0, r);
+await key('Escape', 0.3);
+
+// From the street with the doors shut, the floor's people aren't drawn (walls); through the open doors, they are.
+r = await ev(() => {
+  const g = VH.game, P = C().P, D = P.DOOR;
+  g.player.teleport((D.x0 + D.x1) / 2, D.z - 16, Math.PI, g.physics.groundHeight((D.x0 + D.x1) / 2, D.z - 16, 3));
+  g.cameraRig.yaw = Math.PI;
+  step(1.5);
+  const inside = C().people.filter((a) => a.pos.x > P.IN.x0 && a.pos.x < P.IN.x1 && a.pos.z > P.IN.z0 && a.pos.z < P.IN.z1);
+  const out = { awake: C().awake, inside: inside.length, drawnShut: inside.filter((a) => a.visible).length, hidden: inside.filter((a) => a.occluded).length, door: +C().doorOpen.toFixed(2) };
+  g.player.teleport(1046, -20, 0, 5.15);
+  step(1);
+  out.drawnIn = C().people.filter((a) => a.visible).length;
+  return out;
+});
+record('from the street the floor\'s people are hidden by the walls; on the floor they are drawn', r.awake && r.inside > 20 && (r.door > 0.02 || (r.drawnShut === 0 && r.hidden === r.inside)) && r.drawnIn > 5, r);
 
 // ------------------------------------------------------------------ dying on a job; save and load; a new game
 r = await ev(() => {

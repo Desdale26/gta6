@@ -647,7 +647,9 @@
       C.staffAccess = false;
       C.liftPass = false;
       if (j.id === 'finale') {
+        const member = C.hlAccess; // (the Gilded Room's membership isn't the night's to take: he might be standing in it)
         C._resetParts();
+        C.hlAccess = member;
         C.alarm = 0;
         C._clearPeople();
         C.awake = false;
