@@ -64,7 +64,7 @@
       blurb: 'Out of the harbour and under the Southbay Causeway, a hairpin in the south bay and back under, up the lagoon and under the Paloma Bridge, a hairpin in the north bay and back under, then home. Jet skis only: there are Riptides on the quay.',
       // (Under each bridge's navigation span twice, x 580-624: island.js. Gates 40-50 m off the decks, in line.)
       gates: [[730, 742], [596, 748], [596, 835], [540, 905], [650, 905], [612, 840], [612, 748], [520, 690], [482, 540], [520, 300], [482, 120], [625, 22], [600, -62], [500, -160], [596, -240], [596, -335], [540, -400], [650, -410], [612, -335], [612, -240], [742, -150], [722, 150], [650, 420], [650, 640], [702, 745], [740, 742]],
-      medals: { gold: 177, silver: 195, bronze: 222 }, rewards: { gold: 1200, silver: 600, bronze: 260 }, r: 12,
+      medals: { gold: 169, silver: 186, bronze: 211 }, rewards: { gold: 1200, silver: 600, bronze: 260 }, r: 12,
     },
     {
       id: 'marina_run', name: 'Marina Run', boat: 'swift', place: 'Coral Marina',
