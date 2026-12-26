@@ -1187,6 +1187,9 @@
         }
       }
 
+      // Cloudbreak at Paloma Field: the wingsuit, its courses, a roof lift (skysports.js).
+      if (!run && g.skySports && g.skySports.phoneItems) safe(() => g.skySports.phoneItems(add), null);
+
       // Odd jobs, at their depots.
       const jobs = safe(() => (g.oddJobs && g.oddJobs.jobs ? g.oddJobs.jobs() : null), null);
       if (jobs) {
