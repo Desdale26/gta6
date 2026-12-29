@@ -1,0 +1,46 @@
+{
+ "key": "BIKESHOT-REVIEW",
+ "diff": "cbed9c9..wild/bikes",
+ "findings": [
+  {
+   "id": "R1",
+   "severity": "high",
+   "title": "Crew riding pillion on Jay's bike shoot Jay (npcFire traces into his rider capsule)",
+   "where": "js/combat.js:2012,2015-2026; js/missions.js:110-120",
+   "evidence": "Crew inCar fire from car.pos+0.3, muzzle = pos+0.45*heading at ~1.65 m (heading never updated). Headless: kestrel, crew heading 0, 10 pistol shots per target direction at 15 m: targets behind and behind-left hit Jay 10/10 and 10/10 (6.8 HP each); random headings 7-11/400. Before the diff these rays cleared the 1.15 m bike box.",
+   "fix": "npcFire: ignore the shooter's own vehicle, e.g. this.trace(..., a, a.inCar || null, true)."
+  },
+  {
+   "id": "R2",
+   "severity": "high",
+   "title": "Blasts damage Jay on a bike twice (listener throwJay + combat.blastDamage) and reach further than on foot",
+   "where": "js/vehicles/bikes.js:1368-1388; js/combat.js:350,1039; js/vehicles/aircraft.js:1872; js/havoc-air.js:1004",
+   "evidence": "throwJay sets p.state='ground' inside the 'explosion' event; blastDamage runs after and sees Jay on foot. NPC grenade (same calls as _explode): loss at 2.5 m 100.9 on bike vs 47.8 on foot (fatal vs survivable, maxHealth 100), 4 m 71.5 vs 31.9, 5.5 m 41.9 vs 15.8; 2 knocks. Listener uses e.radius (1.2x) and 0.85 cut-off (~1.02 r).",
+   "fix": "Listener only throws Jay (damage 0) and lets blastDamage hurt him, or mark the knock so blastDamage skips him that frame."
+  },
+  {
+   "id": "R3",
+   "severity": "medium",
+   "title": "MP remote blasts bypass spawn protection/held for Jay on a bike",
+   "where": "js/mp-combat.js:405; js/mp-world.js:1315; js/vehicles/bikes.js:1368-1388",
+   "evidence": "remoteBlast returns early in a vehicle (no protectedNow/held check, no damage); world.remoteBlast -> feedback.explosion(...,'remote',160) -> 'explosion' -> bikes listener throws and damages Jay 160*k*0.7 regardless of protection.",
+   "fix": "Skip Jay in the listener when e.source==='remote' or route through remoteBlast's on-foot rules."
+  },
+  {
+   "id": "R4",
+   "severity": "low",
+   "title": "MP 'hi' rider fallback dents the owner's bike with unscaled person damage",
+   "where": "js/combat.js:1689; js/mp-world.js:1271-1283",
+   "evidence": "Shooter sends s.dmg (headshot-multiplied, not x0.45). If unseat fails on the owner (rider already off by lag/crash/jack) it falls to obj.damage(amount,'remote','bullet') x5.8: pistol body 197 vs normal 89, headshot ~887 of 1000.",
+   "fix": "In the fallback scale by 0.45 and drop the head multiplier."
+  },
+  {
+   "id": "R5",
+   "severity": "low",
+   "title": "Fire pools never unseat a seated rider",
+   "where": "js/combat.js:1946-1956",
+   "evidence": "Fires burn crowd agents and damage vehicles; the kit rider is neither, so a molotov on a stopped bike leaves the rider sitting in flames until the bike explodes (listed as a rough edge in BIKESHOT-BUILD).",
+   "fix": "In the fire loop, unseat riders/pillions of bikes inside the pool (why 'blast'-like) and let the fire burn the new agents."
+  }
+ ]
+}

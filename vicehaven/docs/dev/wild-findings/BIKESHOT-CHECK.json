@@ -1,0 +1,30 @@
+{
+  "key": "BIKESHOT-CHECK",
+  "commit": "d9d2500",
+  "findings": [
+    {
+      "id": "BSC-1",
+      "severity": "important",
+      "title": "Jay on a bike takes grenade/rocket/missile blast damage twice",
+      "where": "js/vehicles/bikes.js:1368-1387 (explosion listener throwJay with damage) + js/combat.js:339-350 then 1039-1054 (blastDamage after he is off); same order in js/havoc-air.js:1003-1004, js/vehicles/aircraft.js:1871-1872",
+      "evidence": "Real Thrown._explode, NPC frag: 2 m foot 47 hp left vs bike dead (knocks 96 + 88); 4 m foot 68 vs bike 28. Jay's own frag at 1 m: foot 46 (90 cap) vs bike dead (90 + 90).",
+      "fix": "When the listener has already hurt Jay, let blastDamage skip him for that blast (e.g. a per-blast flag), or only throw Jay in the listener and leave the damage to blastDamage where a caller calls it."
+    },
+    {
+      "id": "BSC-2",
+      "severity": "important",
+      "title": "Crew riding on the back of Jay's bike shoot Jay (regression)",
+      "where": "js/combat.js:2012-2022 (npcFire trace riders=true, onJay) with js/missions.js:107-119 (CrewBrain riding along: shooter at bike centre +0.3, hidden, no muzzle)",
+      "evidence": "Real CrewBrain on Jay's stationary roadhog, 3 hostiles 16-20 m behind, 20 s: cbed9c9 0/6 rounds hit Jay (a hostile hurt); this branch 6/7 rounds hit Jay (41 + 21 damage via player:shot from the crew member), 0 hostiles hurt. Ahead/side: no hits on Jay.",
+      "fix": "In npcFire skip rider tests on the shooter's own vehicle (a.inCar) (pass it as ignoreVehicle or ignore rider hits on a.inCar)."
+    },
+    {
+      "id": "BSC-3",
+      "severity": "medium",
+      "title": "Rockets and grenade-launcher rounds fly through a seated rider's head and upper body",
+      "where": "js/combat.js:1765 (projectile aim trace without riders) and js/combat.js:152-160 (Thrown.update tests crowd.raycast and the rayCar box only; bike box 1.15-1.25 m, heads 1.58 m)",
+      "evidence": "Two-up bike stopped 5.4 m in front of Jay: RPG at the head exploded 41.9 m behind, both riders unhurt and still seated 8 s later (screenshot bikeshotcheck-s5-rpg-head); grenade launcher at the head: 49.7 m behind. Chest aim hits the box (wreck, 2 dead).",
+      "fix": "Pass riders=true to the aim trace and test v.rayRiders (riderMask) in Thrown.update's vehicle loop so a projectile contacts the bike at the rider."
+    }
+  ]
+}
