@@ -32,8 +32,17 @@ Run: cd scratch && SHOTS_DIR=$PWD/shots timeout 1800 /home/user/gta6-wild/vb nic
   S gate from the west lane -1 frozen (-242.7,-97.6). W (avenue) gate: none. Natural waves, all open, Jay at Lamplight
   Corner: wave 1 still '1 left' after 326 s, the last one frozen at (-242,-97.5) lane -0.77. Shot shots/c4-gate-stall.
 
+- perf (done): perf.mjs medium oldmarket 12.4 ms/660 calls, downtown_night 12.4/638, downtown 10.6/628 (builder: 11.6/660,
+  10.4/630, 11.9/625; noise). perf2 (real fight): story Market Cross 11.7 ms/640; mode 0 Hungry 9.6/554; wave 8 fight
+  shooting 30 up 8.1/476; cap 30 chasing 9.4/482; 40 chasing 9.8/480 (p95 22.6). Not a problem.
+- play5 (done): key spam in the break: nothing stuck (no car, no phone, still night); pause in the OVERRUN seconds then
+  resume: game-over screen comes; death mid-crate roll then Play again: crate shut; Medium→Low mid-wave: cap 30→22, no
+  new spawns until under. Looks: four kinds close up fine (shots c5-four-kinds, c5-coming).
+  A "Back at Market Cross." toast seen once in wave 9 (god mode, standing): not reproduced in 40 s (play6); play7 120 s.
+- play6: P spam: phone stays shut (isOpen false).
+
 ## Next
-- perf (running): perf.mjs oldmarket,downtown_night,downtown medium; perf2.mjs fight with bodies at cap and at 40.
+- (old) perf (running): perf.mjs oldmarket,downtown_night,downtown medium; perf2.mjs fight with bodies at cap and at 40.
 - then: builder's outbreak-test once; smoke? (read-only: not needed, builder ran it); report + JSON.
 - play2: shoot-through checks with controls, pause menu visibility, city map, perch exploit (Jay on a car roof).
 - perf.mjs same spots (oldmarket, downtown_night, downtown; medium, --out scratch); outbreak-perf at 30 and 40.
