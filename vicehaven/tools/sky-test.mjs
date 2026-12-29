@@ -665,16 +665,25 @@ if (part('fixes')) {
         T.release();
         g.input.pressQueue.clear();
         if (pl.state === 'dead') pl.respawn();
+        if (pl.state !== 'ground') {
+          pl.parachute = null;
+          pl.state = 'ground';
+        }
         pl.health = pl.maxHealth;
+        g.police.reset();
+        g._wetT = 0;
         const yaw = Math.atan2(L.roof.x - L.at.x, L.roof.z - L.at.z);
         pl.teleport(L.at.x - Math.sin(yaw) * 1.2, L.at.z - Math.cos(yaw) * 1.2, yaw, 0);
         g.cameraRig.yaw = yaw;
         g.advance(0.3);
+        g.interaction.cooldowns.delete('sky_lift_' + L.id); // (its 1.5 s of real time between presses: the last ride can be quicker than that here)
+        window.__liftDiag = { state: pl.state, police: g.police.level, busy: g.skySports.busy(), item: g.interaction.current && g.interaction.current.id, on: g.interaction.enabled, gs: g.state, frozen: pl.frozen, x: Math.round(pl.pos.x), y: +pl.pos.y.toFixed(1), z: Math.round(pl.pos.z), hd: +pl.heading.toFixed(2), noclip: !!pl.noclip };
         T.press('interact');
         g.advance(0.1);
       }, L);
       await sleep(600);
       await adv(0.6);
+      if (!dive) await pic('fix-roof-' + L.id); // (the way the lift turns him: the clear side)
       const r = await p.evaluate((dive) => {
         const g = VH.game;
         const pl = g.player;
@@ -693,11 +702,16 @@ if (part('fixes')) {
         g.advance(0.6);
         T.press('wingsuit');
         g.advance(0.2);
+        // Ten seconds of glide: hands off, or diving for the first four (the speed a player picks up off the roof) and then levelling out.
         if (dive) T.hold('moveForward');
-        for (let k = 0; k < 40 && pl.parachute && !pl.parachute.open; k++) g.advance(0.25); // (ten seconds of glide)
+        for (let k = 0; k < 40 && pl.parachute && !pl.parachute.open; k++) {
+          if (k === 16) T.release();
+          g.advance(0.25);
+        }
         T.release();
         const c = pl.parachute;
         const out = { y0: Math.round(y0), sky, y: Math.round(pl.pos.y), state: pl.state, wing: !!(c && c.wing && c.wing.on), ev: ev.slice() };
+        if (!sky) out.diag = window.__liftDiag;
         for (const f of offs) if (typeof f === 'function') f();
         // Down safely for the next one.
         if (pl.parachute && pl.state === 'air') {
@@ -779,6 +793,7 @@ if (part('fixes')) {
     const sp = g.places.get('police_station');
     return { jet: pl.jet, flame: pl._jetRig.flame.visible, atPrecinct: Math.hypot(pl.pos.x - sp.x, pl.pos.z - sp.z) < 15, arresting: !!g._arresting };
   });
+  await pic('fix-after-arrest');
   record('arrested with the jetpack lit: released at the precinct with it put away (no flames)', arr.lit && !arr2.jet && !arr2.flame && arr2.atPrecinct && !arr2.arresting, { ...arr, ...arr2 });
   // Into the sea with it lit: it splutters out, and won't light in the water.
   const sea = await p.evaluate(() => {
@@ -805,11 +820,18 @@ if (part('fixes')) {
     g.advance(0.2);
     r.relit = pl.jet;
     if (typeof off === 'function') off();
+    return r;
+  });
+  await pic('fix-jet-sea');
+  Object.assign(sea, await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    const r = {};
     g.returnToCity('water');
     g.advance(0.5);
     r.ashore = pl.jet;
     return r;
-  });
+  }));
   record('into the sea with the jetpack lit: it splutters out, won\'t light in the water, and he is ashore without it lit', sea.splash && !sea.jet && !sea.relit && !sea.ashore, sea);
   // The finish ring has to be flown through: flown past it, the run is over (no medal, no cash).
   const miss = await p.evaluate(() => {
@@ -939,18 +961,19 @@ if (part('fixes')) {
     const pl = g.player;
     const S = g.skySports;
     const m0 = pl.money;
-    g.oddJobs.shift = g.oddJobs.shift || { fake: true };
-    const fakeShift = g.oddJobs.shift.fake;
     const yaw = Math.atan2(L.roof.x - L.at.x, L.roof.z - L.at.z);
     pl.teleport(L.at.x - Math.sin(yaw) * 1.2, L.at.z - Math.cos(yaw) * 1.2, yaw, 0);
     g.advance(0.3);
+    // (A stand-in shift, only for the moment of asking: the odd-job system itself isn't stepped with it.)
+    const had = g.oddJobs.shift;
+    if (!had) g.oddJobs.shift = { fake: true };
+    const busyNow = S.busy();
     S._ride(L);
-    g.advance(0.5);
-    const r = { busy: S.busy(), y: Math.round(pl.pos.y), paid: m0 - pl.money };
-    if (fakeShift) g.oddJobs.shift = null;
-    r.after = S.busy();
-    return r;
+    if (!had) g.oddJobs.shift = null;
+    return { busy: busyNow, paid: m0 - pl.money, after: S.busy() };
   }, L3[0]);
+  await sleep(600);
+  busy.y = await p.evaluate(() => (VH.game.advance(0.3), Math.round(VH.game.player.pos.y)));
   record('a roof lift refuses on a job (an odd-job shift): not taken up, not charged', busy.busy && busy.y < 20 && busy.paid === 0 && !busy.after, busy);
   const online = await p.evaluate(() => {
     const g = VH.game;
