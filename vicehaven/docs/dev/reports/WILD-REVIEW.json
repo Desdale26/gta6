@@ -1,0 +1,75 @@
+{
+  "key": "WILD-REVIEW",
+  "scope": "git diff 8b89f01..HEAD (c5cf885) in /home/user/gta6: the six WILD merges + BIKES-MERGE, code review only, no browser",
+  "findings": [
+    {
+      "id": "WR-1",
+      "severity": "medium",
+      "features": ["casino", "stunts", "sky", "boats"],
+      "title": "Each new activity's 'busy' check ignores the others: a rampage or a Gravity Yard run starts inside a Gilded Cage job (and the reverse)",
+      "evidence": [
+        "rampages.js:190-192 _busy() = missions.run || challenges.active || oddJobs.shift || gravityYard.run || mp: no casinoHeist.busy(), no marinas.run; rampages.js:223 starts the run on proximity when !busy",
+        "districts/stuntpark.js:759 busy = missions.run || challenges.active || mp || rampages.active || oddJobs.shift: no casinoHeist",
+        "casino-heist.js:408-417 _canStart: only job, police level, missions.run, mpInert: no rampages.active, gravityYard.run, challenges.active, marinas.run",
+        "skysports.js:524-535 busy() (guards the roof lifts, which teleport Jay to a roof, and the courses): no casinoHeist, rampages, gravityYard",
+        "marinas.js:652 boat race start: no casinoHeist, rampages, gravityYard",
+        "The heist itself filters only kind 'mission' and 'casinoSeat' interaction items (casino-heist.js:438); rampage skulls and the Gravity Yard arch are proximity triggers, not interaction items"
+      ],
+      "repro": "Unlock the Gilded Cage, start 'Inside Man' at the board (it sends Jay to the Moonwave, 1218,-73 on the Strand), drive behind the Convention Centre (1128,-256): the 'Convention Crashers' skull starts a rampage while the heist job runs (two timers, rampage music and card over the heist title, Halberd gang spawned round the prep). Same for driving through the Gravity Yard arch during the Peregrine prep, or taking a roof lift (Vicehaven Tower 21,-144) mid-job or mid-rampage.",
+      "fix_hint": "One shared 'Jay is on something' test (missions.run, challenges.active/run, oddJobs.shift, casinoHeist.busy(), rampages.active, gravityYard.run, marinas.run) used by all five."
+    },
+    {
+      "id": "WR-2",
+      "severity": "low",
+      "features": ["outbreak", "achievements", "rep", "dailies"],
+      "title": "Outbreak only skips the story systems' update(); their event listeners stay live, so story achievements, Street Rep level-ups and Daily Hustles happen inside the arcade mode",
+      "evidence": [
+        "main.js:926/1830 only gate update() on mpOff; outbreak.js:466-471 sets mpOff + stop",
+        "achievements.js:384-389: combat:hit with head bumps 'headshots' (Sharpshooter at 25), pickup:collected bumps Scavenger; unlock() (achievements.js:201-213) only refuses in MP or outside playing/dialog, and writes the global profile",
+        "rep.js:303-305 on() checks only game state; rep.js:367 +2 per pickup, rep.js:368 +75 per achievement:unlocked, which outbreak's own ob_* unlocks emit (outbreak.js:849-850, 1312-1320); needFor(1)=80, so the first Outbreak achievement gives a 'Street Rep level 2' banner; enough reach the level-5 max-health perk (rep.js _applyVitals)",
+        "dailies.js:604 reset() rolls fresh tasks (Outbreak calls _resetWorld), dailies.js:406/414 _event checks only game state; 'pickups' (dailies.js:144-146, goal 3-6) and 'rep' (235-237) complete on Outbreak's drops (outbreak.js:1326-1328 combat.addPickup) with the 'Daily Hustle done' banner and giveMoney (dailies.js:462-465)",
+        "WILD-MERGE already saw a story achievement toast inside Outbreak (that one was earned before the switch); these are earned in it"
+      ],
+      "repro": "Title -> Arcade -> Outbreak, play to wave 5 picking up a few drops and landing headshots: ob_wave5 shows, then a Street Rep level-up banner; after 3-6 drops a Daily Hustle completes; with 25 headshots across runs the story's Sharpshooter unlocks.",
+      "fix_hint": "Rep.add, Dailies._event and the achievements' story counters return early while game.outbreak.active (Arcade-category unlocks still allowed)."
+    },
+    {
+      "id": "WR-3",
+      "severity": "low",
+      "features": ["tune", "boats", "casino"],
+      "title": "Torque Monkeys tow home any removed tuned car that isn't wrecked: a car sunk in the bay, a car baled in the Ironside crusher, or a job's car",
+      "evidence": [
+        "garage.js:357-370 _towHome: refuses only clearing, wrecked, no mods, already in a bay",
+        "main.js:1693-1697 a car that sinks gets sunk/noEnter, never wrecked (boats' water rescue)",
+        "districts/ironside.js:1374-1387 the crusher flattens the car and calls vehicles.remove (not wrecked)",
+        "garage.js:66-68 tune:bought sets v.jays on whatever was tuned; tuneshops.js:665-676 _fits has no check for missionOwned / role 'mission' / storyName; missions.js:3153 removes a job's cars at its end, casino-heist.js:607-611 and :627 the heist's",
+        "garage.js:258-260 _watchInside refuses exactly those cars (missionOwned, role mission, keep, storyName, encounter); _towHome does not"
+      ],
+      "repro": "Own the lock-up with a bay free. Fit any part to a car, drive it off Paloma Harbour's quay; it sinks and Jay swims. Leave the area: Dee texts 'Found your <car> dumped on the street. Towed it back' and it sits in the lock-up at the health it had. The same after the crusher bales it, or after tuning a story job's car and getting out before the job ends (a story car kept for good).",
+      "fix_hint": "_towHome: also refuse v.sunk, a crushed car, and the _watchInside exclusions."
+    },
+    {
+      "id": "WR-4",
+      "severity": "low",
+      "features": ["boats"],
+      "title": "humanoid._swimPose allocates every frame for every swimmer (perf rule: no per-frame allocation in hot paths)",
+      "evidence": [
+        "humanoid.js:1014-1067: per call it builds the tr and cr objects (18 fields each), the arm() and set() closures, two arrays from arm(), the 16-name key array, and in a dive 16 [key, value] arrays",
+        "called from animate() every frame while s.swim.w > 0.001: Jay swimming, and each remote swimmer online (mp-puppets.js:740-741 VH.Swim.remotePose)"
+      ],
+      "repro": "Swim in the bay for a minute with the heap profiler: steady garbage from _swimPose. BOATS-REVIEW did not list it.",
+      "fix_hint": "Module-level scratch objects and a static key list, as the rest of humanoid.js does."
+    }
+  ],
+  "checked_fine": [
+    "achievement ids: 128, all unique; every unlock('id') in the tree names an existing id",
+    "saveKeys unique (sky, garage, tuneshops, streetScore, rampages, marinas, casino with casinoHeist inside, gravityYard)",
+    "key bindings: Q wingsuit (freefall only, discarded otherwise), J jetpack, U neon; pad L3 sprint+wingsuit, D-pad down horn+jetpack (jetpack refuses in a vehicle): no clash with existing keys",
+    "Multiplayer: no new message types or modes (swimming is mode 0 + flag 32768, unique; jetpack flight mode 1; wingsuit in extra; tuned look 15 bits << 1 in descriptor kindBits, police comes from the type; BIKESHOT rider hits use the existing 'hi' event with kind 'rider'/'pillion')",
+    "BIKES-MERGE rayRiders/saddlePoint rotations match stuntphys pose (YXZ: yaw, pitch, roll; bike roll only on a ride): inverse and forward transforms are correct",
+    "BIKES-MERGE _knockStep -> swim.checkAir: guarded against dead, clears the ragdoll",
+    "Outbreak start/quit: every world and district system (casino, marinas, gravityYard included) is mpOff'd and restored; garage's new setter works; combat.loan is always handed back by rampages.stop/fail before combat.load(null)",
+    "WILD-MERGE resolutions: police 1.2 m cuff band, F key order (swim board before Outbreak refusal), vehicle._syncModel rideY with the stunt pose, WORLD_SYSTEMS order (Rep/Achievements before the new systems that emit to them), radio EVENTS union",
+    "event listeners: Outbreak _hook guarded; casino overlays remove theirs; no new system binds in update/start"
+  ]
+}
