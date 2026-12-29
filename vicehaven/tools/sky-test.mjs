@@ -337,8 +337,8 @@ if (part('flight')) {
   await p.evaluate(() => T.press('parachute'));
   await adv(0.3);
   const op = await st();
-  const landed = await until((q) => q.grounded || q.state !== 'air', 120, 0.5);
-  record('Space opens the canopy out of the wingsuit (the wings fold) and he lands under it', op.open && !op.wing && landed.state === 'ground' && landed.hp > 50, { open: op.open, wing: op.wing, landed });
+  const landed = await until((q) => q.grounded || q.state !== 'air', 120, 0.5); // (down on land, or in the water swimming: swim.js)
+  record('Space opens the canopy out of the wingsuit (the wings fold) and he lands under it', op.open && !op.wing && (landed.state === 'ground' || landed.state === 'swim') && landed.hp > 50, { open: op.open, wing: op.wing, landed });
 }
 
 // --------------------------------------------------------------- into a skyscraper
@@ -473,10 +473,10 @@ if (part('courses')) {
   for (const id of ids) {
     const r = await p.evaluate((id) => SkyPilot.fly(id), id);
     times[id] = r.time;
-    // After the finish: the auto-opener, and down safely.
+    // After the finish: the auto-opener, and down safely (on land, or into the water and swimming: swim.js).
     const after = await until((q) => q.state !== 'air', 40, 0.5);
     record('course ' + id + ': from its board (E), held for the countdown, every ring flown (' + r.rings + '), a medal, then the canopy and a safe landing',
-      !r.failed && !r.running && r.falls === 0 && r.medal && r.pinned === 0 && after.state === 'ground' && after.hp > 40, { ...r, after: { state: after.state, hp: after.hp } });
+      !r.failed && !r.running && r.falls === 0 && r.medal && r.pinned === 0 && (after.state === 'ground' || after.state === 'swim') && after.hp > 40, { ...r, after: { state: after.state, hp: after.hp } });
     await closeResults();
   }
   const ach = await p.evaluate(() => ({ all: VH.game.achievements.has('wing_all'), gold: VH.game.achievements.has('wing_gold'), recs: Object.keys(VH.game.challenges.records).filter((k) => /^wing_/.test(k)).length }));
