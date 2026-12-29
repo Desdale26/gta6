@@ -444,7 +444,24 @@ if (part('courses')) {
     const g = VH.game;
     g.player.hasWingsuit = g.skySports.owned = true;
     g.player.chutePack = true;
+    g.advance(0.6); // (the boards come out for a wingsuit owner: skysports.js _courseBoards)
   });
+  const boards = await p.evaluate(() => {
+    const g = VH.game;
+    const C = g.challenges;
+    const near = C.markers.find((m) => m.def.id === 'wing_canyon');
+    const far = C.markers.find((m) => m.def.id === 'wing_turbines');
+    g.player.teleport(near.def.marker.x + 30, near.def.marker.z, 0, 0);
+    g.advance(0.6);
+    const r = { near: near.group.visible, far: far.group.visible };
+    g.skySports.owned = false;
+    g.advance(0.6);
+    r.unowned = near.group.visible;
+    g.skySports.owned = true;
+    g.advance(0.6);
+    return r;
+  });
+  record('the course boards show for a wingsuit owner, near (not a far one, not without a wingsuit)', boards.near && !boards.far && !boards.unowned, boards);
   const ids = await p.evaluate(() => VH.Data.skyCourses.map((c) => c.id));
   const blips = await p.evaluate(() => {
     const out = [];

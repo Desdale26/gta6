@@ -247,6 +247,7 @@
       this._flight = null;
       this._liftAt = -99;
       this._toldNone = false;
+      this._markerT = 0;
       if (!this.ok) return;
       this._buildShop();
       this._buildJetCrate();
@@ -277,6 +278,13 @@
       });
       this._buildCard();
       this._bind();
+      // The courses' ghost in its wings, made now and drawn once while loading (no shader built mid-run).
+      const C = game.challenges;
+      if (C && C.root && VH.Wingsuit) {
+        C._ghostSky = new VH.Skydive.SkyVisual();
+        C._ghostWings = new VH.Wingsuit.Membrane(C.root, { ghost: true });
+        C._ghostWings.warm();
+      }
     }
 
     _state() {
@@ -824,6 +832,29 @@
         }
       }
       this._wingsuitStep(dt, p);
+      // (The ghost's wings, drawn while loading, put away until a course's ghost needs them.)
+      const C = g.challenges;
+      if (C && C._ghostWings && C._ghostWings.mesh.visible && !C.run) C._ghostWings.setVisible(false);
+      this._markerT -= dt;
+      if (this._markerT <= 0) this._courseBoards(C, p, online);
+    }
+
+    /**
+     * The courses' boards (challenges.js markers): only once he has a wingsuit, and only near (five draw calls each,
+     * their beams seen from far off: nothing to pay for in an ordinary view). Twice a second.
+     */
+    _courseBoards(C, p, online) {
+      this._markerT = 0.5;
+      if (!C || !C.markers) return;
+      if (!this._boards) {
+        const I = this.game.interaction;
+        this._boards = C.markers.filter((m) => m.def.kind === 'wingsuit').map((m) => ({ m, it: I.items.find((i) => i.id === 'challenge_' + m.def.id) }));
+      }
+      const have = this.owned && !online;
+      for (const { m, it } of this._boards) {
+        m.group.visible = have && !C.run && Math.hypot(m.def.marker.x - p.pos.x, m.def.marker.z - p.pos.z) < 420;
+        if (it) it.enabled = have;
+      }
     }
 
     /** Flight stats, and the proximity bonus while the wings are out. */
