@@ -15,3 +15,7 @@ Scope: STUNTS-CHECK findings C1-C6 and STUNTS-REVIEW findings R1-R14 (C2 = R1).
 - [x] commit 3: half-pipe end rails (PIPE.CAP 1.5, END 2.3; pipeEl.edge clamps s, along-speed into the rail, psi turned back 0.3 off it; endRail() visuals + walker boxes); tyres along the Colossus's north side x -1268..-1226 and -1207..-1186 (z -697.1). f5c: 5 slanted flat-out entries stay in the pipe (top 10-11.6 m = 3.3-5 m over the lip), straight-through exit caught by tyres (hp 1000).
 - st3: stunts-test 44/44.
 - NEXT: perf (stunts-fix), smoke, save-test, mp-test --only 3,35, validate-story, dry-run --dlc, solidity, contact sheet, report
+- perf: stunts-fix (all 5 spots, under 1,000) + stunts-fix-ab (6e3d413 vs src back to back: drive 464->490, stuntpark 543->539 calls; drive swings 464-577 with traffic between runs). Copied into docs/dev/perf.
+- smoke 73/73 (797 calls), save-test all passed, mp-test --only 3,35 32/32, validate-story 0 problems 1 warning (book_van), dry-run --dlc 51/51 all clear.
+- f6 screenshots (roll mid/landed, backflip mid/landed, loop tyres, pipe rails, wall tyres, Halberd card) looked at: sheet1.png, sheet2.png. f7: the WoD run-out's 77 damage is the landing off the end of the bank (impact 13.7), not the tyres (3.1 m/s).
+- report written docs/dev/reports/STUNTS-FIX.md; NEXT: solidity results, f8 bike flips, commit
