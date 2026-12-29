@@ -41,7 +41,11 @@ Run: cd scratch && SHOTS_DIR=$PWD/shots timeout 1800 /home/user/gta6-wild/vb nic
   A "Back at Market Cross." toast seen once in wave 9 (god mode, standing): not reproduced in 40 s (play6); play7 120 s.
 - play6: P spam: phone stays shut (isOpen false).
 
-## Next
+- play7: wave 9, 130 s, Low: no leash trigger (the one toast not reproduced: dropped). outbreak-test 35/35 (obtest.log).
+- play8: gate time series (frozen 20-90 s, comes again when Jay walks back), fence rays all end at z -85.12; shots c8-*.
+- Report and JSON written: docs/dev/reports/OUTBREAK-CHECK.md / .json. DONE.
+
+## (old) Next
 - (old) perf (running): perf.mjs oldmarket,downtown_night,downtown medium; perf2.mjs fight with bodies at cap and at 40.
 - then: builder's outbreak-test once; smoke? (read-only: not needed, builder ran it); report + JSON.
 - play2: shoot-through checks with controls, pause menu visibility, city map, perch exploit (Jay on a car roof).

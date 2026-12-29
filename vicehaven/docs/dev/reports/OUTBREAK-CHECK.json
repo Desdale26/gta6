@@ -1,0 +1,29 @@
+{
+ "summary": "OUTBREAK-CHECK (play-tester, read-only) on wild/outbreak c84dee6. Four real problems: one high (the Hungry freeze beside an open street gate, so the wave never ends), one medium (bullets stop at the see-through chain-link fences and gates), two low (Pause > Statistics shows the story's numbers wiped in Outbreak; the Arcade achievements count towards the story's 100%). Held up: start/quit/Play again, escape attempts, key spam, pause during OVERRUN, initials, quality change mid-wave, the story save byte-identical, Continue afterwards, no stuck Hungry with only sector A open. outbreak-test 35/35. Perf: perf.mjs medium oldmarket 12.4 ms / 660 calls, downtown_night 12.4 / 638, downtown 10.6 / 628; in the mode, 40 Hungry chasing while Jay shoots costs 9.8 ms / 480 calls, cheaper than the story view (11.7 / 640).",
+ "findings": [
+  {
+   "severity": "high",
+   "file": "js/outbreak-arena.js",
+   "title": "The Hungry freeze beside an open street gate; the wave never ends",
+   "detail": "route() (outbreak-arena.js:1026-1028) aims at the gate node moved by 2.5*lane on both axes, so the target can sit up to 2.5 m short of the gate line. piecesAt(...,1.5) (:984, :956) only counts a Hungry as in the next piece within 1.5 m of the line, so it reaches its target and never counts as through. The 30 s unstick (outbreak.js:961) only covers approach mode. Evidence: play3, all gates open, Jay at Clocktower Cross: wave 1 still '3 left' after 150 s, three standing at (-242.3,-193.5). play4: north gate from the west, lane -1 frozen at (-242.3,-193.9); from the east, lane +1 at (-237.3,-190.1); south gate, lane -1 at (-242.7,-97.6). A natural game with every gate open: '1 left' after 326 s. play8: frozen from 20 s to 90 s while the lane 0.2 one reached Jay at 45 s; it moved again only when Jay walked back to the gate. Screenshots c3-allopen (minimap), c8-frozen-at-gate."
+  },
+  {
+   "severity": "medium",
+   "file": "js/outbreak-arena.js",
+   "title": "Bullets stop at the see-through chain-link fences and the gates",
+   "detail": "The fence and gate colliders carry CAMERA (outbreak-arena.js:427, :571), and combat.js:1432 traces bullets against SHOTS|CAMERA. play2: a shambler outside the south fence took 0 damage, with every ray ending at z -85.12 (the fence). A control at the same range inside died, and so did one behind a barricade window, whose collider lets bullets through. play8: 4 rays ended at (-282.3,-85.12) and the target was untouched. Players will shoot the Hungry they see walking up outside and watch their shots spark off the wire."
+  },
+  {
+   "severity": "low",
+   "file": "js/outbreak.js",
+   "title": "Pause > Statistics in Outbreak shows the story's numbers wiped",
+   "detail": "start() empties missions.completed (outbreak.js:460), and the Statistics button is not one of the story-only (sp-only) buttons hidden in the mode (ui.js:296). play3: the save had 5 story jobs, but Statistics in Outbreak read 'Story jobs 0 / 31', which looks like a lost save. Continue restored all 5."
+  },
+  {
+   "severity": "low",
+   "file": "js/achievements.js",
+   "title": "The eight Arcade achievements count towards the story's 100%",
+   "detail": "achievements.js:456 counts every achievement except 'hundred' (88 of them, weight 18 of 137) towards completion. A player at 100% drops to about 98.8% and needs wave 10 and 50,000 in Outbreak to get back, although the mode is meant to be apart from the story."
+  }
+ ]
+}
