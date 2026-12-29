@@ -183,6 +183,17 @@
         const v = p.inVehicle && !p.vehicle.puppet ? p.vehicle : null; // (a passenger online isn't driving)
         return v && (v.kind === 'car' || v.kind === 'bike') && !v.wrecked ? Math.abs(v.speed) * dt : 0;
       } },
+    // WILD: STUNTS (streetscore.js, stuntpark.js, rampages.js).
+    { id: 'street_combo', group: 'streetscore', icon: '🔥', diff: 2,
+      make: (L) => ({ goal: 1, arg: span(L, 4000, 25000, 1000) }), label: (n, s) => 'Bank a ' + s.toLocaleString('en-GB') + '-point street score',
+      hint: 'Chain drifts, near misses, jumps and two wheels without crashing, then ease off to bank it.',
+      need: (g) => !!g.streetScore, on: { 'streetscore:bank': (e, task) => (e.points >= (task.arg || 4000) ? 1 : 0) } },
+    { id: 'gravity_medal', group: 'stuntpark', icon: '🛹', diff: 2,
+      label: () => 'Win a medal at the Gravity Yard', hint: 'The stunt park on Freight Road, Gateway Park: drive through the start arch.',
+      need: (g) => !!(g.gravityYard && g.gravityYard.built && !(g.mp && g.mp.active)), on: { 'stuntpark:done': (e) => (e.medal ? 1 : 0) } },
+    { id: 'rampage', group: 'rampage', icon: '💀', diff: 3, w: 0.6,
+      label: () => 'Finish a rampage', hint: 'Red skulls hidden on gang turf round the city: walk into one. The phone has a rumour where.',
+      need: (g) => !!(g.rampages && g.rampages.left() > 0 && !(g.mp && g.mp.active)), on: { 'rampage:done': () => 1 } },
     { id: 'near_miss', group: 'traffic', icon: '😬', diff: 1,
       make: (L) => ({ goal: span(L, 10, 30, 5) }), label: (n) => 'Make ' + n + ' near misses in traffic',
       hint: 'Drive fast and close past other cars without touching them.',

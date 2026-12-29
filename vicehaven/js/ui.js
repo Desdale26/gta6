@@ -74,6 +74,8 @@
         { type: 'custom', build: () => VH.Dialogue.settingsRow() }, // the natural voices found, and Test voices (dialogue.js)
         { path: 'gameplay.policeVoice', label: 'Police radio voice', type: 'toggle', help: 'Dispatch reads its calls out loud during a chase.' },
         { path: 'gameplay.slowMotion', label: 'Slow-motion moments', type: 'toggle', help: 'Big crashes, takedowns and getting busted play for a beat in slow motion.' },
+        { path: 'gameplay.streetScore', label: 'Street score', type: 'toggle', help: 'Style points while you drive (drifts, near misses, jumps, rolls, two wheels, wheelies) chained into a combo that banks a little cash and Rep. Off hides the meter and stops the scoring.' },
+        { path: 'gameplay.airControl', label: 'Air control', type: 'toggle', help: 'In the air in a car, A and D roll it and W and S pitch it (barrel rolls and flips); on a motorbike W and S flip it. Land the wrong way up and it is a crash.' },
         { path: 'gameplay.skydiveCine', label: 'Skydive cinematics', type: 'select', options: [['full', 'Full'], ['short', 'Short'], ['off', 'Off']],
           help: 'Jumping out of a plane or helicopter, and opening the parachute, play like a film: slow motion and a few camera shots. Short is one shot and less slow motion. Any key skips one. With Slow-motion moments off (and online) the shots play at normal speed.' },
         { path: 'gameplay.timeOfDay', label: 'Time of day', type: 'select', options: [['cycle', 'Day and night cycle'], ['stopped', 'Stopped where it is']],

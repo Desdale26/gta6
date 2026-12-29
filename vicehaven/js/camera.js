@@ -244,6 +244,7 @@
         this._air = !!v.airCamera;
         if (this._air) this._updateAir(dt, v);
         else this._updateCar(dt, v);
+        if (VH.StuntPhys) VH.StuntPhys.camera(this.camera, v, dt); // (round the stunt park's loop: a side-on view)
         // (The door beat before a skydive is filmed while he is still aboard: skycine.js.)
         if (this.cine && this.cine.w > 0) {
           this.cine.apply(this.camera, player, dt);

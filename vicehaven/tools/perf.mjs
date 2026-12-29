@@ -110,6 +110,7 @@ const SPOTS = [
   { id: 'southgate', name: 'Southgate (4.0)', x: -320, z: 500, pave: '+x', v3: true },
   { id: 'redwater', name: 'Redwater (4.0)', x: -1300, z: 550, pave: '+x', v3: true },
   { id: 'palomacove', name: 'Paloma Cove (4.0)', x: 760, z: 1650, pave: '+x', v3: true },
+  { id: 'stuntpark', name: 'Gravity Yard stunt park (WILD), Freight Road', x: -1175, z: -870, pave: '+z', v3: true },
 ];
 // The drive: legs of [x0, z0, x1, z1] along road centre lines, driven on the right-hand lane.
 // --ablate: one change at a time on top of the preset.

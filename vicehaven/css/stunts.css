@@ -1,0 +1,227 @@
+/*
+ * stunts.css — WILD: STUNTS. The street score meter (streetscore.js), the
+ * rampage card (rampages.js) and the stunt park run (stuntpark.js).
+ * Sized in rem like the rest of the HUD.
+ */
+
+/* --------------------------------------------------------- street score */
+.vh-street {
+  position: absolute;
+  right: 1.8rem;
+  top: 31%;
+  min-width: 12rem;
+  text-align: right;
+  font-family: var(--vh-font-display);
+  color: #fff;
+  opacity: 0;
+  transform: translateX(1.2rem);
+  transition: opacity 0.25s, transform 0.25s;
+  pointer-events: none;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 12px rgba(0, 0, 0, 0.45);
+}
+
+.vh-street.visible {
+  opacity: 1;
+  transform: none;
+}
+
+body.in-menu .vh-street {
+  opacity: 0;
+}
+
+.vh-street .ss-top {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0.55rem;
+}
+
+.vh-street .ss-total {
+  font-size: 2.1rem;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.vh-street .ss-mult {
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-style: italic;
+  color: #1a1206;
+  background: var(--vh-sunset);
+  border-radius: 0.35rem;
+  padding: 0.05rem 0.45rem;
+  text-shadow: none;
+}
+
+.vh-street .ss-mult.bump {
+  animation: ss-bump 0.28s ease-out;
+}
+
+@keyframes ss-bump {
+  0% { transform: scale(1.45); }
+  100% { transform: scale(1); }
+}
+
+.vh-street .ss-live {
+  min-height: 1.3rem;
+  margin-top: 0.1rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--vh-accent-3);
+}
+
+.vh-street .ss-bar {
+  height: 0.28rem;
+  margin: 0.3rem 0 0.35rem auto;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 0.2rem;
+  overflow: hidden;
+}
+
+.vh-street .ss-bar i {
+  display: block;
+  height: 100%;
+  background: var(--vh-sunset);
+  transform-origin: right center;
+}
+
+.vh-street .ss-feed {
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.vh-street .ss-line.new {
+  color: #fff;
+  animation: ss-in 0.3s ease-out;
+}
+
+@keyframes ss-in {
+  0% { transform: translateX(0.8rem); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+
+.vh-street .ss-banner {
+  display: none;
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.vh-street.banked .ss-banner,
+.vh-street.lost .ss-banner {
+  display: block;
+}
+
+.vh-street.banked .ss-top,
+.vh-street.banked .ss-bar,
+.vh-street.banked .ss-feed,
+.vh-street.lost .ss-top,
+.vh-street.lost .ss-bar,
+.vh-street.lost .ss-feed {
+  display: none;
+}
+
+.vh-street.banked .ss-banner {
+  color: var(--vh-money);
+  animation: ss-in 0.3s ease-out;
+}
+
+.vh-street.lost .ss-banner {
+  color: var(--vh-danger);
+  animation: ss-shake 0.4s ease-out;
+}
+
+@keyframes ss-shake {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-0.5rem); }
+  40% { transform: translateX(0.45rem); }
+  60% { transform: translateX(-0.3rem); }
+  80% { transform: translateX(0.2rem); }
+}
+
+/* A challenge or a rampage card on the right already: the meter sits lower. */
+body.in-challenge .vh-street,
+.hud:has(> .vh-rampage.visible) > .vh-street {
+  top: 46%;
+}
+
+/* ------------------------------------------------------------- rampage */
+.vh-rampage {
+  position: absolute;
+  right: 1.8rem;
+  top: 13rem;
+  min-width: 15rem;
+  padding: 0.7rem 0.9rem 0.8rem;
+  border-radius: var(--vh-radius);
+  background: linear-gradient(135deg, rgba(60, 4, 10, 0.86), rgba(9, 13, 26, 0.86));
+  border: 1px solid rgba(255, 70, 70, 0.45);
+  font-family: var(--vh-font-display);
+  color: #fff;
+  text-align: right;
+  opacity: 0;
+  transform: translateX(1.2rem);
+  transition: opacity 0.25s, transform 0.25s;
+  pointer-events: none;
+}
+
+.vh-rampage.visible {
+  opacity: 1;
+  transform: none;
+}
+
+.vh-rampage .rp-kicker {
+  font-size: 0.78rem;
+  letter-spacing: 0.24em;
+  color: #ff6b6b;
+}
+
+.vh-rampage .rp-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.vh-rampage .rp-goal {
+  margin-top: 0.15rem;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.vh-rampage .rp-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0.9rem;
+  margin-top: 0.35rem;
+}
+
+.vh-rampage .rp-count {
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vh-rampage .rp-time {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #ffd36b;
+}
+
+.vh-rampage .rp-time.urgent {
+  color: #ff5a5a;
+  animation: rp-pulse 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes rp-pulse {
+  0% { opacity: 1; }
+  100% { opacity: 0.45; }
+}

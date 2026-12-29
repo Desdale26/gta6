@@ -33,6 +33,13 @@
     ['speed_200', 'Driving', '⚡', 'Speed Demon', 'Hit 200 km/h in a car.'],
     ['big_air', 'Driving', '🚀', 'Big Air', 'Stay in the air for 3 seconds in a car.'],
     ['stunt_5', 'Driving', '🎯', 'Daredevil', 'Clear 5 stunt jumps.'],
+    // WILD: STUNTS (streetscore.js, stuntphys.js, stuntpark.js, rampages.js).
+    ['barrel_roll', 'Driving', '🌀', 'Barrel Roll', 'Land a barrel roll in a car.'],
+    ['two_wheels', 'Driving', '🛞', 'Two Wheels Good', 'Hold a car on two wheels for 3 seconds.'],
+    ['loop', 'Driving', '➰', 'Loop the Loop', 'Drive all the way round the loop at the Gravity Yard.'],
+    ['combo_10k', 'Driving', '🔥', 'Street Style', 'Bank a 10,000-point street score.'],
+    ['combo_100k', 'Driving', '💥', 'Showboat', 'Bank a 100,000-point street score.'],
+    ['gravity_gold', 'Driving', '🥇', 'Gravity Defied', 'Win gold at the Gravity Yard.'],
     ['stunt_all', 'Driving', '🔥', 'Fearless', 'Clear every stunt jump.'],
     ['near_miss', 'Driving', '😬', 'Close Shave', 'Make 25 near misses in traffic.'],
     ['road_trip', 'Driving', '🛣', 'Road Trip', 'Drive 50 km.'],
@@ -72,6 +79,8 @@
     ['busted', 'Crime', '🚓', 'Bad Day', 'Get arrested.'],
     ['lockdown', 'Crime', '🚨', 'Lockdown', 'Set off a security alert at the airport.'],
     ['grounded', 'Crime', '🛑', 'Grounded', 'Stop every flight at the airport: set an airliner on fire.'],
+    ['rampage_one', 'Combat', '💀', 'Rampage!', 'Finish a rampage.'],
+    ['rampage_all', 'Combat', '☠️', 'Skull Collector', 'Finish all 12 rampages.'],
     ['gunshop', 'Combat', '🛒', 'Shopping Spree', 'Buy something at Bayline Arms.'],
     ['headshots', 'Combat', '🎯', 'Sharpshooter', 'Land 25 headshots.'],
     ['stun', 'Combat', '⚡', 'Shocking', 'Drop someone with the Jolt stun gun.'],
@@ -434,7 +443,7 @@
       if (p.money >= 100000) this.unlock('rich_100k');
       if (p.money >= 1000000) this.unlock('rich_1m');
       if (g.stores && g.stores.robbed >= 1) this.unlock('holdup');
-      if (g.combat && (VH.Data.weapons || []).every((w) => g.combat.has(w.id))) this.unlock('arsenal');
+      if (g.combat && !g.combat.loan && (VH.Data.weapons || []).every((w) => g.combat.has(w.id))) this.unlock('arsenal'); // (not with a rampage's gun on loan)
       if (c.jumps >= 5) this.unlock('stunt_5');
       if (c.jumpsTotal && c.jumps >= c.jumpsTotal) this.unlock('stunt_all');
       if (c.lanterns >= 10) this.unlock('lanterns_10');

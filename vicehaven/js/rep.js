@@ -146,6 +146,7 @@
     challenge: [300, 600],
     drive: [90, 600],
     boatrace: [120, 600], // (a boat race run again for a medal you have: marinas.js; a better medal is 'boatraceMedal', once each)
+    streetScore: [150, 300], // (streetscore.js: banked combos)
   };
 
   // ============================================================== system

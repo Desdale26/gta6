@@ -824,7 +824,7 @@
         const bounce = b.position.y;
         // Pitch: the ground, a little of the suspension, and a wheelie (about the
         // back wheel) or a stoppie (about the front).
-        const base = this.pitch + this._visPitch * 0.5;
+        const base = (this._attRoot ? 0 : this.pitch) + this._visPitch * 0.5; // (a flip turns the whole bike: stuntphys.js)
         let th = base;
         let py = bounce;
         let pz = 0;

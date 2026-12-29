@@ -2088,6 +2088,7 @@
 
     /** For saving. */
     serialize() {
+      if (this.loan) return JSON.parse(JSON.stringify(this.loan)); // (a rampage's gun is on loan: Jay's own kit as it was, rampages.js)
       return { v: 2, inventory: JSON.parse(JSON.stringify(this.inventory)), ammo: Object.assign({}, this.ammo), current: this.current };
     }
 
@@ -2108,19 +2109,22 @@
       return out;
     }
 
-    load(data) {
+    /** keepWorld: only Jay's kit changes (a rampage's loan handed back); drops, fires and anything thrown stay. */
+    load(data, keepWorld) {
       this._stopNoise();
-      this._clearCharges();
-      for (const pk of this.pickups) if (pk.expires !== undefined) pk.dispose();
-      this.pickups = this.pickups.filter((pk) => !pk.gone);
-      for (const f of this.fires) if (f.voice && f.voice.stop) f.voice.stop();
-      this.fires = [];
+      if (!keepWorld) {
+        this._clearCharges();
+        for (const pk of this.pickups) if (pk.expires !== undefined) pk.dispose();
+        this.pickups = this.pickups.filter((pk) => !pk.gone);
+        for (const f of this.fires) if (f.voice && f.voice.stop) f.voice.stop();
+        this.fires = [];
+        // Timers against playTime, which a new game or another save winds back.
+        this._lootT = undefined;
+        this._dryToldT = -Infinity;
+      }
       this._cool = 0;
       this._kick = 0;
       this._preDriveby = null;
-      // Timers against playTime, which a new game or another save winds back.
-      this._lootT = undefined;
-      this._dryToldT = -Infinity;
       const s = Combat.normalise(data);
       this.inventory = {};
       this.ammo = {};
