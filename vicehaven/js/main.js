@@ -540,6 +540,7 @@
       this.input.enabled = false;
       this.hud.show(false);
       this.hud.clearTransient(); // (no card, toast or banner carries into the next game: the story into Outbreak or back)
+      if (this.dialogue.clearRadio) this.dialogue.clearRadio(); // (nor the police radio caption)
       if (this.achievements && this.achievements.clearToasts) this.achievements.clearToasts();
       if (this.ui.intro) this.ui.intro.classList.remove('visible');
       this.ui.hideAll();
@@ -559,6 +560,7 @@
       this._skyStop();
       if (this.missions) this.missions.reset();
       this.dialogue.stop();
+      if (this.dialogue.clearRadio) this.dialogue.clearRadio();
       this.police.reset();
       this.vehicles.clear(true);
       this.crowd.clear();

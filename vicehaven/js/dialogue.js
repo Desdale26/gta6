@@ -642,6 +642,12 @@
       this.bars.classList.toggle('on', !!on);
     }
 
+    /** The police radio captions go now, not on their timers (quit to the title, a fresh world). */
+    clearRadio() {
+      this.radioBox.replaceChildren();
+      document.body.classList.remove('radio-on');
+    }
+
     /** Police radio chatter: a caption in the corner, spoken if allowed. */
     radio(name, text, voiced) {
       const box = el('div', 'dlg-radio-line');

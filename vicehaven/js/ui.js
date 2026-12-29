@@ -223,12 +223,11 @@
       const s = this._screen('title', 'screen-title');
       const logo = el('div', 'logo logo-title');
       logo.append(el('span', 'logo-word', 'VICEHAVEN'), el('span', 'logo-sub', 'Ten and Two'));
-      // The story DLC: its name under the logo, with its tagline (it opens after the main story's third job).
-      const D = VH.Data && VH.Data.story && VH.Data.story.dlc;
-      if (D && D.id && D.title) {
+      // The latest update's card under the logo (it was the story DLC's until v3.3; that story is in What's new and Story so far).
+      {
         const dlc = el('div', 'title-dlc');
-        dlc.append(el('span', 'title-dlc-kicker', 'Plus a new story'), el('span', 'title-dlc-name', D.title));
-        if (D.tagline) dlc.append(el('span', 'title-dlc-line', D.tagline));
+        dlc.append(el('span', 'title-dlc-kicker', 'New in v' + VH.VERSION.split('.').slice(0, 2).join('.')), el('span', 'title-dlc-name', 'The ' + VH.UPDATE_NAME));
+        dlc.append(el('span', 'title-dlc-line', 'Swim the bay, race boats, rob the Gilded Gull, tune anything, wingsuit, jetpack, and hold the line in Outbreak.'));
         logo.append(dlc);
       }
       const menu = el('nav', 'menu title-menu');
