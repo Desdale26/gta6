@@ -35,7 +35,7 @@
     vStall: 40, //       the flattest he can hold is the best glide from here up...
     vFlare: 55, //       ... and a climb from here (200 km/h)
     rollMax: 0.95, //    rad of bank at full A/D
-    turnK: 2.3, //       how hard a bank turns him (x the real coordinated-turn rate)
+    turnK: 3.0, //       how hard a bank turns him (x the real coordinated-turn rate: a game's quickness)
     spread: 0.5, //      s to spread the wings (or fold them)
     pitchRate: 1.25, //  rad/s the flight path can change at speed
     lowFold: 4, //       m above the ground: too low to spread them
@@ -76,7 +76,7 @@
     w.pitch = damp(w.pitch, iy, 4.5, dt);
     // The roll: a quick, slightly springy bank (it settles a touch past where it is held, then back).
     const rollT = ix * WS.rollMax;
-    w.rollV += ((rollT - w.roll) * 26 - w.rollV * 8.5) * dt;
+    w.rollV += ((rollT - w.roll) * 34 - w.rollV * 9.5) * dt;
     w.roll += w.rollV * dt;
     // Where he is going now (a wall, a knock or the ground may have changed it since the last step).
     const vx = p.vel.x;
@@ -96,7 +96,7 @@
     const drag = lerp(WS.kFree, WS.kDrag, k) * (1 + 0.45 * w.roll * w.roll);
     V = Math.max(4, V + (-G * Math.sin(gam) - drag * V * V) * dt);
     // Turning: the bank turns him, more slowly the faster he goes (a coordinated turn, quickened).
-    psi += (WS.turnK * G * Math.tan(clamp(w.roll, -1.2, 1.2)) / Math.max(18, V)) * k * dt;
+    psi -= (WS.turnK * G * Math.tan(clamp(w.roll, -1.2, 1.2)) / Math.max(18, V)) * k * dt; // (right is a falling heading)
     w.psi = psi;
     w.gam = gam;
     w.V = V;

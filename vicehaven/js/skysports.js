@@ -253,7 +253,7 @@
       for (const L of LIFTS) {
         I.register({ id: 'sky_lift_' + L.id, kind: 'skyLift', lift: L.id, x: L.at.x, y: game.physics.groundHeight(L.at.x, L.at.z, 3) + 1, z: L.at.z, radius: 2.2, label: 'Roof lift: BASE jump off ' + L.name + ' (' + money(PRICES.lift) + ')' });
       }
-      I.register({ id: 'sky_jetpack', kind: 'skyJet', x: JET.x, y: KERB + 1, z: JET.z, radius: 1.8, label: 'Take the rocket pack' });
+      I.register({ id: 'sky_jetpack', kind: 'skyJet', x: JET.x, y: KERB + 1, z: JET.z, radius: 2.3, label: 'Take the rocket pack' });
       this.jetItem = I.items[I.items.length - 1];
       I.on('skyCounter', () => {
         this._openCard();

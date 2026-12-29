@@ -603,7 +603,7 @@ vec3 transformed;
       // (The barrel roll is a whole turn, so it ends where it began: dropped back to nought once done.)
       const roll = mv && tau < 0.85 ? side * Math.PI * 2 * smoothstep(0.3, 0.85, tau) : 0;
       this.rollY = this.free * (this.bank * 0.55 * ctl + Math.sin(tau * 5.2) * 0.9 * tumble) + roll;
-      if (wg > 0) this.rollY = lerp(this.rollY, -(t.roll || 0) * this.free, wg);
+      if (wg > 0) this.rollY = lerp(this.rollY, (t.roll || 0) * this.free, wg);
       this.yawOff = mv ? this.doorSide * (Math.PI / 2) * (1 - smoothstep(0.65, 1.15, tau)) * this.free : 0;
       this.rollZ = this.canopyW * this.side;
       this.pivotY = lerp(1.0, 1.5, this.canopyW / Math.max(1e-3, this.free + this.canopyW));
