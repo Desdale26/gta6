@@ -318,12 +318,35 @@
         c.prop.box(x - 0.42, y, z - 0.42, x + 0.42, y + 0.28, z + 0.42, VH.col(k % 2 ? 0x1c1d20 : 0x2a2b2f));
       }
       c.prop.box(x - 0.43, KERB + n * 0.3 - 0.06, z - 0.43, x + 0.43, KERB + n * 0.3 - 0.02, z + 0.43, VH.col(n % 2 ? BRAND.acid : BRAND.orange));
-      world.physics.addBox(x - 0.42, 0, z - 0.42, x + 0.42, KERB + n * 0.3, z + 0.42, 'tyres', F().ALL);
+      const col = world.physics.addBox(x - 0.42, 0, z - 0.42, x + 0.42, KERB + n * 0.3, z + 0.42, 'tyres', F().ALL);
+      if (col) col.onHit = tyreHit;
     };
     for (let i = 0; i < 15; i++) tyres(-1063, -697 + i * 1.0, 4); //    the end of the Colossus's run-off
     for (let i = 0; i < 9; i++) tyres(-1100 + i * 1.0, -672, 4);
     for (let i = 0; i < 6; i++) tyres(-1290, -836 + i * 1.0, 3);
     for (let i = 0; i < 5; i++) tyres(-1062, -840 + i * 1.0, 3);
+    // Tyre walls where the run-outs end at full throttle: the loop's exit lane (into the Colossus's side) and the
+    // Wall of Death's way out (the north fence).
+    for (let i = 0; i < 16; i++) tyres(-1268 + i * 1.0, -697.1, 4);
+    for (let i = 0; i < 22; i++) tyres(-1176 + i * 1.0, -860.4, 4);
+  }
+
+  /**
+   * The tyre stacks give: a car hitting them is caught (most of its speed into them soaked up, a scrape along
+   * them slowed), so a run-out taken flat out ends in a thump, not a wreck (vehicles.js collideStatic calls
+   * this before it resolves the hit; what's left is a knock at under 22 km/h).
+   */
+  function tyreHit(v, r) {
+    const vn = v.vel.x * r.nx + v.vel.z * r.nz;
+    if (vn >= -6) return;
+    const keep = Math.max(vn * 0.1, -5.5);
+    v.vel.x += r.nx * (keep - vn);
+    v.vel.z += r.nz * (keep - vn);
+    const vt = v.vel.x * -r.nz + v.vel.z * r.nx;
+    v.vel.x -= -r.nz * vt * 0.45;
+    v.vel.z -= r.nx * vt * 0.45;
+    v.omega *= 0.5;
+    if (v.driver === 'player' && v.sys && v.sys.game && v.sys.game.cameraRig) v.sys.game.cameraRig.addShake(Math.min(0.6, -vn * 0.015));
   }
 
   /**
@@ -699,10 +722,17 @@
       this._prevZ = pos.z;
       const R = this.run;
       if (R) {
+        // Wrecked (blown up, Jay thrown out by the blast): the run ends there and what's banked counts (a medal,
+        // a best), not thrown away as if he'd got out.
+        if (v ? v.wrecked : R.v && R.v.wrecked && !busy) {
+          this._end(null, true, true);
+          return;
+        }
         if (!v || !inside || busy) {
           this._end(!v ? 'You got out: the run is over.' : !inside ? 'You left the yard: the run is over.' : null);
           return;
         }
+        R.v = v;
         R.t -= dt;
         const ss = g.streetScore;
         const live = ss && ss.c ? Math.round(ss.c.base * ss.c.mult) : 0;
@@ -749,7 +779,7 @@
       VH.events.emit('stuntpark:start', {});
     }
 
-    _end(why, finished) {
+    _end(why, finished, wrecked) {
       const g = this.game, R = this.run;
       if (!R) return;
       this.run = null;
@@ -780,13 +810,13 @@
       if (isBest) this.best = score;
       if (cash) g.giveMoney(cash, 'Gravity Yard');
       if (g.rep && medal) g.rep.add(medal[0] === 'gold' ? 120 : medal[0] === 'silver' ? 70 : 35, 'stuntpark');
-      const title = medal ? medal[0].charAt(0).toUpperCase() + medal[0].slice(1) + ' at the Gravity Yard!' : 'Time!';
+      const title = medal ? medal[0].charAt(0).toUpperCase() + medal[0].slice(1) + ' at the Gravity Yard!' : wrecked ? 'Wrecked!' : 'Time!';
       VH.events.emit('notify', {
-        title, icon: medal ? (medal[0] === 'gold' ? '🥇' : medal[0] === 'silver' ? '🥈' : '🥉') : '⏱', tone: medal ? 'good' : '',
-        text: 'Score ' + fmtScore(score) + ' from ' + R.combos + ' combo' + (R.combos === 1 ? '' : 's') + '.' + (isBest ? ' A new best.' : ' Best: ' + fmtScore(this.best) + '.') + (cash ? ' +' + VH.util.formatMoney(cash) : '') + (medal && medal[0] !== 'gold' ? ' Next: ' + MEDALS[MEDALS.indexOf(medal) - 1][0] + ' at ' + fmtScore(MEDALS[MEDALS.indexOf(medal) - 1][1]) + '.' : !medal ? ' Bronze is ' + fmtScore(MEDALS[2][1]) + '.' : ''),
+        title, icon: medal ? (medal[0] === 'gold' ? '🥇' : medal[0] === 'silver' ? '🥈' : '🥉') : wrecked ? '💥' : '⏱', tone: medal ? 'good' : '',
+        text: (wrecked ? 'Wrecked: the run ends there. ' : '') + 'Score ' + fmtScore(score) + ' from ' + R.combos + ' combo' + (R.combos === 1 ? '' : 's') + '.' + (isBest ? ' A new best.' : ' Best: ' + fmtScore(this.best) + '.') + (cash ? ' +' + VH.util.formatMoney(cash) : '') + (medal && medal[0] !== 'gold' ? ' Next: ' + MEDALS[MEDALS.indexOf(medal) - 1][0] + ' at ' + fmtScore(MEDALS[MEDALS.indexOf(medal) - 1][1]) + '.' : !medal ? ' Bronze is ' + fmtScore(MEDALS[2][1]) + '.' : ''),
       });
       g.hud.popText(fmtScore(score), medal ? 'good' : '');
-      VH.events.emit('stuntpark:done', { score, medal: medal ? medal[0] : null, best: isBest });
+      VH.events.emit('stuntpark:done', { score, medal: medal ? medal[0] : null, best: isBest, wrecked: !!wrecked });
       if (g.achievements && medal && medal[0] === 'gold') g.achievements.unlock('gravity_gold');
       if (g.missions && g.missions.save) g.missions.save({ silent: true });
     }

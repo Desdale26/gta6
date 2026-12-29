@@ -1,8 +1,9 @@
 /*
  * rampages.js — rampages (WILD: STUNTS): twelve red skulls hidden round the
  * city. Walk (or drive) into one and a timed challenge starts on the spot,
- * against the city's gangs (the Lantern Kings, the Saltmarsh Salts) on their
- * own turf, never against passers-by:
+ * against the city's muscle (Halberd Security's private army, the Saltmarsh
+ * Salts) on their own turf, never against passers-by, and never against the
+ * Lantern Kings (Teo's crew are Jay's friends all through the story):
  *
  *   kill    take out N gang members with the weapon handed over (it is a
  *           loan: endless ammo for the run, and afterwards Jay's own guns
@@ -31,18 +32,19 @@
   const { clamp } = VH.math;
 
   const GANGS = {
-    kings: { name: 'Lantern Kings', short: 'Kings', cars: ['lowrider', 'sovereign', 'torrent'], paint: [0xb3202a, 0xd4a017, 0x1a1a1a], weapons: ['pistol', 'pistol', 'bat', 'smg'] },
+    halberd: { name: 'Halberd Security', short: 'Halberd', cars: ['ironclad', 'ironclad', 'sovereign'], paint: [0x3a3f45, 0x2a2e33, 0x3a3f45], weapons: ['pistol', 'smg', 'pistol', 'shotgun'] },
     salts: { name: 'Saltmarsh Salts', short: 'Salts', cars: ['beater', 'ironclad', 'tern'], paint: [0x1d2b4a, 0xc4561d, 0x2a2e33], weapons: ['pistol', 'shotgun', 'knife', 'pistol'] },
   };
 
   // [id, name, where (a place id or [x, z]), gang, kind, n, weapon, seconds, cash]
   const DEFS = [
-    ['lights_out', 'Lights Out', 'lantern_alley', 'kings', 'kill', 15, 'smg', 120, 2500],
-    ['fish_supper', 'Fish Supper', 'tannery_fish_alley', 'kings', 'kill', 10, 'bat', 100, 2000],
-    ['crown_jewels', 'Crown Jewels', 'signal_alley', 'kings', 'kill', 12, 'shotgun', 105, 2500],
-    ['repo_men', 'Repo Men', 'pelican_repo_yard', 'kings', 'cars', 6, 'rpg', 120, 3000],
-    ['trailer_trash', 'Trailer Trash Talk', [-880, -262], 'kings', 'kill', 20, 'minigun', 90, 3000],
-    ['convention', 'Convention Crashers', [1128, -256], 'kings', 'splat', 12, null, 120, 2500],
+    // (Ids kept from v1 so saved skulls stay found; the first six were Lantern Kings fights, now Halberd's.)
+    ['lights_out', 'Lights Out', 'halberd_depot', 'halberd', 'kill', 15, 'smg', 120, 2500],
+    ['fish_supper', 'Fish Supper', 'tannery_fish_alley', 'halberd', 'kill', 10, 'bat', 100, 2000],
+    ['crown_jewels', 'Signal Failure', 'signal_alley', 'halberd', 'kill', 12, 'shotgun', 105, 2500],
+    ['repo_men', 'Repo Men', 'pelican_repo_yard', 'halberd', 'cars', 6, 'rpg', 120, 3000],
+    ['trailer_trash', 'Trailer Trash Talk', [-880, -262], 'halberd', 'kill', 20, 'minigun', 90, 3000],
+    ['convention', 'Convention Crashers', [1128, -256], 'halberd', 'splat', 12, null, 120, 2500],
     ['salt_wound', 'Salt in the Wound', [-540, 1430], 'salts', 'kill', 15, 'rifle', 120, 2500],
     ['scrap_value', 'Scrap Value', [-553, 1700], 'salts', 'cars', 5, 'grenade', 120, 3000],
     ['recycling_day', 'Recycling Day', [-838, 1614], 'salts', 'kill', 12, 'molotov', 105, 2500],

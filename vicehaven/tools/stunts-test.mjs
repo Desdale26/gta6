@@ -82,6 +82,25 @@ await p.evaluate(() => {
     T.release();
     return out;
   };
+  // Hold W up the ramp till it leaves the ground, let go, then hold `keys` for up to `d` seconds in the air
+  // (let go before then if it lands), and wait for the landing. Returns the landing's stunt:air and the damage.
+  window.FLY = (keys, d, nitro) => {
+    const v = CAR;
+    T.release();
+    T.hold(nitro ? ['moveForward', 'sprint'] : ['moveForward']);
+    let t = 0;
+    while (v.grounded && t < 6) { g.advance(0.05); t += 0.05; }
+    T.release();
+    g.advance(0.05);
+    if (keys.length) T.hold(keys);
+    let a = 0;
+    while (a < d - 1e-6 && !v.grounded) { g.advance(0.05); a += 0.05; }
+    T.release();
+    t = 0;
+    while (!v.grounded && t < 4) { g.advance(0.05); t += 0.05; }
+    g.advance(0.3);
+    return { air: EV.find((e) => e.n === 'stunt:air') || null, hp: Math.round(v.health), wrecked: !!v.wrecked };
+  };
   window.SS = () => {
     const s = g.streetScore;
     return { c: s.c ? { base: Math.round(s.c.base), mult: s.c.mult, feed: s.c.feed.slice(), vis: s.root.classList.contains('visible') } : null, best: Object.assign({}, s.best), totals: Object.assign({}, s.totals) };
@@ -120,6 +139,10 @@ await p.evaluate(() => RUN(3.5, ['moveBack'], 0.25));
 E = await ev();
 const bank1 = E.find((e) => e.n === 'streetscore:bank');
 record('easing off banks the combo (cash and Rep)', bank1 && bank1.points >= 2500, bank1);
+// W kept down out of the loop: the exit lane ends in a tyre wall in front of the Colossus, a thump, not a wreck.
+await p.evaluate(() => PUT(-1268, -842, 0, 22));
+rows = await p.evaluate(() => RUN(9, ['moveForward'], 0.1));
+record('the loop flat out and W kept down: caught by the tyre wall at the end of the exit lane (under 100 damage)', rows[rows.length - 1].hp > 900 && rows[rows.length - 1].z > -705 && rows[rows.length - 1].sp < 6, { end: rows[rows.length - 1] });
 await p.evaluate(() => PUT(-1268, -836, 0, 11));
 rows = await p.evaluate(() => RUN(8, [], 0.25));
 E = await ev();
@@ -134,6 +157,27 @@ record('the half-pipe: up the wall, out over the lip and back in (still in the p
 await pic('pipe', [-1190, 12, -790, -1212, 5, -806, 60]);
 S = await p.evaluate(() => SS());
 record('VERT AIR scores', S.c && S.c.feed.some((f) => /VERT AIR/.test(f)), S.c && S.c.feed);
+// Flat out with nitro up the wall in the last third of the pipe: a few metres over the lip, back in, never out past its end.
+await p.evaluate(() => PUT(-1211, -806, 0, 34));
+rows = await p.evaluate(() => RUN(0.5, ['moveForward', 'sprint', 'moveRight'], 0.05).concat(RUN(4, ['moveForward', 'sprint'], 0.1), RUN(2, ['moveBack'], 0.2)));
+E = await ev();
+const pipeOut = rows.filter((r) => r.z > -773 && r.y > 1);
+record('flat out up the wall near the pipe\'s end: pops at most 7 m over the lip, comes back in, no flip, no crash', max(rows, 'y') < 0.15 + 6.5 + 7 && pipeOut.length === 0 && !E.some((e) => e.n === 'stunt:crash') && !E.some((e) => e.n === 'stunt:air' && e.flips > 0) && rows[rows.length - 1].hp > 900, { top: max(rows, 'y'), out: pipeOut.slice(0, 3), end: rows[rows.length - 1], ev: E.filter((e) => /stunt:(air|crash)/.test(e.n)) });
+// Leaving a ride into the air with W held doesn't flip the car (the key counts once let go and pressed again).
+const held = await p.evaluate(() => {
+  const g = VH.game, v = CAR;
+  PUT(-1211, -820, 0, 12);
+  T.hold(['moveForward']);
+  g.advance(0.3);
+  if (!v.ride) return { ride: false };
+  VH.StuntPhys.detach(v, 'air');
+  const S = v.stunt, hp = S.holdP;
+  g.advance(0.6);
+  T.release();
+  return { ride: true, holdP: hp, pitch: +v.pitch.toFixed(2) };
+});
+record('W held as a car leaves a ride is ignored in the air till it\'s let go', held.ride && held.holdP === 1 && Math.abs(held.pitch) < 1, held);
+await p.evaluate(() => RUN(3, ['moveBack'], 0.5));
 
 // ------------------------------------------------------------------ 4. the Wall of Death
 await p.evaluate(() => PUT(-1135, -835, 0, 20));
@@ -142,6 +186,8 @@ const wall = rows.filter((r) => r.on === 'wall');
 record('the Wall of Death: round the bank and up it under the rim (no higher than the top)', wall.length > 4 && max(wall, 'y') > 3 && max(rows, 'y') < 8, { top: max(rows, 'y'), n: wall.length });
 S = await p.evaluate(() => SS());
 record('WALL RIDE scores', S.c && S.c.feed.some((f) => /WALL RIDE/.test(f)), S.c && S.c.feed);
+rows = await p.evaluate(() => RUN(6, ['moveForward'], 0.1));
+record('out of the Wall of Death with W kept down: the tyre wall on the north fence catches it (under 100 damage)', rows[rows.length - 1].hp > 900 && rows[rows.length - 1].sp < 6, { end: rows[rows.length - 1], top: max(rows, 'sp') });
 await p.evaluate(() => RUN(4, ['moveBack'], 0.5));
 
 // ------------------------------------------------------------------ 5. the Colossus, a flip (W in the air)
@@ -150,6 +196,8 @@ rows = await p.evaluate(() => RUN(6, ['moveForward'], 0.2));
 E = await ev();
 let air = E.find((e) => e.n === 'stunt:air');
 record('the Colossus flat out: a big launch (over 1.3 s in the air), flying straight with W still held, landed clean', air && air.airTime > 1.3 && max(rows, 'y') > 12 && !air.crash && air.flips === 0, { air, top: max(rows, 'y') });
+rows = await p.evaluate(() => RUN(5, ['moveForward'], 0.1));
+record('W kept down after the Colossus: the tyres at the end of the run-off catch it (car over 850)', rows[rows.length - 1].hp > 850 && rows[rows.length - 1].sp < 6, { end: rows[rows.length - 1] });
 await p.evaluate(() => PUT(-1290, -690, Math.PI / 2, 26));
 rows = await p.evaluate(() => RUN(2.8, ['moveForward'], 0.2).concat(RUN(0.15, [], 0.05), RUN(1.2, ['moveForward'], 0.1), RUN(2, [], 0.2)));
 E = await ev();
@@ -166,6 +214,28 @@ await p.evaluate(() => RUN(3, [], 0.25));
 E = await ev();
 air = E.find((e) => e.n === 'stunt:air');
 record('every landing reports what happened up there (stunt:air)', !!air, air);
+// Landed tricks: a key pressed in the air and let go, and the car finishes the turn and lands on its wheels.
+const tricks = await p.evaluate(() => {
+  const out = {};
+  for (const [name, x, z, yaw, sp, keys, d, nitro] of [
+    ['twisterRoll', -1222, -846, Math.PI / 2, 24, ['moveLeft'], 0.5, false],
+    ['twisterRoll30', -1222, -846, Math.PI / 2, 30, ['moveRight'], 0.4, false],
+    ['megaRoll', -1250, -690, Math.PI / 2, 30, ['moveLeft'], 0.6, true],
+    ['megaBackflip', -1250, -690, Math.PI / 2, 30, ['moveBack'], 0.6, true],
+    ['megaFrontflip', -1250, -690, Math.PI / 2, 30, ['moveForward'], 0.8, true],
+    ['megaHeld', -1250, -690, Math.PI / 2, 30, ['moveLeft'], 3, true],
+  ]) {
+    PUT(x, z, yaw, sp);
+    const r = FLY(keys, d, nitro);
+    out[name] = { rolls: r.air && r.air.rolls, flips: r.air && r.air.flips, crash: r.air && r.air.crash, t: r.air && +r.air.airTime.toFixed(2), hp: r.hp, wrecked: r.wrecked };
+    RUN(2.5, ['moveBack'], 0.25);
+  }
+  return out;
+});
+const landed = (q, k) => q && q[k] >= 1 && !q.crash && q.hp > 900;
+record('a barrel roll off the Twister (A or D tapped in the air, let go) lands on its wheels', landed(tricks.twisterRoll, 'rolls') && landed(tricks.twisterRoll30, 'rolls'), tricks);
+record('off the Colossus a barrel roll, a backflip (S) and a front flip (W) all land clean (under 100 damage)', landed(tricks.megaRoll, 'rolls') && landed(tricks.megaBackflip, 'flips') && landed(tricks.megaFrontflip, 'flips'), tricks);
+record('a roll held on into the ground is a crash landing: a heavy knock, not a wreck', tricks.megaHeld.crash && !tricks.megaHeld.wrecked && tricks.megaHeld.hp > 550, tricks.megaHeld);
 
 // ------------------------------------------------------------------ 7. two wheels off the side ramp
 await p.evaluate(() => PUT(-1252, -846, Math.PI / 2, 15));
@@ -203,6 +273,35 @@ const off = await p.evaluate(() => {
   return { c };
 });
 record('Gameplay → Street score off: no meter, no scoring', !off.c, off);
+const purse = await p.evaluate(() => {
+  const g = VH.game, ss = g.streetScore, pays = [];
+  const off = VH.events.on('streetscore:bank', (e) => pays.push(e.cash));
+  for (let i = 0; i < 3; i++) {
+    const c = ss._start();
+    c.base = 50000;
+    c.mult = 2;
+    ss.bank();
+  }
+  g.advance(60);
+  const c = ss._start();
+  c.base = 50000;
+  c.mult = 2;
+  ss.bank();
+  if (typeof off === 'function') off();
+  return pays;
+});
+record('street-score cash comes from a purse ($3,000, refilling at $400 a minute): back-to-back 100k combos pay $2,700, $300, $0, then $400 a minute later', purse[0] === 2700 && purse[1] === 300 && purse[2] === 0 && purse[3] >= 390 && purse[3] <= 420, purse);
+const bail = await p.evaluate(() => {
+  const g = VH.game, ss = g.streetScore;
+  PUT(-1250, -740, Math.PI / 2, 18);
+  RUN(0.3, ['moveForward'], 0.1);
+  const c = ss._start();
+  c.base = 3000;
+  g.vehicles.exitVehicle();
+  g.advance(0.5);
+  return { c: !!ss.c, lost: EV.filter((e) => e.n === 'streetscore:lost').length, bank: EV.filter((e) => e.n === 'streetscore:bank').length };
+});
+record('bailing out of a moving car loses the combo (it doesn\'t bank)', !bail.c && bail.lost === 1 && bail.bank === 0, bail);
 
 // ------------------------------------------------------------------ 10. the two-minute run
 await p.evaluate(() => RUN(3, ['moveBack'], 0.5));
@@ -239,6 +338,20 @@ const medal = await p.evaluate(() => {
   return { cash: g.player.money - cash0, why, medals: Object.assign({}, gy.medals), ach: g.achievements.has('gravity_gold') };
 });
 record('gold (80,000) pays every medal once ($6,000, +$250 for a new best) and the achievement', medal.why.includes('Gravity Yard 6250') && medal.medals.gold && medal.medals.bronze && medal.ach, medal);
+const wreck = await p.evaluate(() => {
+  const g = VH.game, gy = g.gravityYard;
+  PUT(-1200, -760, 0, 0);
+  gy._start();
+  gy.run.score = 20000;
+  RUN(0.3);
+  g.player.health = g.player.maxHealth;
+  CAR.damage(5000, null, 'landing');
+  for (let i = 0; i < 30 && !EV.find((e) => e.n === 'stuntpark:done'); i++) g.advance(0.5);
+  const d = EV.find((e) => e.n === 'stuntpark:done');
+  return { over: !gy.run, done: d || null, best: gy.best };
+});
+record('a car blown up mid-run ends it as a finished run: the banked score still wins its medal', wreck.over && wreck.done && wreck.done.medal === 'bronze' && wreck.best >= 20000, wreck);
+await p.evaluate(() => { const g = VH.game; for (let i = 0; i < 30 && (g.state !== 'playing' || g.player.state === 'dead'); i++) g.advance(0.5); if (g.player.inVehicle) g.vehicles.exitVehicle(); g.advance(2); CAR = null; });
 await p.evaluate(() => { const gy = VH.game.gravityYard; PUT(-1074, -846, 0, 0); RUN(0.2); VH.game.player.teleport(-1070, -900, 0); RUN(0.5); return !gy.run; });
 
 // ------------------------------------------------------------------ 11. a rampage: kill type, the gun on loan
@@ -260,6 +373,11 @@ const rp1 = await p.evaluate(() => {
   const saved = JSON.stringify(g.combat.serialize());
   g.advance(4);
   const spawned = R.run ? R.run.agents.length : 0;
+  // Run over doesn't count in a kill rampage (and doesn't use up the gang's numbers).
+  const a0 = R.run.agents.find((q) => !q.dead && !q.removed);
+  a0.damage(500, 'player', 'impact', { x: a0.pos.x, y: a0.pos.y + 1, z: a0.pos.z, dx: 0, dy: 0, dz: 1 });
+  g.advance(0.3);
+  const splat = { got: R.run.got, wasted: R.run.wasted };
   // Gang members down to Jay's own (loaned) gun.
   let guard = 0;
   while (R.run && guard++ < 60) {
@@ -268,10 +386,11 @@ const rp1 = await p.evaluate(() => {
     g.advance(0.7);
   }
   const after = JSON.stringify(g.combat.serialize());
-  return { shown, on, gun, savedSame: saved === before, spawned, done: !!R.done.cut_print, restored: after === before && !g.combat.loan, current: g.combat.current, ev: EV.filter((e) => /^rampage/.test(e.n)).map((e) => e.n + ':' + e.def), count: R.count() };
+  return { shown, on, gun, splat, savedSame: saved === before, spawned, done: !!R.done.cut_print, restored: after === before && !g.combat.loan, current: g.combat.current, ev: EV.filter((e) => /^rampage/.test(e.n)).map((e) => e.n + ':' + e.def), count: R.count() };
 });
 record('a skull shows near it and walking into it starts the rampage with the pistol on loan', rp1.shown && rp1.on && rp1.gun === 'pistol' && rp1.spawned > 0, rp1);
 record('a save made mid-rampage keeps Jay\'s own guns (not the loan)', rp1.savedSame, rp1);
+record('a kill rampage doesn\'t count a run-over (and it doesn\'t use up the gang\'s numbers)', rp1.splat.got === 0 && rp1.splat.wasted === 1, rp1.splat);
 record('fifteen Salts down: rampage complete, the skull done, Jay\'s guns exactly as they were', rp1.done && rp1.restored && rp1.current === 'shotgun' && rp1.count === 1, rp1);
 await pic('rampage');
 
@@ -308,16 +427,22 @@ const rp3 = await p.evaluate(() => {
   if (R.run && R.run.cars[0]) R.run.cars[0].v.damage(5000, 'player', 'blast');
   g.advance(1.5);
   const got = R.run ? R.run.got : -1;
+  // Something picked up on the way is kept; what's lying in the street stays; the gang's cars are plain traffic again.
+  g.combat.giveWeapon('rifle', 30, true);
+  const drop = g.combat.addPickup('cash', null, 50, s.x + 30, s.y + 0.5, s.z + 30, false, true);
+  const gangCars = R.run ? R.run.cars.map((c) => c.v).filter((v) => !v.removed && !v.wrecked) : [];
   R.fail(null);
+  const kept = { rifle: !!g.combat.inventory.rifle, minigun: !!g.combat.inventory.minigun, drop: !drop.gone && g.combat.pickups.includes(drop), flags: gangCars.length > 0 && gangCars.every((v) => !v.plow && !v.noEnter) };
   const s2 = R.skulls.find((q) => q.d.id === 'impounded');
   g.player.teleport(s2.x, s2.z, 0, g.world.physics.groundHeight(s2.x, s2.z, 3));
   g.advance(0.6);
   const on2 = !!R.run, car = !!(R.run && R.run.car);
   R.fail(null);
-  return { on, cars, got, on2, car };
+  return { on, cars, got, on2, car, kept };
 });
 record('a car rampage sends gang cars at Jay and counts a wrecked one', rp3.on && rp3.cars > 0 && rp3.got === 1, rp3);
 record('a run-them-over rampage leaves a car on the road for Jay on foot', rp3.on2 && rp3.car, rp3);
+record('after a rampage: a gun picked up on the way is kept (the loan isn\'t), drops stay in the street, the gang\'s cars are plain traffic', rp3.kept.rifle && !rp3.kept.minigun && rp3.kept.drop && rp3.kept.flags, rp3.kept);
 
 // ------------------------------------------------------------------ 14. saves: new state saves and loads, old saves load
 const sv = await p.evaluate(() => {
@@ -339,11 +464,14 @@ const clean = await p.evaluate(() => {
   g.player.teleport(s.x, s.z, 0, g.world.physics.groundHeight(s.x, s.z, 3));
   g.advance(0.6);
   const on = !!g.rampages.run;
+  const had = { gy: g.gravityYard.best, ss: g.streetScore.best.combo, rp: g.rampages.count() };
   g.newGame();
   g.advance(3);
-  return { on, run: !!g.rampages.run, loan: !!g.combat.loan, card: g.rampages.card.classList.contains('visible'), meter: g.streetScore.root.classList.contains('visible'), gy: !!g.gravityYard.run, sink: !!g.streetScore.sink };
+  const fresh = g.gravityYard.best === 0 && g.gravityYard.runs === 0 && !g.gravityYard.medals.gold && g.streetScore.best.combo === 0 && g.streetScore.totals.banked === 0 && g.rampages.count() === 0;
+  return { on, had, fresh, run: !!g.rampages.run, loan: !!g.combat.loan, card: g.rampages.card.classList.contains('visible'), meter: g.streetScore.root.classList.contains('visible'), gy: !!g.gravityYard.run, sink: !!g.streetScore.sink };
 });
 record('a new game mid-rampage leaves no run, no loan, no card, no meter', clean.on && !clean.run && !clean.loan && !clean.card && !clean.meter && !clean.gy && !clean.sink, clean);
+record('a new game starts the stunt progress afresh (no Gravity Yard best or medals, no street-score bests, every skull back)', clean.had.gy > 0 && clean.had.ss > 0 && clean.had.rp > 0 && clean.fresh, clean);
 
 record('no page errors', errs.length === 0, errs.slice(0, 5));
 await b.close();

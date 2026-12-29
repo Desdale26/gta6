@@ -16,10 +16,11 @@
  *
  * Every trick finished adds one to the multiplier (up to x10). While a trick
  * is going the link timer stays full; with nothing going it drains in 2.6 s
- * and the combo banks: cash (a dollar for every 40 points, up to $2,500),
- * Street Rep (rate-limited in rep.js) and a personal best. A crash (a knock
- * at speed, a crash landing, tipping over, a wreck, coming off a bike) loses
- * the lot. Not during story jobs, races or other jobs (their own HUD), nor
+ * and the combo banks: cash (a dollar for every 40 points, up to $2,500,
+ * from a purse of $3,000 that refills at $400 a minute, so it can't be farmed
+ * faster than that), Street Rep (rate-limited in rep.js) and a personal best.
+ * A crash (a knock at speed, a crash landing, tipping over, a wreck, coming
+ * off a bike, bailing out of a moving car) loses the lot. Not during story jobs, races or other jobs (their own HUD), nor
  * online in a bot's car; Gameplay → Street score turns it off (the stunt
  * park's challenge turns it on for its run).
  *
@@ -38,6 +39,8 @@
   const MAX_MULT = 10;
   const CASH_PER = 40; //        points per dollar
   const CASH_CAP = 2500;
+  const PURSE = 3000; //         the most it pays out in one spell...
+  const PURSE_FILL = 400 / 60; // ...topped up at $400 a minute of play (about a taxi's takings; the Rep is rate-limited in rep.js)
   const XP_PER = 150; //         points per Rep (rep.js rate-limits it)
   const DEG = 180 / Math.PI;
 
@@ -61,6 +64,9 @@
       this.best = BEST0();
       this.totals = { banked: 0, combos: 0, cash: 0, rolls: 0, flips: 0, loops: 0 };
       this.c = null; //         the combo under way
+      this.purse = PURSE; //    cash it can still pay out (PURSE_FILL)
+      this._purseT = 0;
+      this._lastV = null; //    the car it last counted in (bailing out of it at speed loses the combo)
       this.sink = null; //      the stunt park's run (force)
       this._on = true;
       this._t = 0;
@@ -244,10 +250,19 @@
       this.totals.banked += pts;
       this.totals.combos++;
       let cash = 0;
+      let capped = false;
       if (this.sink) this.sink(pts);
       else {
         cash = Math.min(CASH_CAP, Math.round(pts / CASH_PER));
         if (isBest && pts >= 2000) cash += 200;
+        const now = g.time;
+        this.purse = Math.min(PURSE, this.purse + Math.max(0, now - this._purseT) * PURSE_FILL);
+        this._purseT = now;
+        if (cash > this.purse) {
+          cash = Math.floor(this.purse);
+          capped = true;
+        }
+        this.purse -= cash;
         if (cash > 0) g.giveMoney(cash, 'stunt');
         this.totals.cash += cash;
         if (g.rep) g.rep.add(Math.round(pts / XP_PER) + (isBest && pts >= 2000 ? 50 : 0), 'streetScore');
@@ -257,8 +272,8 @@
         if (pts >= 10000) g.achievements.unlock('combo_10k');
         if (pts >= 100000) g.achievements.unlock('combo_100k');
       }
-      VH.events.emit('streetscore:bank', { points: pts, mult: c.mult, tricks: c.tricks, best: isBest, cash });
-      this._show('banked', 'BANKED  ' + fmt(pts) + (isBest ? '  ·  NEW BEST' : '') + (cash ? '  ·  +' + VH.util.formatMoney(cash) : ''));
+      VH.events.emit('streetscore:bank', { points: pts, mult: c.mult, tricks: c.tricks, best: isBest, cash, capped });
+      this._show('banked', 'BANKED  ' + fmt(pts) + (isBest ? '  ·  NEW BEST' : '') + (cash ? '  ·  +' + VH.util.formatMoney(cash) : '') + (capped ? '  ·  CASH TAPPED OUT' : ''));
       if (g.audio && g.audio.ready && g.audio.checkpoint) g.audio.checkpoint();
     }
 
@@ -317,13 +332,19 @@
       if (this._hideAt && g.time > this._hideAt && !this.c) this._hide();
       const v = this._car();
       if (!v) {
-        // Out of the car (or a job started): bank what there is; anything else (a cutscene) holds it.
+        // Out of the car (or a job started): bank what there is; anything else (a cutscene) holds it. Bailing
+        // out of a car still moving (or in the air) is a crash: the combo's lost, not kept.
         if (this.c && g.state === 'playing') {
-          if (!g.player.inVehicle) this.bank();
-          else this.drop();
+          const lv = this._lastV;
+          if (!g.player.inVehicle) {
+            if (lv && !lv.wrecked && (Math.abs(lv.vF) > 6 || !lv.grounded)) this.lose('BAILED');
+            else this.bank();
+          } else this.drop();
         }
+        this._lastV = null;
         return;
       }
+      this._lastV = v;
       let going = false;
       let liveName = '';
       let livePts = 0;
@@ -543,6 +564,9 @@
       // A new game (or before a save loads): the last game's bests and totals don't carry over.
       this.drop();
       this.sink = null;
+      this.purse = PURSE;
+      this._purseT = this.game.time || 0;
+      this._lastV = null;
       this.best = BEST0();
       this.totals = { banked: 0, combos: 0, cash: 0, rolls: 0, flips: 0, loops: 0 };
     }
@@ -550,6 +574,7 @@
     stop() {
       this.drop();
       this.sink = null;
+      this._lastV = null;
     }
 
     stats() {
