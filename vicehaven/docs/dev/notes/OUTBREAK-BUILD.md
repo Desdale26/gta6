@@ -45,3 +45,6 @@ Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scra
 - Checks: outbreak-test 35/35; smoke 73/73; save-test 24 ok; perf outbreak-after (story spots unchanged);
   tools/outbreak-perf.mjs: story 637 calls 12.1 ms, mode 0 Hungry 548 calls 9.0 ms, 30 Hungry 532 calls 9.4 ms, crowd 0.4 ms.
 - Next: final smoke + outbreak-test + save-test, report.
+
+## Step 3 (Dec 29): final checks, report
+- smoke 73/73, outbreak-test 35/35, save-test all passed (26). Report: docs/dev/reports/OUTBREAK-BUILD.md. Done.
