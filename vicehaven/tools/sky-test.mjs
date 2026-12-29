@@ -4,7 +4,7 @@
  *
  *   cd /home/user/gta6-wild/sky && /home/user/gta6-wild/vb timeout 1500 nice -n -10 node vicehaven/tools/sky-test.mjs
  *   SHOTS=1 ...          also writes pictures (sky-*.png) to SHOTS_DIR (default <os tmp>/vicehaven-shots)
- *   --only shop,courses  some parts only (shop, flight, crash, base, prox, courses, jet, save, mp)
+ *   --only shop,courses  some parts only (shop, flight, crash, base, prox, courses, jet, fixes, save, mp)
  *
  * Plays it through real key presses (tools/headless.mjs: T.press / T.hold on the real bindings): buys the wingsuit at
  * the Cloudbreak counter (E, the card, E), rides up for a skydive (the card), spreads the wings (Q), glides (the ratio and
@@ -642,6 +642,394 @@ if (part('jet')) {
   await adv(0.5);
   const back = await st();
   record('killed with it lit: it cuts out, and he is back from hospital without it lit', dead.state === 'dead' && !dead.jet && !back.jet, { dead: dead.state, jet: dead.jet, back: back.jet });
+}
+
+// --------------------------------------------------------------- what the play-test and the review found (SKY-FIX)
+if (part('fixes')) {
+  await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    if (pl.state === 'dead') pl.respawn();
+    g.police.reset();
+    pl.hasWingsuit = g.skySports.owned = true;
+    pl.hasJetpack = g.skySports.jetFound = true;
+    g.player.money = Math.max(g.player.money, 5000);
+  });
+  // Every roof lift faces the clear way off: run straight off as turned, then hands off with the wings out (and holding W).
+  const L3 = await p.evaluate(() => VH.SkySports.LIFTS);
+  for (const L of L3) {
+    for (const dive of [false, true]) {
+      await p.evaluate((L) => {
+        const g = VH.game;
+        const pl = g.player;
+        T.release();
+        g.input.pressQueue.clear();
+        if (pl.state === 'dead') pl.respawn();
+        pl.health = pl.maxHealth;
+        const yaw = Math.atan2(L.roof.x - L.at.x, L.roof.z - L.at.z);
+        pl.teleport(L.at.x - Math.sin(yaw) * 1.2, L.at.z - Math.cos(yaw) * 1.2, yaw, 0);
+        g.cameraRig.yaw = yaw;
+        g.advance(0.3);
+        T.press('interact');
+        g.advance(0.1);
+      }, L);
+      await sleep(600);
+      await adv(0.6);
+      const r = await p.evaluate((dive) => {
+        const g = VH.game;
+        const pl = g.player;
+        const y0 = pl.pos.y;
+        const ev = [];
+        const offs = ['wingsuit:crash', 'player:land', 'player:died'].map((n) => VH.events.on(n, (e) => ev.push(n + '@' + Math.round(pl.pos.y))));
+        // Run straight off the way the lift turned him (as a player does: W, the view left alone).
+        T.hold(['moveForward', 'sprint']);
+        let t = 0;
+        while (!pl.parachute && t < 10 && pl.state !== 'dead') {
+          g.advance(0.1);
+          t += 0.1;
+        }
+        T.release();
+        const sky = !!pl.parachute;
+        g.advance(0.6);
+        T.press('wingsuit');
+        g.advance(0.2);
+        if (dive) T.hold('moveForward');
+        for (let k = 0; k < 40 && pl.parachute && !pl.parachute.open; k++) g.advance(0.25); // (ten seconds of glide)
+        T.release();
+        const c = pl.parachute;
+        const out = { y0: Math.round(y0), sky, y: Math.round(pl.pos.y), state: pl.state, wing: !!(c && c.wing && c.wing.on), ev: ev.slice() };
+        for (const f of offs) if (typeof f === 'function') f();
+        // Down safely for the next one.
+        if (pl.parachute && pl.state === 'air') {
+          T.press('parachute');
+          for (let k = 0; k < 200 && pl.state === 'air'; k++) g.advance(0.25);
+        }
+        if (pl.state === 'dead') pl.respawn();
+        pl.health = pl.maxHealth;
+        return out;
+      }, dive);
+      record('the ' + L.name + ' lift faces the clear side: off as turned and ' + (dive ? 'diving' : 'hands off') + ', ten seconds of glide and no crash', r.sky && r.wing && r.state === 'air' && !r.ev.length, r);
+    }
+  }
+  // A lit jetpack goes away when an on-foot challenge starts (the Yard Run is run, not flown).
+  const yard = await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    const C = g.challenges;
+    const def = C.defs.find((d) => d.id === 'yard_run');
+    pl.teleport(def.marker.x + 1.2, def.marker.z, 0);
+    g.advance(0.3);
+    T.press('jetpack');
+    g.advance(0.2);
+    const litBefore = !!(pl.jet && pl.jet.lit);
+    T.press('interact');
+    g.advance(0.2);
+    let t = 0;
+    while (C.run && C.run.phase !== 'running' && t < 8) {
+      g.advance(0.1);
+      t += 0.1;
+    }
+    const r = { litBefore, run: !!C.run, phase: C.run && C.run.phase, jet: pl.jet };
+    T.press('jetpack'); // (and not lit in the run either)
+    g.advance(0.2);
+    r.relit = pl.jet;
+    C.abandon(true);
+    g.advance(0.2);
+    return r;
+  });
+  record('a lit jetpack is put away when an on-foot challenge starts (the Yard Run), and cannot be lit in it', yard.litBefore && yard.run && yard.phase === 'running' && !yard.jet && !yard.relit, yard);
+  // Over their heads, nobody cuffs him; within reach they do.
+  const bust = await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    const P = g.police;
+    pl.teleport(1420, -30, 0);
+    g.advance(0.2);
+    const cop = { pos: { x: pl.pos.x + 1.0, y: pl.pos.y - 20, z: pl.pos.z }, dead: false, removed: false, held: false, state: 'chase' };
+    P.officers.push(cop);
+    const arrested0 = g._arresting;
+    P.bust = 0;
+    for (let i = 0; i < 10; i++) P._updateBust(0.1);
+    const above = P.bust;
+    cop.pos.y = pl.pos.y;
+    for (let i = 0; i < 5; i++) P._updateBust(0.1);
+    const beside = P.bust;
+    P.officers.splice(P.officers.indexOf(cop), 1);
+    P.bust = 0;
+    return { above: +above.toFixed(2), beside: +beside.toFixed(2), arrested0 };
+  });
+  record('an officer 20 m below him can\'t arrest him (hovering on the jetpack); one beside him can', bust.above === 0 && bust.beside > 0.2, bust);
+  // Arrested with it lit: put away, not burning at the precinct.
+  const arr = await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    pl.teleport(1420, -30, 0);
+    g.advance(0.2);
+    T.press('jetpack');
+    g.advance(0.2);
+    const lit = !!(pl.jet && pl.jet.lit);
+    g.arrested();
+    return { lit };
+  });
+  await sleep(2600);
+  await adv(0.5);
+  const arr2 = await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    const sp = g.places.get('police_station');
+    return { jet: pl.jet, flame: pl._jetRig.flame.visible, atPrecinct: Math.hypot(pl.pos.x - sp.x, pl.pos.z - sp.z) < 15, arresting: !!g._arresting };
+  });
+  record('arrested with the jetpack lit: released at the precinct with it put away (no flames)', arr.lit && !arr2.jet && !arr2.flame && arr2.atPrecinct && !arr2.arresting, { ...arr, ...arr2 });
+  // Into the sea with it lit: it splutters out, and won't light in the water.
+  const sea = await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    const wf = g.layout.waterfront;
+    const x = wf.seawallX + 60;
+    let z = -300;
+    for (let k = 0; k < 60 && g.physics.groundHeight(x, z, 20) > wf.waterLevel - 2; k++) z += 25; // (open water)
+    pl.teleport(x, z, Math.PI / 2, 0);
+    pl.pos.y = 8;
+    pl.prevPos.copy(pl.pos);
+    pl.grounded = false;
+    pl.state = 'air';
+    pl.jet = { lit: true, thrust: 0.6, boost: 0, air: 1 };
+    let splash = 0;
+    const off = VH.events.on('player:splash', () => splash++);
+    T.hold('crouch');
+    for (let k = 0; k < 30 && !splash; k++) g.advance(0.1);
+    T.release();
+    g.advance(0.3);
+    const r = { splash, jet: pl.jet, y: +pl.pos.y.toFixed(1) };
+    T.press('jetpack');
+    g.advance(0.2);
+    r.relit = pl.jet;
+    if (typeof off === 'function') off();
+    g.returnToCity('water');
+    g.advance(0.5);
+    r.ashore = pl.jet;
+    return r;
+  });
+  record('into the sea with the jetpack lit: it splutters out, won\'t light in the water, and he is ashore without it lit', sea.splash && !sea.jet && !sea.relit && !sea.ashore, sea);
+  // The finish ring has to be flown through: flown past it, the run is over (no medal, no cash).
+  const miss = await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    const C = g.challenges;
+    const out = [];
+    for (const id of ['wing_canyon', 'wing_bridge']) {
+      const def = C.defs.find((d) => d.id === id);
+      const m0 = pl.money;
+      pl.teleport(def.marker.x + 1.2, def.marker.z, 0);
+      g.advance(0.3);
+      T.press('interact');
+      g.advance(0.2);
+      let t = 0;
+      while (C.run && C.run.phase !== 'running' && t < 8) {
+        g.advance(0.1);
+        t += 0.1;
+      }
+      const run = C.run;
+      if (!run) {
+        out.push({ id, started: false });
+        continue;
+      }
+      // The last ring: up to it on its line in, 25 m wide of it.
+      const cps = def.checkpoints;
+      run.index = cps.length - 1;
+      const cp = cps[run.index];
+      const pv = cps[run.index - 1];
+      let nx = cp.x - pv.x;
+      let nz = cp.z - pv.z;
+      const nl = Math.hypot(nx, nz);
+      nx /= nl;
+      nz /= nl;
+      pl.pos.set(cp.x - nx * 30 - nz * 25, cp.y, cp.z - nz * 30 + nx * 25);
+      pl.prevPos.copy(pl.pos);
+      pl.vel.set(nx * 45, 0, nz * 45);
+      run._lp = null;
+      for (let k = 0; k < 40 && C.run === run; k++) g.advance(0.05);
+      const res = C.results ? C.results.data : null;
+      out.push({ id, failed: !!(res && res.failed), reason: res ? res.reason : null, medal: res ? res.medal || null : null, cash: pl.money - m0 });
+      if (C.run) C.abandon(true);
+      C._closeResults();
+      if (pl.parachute) {
+        T.press('parachute');
+        for (let k = 0; k < 200 && pl.state === 'air'; k++) g.advance(0.25);
+      }
+      if (pl.state === 'dead') pl.respawn();
+      pl.health = pl.maxHealth;
+    }
+    return out;
+  });
+  record('flying past the finish ring ends the run (Grand Avenue Canyon, the Paloma Bridge Run): no medal, no cash', miss.length === 2 && miss.every((m) => m.failed && m.reason === 'Missed the finish' && !m.medal && m.cash === 0), miss);
+  // Retried while the crash's ragdoll still tumbles: the next crash happens where he crashes, not where he crashed before.
+  const rag = await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    const C = g.challenges;
+    const def = C.defs.find((d) => d.id === 'wing_needle');
+    pl.teleport(def.marker.x + 1.2, def.marker.z, 0);
+    g.advance(0.3);
+    T.press('interact');
+    g.advance(0.2);
+    let t = 0;
+    while (C.run && C.run.phase !== 'running' && t < 8) {
+      g.advance(0.1);
+      t += 0.1;
+    }
+    // Crash 1: into the ground at speed (down to the ground under him, then the crash the wings make there).
+    const crashHere = () => {
+      g.advance(0.5);
+      pl.pos.y = g.physics.groundHeight(pl.pos.x, pl.pos.z, pl.pos.y) + 0.3;
+      pl.prevPos.copy(pl.pos);
+      pl.vel.set(Math.sin(pl.heading) * 25, -6, Math.cos(pl.heading) * 25);
+      pl._wingCrash(25, 0, 0, true);
+      g.advance(0.05);
+    };
+    crashHere();
+    const crash1 = { x: Math.round(pl.pos.x), z: Math.round(pl.pos.z), state: pl.state };
+    g.advance(0.5);
+    const tumbling = !!pl._ragdoll;
+    T.press('interact'); // (E on the results card: again)
+    g.advance(0.2);
+    t = 0;
+    while (C.run && C.run.phase !== 'running' && t < 8) {
+      g.advance(0.1);
+      t += 0.1;
+    }
+    const started = !!C.run;
+    // Fly on a while, then crash 2 the same way.
+    for (let k = 0; k < 30 && C.run; k++) g.advance(0.1);
+    crashHere();
+    const c2 = { x: pl.pos.x, z: pl.pos.z };
+    g.advance(0.3);
+    const after = { x: pl.pos.x, z: pl.pos.z };
+    const r = { crash1, tumbling, started, jump: +Math.hypot(after.x - c2.x, after.z - c2.z).toFixed(1), toOld: +Math.hypot(after.x - crash1.x, after.z - crash1.z).toFixed(1), state: pl.state };
+    if (C.run) C.abandon(true);
+    C._closeResults();
+    for (let k = 0; k < 80 && pl.state === 'knocked'; k++) g.advance(0.1);
+    if (pl.state === 'dead') pl.respawn();
+    pl.health = pl.maxHealth;
+    return r;
+  });
+  record('retried from the results card while the crash ragdoll tumbles: the next crash stays where it happens', rag.started && rag.jump < 8 && rag.toOld > 30, rag);
+  // The one-handed swap: cut by the key, the rifle comes back; no stale drive-by memory for the next car.
+  const hand = await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    const cb = g.combat;
+    pl.teleport(1420, -30, 0);
+    g.advance(0.2);
+    cb.giveWeapon('rifle', 60, true);
+    cb.giveWeapon('pistol', 60, true);
+    cb.select('rifle');
+    g.advance(0.2);
+    T.press('jetpack');
+    g.advance(0.2);
+    const lit = { jet: !!pl.jet, w: cb.current, pre: cb._preDriveby };
+    T.press('jetpack');
+    g.advance(0.2);
+    return { lit, cut: { jet: !!pl.jet, w: cb.current, pre: cb._preDriveby } };
+  });
+  record('lit holding the rifle: a one-handed gun, and cut by the key the rifle is back (no stale drive-by swap for the next car)', hand.lit.jet && hand.lit.w !== 'rifle' && !hand.lit.pre && !hand.cut.jet && hand.cut.w === 'rifle' && !hand.cut.pre, hand);
+  // The lifts and the ride up refuse during a job (as the shuttle does); online the shop's props are seen (they are solid) and nothing of it is on the map.
+  const busy = await p.evaluate((L) => {
+    const g = VH.game;
+    const pl = g.player;
+    const S = g.skySports;
+    const m0 = pl.money;
+    g.oddJobs.shift = g.oddJobs.shift || { fake: true };
+    const fakeShift = g.oddJobs.shift.fake;
+    const yaw = Math.atan2(L.roof.x - L.at.x, L.roof.z - L.at.z);
+    pl.teleport(L.at.x - Math.sin(yaw) * 1.2, L.at.z - Math.cos(yaw) * 1.2, yaw, 0);
+    g.advance(0.3);
+    S._ride(L);
+    g.advance(0.5);
+    const r = { busy: S.busy(), y: Math.round(pl.pos.y), paid: m0 - pl.money };
+    if (fakeShift) g.oddJobs.shift = null;
+    r.after = S.busy();
+    return r;
+  }, L3[0]);
+  record('a roof lift refuses on a job (an odd-job shift): not taken up, not charged', busy.busy && busy.y < 20 && busy.paid === 0 && !busy.after, busy);
+  const online = await p.evaluate(() => {
+    const g = VH.game;
+    const S = g.skySports;
+    const pl = g.player;
+    pl.teleport(1395, -85, -Math.PI / 2);
+    g.advance(0.2);
+    const real = g.mp;
+    g.mp = Object.assign(Object.create(real || {}), { active: true });
+    let r;
+    try {
+      S.update(0.016);
+      const out = [];
+      S.blips(out, false);
+      r = { shop: S.shop.visible, boards: S.boards.visible, blips: out.length, lifts: S.liftItems.every((it) => !it.enabled), counter: S.counterItem.enabled };
+    } finally {
+      g.mp = real;
+    }
+    S.update(0.016);
+    r.liftsBack = S.liftItems.every((it) => it.enabled);
+    return r;
+  });
+  record('online: Hangar 2\'s props are seen (they are solid), no Cloudbreak blips, the lifts and counter inert; offline again the lifts work', online.shop && online.boards && online.blips === 0 && online.lifts && !online.counter && online.liftsBack, online);
+  // The rig bought at the counter is kept in the save; stats: a jetpack descent is no fall, a fold and spread is one flight.
+  const kept = await p.evaluate(() => {
+    const g = VH.game;
+    const S = g.skySports;
+    const pl = g.player;
+    S.owned = false;
+    pl.hasWingsuit = false;
+    pl.chutePack = true;
+    const data = JSON.parse(JSON.stringify(g.saveSystems()));
+    pl.respawn();
+    const gone = pl.chutePack;
+    g.loadSystems(data);
+    const r = { saved: data.sky.rig, gone, back: pl.chutePack };
+    S.owned = pl.hasWingsuit = true;
+    return r;
+  });
+  record('a parachute rig bought at the counter is kept in the save', kept.saved && !kept.gone && kept.back, kept);
+  const stats = await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    const S = g.skySports;
+    // Up 60 m on the pack and gently down again: no 60 m fall.
+    pl.teleport(1420, -30, 0);
+    g.advance(0.2);
+    pl.stats.longestFall = 0;
+    T.press('jetpack');
+    g.advance(0.2);
+    T.press('jump');
+    g.advance(0.1);
+    T.hold('jump');
+    g.advance(6);
+    T.release();
+    const top = pl.pos.y;
+    T.hold('crouch');
+    for (let k = 0; k < 120 && !pl.grounded; k++) g.advance(0.1);
+    T.release();
+    g.advance(0.3);
+    T.press('jetpack');
+    g.advance(0.2);
+    const fall = pl.stats.longestFall;
+    // A wingsuit flight, folded and spread again: still one flight.
+    SKY.wing(1500, 700, 200, Math.PI, 45, -0.35);
+    const f0 = S.flights;
+    g.advance(3);
+    T.press('wingsuit');
+    g.advance(0.6);
+    T.press('wingsuit');
+    g.advance(3);
+    const r = { top: Math.round(top), fall: +fall.toFixed(1), flights: S.flights - f0, longest: Math.round(S._flight ? S._flight.d : 0) };
+    T.press('parachute');
+    for (let k = 0; k < 400 && pl.state === 'air'; k++) g.advance(0.25);
+    if (pl.state === 'dead') pl.respawn();
+    pl.health = pl.maxHealth;
+    return r;
+  });
+  record('stats: down from 60 m on the jetpack is no "longest fall"; folding and spreading the wings is one flight that goes on', stats.top > 50 && stats.fall < 5 && stats.flights === 0 && stats.longest > 200, stats);
 }
 
 // --------------------------------------------------------------- saves

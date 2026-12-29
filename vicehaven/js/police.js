@@ -684,6 +684,8 @@
         for (const a of this.officers) {
           // On the ground (or being hauled out of their car) they can't cuff anyone.
           if (a.dead || a.removed || a.held || a.state === 'down') continue;
+          // (Within reach, not under him: hovering on a rocket pack or up on a ledge over their heads, nobody cuffs him.)
+          if (Math.abs(a.pos.y - p.pos.y) > 2.2) continue;
           if (Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) < 1.7) close = true;
         }
       }

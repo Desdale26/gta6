@@ -34,6 +34,7 @@
   const KERB = 0.15;
   const BRAND = 'Cloudbreak Skydive Co.';
   const PRICES = { wingsuit: 6500, rig: 250, drop: 300, lift: 40 };
+  const BUSY = 'Not now: finish what you are doing first.';
   // Hangar 2 at Paloma Field (districts/palomafield.js HANGARS[1]: x 1340..1384, z -104..-66, open to the east).
   const H2 = { x0: 1340, x1: 1384, z0: -104, z1: -66 };
   const SHOP = {
@@ -44,11 +45,14 @@
     sign: { x: 1387.2, z: -110.5 }, //  the sign out on the apron
     drop: { x: 1470, z: 120, y: 950 }, // the ride up: over the runway
   };
-  // The roof lifts: where to press E (on the pavement at the foot), where the lift lets him out (the roof's middle) and which way he faces.
+  // The roof lifts: where to press E (on the pavement at the foot), where the lift lets him out (the roof's middle) and which way he faces:
+  // the clear way off, run straight off and spread the wings (probed: no ledge within 30 m below the edge, nothing in a 2.5:1 glide
+  // for 400 m, ten degrees either way). Not Northgate One's east side (Ardent Tower, 68 m across Grand Avenue) nor Ardent's west side (its
+  // setback, 28 m down: a fall, not a skydive).
   const LIFTS = [
     { id: 'vhtower', name: 'Vicehaven Tower', at: { x: 21, z: -144 }, roof: { x: 52, z: -144, yaw: -Math.PI / 2 } },
-    { id: 'northgate1', name: 'Northgate One', at: { x: -21, z: -450 }, roof: { x: -50, z: -450, yaw: Math.PI / 2 } },
-    { id: 'northgate2', name: 'Ardent Tower, Northgate', at: { x: 21, z: -448 }, roof: { x: 76, z: -448, yaw: -Math.PI / 2 } },
+    { id: 'northgate1', name: 'Northgate One', at: { x: -21, z: -450 }, roof: { x: -50, z: -450, yaw: -Math.PI / 2 } }, //  west, away from the towers
+    { id: 'northgate2', name: 'Ardent Tower, Northgate', at: { x: 21, z: -448 }, roof: { x: 76, z: -448, yaw: 2.0 } }, // east-north-east, out towards the water
   ];
   // The rocket pack: in its crate in the observatory, under the dome (districts/palomaheights.js OBS: 1250, -414).
   const JET = { x: 1246.6, z: -419.2, yaw: 0.6 };
@@ -255,8 +259,10 @@
       I.register({ id: 'sky_counter', kind: 'skyCounter', x: SHOP.stand.x, y: KERB + 1, z: SHOP.stand.z, radius: 1.9, label: 'Talk to ' + BRAND });
       this.counterItem = I.items[I.items.length - 1];
       I.register({ id: 'sky_board', kind: 'skyBoard', x: SHOP.board.x, y: KERB + 1, z: SHOP.board.z - 1.3, radius: 1.8, label: 'Read the noticeboard' });
+      this.liftItems = [];
       for (const L of LIFTS) {
         I.register({ id: 'sky_lift_' + L.id, kind: 'skyLift', lift: L.id, x: L.at.x, y: game.physics.groundHeight(L.at.x, L.at.z, 3) + 1, z: L.at.z, radius: 2.2, label: 'Roof lift: BASE jump off ' + L.name + ' (' + money(PRICES.lift) + ')' });
+        this.liftItems.push(I.items[I.items.length - 1]);
       }
       I.register({ id: 'sky_jetpack', kind: 'skyJet', x: JET.x, y: KERB + 1, z: JET.z, radius: 2.3, label: 'Take the rocket pack' });
       this.jetItem = I.items[I.items.length - 1];
@@ -443,7 +449,9 @@
       VH.events.on('wingsuit:spread', () => {
         if (this._online()) return;
         const p = g.player;
-        this._flight = { x: p.pos.x, z: p.pos.z, d: 0, t: 0 };
+        // Folded and spread again in the same freefall: the same flight goes on (one flight, its whole length).
+        if (this._flight && this._flight.chute === p.parachute) return;
+        this._flight = { chute: p.parachute, x: p.pos.x, z: p.pos.z, d: 0, t: 0 };
         if (g.audio.whoosh) g.audio.whoosh();
         if (!this.flights) {
           if (g.rep) g.rep.add(60, 'wingsuit');
@@ -453,6 +461,14 @@
         if (g.time - this._liftAt < 40) this._ach('wing_base');
       });
       VH.events.on('wingsuit:crash', () => this._endFlight());
+      // Cuffed, the pack comes off (main.js arrested); into the sea, it drowns out.
+      VH.events.on('player:arrested', () => this.stowJet());
+      VH.events.on('player:splash', () => {
+        if (!g.player.jet) return;
+        this.stowJet();
+        g.hud.showToast('The rocket pack splutters out in the sea. Light it again on dry land.');
+      });
+      VH.events.on('player:unstuck', () => this.stowJet()); // (swum back to shore, or put back on the street)
       VH.events.on('player:chute', (e) => {
         if (e.phase === 'open' || e.phase === 'land') this._endFlight();
       });
@@ -492,6 +508,20 @@
 
     _online() {
       return !!(this.game.mp && this.game.mp.active);
+    }
+
+    /** On a job that a ride up (or a course) would teleport him out of: a mission, a challenge, a fare, a shift, a joined encounter (as the shuttle, fasttravel.js _why). */
+    busy() {
+      const g = this.game;
+      if ((g.missions && g.missions.run) || (g.challenges && g.challenges.run) || g._arresting) return true;
+      const enc = g.encounters && g.encounters.cur;
+      if (enc && enc.engaged) return true;
+      const taxi = g.activities && g.activities.taxi;
+      if (taxi && (taxi.on || taxi.fare)) return true;
+      if (g.oddJobs && g.oddJobs.shift) return true;
+      const hu = g.stores && g.stores.holdup;
+      if (hu && (hu.active || hu._inside)) return true;
+      return !!((g.chopShops && g.chopShops.job) || (g.planeSteal && g.planeSteal.job));
     }
 
     // ------------------------------------------------------------ the shop's card
@@ -625,15 +655,17 @@
       } else if (row.id === 'rig') {
         if (p.chutePack) return g.hud.showToast("You're wearing one.");
         if (!this._pay(PRICES.rig, 'parachute')) return;
-        p.chutePack = true;
+        p.chutePack = true; // (kept in the save: serialize)
         if (g.audio.purchase) g.audio.purchase();
       } else if (row.id === 'drop') {
+        if (this.busy()) return g.hud.showToast(BUSY);
         if (!this._pay(PRICES.drop, 'skydive')) return;
         this._closeCard();
         this._dropRide();
         return;
       } else if (row.id.startsWith('course:')) {
         if (!this.owned) return g.hud.showToast('You need a wingsuit first.');
+        if (this.busy()) return g.hud.showToast(BUSY);
         this._closeCard();
         g.challenges.start(row.id.slice(7));
         return;
@@ -691,10 +723,11 @@
       if (!L || p.state !== 'ground') return;
       if (this._online()) return g.hud.showToast('The roof lifts are in the story game.');
       if (g.police && g.police.level > 0) return g.hud.showToast('The concierge is not letting you up with the police after you.');
+      if (this.busy()) return g.hud.showToast(BUSY);
       if (!this._pay(PRICES.lift, 'roof lift')) return;
       g.hud.setFade(1, 220);
       setTimeout(() => {
-        if (g.state !== 'playing' && g.state !== 'dialog') return g.hud.setFade(0, 200);
+        if ((g.state !== 'playing' && g.state !== 'dialog') || this.busy()) return g.hud.setFade(0, 200);
         const R = L.roof;
         p.teleport(R.x, R.z, R.yaw, 400);
         p.chutePack = true;
@@ -703,7 +736,7 @@
         this._liftAt = g.time;
         this._lastLift = L.id;
         g.hud.setFade(0, 500);
-        g.hud.notify({ title: L.name + ', the roof', text: Math.round(p.pos.y) + ' m up. Run off the edge: past 30 m the rig makes it a skydive' + (this.owned ? ', and ' + g.input.labelFor('wingsuit') + ' spreads the wingsuit.' : '. Space opens the parachute.'), icon: '🏙', duration: 7000 });
+        g.hud.notify({ title: L.name + ', the roof', text: Math.round(p.pos.y) + ' m up. Run straight off the edge ahead, the clear side: past 30 m the rig makes it a skydive' + (this.owned ? ', and ' + g.input.labelFor('wingsuit') + ' spreads the wingsuit.' : '. Space opens the parachute.'), icon: '🏙', duration: 7000 });
       }, 260);
     }
 
@@ -713,6 +746,13 @@
       const p = g.player;
       g.hud.setFade(1, 250);
       setTimeout(() => {
+        // (Back to the title, a mission or a cutscene in the fade: no skydive. Refunded.)
+        if ((g.state !== 'playing' && g.state !== 'dialog') || this.busy() || p.state === 'dead' || p.state === 'vehicle') {
+          g.hud.setFade(0, 200);
+          if (g.state === 'playing' || g.state === 'dialog') g.giveMoney(PRICES.drop, 'skydive refund');
+          return;
+        }
+        this.stowJet(); // (the pack off: out of the door it is a skydive)
         const D = SHOP.drop;
         p.teleport(D.x, D.z, Math.PI, 0);
         p.pos.y = D.y;
@@ -754,13 +794,13 @@
       if (!p.hasJetpack) return;
       if (this._online()) return g.hud.showToast('The rocket pack stays in the story game.');
       if (p.jet && p.jet.lit) {
-        p.jet = null;
-        this.audio.cutout();
-        VH.events.emit('jetpack:off', {});
+        this.stowJet(true);
         return;
       }
-      if (p.state === 'vehicle' || p.state === 'dead' || p.state === 'knocked' || p.state === 'climb' || p.frozen || p.skyPin) return;
+      if (p.state === 'vehicle' || p.state === 'dead' || p.state === 'knocked' || p.state === 'climb' || p.frozen || p.skyPin || g._arresting) return;
       if (g.challenges && g.challenges.run) return g.hud.showToast('Not in the middle of a challenge.');
+      const wf = p._waterfront();
+      if (wf && p.pos.x > wf.seawallX && p.pos.y < wf.waterLevel + 0.1 && p.physics.groundHeight(p.pos.x, p.pos.z, p.pos.y + 1) < wf.waterLevel - 0.3) return g.hud.showToast('It won\u2019t light wet. Dry land first.');
       // Out of a skydive: the canopy is cut away and the pack takes over.
       if (p.parachute) p._endSky();
       p.jet = { lit: true, thrust: 0.4, boost: 0, air: 0 };
@@ -781,9 +821,12 @@
       const w = cb && cb.weapon;
       if (!w || w.drivebyAllowed || w.kind === 'melee' || w.kind === 'thrown' || w.slot === 'unarmed') return;
       const told = cb._toldDriveby;
+      const pre = cb._preDriveby;
       cb._toldDriveby = true; // (its own toast is about car windows)
       cb._drivebySwap();
       cb._toldDriveby = told;
+      cb._preDriveby = pre; // (that is for getting out of a car: a later car would hand the rifle back)
+      if (!this._preJet) this._preJet = w.id; // (cut by the jetpack key, it is back in his hands: stowJet)
       if (cb.weapon === w) {
         cb.select('fists');
         if (!this._toldHand) {
@@ -791,6 +834,23 @@
           this.game.hud.showToast('One hand on the rocket pack: pistols, the Wasp, the sawn-off and things to throw');
         }
       }
+    }
+
+    /**
+     * The jetpack put away (the key, a challenge's start, the sea, an arrest, the ride up): unlit, its roar cut.
+     * `back`: the two-handed gun it took off him back in his hands (cut by the key, on his own terms).
+     */
+    stowJet(back) {
+      const g = this.game;
+      const p = g.player;
+      const pre = this._preJet;
+      this._preJet = null;
+      if (!p.jet) return;
+      p.jet = null;
+      this.audio.cutout();
+      VH.events.emit('jetpack:off', {});
+      const cb = g.combat;
+      if (back && pre && cb && cb.inventory[pre] && !p.isDead && p.state !== 'vehicle' && cb.current !== pre) cb.select(pre);
     }
 
     // ------------------------------------------------------------ every step
@@ -805,7 +865,7 @@
       }
       // Nothing to draw a long way off.
       const d = Math.hypot(p.pos.x - 1362, p.pos.z - -86);
-      const show = d < 650 && !online;
+      const show = d < 650; // (online too: Hangar 2's props are solid, so they are seen; only Kit and the card stay offline)
       if (show !== this._shopShown) {
         this._shopShown = show;
         this.shop.visible = this.boards.visible = show;
@@ -815,12 +875,17 @@
       if (this.jetHolder) this.jetHolder.visible = dj < 300 && !this.jetFound && !online;
       if (this.jetItem) this.jetItem.enabled = !this.jetFound && !online;
       if (this.counterItem) this.counterItem.enabled = !online;
+      if (online !== this._liftsOnline) {
+        this._liftsOnline = online;
+        for (const it of this.liftItems) it.enabled = !online;
+      }
       this._clerk(d, online);
       if (this.open) this._cardInput();
       // The jetpack key.
       const inp = g.input;
       if (inp.consume('jetpack') && g.state === 'playing') this._toggleJet();
       if (p.jet && (p.state === 'vehicle' || p.isDead || (p.jet && !p.jet.lit))) p.jet = null;
+      if (!p.jet) this._preJet = null;
       if (p.jet && p.jet.lit) this._oneHand(); // (a two-handed gun picked off the wheel in the air goes away again)
       const jetK = p.jet && p.jet.lit ? (p.state === 'air' ? clamp(p.jet.thrust || 0.6, 0, 1.3) : 0.18) : 0;
       this.audio.update(dt, p, jetK);
@@ -927,7 +992,7 @@
 
     // ------------------------------------------------------------ the map and the phone
     blips(out, onJob) {
-      if (!this.ok || onJob) return;
+      if (!this.ok || onJob || this._online()) return; // (online the shop, the lifts and the courses are not there to use)
       out.push({ x: H2.x1 + 2, z: -85, type: 'skyshop', label: BRAND, noRim: true });
       for (const L of LIFTS) out.push({ x: L.at.x, z: L.at.z, type: 'skybase', label: 'Roof lift: ' + L.name, noRim: true });
       if (this.owned) for (const c of VH.Data.skyCourses || []) out.push({ x: c.marker[0], z: c.marker[1], type: 'skycourse', label: 'Wingsuit course: ' + c.name });
@@ -971,6 +1036,7 @@
       return {
         owned: this.owned, jet: this.jetFound, note: this.readNote, flights: this.flights, longest: Math.round(this.longest), top: Math.round(this.top),
         proxBest: Math.round(this.proxBest * 10) / 10, proxCash: this.proxCash, base: Object.keys(this.base), spent: this.spent,
+        rig: !!this.game.player.chutePack, // (a rig bought at the counter, or a lift's, stays on his back)
       };
     }
 
@@ -990,8 +1056,9 @@
       const p = this.game.player;
       p.hasWingsuit = this.owned;
       p.hasJetpack = this.jetFound;
-      if (this.owned) p.chutePack = true;
+      if (this.owned || d.rig) p.chutePack = true;
       p.jet = null;
+      this._preJet = null;
       if (this.jetHolder) this.jetHolder.visible = !this.jetFound;
     }
 
@@ -1000,6 +1067,7 @@
       this.audio.quiet();
       this._prox = 0;
       this._flight = null;
+      this._preJet = null;
       const p = this.game.player;
       if (p) {
         p.jet = null; // (the jetpack stowed and nobody left pinned in the air: back to the title, a load)
@@ -1046,6 +1114,10 @@
         g.hud.showToast('Lose the police first.');
         return false;
       }
+      if (g.skySports && g.skySports.busy()) {
+        g.hud.showToast(BUSY);
+        return false;
+      }
       return true;
     },
 
@@ -1053,7 +1125,10 @@
     place(g, def) {
       const p = g.player;
       const s = def.start;
-      p.jet = null;
+      if (g.skySports) g.skySports.stowJet();
+      // (Retried while the last crash's ragdoll still tumbles: done with it, so the next crash starts its own.)
+      p._clearRagdoll();
+      p._thrown = false;
       p.teleport(s.x, s.z, s.yaw, 0);
       p.pos.set(s.x, s.y, s.z);
       p.prevPos.copy(p.pos);

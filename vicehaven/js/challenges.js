@@ -263,6 +263,8 @@
       if (def.kind === 'wingsuit' && !(VH.SkyCourses && VH.SkyCourses.canStart(this.game, def))) return;
       const g = this.game;
       this._closeResults();
+      // (A lit jetpack goes away: nobody flies the Yard Run. skysports.js)
+      if (g.skySports && g.skySports.stowJet) g.skySports.stowJet();
       const rec = this.records[def.id] || null;
       this.run = {
         def,
@@ -482,14 +484,15 @@
       const pen = run.def.missPenalty || 0;
       run.time += pen;
       run.falls++;
+      // The finish ring has to be flown through: missed, the run is over (no medal for flying round it).
+      if (cp.finish || run.index + 1 >= run.def.checkpoints.length) {
+        this._fail('Missed the finish');
+        return;
+      }
       g.hud.popText('Missed' + (pen ? ' +' + pen + 's' : ''), 'bad');
       if (g.audio.fail) g.audio.fail();
       run.splits.push(run.time);
       run.index++;
-      if (cp.finish || run.index >= run.def.checkpoints.length) {
-        this._finish();
-        return;
-      }
       this._showCheckpoint();
     }
 

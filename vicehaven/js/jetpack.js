@@ -54,6 +54,7 @@
     const j = p.jet;
     const inp = p.input;
     j.air = (j.air || 0) + dt;
+    p._fallStartY = p.pos.y; // (held up by the pack, he isn't falling: a fall counts from where it lets go)
     const up = inp.down('jump') ? 1 : 0;
     const down = inp.down('crouch') ? 1 : 0;
     inp.discard('jump');
