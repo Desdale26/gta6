@@ -35,6 +35,8 @@ Started Dec 26. Stopped by the weekly limit after 0e45d46 (WIP snapshot); resume
 - skysports.js _oneHand(): lit, a two-handed gun is swapped every frame (the best one-handed one, or fists).
 - tools/sky-test.mjs written (autopilot inline).
 
-## Next
-1. sky-test passes; look at the pictures.
-2. perf after (same spots as sky-before), smoke, save-test, para-test, mp-test --only 3,35, radio-test; report.
+- Course boards shown only for an owner within 420 m (a first perf-after run showed +5..9 calls from them), ghost wings
+  made and warmed at load, stands' wings solid, sky audio idle when silent, no closure in Membrane.update.
+- Results: sky-test 43/43, smoke 73/73, save-test passed, para-test 100/100, mp-test --only 3,35 32/32, radio-test passed,
+  solidity Hangar 2: 0/0. perf sky-after: no SKY draw calls in ordinary views (traffic noise only).
+- Report: docs/dev/reports/SKY-BUILD.md. DONE.
