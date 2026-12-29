@@ -32,5 +32,5 @@ Worktree /home/user/gta6-wild/sky/vicehaven, branch wild/sky. Findings: reports/
   edge, yaw 2.0. Walked down and up the slope fine (p4).
 - Missed finish fail now runs the auto-opener (skysports.autoOpen, shared with challenge:finish); the miss penalty isn't added to a failed time.
 
-## Next
-full sky-test + para-test (running), smoke, save-test, perf (label sky-fix), report.
+## Done
+sky-test 60/60, para 100/100, smoke 73/73, save-test pass, solidity 0/0, perf sky-fix; report written.
