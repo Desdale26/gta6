@@ -560,8 +560,13 @@
       const road = seg.road;
       const ctx = this.ctxAt((seg.minX + seg.maxX) / 2, (seg.minZ + seg.maxZ) / 2);
       const tone = 0.94 + VH.math.hash2(Math.round(seg.minX), Math.round(seg.minZ)) * 0.1;
-      ctx.road.topRect(seg.minX, seg.minZ, seg.maxX, seg.maxZ, 0, [tone, tone, tone]);
-      this.physics.addBox(seg.minX, -1, seg.minZ, seg.maxX, 0, seg.maxZ, 'road', VH.COLLIDE.SOLID);
+      // 3.3: over a bridge's navigation span the road rises (island.js builds it): the flat road stops at the ramps.
+      const gap = VH.Island && VH.Island.raisedGap ? VH.Island.raisedGap(road) : null;
+      for (const [x0, x1] of gap && gap[0] < seg.maxX && gap[1] > seg.minX ? [[seg.minX, gap[0]], [gap[1], seg.maxX]] : [[seg.minX, seg.maxX]]) {
+        if (x1 - x0 < 0.01) continue;
+        ctx.road.topRect(x0, seg.minZ, x1, seg.maxZ, 0, [tone, tone, tone]);
+        this.physics.addBox(x0, -1, seg.minZ, x1, 0, seg.maxZ, 'road', VH.COLLIDE.SOLID);
+      }
 
       const W = road.width;
       const M = road.median;
@@ -576,6 +581,11 @@
       const WHITE = VH.col(0xe9e7df);
       const YELLOW = VH.col(0xe0b12e);
       const mark = (a0, a1, c0, c1, col) => {
+        if (gap && a1 > gap[0] && a0 < gap[1]) {
+          mark(a0, Math.min(a1, gap[0]), c0, c1, col);
+          mark(Math.max(a0, gap[1]), a1, c0, c1, col);
+          return;
+        }
         if (a1 - a0 < 0.05) return;
         const r = World._roadRect(road, a0, a1, c0, c1);
         ctx.marks.topRect(r[0], r[1], r[2], r[3], 0.005, col);

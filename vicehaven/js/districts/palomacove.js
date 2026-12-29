@@ -555,6 +555,8 @@
     }
     const len = P.shore - P.sea - 0.5;
     world.physics.addRamp(P.sea + 0.5 + len / 2, (zA + zB) / 2, (zB - zA) / 2, len / 2, -PI / 2, -4, P.yShore, yTop, 'sand', F().SOLID);
+    // (3.3: and on under the water as drawn, down to 4 m: you wade out until you swim, boats run up it.)
+    world.physics.addRamp(P.shore + 3, (zA + zB) / 2, (zB - zA) / 2, 3, -PI / 2, -8, -4, P.yShore, 'sand', F().SOLID);
     // The ends of the opening: a groyne of rocks each side (where the railing starts again).
     for (const z of [zA, zB]) for (let x = P.x1 - 1; x < P.shore + 4; x += 2.2) {
       const y = x < P.sea ? KERB : yTop + (P.yShore - yTop) * Math.min(1, (x - P.sea) / len);
@@ -804,6 +806,10 @@
 
     /** The kayak hire: pay at the hut, paddle out to the end of the jetty and back (as Willow Lake's rowing boats). */
     _kayak(item, player) {
+      // A real kayak beside the end of the jetty (marinas.js); online, the paddle out and back as before.
+      const g = this.game;
+      const hired = g.marinas && g.marinas.hire ? g.marinas.hire('kayak', item, player) : 0;
+      if (hired) return hired;
       if (player.money < item.price) {
         VH.events.emit('notify', { title: 'Not enough cash', text: 'A kayak is ' + VH.util.formatMoney(item.price) + ' an hour.', icon: '✕', tone: 'bad' });
         return 1;

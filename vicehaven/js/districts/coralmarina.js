@@ -81,6 +81,8 @@
     const hullCols = [0xf4f2ec, 0xf4f2ec, 0xe8eef4, 0x1f3a5a, 0xf2ead8, 0xc8302c, 0xf4f2ec, 0x2f6f4f];
     const trimCols = [0x1f4f7a, 0x3f8f9f, 0xc8302c, 0xf4f2ec, 0x2f6f4f, 0xf4f2ec, 0x1b1d20];
     let n = 0;
+    // For the boats you can take (marinas.js): the jetties, their heads, and the slips with nothing moored in them.
+    const plan = (world.marinaPlan = { jetties: JETTIES.map((j) => j.z), headX0: J.x1, headHalf: J.head.half, slips: [] });
     for (const jt of JETTIES) {
       const z0 = jt.z - J.w / 2, z1 = jt.z + J.w / 2;
       waterDeck(world, SEA - 0.3, z0, J.x1, z1, y);
@@ -107,10 +109,14 @@
           const ctx = world.ctxAt(x, (fz0 + fz1) / 2);
           ctx.wood.box(x - J.finger.w / 2, -0.75, fz0, x + J.finger.w / 2, -0.45, fz1, VH.col(0xb89670), { bottom: true });
           ctx.prop.box(x - J.finger.w / 2 - 0.05, -0.95, fz0, x + J.finger.w / 2 + 0.05, -0.75, fz1, VH.col(0x8f969c));
+          // (Solid: boats bump it, a swimmer climbs out onto it.)
+          world.physics.addBox(x - J.finger.w / 2 - 0.05, -0.95, fz0, x + J.finger.w / 2 + 0.05, -0.45, fz1, 'pier', F().SOLID | F().SHOTS);
           // Cleats and a water point at the finger's root.
           ctx.prop.box(x - 0.2, y, (s < 0 ? z0 : z1) - 0.2 * s - 0.1, x + 0.2, y + 0.25, (s < 0 ? z0 : z1) - 0.2 * s + 0.1, VH.col(0x2b2f35));
           // A boat in the slip to the east of this finger (most slips are full).
-          if (((n * 7 + (s > 0 ? 3 : 0)) % 10) < 7 && x + J.finger.every < J.x1 - 2) {
+          const moored = ((n * 7 + (s > 0 ? 3 : 0)) % 10) < 7;
+          if (!moored && x + J.finger.every < J.x1 - 2) plan.slips.push({ x0: x + J.finger.w / 2 + 0.3, x1: x + J.finger.every - J.finger.w / 2 - 0.3, z: s < 0 ? z0 : z1, s, jz: jt.z, club: !!jt.club });
+          if (moored && x + J.finger.every < J.x1 - 2) {
             const bx = x + J.finger.every / 2;
             const len = 8 + ((n * 5) % 6);
             const bz = s < 0 ? z0 - 1.2 - len / 2 : z1 + 1.2 + len / 2;

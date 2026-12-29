@@ -1124,6 +1124,15 @@
    */
   function buildLake(world, L, gaps) {
     const pts = lakeShore(L), N = pts.length;
+    // Swimmable, and the rowing boats row (water.js, swim.js, vehicles/boats.js): the water from the shore line in,
+    // 2.4 m deep (its bed is only painted on the meadow), up to the island's hump (solid: climb out onto it).
+    if (VH.Water) {
+      const I = WL.island;
+      VH.Water.addLake({
+        name: 'Willow Lake', x: L.x, z: L.z, rx: L.rx * 1.45, rz: L.rz * 1.45, wy: L.wy, depth: 2.4,
+        inside: (x, z) => nearLake(L, x, z, -0.25) && ((x - I.x) / (I.rx * 0.5)) ** 2 + ((z - I.z) / (I.rz * 0.5)) ** 2 > 1,
+      });
+    }
     // The bed and the water stand a hand's breadth over the meadow (the stones hide the step): the long
     // slices from the middle flickered in stripes against the grass from high up when they were closer.
     const bed = VH.col(0x2f4a3e), yb = L.wy - 0.06;
@@ -1524,6 +1533,9 @@
     const y = WL.lake.wy;
     ellipse(world, 'marks', I.x, I.z, I.rx + 1.2, I.rz + 1.0, 0.3, y + 0.025, VH.col(0xa89a72));
     ellipse(world, 'grassTop', I.x, I.z, I.rx, I.rz, 0.3, y + 0.07, VH.col(0xb8d890, 1.1));
+    // Its hump is ground to stand on (a swimmer climbs out onto it; a rowing boat runs aground on it).
+    world.physics.addBox(I.x - I.rx * 0.92, 0, I.z - I.rz * 0.55, I.x + I.rx * 0.92, y + 0.07, I.z + I.rz * 0.55, 'grass', F().SOLID | F().SHOTS);
+    world.physics.addBox(I.x - I.rx * 0.6, 0, I.z - I.rz * 0.9, I.x + I.rx * 0.6, y + 0.07, I.z + I.rz * 0.9, 'grass', F().SOLID | F().SHOTS);
     willow(world, I.x - 1.5, I.z + 0.5, 1.05, y + 0.07);
     const ctx = world.ctxAt(I.x, I.z);
     K.blob(ctx.hedge, I.x + 6, KERB + 0.6, I.z - 1.5, 1.6, 1.0, 1.4, VH.col(0x5a7a3a));
@@ -1547,6 +1559,7 @@
     const x0 = s.x - Math.sin(s.yaw) * 1.5, z0 = s.z - Math.cos(s.yaw) * 1.5;
     const J = jetty(world, x0, z0, s.yaw, w, len, KERB + 0.32);
     P.jetty = { x0, z0, len, w, P: J };
+    world.willowJetty = { J, yaw: s.yaw, w, len }; // (the hire boats and the airboat tie up along it: marinas.js)
     const cols = [0xf2efe6, 0x2f6f9a, 0xc8402c, 0x2f7a4a, 0xf2c318];
     [[9, 1], [16, 1], [23, -1], [12.5, -1], [30, 1]].forEach(([f, r], i) => {
       const [bx, bz] = J(f, r * (w / 2 + 0.95));
@@ -3193,6 +3206,9 @@
           return 4;
         });
         game.interaction.on('redwaterBoat', (item, player) => {
+          // A real rowing boat, tied up at the end of the jetty (marinas.js); online, the trip round the island as before.
+          const hired = game.marinas && game.marinas.hire ? game.marinas.hire('rowboat', item, player) : 0;
+          if (hired) return hired;
           if (player.money < item.price) {
             VH.events.emit('notify', { title: 'Not enough cash', text: 'A rowing boat is ' + VH.util.formatMoney(item.price) + ' an hour.', icon: '✕', tone: 'bad' });
             return 1;

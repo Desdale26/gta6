@@ -1148,9 +1148,11 @@
         return;
       }
       // (Nor in freefall: both arms are flying him, player.js skyFree. Under the canopy he can.)
-      if (g.state !== 'playing' || p.state === 'dead' || p.state === 'knocked' || p.frozen || p.skyFree || (this.wheel && this.wheel.isOpen)) {
+      // (Nor swimming, swim.js: the gun is holstered, out of sight, until he is out of the water.)
+      if (g.state !== 'playing' || p.state === 'dead' || p.state === 'knocked' || p.frozen || p.skyFree || p.state === 'swim' || (this.wheel && this.wheel.isOpen)) {
         inp.discard('fire');
         if (this._cool < 0) this._cool = 0;
+        if (this._model && p.state === 'swim') this._model.visible = false;
         return;
       }
       // Weapon in hand is hidden while driving; the pose follows the weapon.

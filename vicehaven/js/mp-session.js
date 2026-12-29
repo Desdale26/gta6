@@ -983,6 +983,7 @@
       if (p.dancing) fl |= 1024;
       if (this.combat && this.combat.protectedNow) fl |= 256;
       if (g._arresting) fl |= 2048; // hands up: the police have us (§8.7)
+      if (p.state === 'swim') fl |= 32768; // swimming (swim.js): others draw the stroke (mp-puppets.js); older games see him wading
       P[8] = fl;
       P[9] = mrad(g.cameraRig.pitch || 0);
       P[10] = mrad(g.cameraRig.yaw || 0);

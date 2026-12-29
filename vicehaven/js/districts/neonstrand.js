@@ -988,8 +988,11 @@
       sign(world, { x: gx - 0.7, y: KERB + 9.9, z, yaw: -Math.PI / 2, w: 14, h: 2.6, lines: ['WELCOME TO ISLA PALOMA', br.towers && br.towers.length ? 'The Neon Strand · Old Paloma · Paloma Field' : 'Old Paloma · The Harbour · The Fort'], style: 'welcome', posts: false, twoSided: true });
       if (!br.towers || !br.towers.length) {
         // The causeway: a string of coloured lights along both parapets.
-        for (let a = br.from + 4; a < br.to - 4; a += 36) {
-          for (const zz of [zIn0 - 0.15, zIn1 + 0.15]) festoon(world, a, KERB + 1.6, zz, Math.min(br.to - 4, a + 36), KERB + 1.6, zz, 0.6, [0xffd24a, 0xff5c95, 0x37e8ff], 2.4);
+        // (3.3: up and over the navigation span in short runs, island.js deckY.)
+        const dy = (x) => (VH.Island && VH.Island.deckY ? VH.Island.deckY(br, x) : 0);
+        for (let a = br.from + 4, b; a < br.to - 4; a = b) {
+          b = Math.min(br.to - 4, a + (dy(a) || dy(a + 36) || dy(a + 18) ? 6 : 36));
+          for (const zz of [zIn0 - 0.15, zIn1 + 0.15]) festoon(world, a, dy(a) + KERB + 1.6, zz, b, dy(b) + KERB + 1.6, zz, b - a > 10 ? 0.6 : 0.08, [0xffd24a, 0xff5c95, 0x37e8ff], 2.4);
         }
         continue;
       }

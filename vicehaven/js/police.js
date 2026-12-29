@@ -282,10 +282,11 @@
         }
         return;
       }
-      // Chase to arrest.
+      // Chase to arrest. (He is in the water: they wait at its edge, crowd.js keeps them out of their depth.)
       a.anim.aim = 0;
       a.heading = VH.math.dampAngle(a.heading, face, 7, dt);
       a.moveSpeed = d > 2 ? 5.4 : 0;
+      if (p.state === 'swim' && a.blocked > 0.2) a.moveSpeed = 0;
       a.anim.sprint = d > 4;
       a.anim.handsUp = 0;
     }
@@ -679,10 +680,12 @@
           }
           for (const a of this.officers) if (!a.dead && !a.held && a.state !== 'down' && Math.abs(a.pos.y - v.pos.y) < 3 && Math.hypot(a.pos.x - v.pos.x, a.pos.z - v.pos.z) < v.hx + 1.6) close = true;
         }
-      } else if (p.state !== 'dead') {
+      } else if (p.state !== 'dead' && p.state !== 'swim') {
         for (const a of this.officers) {
-          // On the ground (or being hauled out of their car) they can't cuff anyone.
+          // On the ground (or being hauled out of their car) they can't cuff anyone; nor from a deck or a quay
+          // above him, or below. (In the water he is out of reach: they don't swim.)
           if (a.dead || a.removed || a.held || a.state === 'down') continue;
+          if (Math.abs(a.pos.y - p.pos.y) > 1.2) continue;
           if (Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) < 1.7) close = true;
         }
       }

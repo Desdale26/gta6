@@ -438,8 +438,8 @@
         this._autoSaveSoon();
         this.cameraRig.snapToCar(e.v);
         this.vehicles.lastPlayerCar = e.v;
-        if (e.jacked) this.player.stats.carsStolen++;
-        else if (e.v.role !== 'mission') this.player.stats.carsStolen++;
+        // (Boats are not cars: marinas.js keeps its own tally, and climbing back aboard from the water is no theft.)
+        if (e.v.kind !== 'boat' && (e.jacked || e.v.role !== 'mission')) this.player.stats.carsStolen++;
         this.hud.showVehicle(e.v);
         if (this.radio) this.radio.setActive(true);
       });
@@ -1077,6 +1077,7 @@
         if (padUse) {
           // handled by the interaction system
         } else if (p.inVehicle) this.vehicles.exitVehicle(true);
+        else if (p.state === 'swim' && p.swim) p.swim.tryBoard(); // up onto a boat alongside (swim.js)
         else if (!this.vehicles.entering && (p.state === 'ground' || (p.state === 'air' && !p.parachute)) && !p.frozen) {
           const t = this.vehicles.findEnterable(p.pos.x, p.pos.z, 3.2);
           // (From a jump, only level with it: not a helicopter hovering over him, nor back in in mid-air. A skydive
@@ -1145,6 +1146,12 @@
       if (!p.inVehicle && p.state === 'ground' && !p.frozen && !this.vehicles.entering && !this.interaction.current) {
         const t = this.vehicles.findEnterable(p.pos.x, p.pos.z, 3.2);
         if (t) text = (t.v.driver === 'ai' ? 'Steal ' : 'Get in ') + (t.v.storyName || 'the ' + t.v.name);
+      }
+      // In the water, or at its edge: climb out, climb aboard, dive in (swim.js).
+      const sw = p.swim && !text && !p.frozen && !this.interaction.current ? (p.state === 'swim' ? p.swim.prompt() : p.swim.divePrompt()) : null;
+      if (sw) {
+        this.hud.setVehiclePrompt(sw.text, sw.key);
+        return;
       }
       this.hud.setVehiclePrompt(text, this.input.labelFor('vehicle'));
     },
@@ -1635,12 +1642,41 @@
       return true;
     },
 
-    /** In the bay on foot, or sunk in a car or the tank: he swims back to shore. */
+    /**
+     * In the water he swims (swim.js): a car or the tank that goes into deep water sinks, and he gets
+     * out and swims up (vehicles.exitVehicle). He is only put back on the street if he is wedged in
+     * somewhere in the water he can't swim out of (or the pause menu's Stuck? asks).
+     */
     _waterRescue(dt) {
       const p = this.player;
       const wf = this.layout.waterfront;
       if (!wf || this.state !== 'playing' || p.state === 'dead' || this._arresting) {
         this._wetT = 0;
+        return;
+      }
+      if (p.swim && VH.Water) {
+        const v = p.inVehicle ? p.vehicle : null;
+        // (Online, a passenger in another player's car that sinks gets out and swims up too: that car is theirs to mark.)
+        if (v && (!v.puppet || p.passengerOf) && !(v.kind === 'plane' || v.kind === 'heli' || v.kind === 'boat')) {
+          const wy = VH.Water.surface(v.pos.x, v.pos.z);
+          const sunk = wy !== null && v.pos.y < wy - 0.6 && VH.Water.depth(v.pos.x, v.pos.z) > 1.3;
+          this._wetT = sunk ? (this._wetT || 0) + dt : 0;
+          if (this._wetT > 1.1) {
+            this._wetT = 0;
+            if (!v.puppet) {
+              v.sunk = true;
+              v.noEnter = true; // (gone to the bottom)
+            }
+            if (!this.vehicles.exitVehicle()) this.returnToCity('water');
+            else if (p.state === 'swim') this.hud.showToast('It\'s going down: swim for it!');
+          }
+          return;
+        }
+        this._wetT = 0;
+        if (p.state === 'swim' && p.swim.wedgedT > 2.5) {
+          p.swim.wedgedT = 0;
+          this.returnToCity('water');
+        }
         return;
       }
       const v = p.inVehicle ? p.vehicle : null;

@@ -366,6 +366,7 @@
         else this.curDist = damp(this.curDist, allowed, 4.5, dt);
 
         cam.position.copy(shoulder).addScaledVector(arm, -this.curDist);
+        this._aboveWater(cam.position);
         // Too close to the head: hide Jay rather than show the inside of his skull.
         player.model.setVisible(this.curDist > 0.7);
       }
@@ -402,6 +403,13 @@
       // A skydive cinematic's shot, blended over this view (skycine.js).
       if (this.cine && this.cine.w > 0) this.cine.apply(cam, player, dt);
       cam.updateMatrixWorld();
+    }
+
+    /** Never under the water (the bay, a lake: water.js): a swimmer or a boat looked at from low down. */
+    _aboveWater(pos) {
+      const W = VH.Water;
+      const wy = W ? W.surface(pos.x, pos.z) : null;
+      if (wy !== null && pos.y < wy + 0.35) pos.y = wy + 0.35;
     }
 
     /** On entering a car: look the way it faces. */
@@ -484,6 +492,7 @@
         if (allowed < this._carDist) this._carDist = allowed;
         else this._carDist = damp(this._carDist, allowed, 3, dt);
         cam.position.copy(origin).addScaledVector(fwd, -this._carDist);
+        this._aboveWater(cam.position);
         // Look slightly ahead of the car.
         cam.rotation.set(pitch - 0.06, yaw + Math.PI, 0, 'YXZ');
       }
