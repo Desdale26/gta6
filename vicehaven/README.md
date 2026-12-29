@@ -26,10 +26,25 @@ buying the city block by block with money Jay once helped steal.
   then twelve more districts round them and on Isla Paloma across the
   bridge, and farms, parks, a dirt track and a beach round the edges, with
   a running day and night and no empty land.
-- **28 road vehicles and five motorbikes, 23 weapons, police with five heat
-  levels and a helicopter, traffic that obeys the lights, crowds that run,
-  three radio stations.**
-- **New in v3.2.2:** a quicker, smoother bail-out. Jay is out of the door
+- **28 road vehicles, five motorbikes and eight boats, 23 weapons, police
+  with five heat levels and a helicopter, traffic that obeys the lights,
+  crowds that run, three radio stations.**
+- **New in v3.3 (Wild Side update):** Jay swims, and the boats are yours
+  (a jet ski, a launch, a speedboat, an offshore racer, an airboat, rowing
+  boats and kayaks), with four boat races and a Harbour Patrol; Isla
+  Paloma's bridges now rise over a channel. The Gilded Gull casino on the
+  Neon Strand (slots, blackjack, roulette, the Gilded Room) and *The Gilded
+  Cage*, a heist on its vault with three preps, a crew and a quiet or loud
+  approach. Torque Monkeys tuning shops in Ironside and Southgate (engine,
+  turbo, brakes, suspension, nitro, tyres, rims, kits, paint finishes,
+  liveries, neon, horns, plates) and a four-bay lock-up. A wingsuit from
+  Cloudbreak Skydive Co. at Paloma Field, roof-top BASE jumps and six
+  wingsuit courses, and a jetpack hidden somewhere on the island. **Outbreak**,
+  a horde mode under Arcade on the title screen. A street score for stylish
+  driving, barrel rolls and flips in the air, the Gravity Yard stunt park
+  and 12 rampages. And riders can be shot off motorbikes, which are no
+  longer bulletproof.
+- **v3.2.2:** a quicker, smoother bail-out. Jay is out of the door
   in under a second at full speed, then time slows as he falls and the
   camera circles him (about three and a half seconds in all; online at
   normal speed). The Talon fighter jet has an ejection seat: the canopy
@@ -239,6 +254,29 @@ and the camera circles him; in the Talon he goes out on an ejection seat
 If the aircraft is about to hit something, he jumps at once. The jump and the opening play as slow-motion films; any key skips them, and **Settings →
 Gameplay → Skydive cinematics** sets Full, Short or Off.
 
+**Wingsuit and jetpack** (the wingsuit from Cloudbreak Skydive Co. at Paloma
+Field; the jetpack once you have found it)
+
+| Key | Wingsuit (in any freefall) | Jetpack |
+|-----|----------------------------|---------|
+| **Q** · **J** | Spread it / fold it | **J** lights it / cuts it |
+| **W / S** | Dive (faster) / flare (climbs for a moment) | Fly where you look (**W**) |
+| **A / D** | Roll into a turn | Sideways |
+| **Space** | Open the canopy | Lift off and climb (**Ctrl** sinks; let go and it hovers) |
+| **Shift** | | Boost |
+
+**Swimming and boats**
+
+| Key | Swimming | In a boat |
+|-----|----------|-----------|
+| **W A S D** | Swim where you look (stop and he treads water) | Throttle, reverse and steer |
+| **Shift** | Faster stroke (on stamina) | |
+| **Space** | At an edge: dive in over the railing, or climb out | Power slide |
+| **F** | At a boat's side or stern: climb aboard | Get out (onto a jetty alongside, or into the water) |
+
+Ladders lead up the jetty heads and quays; beaches and slipways walk
+straight in and out. Guns stay holstered while he swims.
+
 **The tank**
 
 | Key | Action |
@@ -251,7 +289,13 @@ Gameplay → Skydive cinematics** sets Full, Short or Off.
 
 **At Fresh Coat (the body shop):** drive in and stop; **A / D** pick a colour, **E** sprays, drive off to leave.
 
-**Stuck?** If Jay ends up in the bay he swims back to shore by himself. Anywhere else, pause (Esc) and choose **Stuck? Back to the street**: he is put on the pavement beside the nearest road (out of any car, wanted level unchanged).
+**At Torque Monkeys (tuning):** drive into the bay and stop; **W / S** pick a row, **A / D** try a part on, **E** buys it, **Space** is done. **U** switches neon underglow on and off.
+
+**At the Gilded Gull:** **E** at a slot, a table or the bar; the games take the mouse, the keys or a controller, and **Esc** leaves the table.
+
+**In Outbreak:** **G** (or **T**) brings the next wave on early, **E** buys from a wall or (held) nails planks back on a barricade.
+
+**Stuck?** If Jay is in the water with nowhere to climb out for a long while, he swims back to shore by himself. Anywhere, pause (Esc) and choose **Stuck? Back to the street**: he is put on the pavement beside the nearest road (out of any car, wanted level unchanged).
 
 **Photo mode** (pause menu → Photo mode)
 
@@ -550,6 +594,47 @@ garages, Jay on show at the wheel). The Hask Refuser rubbish lorry does its
 rounds in the mornings, stopping to tip bins, and the Thornbury 90 tractor
 works Haverly Farms and Redwater. The rare ones show on the map where they
 wait; all of them can be sprayed, sold at a chop shop and saved.
+
+**Shooting riders off motorbikes (v3.3).** A bullet that hits a rider
+knocks them off: hurt, dead or running, and they don't get back on, while
+the bike runs on, weaves and goes down. About one traffic bike in five
+carries a pillion you can pick off the back. Bikes aren't bulletproof any
+more: about ten pistol rounds set one alight and a couple more wreck it,
+and it blows up with whoever is still aboard. Blasts throw riders off,
+rockets and grenade rounds meet them, and a fire burns them off a stopped
+bike. On a bike Jay can be shot too: police aim at him in the saddle.
+
+**Swimming and boats (v3.3).** Jay swims in the bay and on Willow Lake
+(keys above): dive off any quay, jetty or the seawall, climb out at a low
+edge or up a ladder, wade in at Paloma Cove or down a slipway. A car driven
+into deep water sinks and he swims up. Seven boats to drive: the Kobo
+Riptide jet ski, the Hask Harbour Launch, the Ardea Swift 22 and the
+Dunmore Thunderchild (moored at Coral Marina and Paloma Harbour; jet skis
+at Paloma Cove), the Thornbury Marsh Hog airboat on Willow Lake, and
+Willow Lake's rowing boats ($8) and Paloma Cove's kayaks ($6) for hire.
+They float on the swell, plane, bank, slide, hop wakes, run aground and,
+wrecked, burn and sink. The Paloma Bridge and the Southbay Causeway rise
+5.4 m over a channel so boats pass under. **Boat races:** the Lagoon Sprint
+(jet ski, under both bridges), the Marina Run (speedboat slalom), the Grand
+Tour (offshore, 5 km round Isla Paloma) and the Willow Lake Slalom (airboat, two
+laps), with gold, silver and bronze and saved records; stop in the start
+ring to begin. At three stars the Hask Harbour Patrol comes after you on the
+water; swim up to a stopped one and F takes it. Boats and swimmers show
+online; races, hire and the patrol are single-player.
+
+**Torque Monkeys (v3.3).** Tuning shops in Ironside (by the bay) and
+Southgate. Drive into the bay and stop; the camera circles the car as you
+try parts on. Engine (Street, Sport, Race and the Monkey Mk IV, $3,000 to
+$26,000), a twin-scroll turbo ($12,000), brakes, suspension (lowered,
+slammed, coilovers or raised), nitro, tyres (sport, slicks, drift) and
+tyre smoke in eight colours; 12 rims, four spoilers, three bonnets, three
+body kits, eight paints in five finishes (gloss, metallic, matte, pearl,
+chrome), five liveries, seven neon colours, three tints, six horns and a
+custom plate. Bikes take the engine, brakes, tyres, smoke, paint and horn.
+Street Rep gives 10% off at levels 6, 17 and 31. Police cars, and any car
+while the police are watching or during a job, are turned away.
+**The lock-up** next door ($40,000) keeps four cars exactly as you left
+them; the phone's **Garage** app has Dee deliver one for $500.
 
 **Traffic and people.** Traffic drives on the right, keeps its lane, stops
 at red lights, queues, overtakes parked cars and honks at you. Pedestrians
@@ -895,9 +980,62 @@ press **E**. Every eight minutes of play is payday, and the takings from
 everything Jay owns go straight into his pocket. Gold houses on the map are
 for sale, green ones are yours.
 
-**Achievements and 100%.** 81 achievements (story, driving, flying,
-combat, crime, the hustle, exploring and life) pop up as you earn them and stay earned across new
-games. **Pause → Progress** shows your completion: story jobs, side
+**The Gilded Gull (v3.3).** The casino on the Neon Strand: up the steps
+to the gaming floor for three kinds of slot machine (Gull Rush, Tiki
+Fortune, Neon Sevens), blackjack (six decks, 3:2, doubles, splits) and
+single-zero roulette, the Crow's Nest bar and the Gilded Room for high
+rollers (Street Rep 8, or $25,000 in your pocket). Chips are cash, the slots
+show their payout rate, and a drawn gun gets one warning. Shut in
+Multiplayer. **The Gilded Cage:** once you've played there and reached
+Street Rep 12, Dolores Finch texts. Her planning board in a lock-up on
+Lantana Avenue has three preps (Inside Man, Wheels, Eyes on the Prize), a
+crew of three drivers, three hackers and three gunmen to choose from, and
+two ways in: quiet (02:30, a stolen uniform, a hack against the clock) or
+loud (a charge, a drill and four stars). The take after everyone's cut is
+$400,000 to $2,000,000, and it can be done again after a cooldown.
+
+**Up in the air (v3.3).** Cloudbreak Skydive Co. in Hangar 2 at Paloma Field
+sells a wingsuit ($6,500) and parachute rigs, and flies you to 950 m for
+$300. Roof lifts at Vicehaven Tower, Northgate One and Ardent Tower ($40)
+are for BASE jumps. Six wingsuit courses (Northgate Needle, Grand Avenue
+Canyon, Paloma Bridge Run, Turbine Alley, Observatory Hill, Lighthouse Line)
+start in the air from their boards or the phone: a missed ring costs three
+seconds, the finish ring must be flown through, and your best run flies
+alongside as a ghost. Flying close to things at speed pays a proximity
+bonus. Dr Ferrante's jetpack is somewhere in the Paloma Observatory (the
+radio drops hints): it hovers, climbs to 400 m and boosts, with one-handed
+guns only. The shop, lifts, courses and jetpack are single-player; the
+wingsuit works online.
+
+**Street score and the Gravity Yard (v3.3).** Drifts, near misses, oncoming
+lanes, air, barrel rolls and flips, two wheels, wheelies and stoppies chain
+into a combo (up to x10) that banks after a quiet moment: a dollar for every
+40 points (up to $2,500 a combo, from a purse that refills at $400 a
+minute), Rep and your bests. A crash, or bailing out at speed, loses it.
+In the air A/D roll the car and W/S pitch it; let go and it finishes the
+turn. **The Gravity Yard** on Freight Road in Gateway Park has a 13 m loop,
+a half-pipe, the Wall of Death, the Colossus mega ramp, four kickers, a
+funbox and a scrap-car jump; drive through the arch for a two-minute run
+(bronze 15,000, silver 40,000, gold 80,000: $500, $1,500 and $4,000 the
+first time). **Rampages:** twelve red skulls on Halberd Security and
+Saltmarsh Salts turf start timed jobs: kill N with a lent gun (yours come
+back exactly as they were), run N over, or wreck N gang cars. Each pays
+$2,000 to $3,500; all twelve pay $25,000 more. Single-player.
+
+**Outbreak (v3.3).** Title → **Arcade** → **Outbreak**: a horde mode in four
+fenced-off streets of Old Market at night, separate from the story (no
+saving, and the story save is never touched). Waves of shamblers, runners,
+bloaters and brutes break through 12 barricades and climb the fences. Nail
+planks back (hold E), buy from 15 wall-buys and lockers, open the gates
+between four sectors, gamble on the airdrop crate, and grab the power-ups
+(Double Points, Max Ammo, Carpenter). Kills chain for up to x8; **G** brings
+the next wave on early. Game over shows your stats and a top-10 table with
+your initials, kept in this browser.
+
+**Achievements and 100%.** 128 achievements (story, driving, flying,
+combat, crime, the hustle, exploring, life, the water, the casino and the
+arcade) pop up as you earn them and stay earned across new
+games; Outbreak's eight Arcade achievements don't count towards 100%. **Pause → Progress** shows your completion: story jobs, side
 stories, races and jobs, stunt jumps, lanterns, districts, businesses,
 cash stashes, odd job levels and achievements, with every achievement and
 how to get it.
@@ -1063,7 +1201,7 @@ World conventions: metres and seconds; +Y is up, +X is east, −Z is north.
 - [ ] In a cab out by the airport, press P: a fare is waiting nearby and may want the terminal, the fort gate or Northgate
 - [ ] Settings → Gameplay → Always daytime: night turns to midday at once and stays that way
 - [ ] At night press T: midday at once, with a notice; T again brings the cycle back; the pause menu button says On / Off to match
-- [ ] Walk or drive into the bay: after a second or two Jay swims back and stands on Seawall Drive; pause → "Stuck? Back to the street" puts him on the nearest pavement from anywhere
+- [ ] Walk off the seawall into the bay: Jay swims (W, Shift on stamina), Space at a low edge climbs out, a ladder takes him up a quay; Space at the edge of a jetty dives in; drive a car off Paloma Harbour's quay and it sinks while he swims up; pause → "Stuck? Back to the street" puts him on the nearest pavement from anywhere
 - [ ] Settings → Graphics → Film grain: Off, Light (default) and Strong change the picture live
 - [ ] Settings → Gameplay → Weather → Stormy: rain streaks, wet shiny roads, lightning and thunder; under a bridge the rain stops in front of you
 - [ ] Drive into a Fresh Coat with a star or two and nobody watching: pick a colour, E, the door comes down, the car comes out repainted and repaired and the stars are gone
@@ -1087,7 +1225,20 @@ World conventions: metres and seconds; +Y is up, +X is east, −Z is north.
 - [ ] Wait a couple of minutes in free roam: a street encounter (pulsing !) starts nearby; ignore it and it goes away
 - [ ] Find the cash stash on the Civic Plaza terrace near the start: a chime as you get close, then the CASH STASH pop
 - [ ] Upgrade a business at its sign with E: the sign shows a star and the payday note itemises the upgrade
-- [ ] The title screen says v3.2.2 · Freefall update, What's new lists Out of the door, Ejection seat, Voices and Every car rebuilt, then Also new in v3.2 (skydiving, the jump cinematics, the textures, the graphics settings, online level and guns, the radio hosts), Online, Across the Bay, Airport Havoc and the older updates, and a few seconds into play a one-time notice says what's new in 3.2.2
+- [ ] The title screen says v3.3 · Wild Side update, What's new lists Swimming, Boats, the Gilded Gull, the Gilded Cage, Torque Monkeys, the lock-up, Wingsuit, Jetpack, Outbreak, Street score, the Gravity Yard, Rampages and Bikes have teeth, then Also new in v3.2 (Out of the door, Ejection seat, Voices, Every car rebuilt, skydiving and the rest), Online, Across the Bay, Airport Havoc and the older updates, and a few seconds into play a one-time notice says what's new in 3.3
+- [ ] Boats: take the Riptide at Paloma Cove or the Swift 22 at Coral Marina; it planes, banks, power-slides (Space), hops a wake and runs aground on a beach (reverse off); go under the Paloma Bridge's raised span; F by a jetty steps off; hire a rowing boat at Willow Lake ($8)
+- [ ] Boat races: stop in the Lagoon Sprint's ring at Paloma Harbour, fly the buoy gates (a medal, cash and a record); at three stars on the water the Harbour Patrol comes and shoots at you; swim up to it stopped and F takes it
+- [ ] The Gilded Gull: up the steps from the Neon Strand, E at a Gull Rush slot (spin by keys), a blackjack table (hit, stand, double, split) and a roulette table (bet, watch the wheel); Esc leaves; a drink at the Crow's Nest; a drawn gun gets one warning, then the alarm
+- [ ] The Gilded Cage: after a visit at Street Rep 12 Dolores texts; the board in the Lantana Avenue lock-up; a prep (Eyes on the Prize: photograph the cameras unseen), the crew, then quiet or loud; Pause → Abandon job drops a prep
+- [ ] Torque Monkeys Ironside: drive into the bay and stop; W/S rows, A/D try a part, E buys, Space is done; a part tried on and not bought comes off; U switches the neon; refused during a job or with police watching
+- [ ] Buy the lock-up ($40,000), leave a tuned car in a bay, drive away and come back: it is there with its mods; phone → Garage, Dee brings it for $500
+- [ ] Cloudbreak at Paloma Field: buy the wingsuit, ride up ($300), Q in freefall spreads it (W dive, S flare, A/D turn), Space opens the canopy; a roof lift at Vicehaven Tower ($40) and a run off the edge; fly a course from its board: rings, a medal and a ghost next time
+- [ ] The jetpack from the Paloma Observatory crate: J lights it, Space climbs, Ctrl sinks, W flies, Shift boosts; it won't light in the water and goes out if Jay swims
+- [ ] Title → Arcade → Outbreak: wave 1 comes in (G brings it early), shoot them, hold E to nail a barricade, buy from a wall, open a gate; die: game over, initials, Play again and Quit put the story back exactly as it was
+- [ ] Street score: drift and near-miss in traffic and the meter counts up and banks; crash and it is lost; off a ramp, A/D roll and W/S flip the car and it lands
+- [ ] The Gravity Yard on Freight Road: round the loop at 80 km/h, the half-pipe, the Wall of Death, the Colossus; drive through the arch for a two-minute run and a medal
+- [ ] Walk into a red skull on Halberd or Salts turf: the rampage card, a lent gun, the count; win or fail and Jay's own guns come back exactly
+- [ ] Shoot a traffic motorbike rider: they come off and the bike goes down; a pillion comes off the back; about ten pistol rounds set a bike alight and it blows up; at three stars on a bike the police hit Jay in the saddle
 - [ ] Bail out of the Sparrow, Skylark, Warden, Talon and Albatross high up: out of the door in under a second at normal speed, then time slows smoothly as he falls and the camera circles him, with control back at about 3.5 s; the Talon ejects him (canopy off, rocket seat, kick free at the top) level, climbing, diving, banked and upside down; any key skips, Esc pauses
 - [ ] Settings → Gameplay → Voices lists the natural voices and Test voices plays them; story characters and radio hosts sound different from each other
 - [ ] Vicehaven International: walk in from the kerb through the sliding doors, check-in, security (a gun sets the arch off), the concourse, a gate and down a jet bridge to the plane's door, back out through baggage reclaim; watch a plane taxi in, unload, board, push back and take off; travellers queue, sit, board and collect bags
@@ -1110,7 +1261,7 @@ node vicehaven/tools/bundle.mjs && TARGET=dist node vicehaven/tools/smoke.mjs   
 
 ## Known limitations
 
-- **The corner shops are the only interiors; no swimming or boats.** Indoor moments in the story are told on a black screen with
+- **Few interiors:** the corner shops, the terminal, the Gilded Gull and a handful of others. Indoor moments in the story are told on a black screen with
   text and voices.
 - **Aircraft physics is arcade-simple,** and nothing in the story uses the
   airport, the base or the shops yet: they're for free roam.
