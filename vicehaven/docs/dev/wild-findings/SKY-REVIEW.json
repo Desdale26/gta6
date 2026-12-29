@@ -1,0 +1,13 @@
+{
+  "key": "SKY-REVIEW",
+  "range": "8b89f01..44475a0",
+  "findings": [
+    {"severity": "medium", "title": "Retry while the crash ragdoll tumbles leaves a stale ragdoll; next crash snaps Jay to the old crash site", "file": "js/skysports.js:1044,1053-1078; js/challenges.js:628; js/player.js:1488,1619", "trigger": "Crash on a course, press E on the results card within ~2 s, crash again"},
+    {"severity": "medium", "title": "Online, Cloudbreak meshes are hidden but their colliders stay (invisible solid props); blips and lift prompts still online", "file": "js/skysports.js:808-811,316-386,929", "trigger": "Walk into Hangar 2 or past the apron sign at (1387,-110) online"},
+    {"severity": "low", "title": "Roof lifts, the ride up and course starts teleport during story missions, odd jobs, taxi or encounters (fasttravel refuses these)", "file": "js/skysports.js:688,711,610; js/fasttravel.js:568-575", "trigger": "Start a mission, then use a roof lift or the Cloudbreak counter"},
+    {"severity": "low", "title": "_dropRide timer has no state guard and carries a lit jetpack into the skydive (flames, roar, police crime)", "file": "js/skysports.js:711-730", "trigger": "Light the jetpack in the hangar, buy the ride up"},
+    {"severity": "low", "title": "Jetpack one-hand swap leaves combat._preDriveby set; a later vehicle exit reselects the two-handed gun", "file": "js/skysports.js:785; js/combat.js:713,1510", "trigger": "Light the jetpack holding a rifle, cut it, later enter and leave a car"},
+    {"severity": "low", "title": "Purchased $250 parachute rig is not saved", "file": "js/skysports.js:628,970-997", "trigger": "Buy the rig, save, Continue"},
+    {"severity": "low", "title": "Longest fall polluted by jetpack descents; each wingsuit spread counts as a new flight and resets the longest-flight measure", "file": "js/jetpack.js:46; js/player.js:1239; js/skysports.js:446,452", "trigger": "Jetpack off a roof down to the street; fold and spread the wingsuit"}
+  ]
+}
