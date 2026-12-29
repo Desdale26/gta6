@@ -102,6 +102,8 @@ const SPOTS = [
   { id: 'bridge', name: 'Paloma Bridge deck', x: 600, z: -284, deck: true, v3: true },
   { id: 'funfair_night', name: 'Funfair at night, rides running', x: 890, z: 61, fair: true, hour: 22, v3: true },
   { id: 'shuttle', name: 'Shuttle stop, Neon Strand', x: 870, z: -68, fair: true, v3: true },
+  { id: 'gullstreet', name: 'The Strand outside the Gilded Gull (WILD)', x: 1046, z: -49.5, floorY: 0.15, v3: true },
+  { id: 'gullfloor', name: 'The Gilded Gull, gaming floor (WILD)', x: 1046, z: -24, floorY: 5.15, v3: true },
   { id: 'haverly', name: 'Haverly Farms (4.0)', x: -1300, z: -1300, pave: '+x', v3: true },
   { id: 'gateway', name: 'Gateway Park (4.0)', x: -1050, z: -900, pave: '+x', v3: true },
   { id: 'lantern', name: 'Lantern Heights (4.0)', x: -360, z: -530, pave: '+z', v3: true },
@@ -377,6 +379,7 @@ function goSpot(s) {
     }
     y = 0.6;
   } else if (s.deck) y = W.physics.groundHeight(x, z, 40);
+  else if (s.floorY !== undefined) y = W.physics.groundHeight(x, z, s.floorY + 0.5); // (a floor of a building: WILD's casino)
   else y = W.physics.groundHeight(x, z, 3);
   const valid = !s.v3 || !!(W.districtAt(x, z) || (VH.Island && VH.Island.bridgeAt && VH.Island.bridgeAt(x, z)));
   g.player.teleport(x, z, 0, y);

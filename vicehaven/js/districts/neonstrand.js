@@ -857,7 +857,7 @@
       ctx.screen.box(x - 2.2, KERB + 2.7, z + out * 0.15 - 0.03, x + 2.2, KERB + 3.0, z + out * 0.15 + 0.03, VH.col(colors ? 0x37e8ff : 0xff3d8b, 2.2));
       for (const s of [-3, 3]) world.addProp('bollard', x + s, KERB, z + out * 2.2, 0, 1);
     };
-    club(1040, -47, Math.PI, ['SOLSTICE'], null);
+    club(885, -74.32, 0, ['SOLSTICE'], null); // (WILD: moved from the Strand's south side, where the Gilded Gull stands now; the hotel's front is set back 1.32 m from its lot)
     club(1218, -73, 0, ['MOONWAVE'], CYAN);
     // Palms down the Strand's pavements where the plots have none.
     for (let x = 1003; x < 1150; x += 20) world.addProp('palmTall', x, KERB, -70.6, x, 1);
@@ -1480,7 +1480,7 @@
           { x: 862, z: 40, yaw: -Math.PI / 2, kinds: ['park', 'overlook', 'fair'], name: 'The Wonder Wheel' },
           { x: 813, z: 128, yaw: Math.PI / 2, kinds: ['diner', 'storefront'], name: 'Wonder Wharf food stalls' },
           { x: 786, z: 60, yaw: -Math.PI / 2, kinds: ['boardwalk', 'pier', 'overlook'], name: 'Bayfront Drive seawall' },
-          { x: 1040, z: -49, yaw: 0, kinds: ['club', 'bar'], name: 'Solstice' },
+          { x: 885, z: -72.3, yaw: Math.PI, kinds: ['club', 'bar'], name: 'Solstice' },
           { x: 1218, z: -71, yaw: Math.PI, kinds: ['club', 'bar'], name: 'Moonwave' },
           { x: 1112, z: -128, yaw: Math.PI, kinds: ['plaza', 'street', 'corner'], name: 'Convention Centre forecourt' },
           { x: 1128, z: -256, yaw: 0, kinds: ['parking', 'alley', 'warehouse'], name: 'Behind the Convention Centre' },

@@ -1201,6 +1201,10 @@
         }
       }
 
+      // The Gilded Gull, and the heist on it once Dolores has called (casino.js).
+      const cas = safe(() => (g.casino && g.casino.phoneItems ? g.casino.phoneItems() : null), null);
+      if (cas) for (const it of cas) add(it);
+
       // Chop shops, with today's hot list.
       const shops = safe(() => (g.chopShops && g.chopShops.shops ? g.chopShops.shops() : null), null);
       if (shops) {

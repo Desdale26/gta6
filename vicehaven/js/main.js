@@ -183,6 +183,7 @@
       // And Bayline Arms, the gun shops (gunshops.js).
       if (VH.GunShops && VH.GunShops.plan) VH.GunShops.plan(this.layout);
       if (VH.ChopShops && VH.ChopShops.plan) VH.ChopShops.plan(this.layout);
+      if (VH.CasinoBuild && VH.CasinoBuild.plan) VH.CasinoBuild.plan(this.layout); // the Gilded Gull takes its block on the Strand (casino-build.js)
       this.physics = new VH.CollisionWorld(16);
       this.world = new VH.World(scene, materials, this.physics, settings);
       await this.world.build(this.layout, (p, label) => Loading.set(0.16 + p * 0.72, label));
@@ -236,6 +237,7 @@
           getProgress: () => (this.achievements ? this.achievements.progress() : null),
           abandonChallenge: () => {
             if (this.missions && this.missions.run) this.missions.fail('You abandoned the job.');
+            else if (this.casinoHeist && this.casinoHeist.job && !this.challenges.active) this.casinoHeist.abandon(); // a Gilded Cage job (casino-heist.js)
             else this.challenges.abandon();
             this.resume();
           },
@@ -404,12 +406,12 @@
       VH.events.on('map:close', () => this.closeMap());
       VH.events.on('input:lockchange', (e) => {
         // The map keeps the mouse free, even if a lock asked for earlier arrives after it opened.
-        if (e.locked && ((this.minimap && this.minimap.isFullOpen) || (this.phone && this.phone.isOpen) || (this.fastTravel && this.fastTravel.isOpen))) {
+        if (e.locked && ((this.minimap && this.minimap.isFullOpen) || (this.phone && this.phone.isOpen) || (this.fastTravel && this.fastTravel.isOpen) || (this.casino && this.casino.keepFree && this.casino.keepFree()))) {
           this.input.exitLock();
           return;
         }
         if (!e.locked && this.state === 'playing' && this.carnival && this.carnival.escape()) return; // Esc on a ride: off at the next stop, no pause menu
-        if (!e.locked && this.state === 'playing' && !this.debug.inputEl.matches(':focus') && !(this.dialogue && this.dialogue._choice) && !(this.minimap && this.minimap.isFullOpen) && !(this.phone && this.phone.isOpen) && !(this.fastTravel && (this.fastTravel.isOpen || this.fastTravel.trip)) && !(this.mp && this.mp.keepLock())) this.pause(); // a choice, the map, the phone and the shuttle panel free the mouse on purpose
+        if (!e.locked && this.state === 'playing' && !this.debug.inputEl.matches(':focus') && !(this.dialogue && this.dialogue._choice) && !(this.minimap && this.minimap.isFullOpen) && !(this.phone && this.phone.isOpen) && !(this.fastTravel && (this.fastTravel.isOpen || this.fastTravel.trip)) && !(this.mp && this.mp.keepLock()) && !(this.casino && this.casino.keepFree && this.casino.keepFree())) this.pause(); // a choice, the map, the phone and the shuttle panel free the mouse on purpose
       });
       VH.events.on('input:lockerror', () => {
         if (this.state === 'playing') this.hud.showToast('Click the game to capture the mouse');
@@ -767,10 +769,12 @@
       const saved = this._autoSave() ? ' · Saved ' + this._lastSaveAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
       this.ui.setPauseMeta(this.player.name + ' · ' + VH.util.formatMoney(this.player.money) + ' · ' + (this._place || d.name) + saved);
       this.ui.hideAll();
-      this.ui.setChallengeActive(this.challenges.active);
+      const heistJob = !this.challenges.active && this.casinoHeist && this.casinoHeist.job;
+      this.ui.setChallengeActive(this.challenges.active || !!heistJob, heistJob ? 'Abandon job' : undefined);
       this.ui.show('pause');
       document.body.classList.add('in-menu');
       this._needsRender = true;
+      if (this.casino && this.casino.onPause) this.casino.onPause(); // a Gilded Gull table's screen steps aside
       if (this.mp && this.mp.active) this.mp.onPause();
     },
 
@@ -785,6 +789,7 @@
       this.input.clearPresses();
       this.input.takeMouseDelta();
       this._acc = 0;
+      if (this.casino && this.casino.onResume) this.casino.onResume(); // still seated: the table keeps the keys
       if (this.mp && this.mp.active) this.mp.onResume();
     },
 
@@ -983,6 +988,8 @@
         else if (this.minimap && this.minimap.isFullOpen && (this.state === 'playing' || this.state === 'dialog')) this.closeMap();
         else if (this.state === 'playing' && this.carnival && this.carnival.escape()) {
           // On a ride or at a stall: Esc gets off at the next stop (carnival.js).
+        } else if (this.state === 'playing' && this.casino && this.casino.escape && this.casino.escape()) {
+          // At a Gilded Gull table: the pad's Menu gets up from it (casino.js; its screen reads Esc itself).
         } else if ((this.state === 'playing' || this.state === 'dialog') && !recent) this.pause();
       }
 
