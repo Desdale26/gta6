@@ -41,4 +41,4 @@ R10 low: crowd shader ternary may run rot noise in story
   - R2 game-over: D-pad moves Play again <-> Quit, A plays again. Arcade: B backs out, A plays; Play now focused on open.
   - R3 breakT 19.3 after G mid-wave; R4 label 'Airdrop crate (950 pts)' after Play again; R6 self-swell chain 0 credited, Jay's shot 4; R8 hours 17.22 restored; R10 programs 2 -> 3 at Arcade, no new compile at Play, VH_ROT off after quit; C3 Statistics hidden; C4 Achievements total 80, credits '89 achievements'.
   - outbreak-test.mjs: new 'what OUTBREAK-FIX put right' section (7 checks) + hours/rot after quit.
-- Next: outbreak-test run, perf.sh (before = git archive c84dee6 in scratch/before), smoke, save-test, report.
+- Step 3 (done): outbreak-test 43/43 (twice, last at 4eba274); smoke 73/73; save-test all passed; perf before/after (scratch perf/, obperf-*.log); scan/scan2 (nothing standable 3-6 m that can be reached: 0.6 m tree tops 3.0-3.4 m, lamp posts 6.15 m); watch.mjs (watchdog steps after 12-14 s out of view, never in view). Report: docs/dev/reports/OUTBREAK-FIX.md. DONE.
