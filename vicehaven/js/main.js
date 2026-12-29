@@ -230,6 +230,7 @@
         actions: {
           newGame: () => this.newGame(),
           multiplayer: () => this.mp && this.mp.openScreen(),
+          arcade: () => this.outbreak && this.outbreak.openArcade(), // Title → Arcade (outbreak.js)
           resume: () => this.resume(),
           quitToTitle: () => this.quitToTitle(),
           getStats: () => this.statsList(),
@@ -258,6 +259,7 @@
           toggleDaytime: () => this.toggleDaytime(),
           unstick: () => {
             this.resume();
+            if (this.outbreak && this.outbreak.active) return this.outbreak.unstick(); // (back to Market Cross, inside the fence)
             this.returnToCity('menu');
           },
           isDaytime: () => !!this.settings.get('gameplay.alwaysDay'),
@@ -320,6 +322,7 @@
       }
       if (VH.PhotoMode) this.photo = new VH.PhotoMode(this);
       if (VH.MPSession) this.mp = new VH.MPSession(this); // Multiplayer: inert until its button is pressed
+      if (VH.Outbreak) this.outbreak = new VH.Outbreak(this); // Outbreak (the arcade horde mode): inert until Title → Arcade
       if (VH.Minimap) {
         this.minimap = new VH.Minimap(this.layout, this.hud.root, {
           closeKey: this.input.labelFor('map'),
@@ -419,6 +422,7 @@
       });
       VH.events.on('player:died', (e) => {
         if (this.mp && this.mp.active && this.mp.onDied(e)) return;
+        if (this.outbreak && this.outbreak.active) return; // (its own game-over screen)
         // What did it (player.js damage and knock sources; a car on a bike crash is the bike's).
         const s = e && e.source;
         const why = {
@@ -477,7 +481,7 @@
       VH.events.on('settings:changed', () => {
         this._needsRender = true;
         // The clock follows the Time of day setting straight away, not on the next load.
-        if (this.environment && this.state !== 'title' && this.state !== 'loading' && !(this.mp && this.mp.active)) this.environment.clockRunning = this.settings.get('gameplay.timeOfDay') === 'cycle';
+        if (this.environment && this.state !== 'title' && this.state !== 'loading' && !(this.mp && this.mp.active) && !(this.outbreak && this.outbreak.active)) this.environment.clockRunning = this.settings.get('gameplay.timeOfDay') === 'cycle';
         // Lit windows and street lights follow the sky straight away (Always daytime).
         if (this.environment && this.world && this.world.setNightFactor) this.world.setNightFactor(this.environment.shared.uWindowGlow.value);
       });
@@ -587,6 +591,7 @@
     /** Quiet save (see MissionEngine.autoSave). */
     _autoSave() {
       if (this.mp && this.mp.active) return this.mp.saveProfile(); // Multiplayer: the online profile, never the story save
+      if (this.outbreak && this.outbreak.active) return false; // Outbreak never touches the story save (its high scores are its own)
       if (!this.missions || this.noAutoSave) return false; // noAutoSave: automated tests
       const ok = this.missions.autoSave();
       if (ok) {
@@ -673,7 +678,7 @@
       this.input.takeMouseDelta();
       this._acc = 0;
       if (!this.input.locked) this.input.requestLock();
-      this.environment.clockRunning = this.settings.get('gameplay.timeOfDay') === 'cycle' && !(this.mp && this.mp.active);
+      this.environment.clockRunning = this.settings.get('gameplay.timeOfDay') === 'cycle' && !(this.mp && this.mp.active) && !(this.outbreak && this.outbreak.active);
       this.missions.refreshMarkers();
       // Build every weapon model while nothing is happening, so the first draw of each doesn't stutter.
       if (!this._modelsWarm && VH.WeaponModels && VH.WeaponModels.preload) {
@@ -689,6 +694,7 @@
         else setTimeout(warm, 1500);
       }
       if (this.mp && this.mp.active) return this.mp.onStartPlaying();
+      if (this.outbreak && this.outbreak.active) return this.outbreak.onStartPlaying();
       if (this._continuing) {
         const job = this._interrupted;
         this._interrupted = null;
@@ -772,6 +778,7 @@
       document.body.classList.add('in-menu');
       this._needsRender = true;
       if (this.mp && this.mp.active) this.mp.onPause();
+      if (this.outbreak && this.outbreak.active) this.outbreak.onPause();
     },
 
     resume() {
@@ -790,6 +797,7 @@
 
     quitToTitle() {
       if (this.mp && this.mp.active) return this.mp.quit(); // Leave Multiplayer
+      if (this.outbreak && this.outbreak.active) return this.outbreak.quit(); // (back to the title; nothing saved)
       this._autoSave();
       this.challenges.abandon(true);
       if (this.missions.run) this.missions.fail('You quit the job.');
@@ -906,9 +914,10 @@
         if (this.state === 'playing' || (this.mp && this.mp.active)) {
           this.police.update(FIXED_DT);
           this.missions.update(FIXED_DT);
-          if (this.activities) this.activities.update(FIXED_DT);
-          if (this.club) this.club.update(FIXED_DT);
+          if (this.activities && !(this.outbreak && this.outbreak.active)) this.activities.update(FIXED_DT);
+          if (this.club && !(this.outbreak && this.outbreak.active)) this.club.update(FIXED_DT);
           for (const s of this.systems) if (!s.mpOff) s.update(FIXED_DT);
+          if (this.outbreak && this.outbreak.active) this.outbreak.update(FIXED_DT);
         }
         this.dialogue.update();
         this.vehicleFeedback.update(FIXED_DT);
@@ -1077,6 +1086,7 @@
         if (padUse) {
           // handled by the interaction system
         } else if (p.inVehicle) this.vehicles.exitVehicle(true);
+        else if (this.outbreak && this.outbreak.active) this.outbreak.noCars(); // (inside the fence: on foot)
         else if (!this.vehicles.entering && (p.state === 'ground' || (p.state === 'air' && !p.parachute)) && !p.frozen) {
           const t = this.vehicles.findEnterable(p.pos.x, p.pos.z, 3.2);
           // (From a jump, only level with it: not a helicopter hovering over him, nor back in in mid-air. A skydive
@@ -1094,16 +1104,18 @@
         }
       }
       if (inp.consume('map') && this.minimap) this.toggleMap();
-      if (this.phone) this.phone.handleKey(); // P: the phone (not in a cab or a work vehicle: their own P comes later)
+      if (this.outbreak && this.outbreak.active) this.outbreak.noPhone(); // (no signal in the quarantine zone)
+      else if (this.phone) this.phone.handleKey(); // P: the phone (not in a cab or a work vehicle: their own P comes later)
       if (!(this.combat && this.combat.wheelOpen) && inp.consume('daytime')) {
         if (this.mp && this.mp.active) this.mp.openChat(); // online the Daytime keys (T) talk: the clock is shared
-        else this.toggleDaytime();
+        else if (!(this.outbreak && this.outbreak.active)) this.toggleDaytime(); // (Outbreak: always night)
       }
     },
 
     /** T, D-pad right or the pause menu: the sun stays up (Always daytime), or the day and night cycle comes back. */
     toggleDaytime() {
       if (this.mp && this.mp.active) return;
+      if (this.outbreak && this.outbreak.active) return this.hud.showToast('Outbreak is played at night.');
       const env = this.environment;
       const on = !this.settings.get('gameplay.alwaysDay');
       if (on) this._hourBeforeDay = env.hours;
@@ -1280,6 +1292,12 @@
     blips() {
       const out = this._blipList || (this._blipList = []);
       out.length = 0;
+      if (this.outbreak && this.outbreak.active) {
+        // Outbreak: the gates, the wall-buys, the crate and the Hungry; none of the story's.
+        this.outbreak.blips(out);
+        if (this.minimap) this.minimap.pinBlips(out);
+        return out;
+      }
       for (const v of this.police.units) {
         if (v.removed || v.wrecked) continue;
         out.push({ x: v.pos.x, z: v.pos.z, type: 'police', heading: v.yaw, flash: true });
@@ -1699,6 +1717,7 @@
       if (live) {
         // Knocked out: respawn after a pause (online: the nearest hospital, mp-session.js).
         if (this.mp && this.mp.active) this.mp.respawnTick();
+        else if (this.outbreak && this.outbreak.active) this.outbreak.deathTick(); // (no hospital: game over)
         else if (this.player.isDead && !this.challenges.active && this.player.deadTime > 4.5) {
           this.hud.setFade(1, 400);
           if (this.player.deadTime > 5.1) {
@@ -1760,9 +1779,10 @@
       if (this.state === 'playing' || this.state === 'dialog' || (this.mp && this.mp.active)) {
         this.police.update(sdt);
         this.missions.update(sdt);
-        if (this.activities) this.activities.update(sdt);
-        if (this.club) this.club.update(sdt);
+        if (this.activities && !(this.outbreak && this.outbreak.active)) this.activities.update(sdt);
+        if (this.club && !(this.outbreak && this.outbreak.active)) this.club.update(sdt);
         for (const s of this.systems) if (!s.mpOff) s.update(sdt);
+        if (this.outbreak && this.outbreak.active) this.outbreak.update(sdt); // (the waves, the HUD: outbreak.js)
       }
       this.dialogue.update();
       const cw = this.combat.weapon;

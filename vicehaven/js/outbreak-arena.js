@@ -874,6 +874,11 @@
       return PLANKS;
     }
 
+    /** The top rail of the fences (the Hungry climb over it). */
+    static get FENCE_TOP() {
+      return FENCE_H;
+    }
+
     /** Per frame: falling and slapped-in planks, gates rising, the crate's lid and beacon, the drums burning. */
     update(dt) {
       if (!this.on) return;

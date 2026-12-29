@@ -291,6 +291,7 @@
   class HungryBrain {
     constructor(mode) {
       this.mode = mode;
+      this.hostile = true; // (the red crosshair and aim assist: combat.js)
     }
 
     update(a, dt) {
@@ -382,7 +383,13 @@
       g.police.enabled = false;
       g.police.reset();
       p.godMode = false;
-      g.input.held = false;
+      // Anyone the world's own systems keep standing about inside the fence (stall holders, clerks): out of sight until the end.
+      this._hidAgents = [];
+      for (const a of g.crowd.agents) {
+        if (a.hidden || a.pos.x < -320 || a.pos.x > -160 || a.pos.z < -225 || a.pos.z > -65) continue;
+        a.hidden = true;
+        this._hidAgents.push(a);
+      }
       // The world's own pickups inside the fence wait for the story.
       this._hidPickups = [];
       for (const pk of g.combat.pickups) {
@@ -482,6 +489,8 @@
       g.crowd.enabled = true;
       g.traffic.enabled = true;
       g.police.enabled = true;
+      for (const a of this._hidAgents || []) if (!a.removed) a.hidden = false;
+      this._hidAgents = [];
       for (const pk of this._hidPickups || []) {
         pk.enabled = true;
         if (!(pk.hiddenT > 0)) pk.group.visible = true;
@@ -573,17 +582,23 @@
     /** Knocked out: the game is over (main.js calls this instead of the hospital). */
     deathTick() {
       const r = this.run;
-      if (!r || !this.game.player.isDead) return;
-      if (!r.dead) this._gameOver();
-      r.overT += 1 / 60;
+      if (r && !r.dead && this.game.player.isDead) this._gameOver();
+    }
+
+    /** F inside the fence: no cars here. */
+    noCars() {
+      this.game.hud.showToast('No cars in the quarantine zone. You\'re on foot.');
+    }
+
+    /** P inside the fence. */
+    noPhone() {
+      if (this.game.input.consume('phone')) this.game.hud.showToast('No signal inside the quarantine zone.');
     }
 
     // ------------------------------------------------------------- per frame
     update(dt) {
       const r = this.run;
       if (!r) return;
-      const g = this.game;
-      if (g.weather && g.weather.ok) g.weather.update(dt);
       this.arena.update(dt);
       this._crateStep(dt);
       if (r.dead) {
