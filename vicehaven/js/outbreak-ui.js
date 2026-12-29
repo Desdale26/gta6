@@ -167,36 +167,47 @@
       for (const p of this.pops) p.classList.remove('show');
     }
 
-    /** Set a text only when it changed (no DOM work in a quiet frame). */
-    _set(key, node, text) {
-      if (this._v[key] === text) return;
-      this._v[key] = text;
-      node.textContent = text;
-    }
-
     update(dt, r) {
-      this._set('wave', this.waveEl, r.wave ? 'WAVE ' + r.wave : 'GET READY');
-      const left = r.phase === 'wave' ? r.queue.length + (r.alive || 0) : 0;
-      this._set('left', this.leftEl, r.phase === 'wave' ? left + ' left' : r.wave ? 'Wave cleared' : 'They\'re coming');
-      this._set('score', this.scoreEl, num(r.score));
-      this._set('points', this.pointsEl, num(r.points) + ' points' + (r.doubleT > 0 ? ' · DOUBLE' : ''));
-      this._set('mult', this.multEl, 'x' + r.mult);
-      const f = r.chain > 0 ? Math.max(0, r.chainT / 4) : 0;
-      const fk = Math.round(f * 50);
-      if (this._v.fuse !== fk) {
-        this._v.fuse = fk;
+      // (Each line is only rebuilt when its numbers change: no strings or DOM work in a quiet frame.)
+      const v = this._v;
+      const phase = r.phase === 'wave' ? 1 : r.wave ? 2 : 0;
+      const left = phase === 1 ? r.queue.length + (r.alive || 0) : 0;
+      if (v.wave !== r.wave) {
+        v.wave = r.wave;
+        this.waveEl.textContent = r.wave ? 'WAVE ' + r.wave : 'GET READY';
+      }
+      if (v.phase !== phase || v.left !== left) {
+        v.phase = phase;
+        v.left = left;
+        this.leftEl.textContent = phase === 1 ? left + ' left' : phase === 2 ? 'Wave cleared' : 'They\'re coming';
+      }
+      if (v.score !== r.score) {
+        v.score = r.score;
+        this.scoreEl.textContent = num(r.score);
+      }
+      const dbl = r.doubleT > 0;
+      if (v.points !== r.points || v.dbl !== dbl) {
+        v.points = r.points;
+        v.dbl = dbl;
+        this.pointsEl.textContent = num(r.points) + ' points' + (dbl ? ' · DOUBLE' : '');
+      }
+      if (v.mult !== r.mult) {
+        v.mult = r.mult;
+        this.multEl.textContent = 'x' + r.mult;
+      }
+      const fk = r.chain > 0 ? Math.round(Math.max(0, r.chainT / 4) * 50) : 0;
+      if (v.fuse !== fk) {
+        v.fuse = fk;
         this.fuse.style.transform = 'scaleX(' + fk / 50 + ')';
         this.multBox.classList.toggle('hot', r.mult > 1);
       }
-      let br = '';
-      if (r.phase === 'break' && !r.dead) {
-        const s = Math.ceil(Math.max(0, r.breakT));
-        br = (r.wave ? 'Wave ' + (r.wave + 1) : 'The first wave') + ' in ' + s + ' · ' + this.mode.callKey() + ' to bring it on';
-      }
-      this._set('break', this.breakEl, br);
-      if (this._v.breakOn !== !!br) {
-        this._v.breakOn = !!br;
-        this.breakEl.classList.toggle('show', !!br);
+      const s = r.phase === 'break' && !r.dead ? Math.ceil(Math.max(0, r.breakT)) : -1;
+      const key = s >= 0 ? this.mode.callKey() : '';
+      if (v.breakS !== s || v.key !== key) {
+        v.breakS = s;
+        v.key = key;
+        if (s >= 0) this.breakEl.textContent = (r.wave ? 'Wave ' + (r.wave + 1) : 'The first wave') + ' in ' + s + ' · ' + key + ' to bring it on';
+        this.breakEl.classList.toggle('show', s >= 0);
       }
     }
 
@@ -241,7 +252,7 @@
       this.dyingSub.textContent = 'Wave ' + r.wave + ' · ' + num(r.score);
       this.dyingEl.classList.add('show');
       this.breakEl.classList.remove('show');
-      this._v.breakOn = false;
+      this._v.breakS = -1;
     }
 
     // ========================================================== game over
