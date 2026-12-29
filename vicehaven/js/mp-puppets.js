@@ -737,6 +737,7 @@
       root.updateMatrixWorld(true);
       this._holdGun(r, dist, aiming);
       this._canopy(r, dt);
+      this._wings(r);
     }
 
     /** The weapon in the right hand (built once per weapon change, shared geometry). */
@@ -789,9 +790,17 @@
         r.sky = new VH.Skydive.SkyVisual();
         r.skyT = { sky: false, open: false, dive: 0, bank: 0, steer: 0, brake: 0, hSpeed: 0, vy: 0, bail: false };
         r.skyW = { a: 0, b: 0 };
+        r.wingW = { a: 0, b: 0 };
+        r.wingK = 0;
       }
       const t = r.skyT;
       VH.Skydive.unpackWire(r.extra, r.skyW);
+      // Wings spread (wingsuit.js: over the skydive's range): its flight path and bank, the wings opening out.
+      const wing = free && VH.Wingsuit ? VH.Wingsuit.unpackWire(r.extra, r.wingW) : false;
+      r.wingK = VH.math.damp(r.wingK, wing ? 1 : 0, 5, dt);
+      t.wing = r.wingK > 0.02 ? r.wingK : 0;
+      t.gam = wing ? r.wingW.a : -0.38;
+      t.roll = wing ? r.wingW.b : 0;
       t.sky = free || open;
       t.open = open;
       t.dive = free ? r.skyW.a : 0;
@@ -829,8 +838,23 @@
       r.canopy.update(dt, ch, c.org, c.q, c.pack, c.shL, c.shR, c.haL, c.haR);
     }
 
+    /** Their wingsuit's wings (wingsuit.js), stretched over the posed body. */
+    _wings(r) {
+      const k = r.sky && r.sky.active ? r.sky.wing : 0;
+      if (k < 0.02 || !VH.Wingsuit) {
+        if (r.wings) r.wings.setVisible(false);
+        return;
+      }
+      if (!r.wings) r.wings = new VH.Wingsuit.Membrane(this.game.scene);
+      r.wings.update(r.rig, k, r.sky.wind, r.sky.time);
+    }
+
     _dropCanopy(r) {
       if (r.sky) r.sky.reset();
+      if (r.wings) {
+        r.wings.dispose();
+        r.wings = null;
+      }
       if (!r.canopy) return;
       r.canopy.dispose();
       r.canopy = null;
@@ -839,6 +863,7 @@
     _hideExtras(r) {
       if (r.gun) r.gun.visible = false;
       if (r.canopy) r.canopy.setVisible(false);
+      if (r.wings) r.wings.setVisible(false);
     }
 
     // ------------------------------------------------------- name tags

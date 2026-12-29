@@ -31,7 +31,7 @@
  *
  * `when` (all must hold): night (true: 20:00–06:00), hours: [from, to], weather: [...], wanted (at
  * least), wantedMax, event (a recent 'crash', 'evaded', 'busted', 'wasted',
- * 'rampage', 'hitped', 'stunt', 'holdup', 'fair', 'explode', 'respray'), cls /
+ * 'rampage', 'hitped', 'stunt', 'holdup', 'fair', 'explode', 'respray', 'jetpack', 'wingsuit'), cls /
  * kind / make / type (the vehicle), police (a police car), speed (km/h, at
  * least), district: [ids], after (a story job done), flag, mp (online with
  * others), offline.

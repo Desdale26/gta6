@@ -363,6 +363,7 @@
         airport: { heat: 2, report: 1 }, // a security alert Jay set off at the terminal (havoc.js)
         shootPlane: { heat: 2, report: 1 }, // shooting at an airliner (havoc-air.js)
         planeFire: { heat: 3, report: 1 }, // ... and setting one on fire
+        jetpack: { heat: 1, report: 0.35 }, // flying the rocket pack over the city (skysports.js)
       }[kind] || { heat: 1, report: 0.5 };
     }
 

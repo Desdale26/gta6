@@ -9,7 +9,8 @@
  * rings: [x, z, y, r, g] (below). The rings face the way you fly through them (from the one
  * before). marker: the start board on the ground,
  * where E starts the course (the phone's Jobs app and the Cloudbreak counter start them too).
- * Medal times were set by flying each course (tools/sky-test.mjs flies them all).
+ * Medal times were set by flying each course (tools/sky-test.mjs flies them all with its autopilot:
+ * gold is its time plus half a second, rounded up).
  */
 (function () {
   'use strict';
@@ -18,8 +19,9 @@
   VH.Data = VH.Data || {};
 
   // Each point: [x, z, y, r, g]. y left null is worked out from the point after it, as if flown at
-  // glide g into that point (2.45: the wingsuit's best glide; a smaller g is a dive, a bigger one
-  // asks for the speed a dive gave you). The last ring always has its y.
+  // glide g into that point (GLIDE: a little steeper than the wingsuit's best glide of 2.5, so a turn
+  // or a slow patch can be made up; a smaller g is a dive). The last ring always has its y, high enough
+  // for the canopy (it opens by itself after the finish if he is low: skysports.js).
   const COURSES = [
     {
       id: 'wing_needle',
@@ -29,11 +31,11 @@
       start: [-200, -1180],
       rings: [
         [-150, -1060], [-100, -940], [-60, -820], [-20, -700], [0, -600], [55, -525], [110, -449, null, 8], [100, -360],
-        [40, -290], [0, -205], [0, -120, 34, 9],
+        [40, -290], [0, -205], [0, -120, 40, 9],
       ],
       marker: [-96, -480],
-      medals: { gold: 23, silver: 27, bronze: 33 },
-      rewards: { gold: 1500, silver: 800, bronze: 400 },
+      medals: { gold: 27, silver: 31, bronze: 36 },
+      rewards: { gold: 1000, silver: 500, bronze: 250 },
       color: [2.6, 1.2, 0.3],
     },
     {
@@ -44,75 +46,72 @@
       start: [0, -820],
       rings: [
         [0, -720], [0, -620], [0, -520], [0, -420], [0, -320], [0, -220], [0, -130], [0, -50], [0, 30, null, 8],
-        [0, 110, null, 8], [0, 190, 22, 9],
+        [0, 110, null, 8], [0, 190, 40, 9],
       ],
       marker: [12, -430],
-      medals: { gold: 21, silver: 24, bronze: 29 },
-      rewards: { gold: 1500, silver: 800, bronze: 400 },
+      medals: { gold: 23, silver: 27, bronze: 32 },
+      rewards: { gold: 1000, silver: 500, bronze: 250 },
       color: [2.4, 0.5, 1.6],
     },
     {
       id: 'wing_bridge',
       name: 'Paloma Bridge Run',
       place: 'Harbor Point → Isla Paloma',
-      blurb: 'Over Harbor Point, then dive down Anchor Street onto the Paloma Bridge: through both towers, and skim the water to the island.',
-      start: [40, -60],
+      blurb: 'Over Harbor Point, down Anchor Street and out over the bay, and finish through the window high in the Paloma Bridge\'s first tower.',
+      start: [-45, 15],
       rings: [
-        [110, -130], [190, -200], [270, -260], [350, -288], [440, -288, 86, 8], [530, -288, 34, 7], [602, -288, 28, 8],
-        [674, -288, 21, 7], [745, -288, 14, 8],
+        [40, -60], [110, -130], [190, -200], [270, -260], [350, -288], [440, -288, null, 8, 2], [530, -288, 38, 7],
       ],
       marker: [300, -276],
-      medals: { gold: 22, silver: 26, bronze: 31 },
-      rewards: { gold: 1500, silver: 800, bronze: 400 },
+      medals: { gold: 17, silver: 19, bronze: 22 },
+      rewards: { gold: 1000, silver: 500, bronze: 250 },
       color: [0.3, 1.8, 2.6],
     },
     {
       id: 'wing_turbines',
       name: 'Turbine Alley',
       place: 'Haverly Wind Farm',
-      blurb: 'Down over the fields onto the Haverly turbines, then weave the last of them under the blades. Mind the sheep.',
+      blurb: 'Down over the fields onto the Haverly wind farm, along the line of turbines and in beside the last of the blades. Mind the sheep.',
       start: [-900, -1450],
       rings: [
-        [-820, -1530], [-740, -1610], [-660, -1680], [-560, -1735], [-486, -1792, null, 9, 2.2], [-360, -1728, null, 9, 2.4],
-        [-234, -1792, null, 9, 2.4], [-108, -1728, 62, 9, 2], [18, -1792, 30, 9], [81, -1760, 16, 9],
+        [-820, -1530], [-740, -1610], [-660, -1680], [-570, -1730], [-486, -1750, null, 9], [-360, -1736, null, 9],
+        [-234, -1730, null, 9], [-108, -1730, null, 9, 2], [18, -1730, 36, 9],
       ],
       marker: [-1030, -1725],
-      medals: { gold: 26, silver: 30, bronze: 36 },
-      rewards: { gold: 1500, silver: 800, bronze: 400 },
+      medals: { gold: 24, silver: 28, bronze: 32 },
+      rewards: { gold: 1000, silver: 500, bronze: 250 },
       color: [1.8, 2.6, 0.5],
     },
     {
       id: 'wing_observatory',
       name: 'Observatory Hill',
       place: 'Paloma Heights',
-      blurb: 'In over the bay and Paloma Heights, a dive at the observatory, round the dome and out over Airfield Road.',
-      start: [640, -560],
+      blurb: 'In over the bay and Paloma Heights, then a steep dive down at the observatory, close past its dome.',
+      start: [450, -600],
       rings: [
-        [740, -540], [840, -520], [940, -505], [1040, -490], [1130, -478], [1196, -468, 60, 8], [1244, -440, 28, 8], [1284, -416, 22, 8],
-        [1296, -372, 18, 8], [1300, -320, 12, 9],
+        [545, -580], [640, -560], [740, -540], [840, -520], [940, -505], [1040, -490], [1110, -478], [1172, -462, null, 8, 2], [1236, -430, 32, 9],
       ],
       marker: [1200, -440],
-      medals: { gold: 24, silver: 28, bronze: 34 },
-      rewards: { gold: 1500, silver: 800, bronze: 400 },
+      medals: { gold: 19, silver: 22, bronze: 26 },
+      rewards: { gold: 1000, silver: 500, bronze: 250 },
       color: [2.6, 2.2, 0.4],
     },
     {
       id: 'wing_marina',
       name: 'Lighthouse Line',
       place: 'Coral Marina',
-      blurb: 'In from the open sea, a dive past the Marina Lighthouse and down along the breakwater, wingtip to the masts.',
-      start: [1060, -1280],
+      blurb: 'In from the open sea, the wingtips over the yachts, and a dive down past the Marina Lighthouse.',
+      start: [1260, -1330],
       rings: [
-        [960, -1240], [860, -1200], [760, -1160], [680, -1120], [630, -1094, 60, 8], [575, -1082, 30, 8], [510, -1074, 24, 8],
-        [450, -1050, 19, 8], [440, -995, 13, 9],
+        [1160, -1300], [1060, -1270], [960, -1240], [860, -1200], [760, -1160], [690, -1124], [625, -1094, null, 8, 1.6], [560, -1078, 32, 9],
       ],
       marker: [300, -1062],
-      medals: { gold: 22, silver: 26, bronze: 31 },
-      rewards: { gold: 1500, silver: 800, bronze: 400 },
+      medals: { gold: 18, silver: 21, bronze: 24 },
+      rewards: { gold: 1000, silver: 500, bronze: 250 },
       color: [0.5, 2.6, 1.9],
     },
   ];
-  const GLIDE = 2.45;
+  const GLIDE = 2.25;
 
   /** Each point's height (from the last ring back, at its glide): [[x, y, z, r], ...] with the start first. */
   function heights(c) {

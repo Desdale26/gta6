@@ -969,6 +969,9 @@
       } else if (p.state === 'air') {
         mode = 1;
         if (p.parachute) extra = VH.Skydive.packWire(p.parachute.dive, p.parachute.bank);
+        // (Wings spread: wingsuit.js packWire, over the skydive's range: an older game shows a plain fall.)
+        const wg = p.parachute && p.parachute.wing;
+        if (wg && wg.on && VH.Wingsuit) extra = VH.Wingsuit.packWire(wg.gam, wg.roll);
       }
       if (p.dancing) extra = p.dancing.style | 0;
       P[7] = mode;

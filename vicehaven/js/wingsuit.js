@@ -16,7 +16,7 @@
  *   Membrane     the wings themselves: the arm wings from wrist to hip and the tail wing
  *                between the legs, drawn from the joints every frame (one mesh, one draw
  *                call, about a dozen triangles; made once and reused)
- *   packWire     the pose on the wire (P[16] in mode 1, above the skydive's own range so an
+ *   packWire     the flight on the wire (P[16] in mode 1, above the skydive's own range so an
  *                older game shows a plain freefall)
  */
 (function () {
@@ -93,7 +93,7 @@
     const rate = WS.pitchRate * lerp(0.45, 1, smoothstep(12, 42, V)) * (target < gam ? 1.15 : 1);
     gam += clamp(target - gam, -rate * dt, rate * dt);
     // Speed: gravity along the path, against the air (more of it in a bank, the freefall's while spreading).
-    const drag = lerp(WS.kFree, WS.kDrag, k) * (1 + 0.45 * w.roll * w.roll);
+    const drag = lerp(WS.kFree, WS.kDrag, k) * (1 + 0.25 * w.roll * w.roll);
     V = Math.max(4, V + (-G * Math.sin(gam) - drag * V * V) * dt);
     // Turning: the bank turns him, more slowly the faster he goes (a coordinated turn, quickened).
     psi -= (WS.turnK * G * Math.tan(clamp(w.roll, -1.2, 1.2)) / Math.max(18, V)) * k * dt; // (right is a falling heading)
@@ -280,15 +280,18 @@
   }
 
   // ------------------------------------------------------------ the wire
-  // P[16] in mode 1: 400 + skydive.js packWire(pitch, roll) for a wingsuit (an older game, finding it
-  // over 289, shows a plain freefall).
+  // P[16] in mode 1: 400 + skydive.js packWire(path, roll) for a wingsuit, the flight path angle in
+  // eighths of GAM (an older game, finding it over 289, shows a plain freefall).
   const WIRE = 400;
-  function packWire(pitch, roll) {
-    return WIRE + VH.Skydive.packWire(pitch, roll / WS.rollMax);
+  const GAM = 1.35;
+  function packWire(gam, roll) {
+    return WIRE + VH.Skydive.packWire(gam / GAM, roll / WS.rollMax);
   }
+  /** out.a: the flight path angle (rad), out.b: the bank (rad). False if x is not a wingsuit. */
   function unpackWire(x, out) {
     if (!(x > WIRE) || x > WIRE + 289) return false;
     VH.Skydive.unpackWire(x - WIRE, out);
+    out.a *= GAM;
     out.b *= WS.rollMax;
     return true;
   }

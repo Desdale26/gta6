@@ -458,6 +458,13 @@
       });
       VH.events.on('challenge:finish', (e) => {
         if (!/^wing_/.test(e.id || '')) return;
+        // Low over the last ring: Cloudbreak's auto-opener puts the canopy out (high up, he flies on).
+        const p = g.player;
+        const c = p.parachute;
+        if (c && c.wing && c.wing.on && !c.open && p.skyAgl < 70) {
+          p._openChute(true);
+          g.hud.showToast('Course done: the auto-opener puts your canopy out');
+        }
         const C = g.challenges;
         const ids = VH.Data.skyCourses.map((c) => c.id);
         if (ids.every((id) => C.records[id] && C.records[id].best !== undefined)) this._ach('wing_all');
@@ -939,6 +946,11 @@
       this.audio.quiet();
       this._prox = 0;
       this._flight = null;
+      const p = this.game.player;
+      if (p) {
+        p.jet = null; // (the jetpack stowed and nobody left pinned in the air: back to the title, a load)
+        p.skyPin = false;
+      }
     }
 
     reset() {
