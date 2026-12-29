@@ -926,7 +926,7 @@
     C4('gateway', [-1050, -850, -1070, -870], { plot: 'gateway_cargo' }),
     C4('gateway', [-850, -636, -1070, -870]),
     C4('gateway', [-1588, -1300, -870, -660], { plot: 'redline_mx' }),
-    C4('gateway', [-1300, -1050, -870, -660], { arch: 'trade' }),
+    C4('gateway', [-1300, -1050, -870, -660], { plot: 'gravity_yard' }), // WILD: the Gravity Yard stunt park (was trade units: stuntpark.js)
     C4('gateway', [-1050, -850, -870, -660]),
     C4('gateway', [-850, -636, -870, -660]),
     C4('gateway', [-1588, -1300, -660, -440], { plot: 'gateway_pound' }),
@@ -1021,6 +1021,7 @@
     { id: 'redline_mx', name: 'Redline MX', district: 'gateway', plot: 'redline_mx', kind: 'motocross', major: true, short: 'Motocross' },
     { id: 'gateway_cargo', name: 'Gateway Cargo Terminal', district: 'gateway', plot: 'gateway_cargo', kind: 'cargo' },
     { id: 'longstay_parking', name: 'Gateway Long Stay', district: 'gateway', plot: 'longstay_parking', kind: 'parking' },
+    { id: 'gravity_yard', name: 'Gravity Yard', district: 'gateway', plot: 'gravity_yard', kind: 'stuntpark', major: true, short: 'Stunt park' },
     { id: 'gateway_pound', name: 'Gateway Vehicle Pound', district: 'gateway', plot: 'gateway_pound', kind: 'pound' },
     { id: 'kingfisher_park', name: 'Kingfisher Park', district: 'lantern', plot: 'kingfisher_park', kind: 'park', major: true, short: 'Park' },
     { id: 'lantern_fire_station', name: 'Lantern Heights Fire Station', district: 'lantern', plot: 'lantern_fire_station', kind: 'firestation' },

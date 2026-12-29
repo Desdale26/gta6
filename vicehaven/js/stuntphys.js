@@ -424,6 +424,11 @@
     const aq = Fq + gq;
     const spm = (R.sp >= 0 ? 1 : -1) * Math.max(Math.abs(R.sp), 2);
     R.psi = wrapAngle(R.psi + (aq / spm) * dt);
+    // Above the lip the car turns to face straight up the (virtual) wall, so it drops back in where it left.
+    if (inAir) {
+      const up = Math.sin(R.psi) >= 0 ? Math.PI / 2 : -Math.PI / 2;
+      R.psi = wrapAngle(R.psi + wrapAngle(up - R.psi) * (1 - Math.exp(-2.6 * dt)));
+    }
     // Above the lip, going backwards (it stalled pointing up): the car spins round to come down nose first.
     if (inAir && R.sp < 0) {
       R.sp = -R.sp;
