@@ -49,6 +49,30 @@
   }
 
   // ----------------------------------------------------- the crowd shader
+  // The Hungry's rot (outbreak.js): a cheap value noise picks holes torn in the clothes (pale skin
+  // showing through), blood soaked into them, grime over everything and bruised, veined skin.
+  const ROT_NOISE = `
+    float rotHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float rotNoise(vec3 x) {
+      vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(rotHash(i), rotHash(i + vec3(1, 0, 0)), f.x), mix(rotHash(i + vec3(0, 1, 0)), rotHash(i + vec3(1, 1, 0)), f.x), f.y),
+                 mix(mix(rotHash(i + vec3(0, 0, 1)), rotHash(i + vec3(1, 0, 1)), f.x), mix(rotHash(i + vec3(0, 1, 1)), rotHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+    }
+    vec3 rotColour(vec3 c) {
+      float n = rotNoise(vRot.xyz);
+      float m = rotNoise(vRot.xyz * 2.3 + 7.0);
+      vec3 blood = vec3(0.11, 0.018, 0.012);
+      if (vRotPart > 1.5) return c;
+      if (vRotPart > 0.5) {
+        c = mix(c, vRotSkin * vec3(0.78, 0.8, 0.74), smoothstep(0.64, 0.68, n));
+        c *= 0.5 + 0.4 * m;
+        return mix(c, blood, smoothstep(0.74, 0.8, m) * 0.85);
+      }
+      c *= vec3(0.86, 0.9, 0.84) * (0.78 + 0.3 * m);
+      c = mix(c, vec3(0.32, 0.36, 0.42) * c * 1.6, smoothstep(0.55, 0.8, n) * 0.6);
+      return mix(c, blood, smoothstep(0.8, 0.86, m) * 0.8);
+    }`;
+
   function patchCrowdShader(shader, depthOnly) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
@@ -61,7 +85,7 @@
         attribute vec3 iBottom;
         attribute vec3 iShoes;
         attribute vec4 iStyle;
-        ${depthOnly ? '' : 'varying vec3 vCrowd;'}`)
+        ${depthOnly ? '' : 'varying vec3 vCrowd;\n        varying vec4 vRot;\n        varying vec3 vRotSkin;\n        varying float vRotPart;'}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         float slot = floor(aSlot + 0.5);
         // Style parts only exist on instances that have them.
@@ -83,14 +107,19 @@
         else if (slot == 11.0) c = vec3(0.3);
         else if (slot == 12.0) c = iTop * 0.7 + vec3(0.02);
         else if (slot == 14.0) c = iShoes * 0.5 + vec3(0.03);
-        vCrowd = c * aShade;`}`);
+        vCrowd = c * aShade;
+        // One of the Hungry (outbreak.js: iStyle.w = 1 + a seed): torn, filthy clothes and blotched skin
+        // (vRotPart 1 clothes, 0 skin, 2 the eyes, which glow), drawn from a noise in the body's own space.
+        vRot = vec4(transformed * 7.0 + fract(iStyle.w) * 31.0, iStyle.w);
+        vRotSkin = iSkin;
+        vRotPart = (slot >= 2.0 && slot <= 5.0) || slot == 12.0 ? 1.0 : slot == 9.0 ? 2.0 : 0.0;`}`);
     if (!depthOnly) {
       if (VH.Humanoid && VH.Humanoid.nightFill) shader.uniforms.uNightFill = VH.Humanoid.nightFill;
       else shader.uniforms.uNightFill = { value: 0 };
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vCrowd;\nuniform float uNightFill;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vCrowd;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uNightFill;');
+        .replace('#include <common>', '#include <common>\nvarying vec3 vCrowd;\nuniform float uNightFill;\nvarying vec4 vRot;\nvarying vec3 vRotSkin;\nvarying float vRotPart;\n#ifdef VH_ROT\n' + ROT_NOISE + '\n#endif')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef VH_ROT\n if (vRot.w > 0.5) diffuseColor.rgb *= rotColour(vCrowd); else diffuseColor.rgb *= vCrowd;\n#else\n diffuseColor.rgb *= vCrowd;\n#endif')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uNightFill;\n#ifdef VH_ROT\n if (vRot.w > 0.5 && vRotPart > 1.5) totalEmissiveRadiance += vec3(1.5, 1.25, 0.55);\n#endif');
     }
   }
 
@@ -150,6 +179,33 @@
         this.meshes.push({ name, mesh });
       }
       this.count = 0;
+    }
+
+    /**
+     * The Hungry's rot (outbreak.js) in the shader, or out of it: a variant of its own (VH_ROT), so the story's
+     * crowd never pays for the noise. Each variant is compiled once and kept by the material (the first time
+     * while the Arcade screen is up: compileRot), so switching is free.
+     */
+    setRot(on) {
+      const m = this.material;
+      if (!!(m.defines && m.defines.VH_ROT) === !!on) return;
+      m.defines = m.defines || {};
+      if (on) m.defines.VH_ROT = 1;
+      else delete m.defines.VH_ROT;
+      m.needsUpdate = true;
+    }
+
+    /** Compile the rot variant now (renderer.compile with VH_ROT on, then back as it was). */
+    compileRot(R, camera, scene) {
+      const was = !!(this.material.defines && this.material.defines.VH_ROT);
+      if (was || !this.meshes.length) return;
+      this.setRot(true);
+      try {
+        R.compile(this.meshes[0].mesh, camera, scene);
+      } catch (err) {
+        // (Built on first use instead.)
+      }
+      this.setRot(false);
     }
 
     _jointOf(part, template) {
@@ -224,7 +280,7 @@
           set(pal.iShirt, L.shirt);
           set(pal.iBottom, L.bottom);
           set(pal.iShoes, L.shoes);
-          pal.iStyle.setXYZW(i, L.cap ? 1 : 0, L.longHair ? 1 : 0, L.bag ? 1 : 0, 0);
+          pal.iStyle.setXYZW(i, L.cap ? 1 : 0, L.longHair ? 1 : 0, L.bag ? 1 : 0, L.infected || 0); // (infected: outbreak.js)
           a._slot = i;
           a._paletteDirty = false;
           this._palDirty = true;
@@ -1103,6 +1159,7 @@
           beat: an.beat,
           beatN: an.beatN,
           dead: a.dead,
+          infected: an.infected, // one of the Hungry (outbreak.js)
         });
         a._animAcc = 0;
       }

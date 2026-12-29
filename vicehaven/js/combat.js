@@ -719,6 +719,7 @@
     /** What a fallen enemy leaves behind: their weapon (if Jay hasn't one), ammo, maybe armour or cash. */
     _drop(e) {
       const a = e.agent;
+      if (a.noLoot) return; // (Outbreak's Hungry: their drops are outbreak.js's)
       const wid = a.dropWeapon || (a.faction !== 'civilian' ? a.weapon : null);
       const w = wid && wid !== 'fists' && !a.noDrop ? def(wid) : null;
       const x = a.pos.x;

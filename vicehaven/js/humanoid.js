@@ -475,6 +475,8 @@
             break;
         }
       }
+      // One of the Hungry (outbreak.js): the shamble, the runner's lunge, the brute, the bloater, and the swipe.
+      if (s.infected) this._infectedPose(T, s.infected, p, w);
       // Limp.
       if (s.dead) {
         T.hipL = 0.1;
@@ -766,6 +768,84 @@
   const LEAP_CROUCH = {
     hipL: 1.45, hipR: 1.35, kneeL: 2.0, kneeR: 1.9, ankleL: -0.75, ankleR: -0.7, shoulderL: -0.55, shoulderR: -0.5, splay: 0.2,
     splayDL: 0, splayDR: 0, elbowL: 0.4, elbowR: 0.45, legSplay: 0.12, lean: 0.45, twist: 0, headPitch: -0.35, headYaw: 0, pelvisY: 0.97, roll: 0,
+  };
+
+  /**
+   * The Hungry (outbreak.js, set on a crowd agent's anim.infected): z.kind 0 shambler, 1 runner, 2 brute,
+   * 3 bloater; z.seed 0..1 gives each its own lean and its own bad leg; z.swipe 1..0 through an attack
+   * (arms up, then clawing down); z.climb 0..1 hauling itself through a barricade or over a fence.
+   * `p` is the gait phase, `w` how much it is walking.
+   */
+  Humanoid.prototype._infectedPose = function (T, z, p, w) {
+    const L = VH.math.lerp;
+    const t = this.time;
+    const seed = z.seed || 0;
+    const side = seed < 0.5 ? 1 : -1; // which leg drags
+    const sinP = Math.sin(p);
+    const kind = z.kind | 0;
+    if (kind === 1) {
+      // A runner: bent double, arms thrown back and flailing, head pushed forward.
+      T.lean += 0.42;
+      T.headPitch -= 0.55;
+      T.shoulderL = -0.65 - sinP * 0.7 * w + Math.sin(t * 9 + seed * 7) * 0.15;
+      T.shoulderR = -0.65 + sinP * 0.7 * w + Math.sin(t * 8 + seed * 5) * 0.15;
+      T.elbowL = 0.5 + 0.35 * Math.max(0, sinP);
+      T.elbowR = 0.5 + 0.35 * Math.max(0, -sinP);
+      T.splay = 0.35;
+      T.kneeL += 0.2;
+      T.kneeR += 0.2;
+    } else {
+      // Shambler, brute, bloater: arms reaching out in front, one lower than the other, a dragged leg,
+      // the body lurching onto the good one, the head lolling.
+      const reach = kind === 2 ? 0.55 : kind === 3 ? 0.9 : 1.3;
+      T.shoulderL = reach + side * 0.18 + Math.sin(t * 1.3 + seed * 9) * 0.12 + sinP * 0.12 * w;
+      T.shoulderR = reach - side * 0.25 + Math.sin(t * 1.1 + seed * 4) * 0.12 - sinP * 0.12 * w;
+      T.elbowL = 0.25 + Math.sin(t * 2.1 + seed * 3) * 0.1;
+      T.elbowR = 0.3 + Math.sin(t * 1.7 + seed * 6) * 0.1;
+      T.splay = kind === 2 ? 0.55 : kind === 3 ? 0.42 : 0.12;
+      if (side > 0) {
+        T.hipL *= 0.35;
+        T.kneeL = 0.05 + T.kneeL * 0.2;
+      } else {
+        T.hipR *= 0.35;
+        T.kneeR = 0.05 + T.kneeR * 0.2;
+      }
+      T.lean += kind === 3 ? -0.08 : kind === 2 ? 0.2 : 0.22 + seed * 0.12;
+      T.roll = (T.roll || 0) + side * (0.08 + 0.1 * Math.max(0, sinP * side)) * (0.4 + w) + (kind === 3 ? sinP * 0.12 * w : 0);
+      T.twist += sinP * 0.12 * w;
+      T.headPitch += 0.22 + Math.sin(t * 0.9 + seed * 11) * 0.12;
+      T.headYaw += Math.sin(t * 0.7 + seed * 13) * 0.35;
+      T.pelvisY += Math.abs(sinP) * 0.025 * w - 0.02;
+    }
+    // The swipe: both arms up and back, then clawing down and across.
+    const sw = z.swipe || 0;
+    if (sw > 0) {
+      const up = smoothstep(1, 0.55, sw);
+      const down = smoothstep(0.55, 0.1, sw);
+      const a = L(L(T.shoulderL, 2.5, up), 0.5, down);
+      const b = L(L(T.shoulderR, 2.4, up), 0.6, down);
+      T.shoulderL = a;
+      T.shoulderR = b;
+      T.elbowL = L(T.elbowL, 0.7, up * (1 - down));
+      T.elbowR = L(T.elbowR, 0.7, up * (1 - down));
+      T.lean += 0.25 * down - 0.1 * up * (1 - down);
+      T.twist += 0.35 * down * (seed < 0.5 ? 1 : -1);
+    }
+    // Through a barricade or over a fence: the climbing reach and push.
+    const c = z.climb || 0;
+    if (c > 0) {
+      const reachUp = 1 - smoothstep(0.35, 0.8, c);
+      const push = smoothstep(0.35, 0.75, c) * (1 - smoothstep(0.85, 1, c));
+      T.shoulderL = L(T.shoulderL, 2.6 * reachUp + 0.5 * push, 0.85);
+      T.shoulderR = L(T.shoulderR, 2.5 * reachUp + 0.5 * push, 0.85);
+      T.elbowL = L(T.elbowL, 0.4 * reachUp + push, 0.85);
+      T.elbowR = L(T.elbowR, 0.4 * reachUp + push, 0.85);
+      T.hipL = L(T.hipL, 0.3 + 1.1 * push, 0.85);
+      T.kneeL = L(T.kneeL, 0.6 + 1.5 * push, 0.85);
+      T.hipR = L(T.hipR, 0.1 + 0.4 * push, 0.85);
+      T.kneeR = L(T.kneeR, 0.4 + 0.5 * push, 0.85);
+      T.lean = L(T.lean, 0.3 + 0.35 * push, 0.85);
+    }
   };
 
   /**

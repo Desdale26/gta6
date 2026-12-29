@@ -922,7 +922,7 @@
       }
       this.game.interaction.items = this.game.interaction.items.filter((it) => it.kind !== 'mission');
       this.markers = [];
-      if (this.run || (this.game.mp && this.game.mp.active)) return; // (Multiplayer: no markers)
+      if (this.run || (this.game.mp && this.game.mp.active) || (this.game.outbreak && this.game.outbreak.active)) return; // (Multiplayer, Outbreak: no markers)
       const taken = [];
       // Story jobs first, so they keep the spot and the side job moves over.
       const rank = (m) => (m._main ? 2 : m._dlcMain ? 1 : 0);
@@ -961,7 +961,7 @@
     // ------------------------------------------------------------- start
     start(m, fromCheckpoint, snap) {
       const game = this.game;
-      if (this.run || (game.mp && game.mp.active)) return;
+      if (this.run || (game.mp && game.mp.active) || (game.outbreak && game.outbreak.active)) return;
       const isRetry = this._retriedFrom === m.id;
       this._retriedFrom = null;
       if (game.police.level > 0) {
@@ -3306,6 +3306,7 @@
     update(dt) {
       const game = this.game;
       if (game.mp && game.mp.active) return; // Multiplayer: the mission engine is off
+      if (game.outbreak && game.outbreak.active) return; // (and in Outbreak)
       this._dt = dt;
       this._markerTime += dt;
       for (const mk of this.markers) {
@@ -3483,6 +3484,7 @@
     save(opts) {
       // Multiplayer: never the story save, whoever calls (the Gateway Pound, a lap record): the online profile.
       if (this.game.mp && this.game.mp.active) return this.game.mp.saveProfile({ silent: !!(opts && opts.silent) });
+      if (this.game.outbreak && this.game.outbreak.active) return false; // Outbreak: never the story save
       const o = opts || {};
       const data = o.data || this._saveData();
       data.savedAt = Date.now();
@@ -3505,6 +3507,7 @@
     autoSave() {
       const g = this.game;
       if (g.mp && g.mp.active) return g.mp.saveProfile(); // Multiplayer: the online profile, never the story save
+      if (g.outbreak && g.outbreak.active) return false; // Outbreak: nor this
       this.lastSaveRefusal = null;
       const refuse = (why) => {
         this.lastSaveRefusal = why;
