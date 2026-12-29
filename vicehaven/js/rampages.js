@@ -90,6 +90,32 @@
     return LOOK;
   }
 
+  // ------------------------------------------------------------ the loaned kit
+  /** What Jay holds right now (inventory and ammo pools), copied. */
+  function kitOf(C) {
+    return { inventory: JSON.parse(JSON.stringify(C.inventory)), ammo: Object.assign({}, C.ammo) };
+  }
+
+  /** After his own kit is back: add what he gained during the run (from `before` to `after`), bar the loaned weapon. */
+  function addGains(C, before, after, loanId) {
+    const lw = loanId && VH.Data.weapon ? VH.Data.weapon(loanId) : null;
+    const loanPool = lw && lw.ammoType;
+    for (const id of Object.keys(after.inventory)) {
+      if (id === loanId || before.inventory[id]) continue;
+      const mag = (after.inventory[id] && after.inventory[id].mag) || 0;
+      if (!C.inventory[id]) C.inventory[id] = { mag };
+      else {
+        const w = VH.Data.weapon ? VH.Data.weapon(id) : null;
+        if (w && w.ammoType && w.ammoType !== loanPool) C.addAmmo(w.ammoType, mag);
+      }
+    }
+    for (const k of Object.keys(after.ammo)) {
+      if (k === loanPool) continue;
+      const gain = (after.ammo[k] || 0) - (before.ammo[k] || 0);
+      if (gain > 0) C.addAmmo(k, gain);
+    }
+  }
+
   // ------------------------------------------------------------ the system
   class Rampages {
     constructor(game) {
@@ -158,10 +184,10 @@
       }
     }
 
-    /** Something else has Jay (a job, a challenge, a Gravity Yard run, online). */
+    /** Something else has Jay (a job, a challenge, an odd-job shift, a Gravity Yard run, online). */
     _busy() {
       const g = this.game;
-      return !!((g.missions && g.missions.run) || (g.challenges && g.challenges.active) || (g.gravityYard && g.gravityYard.run) || (g.mp && g.mp.active));
+      return !!((g.missions && g.missions.run) || (g.challenges && g.challenges.active) || (g.oddJobs && g.oddJobs.shift) || (g.gravityYard && g.gravityYard.run) || (g.mp && g.mp.active));
     }
 
     // ------------------------------------------------------------ the step
@@ -244,7 +270,7 @@
       const g = this.game, d = s.d, G = GANGS[d.gang];
       this._hide(s);
       const C = g.combat;
-      const R = (this.run = { s, d, t: d.time, got: 0, spawned: 0, agents: [], cars: [], car: null, warnT: 0, token: {}, prev: null, wrongT: 0 });
+      const R = (this.run = { s, d, t: d.time, got: 0, spawned: 0, wasted: 0, agents: [], cars: [], car: null, warnT: 0, token: {}, prev: null, wrongT: 0, kit: null });
       // The weapon: Jay's own kit kept aside, this one handed over with all the ammo he can use.
       if (d.weapon && C) {
         C.loan = C.serialize();
@@ -252,6 +278,7 @@
         C.giveWeapon(d.weapon, 9999, true);
         C.select(d.weapon);
         this._topUp();
+        R.kit = kitOf(C); // (what he holds once it's handed over: anything he gains on top is his to keep)
       }
       // A car to run them over with, if he's on foot.
       if (d.kind === 'splat' && !g.player.inVehicle) {
@@ -329,6 +356,7 @@
         if (v.wrecked || v.removed) {
           c.counted = true;
           if (!v.removed || v.wrecked) this._got(1, 'Car wrecked');
+          else R.wasted++;
           continue;
         }
         c.t -= dt;
@@ -362,7 +390,7 @@
       if (!net) return;
       if (d.kind === 'cars') {
         const alive = R.cars.filter((c) => !c.counted).length;
-        if (alive >= (d.n >= 8 ? 4 : 3) || R.spawned >= d.n + 6) return;
+        if (alive >= (d.n >= 8 ? 4 : 3) || R.spawned - R.wasted >= d.n + 6) return;
         let lp = null;
         for (let k = 0; k < 10 && !lp; k++) {
           const q = net.randomLanePoint(Math.random, pos.x, pos.z, 55, 130);
@@ -392,7 +420,7 @@
       }
       const alive = R.agents.filter((a) => !a.dead && !a.removed).length;
       const cap = d.weapon === 'minigun' ? 9 : 6;
-      if (alive >= cap || R.spawned >= d.n + 10) return;
+      if (alive >= cap || R.spawned - R.wasted >= d.n + 10) return; // (ones that didn't count don't use the cap up)
       // A group of two or three at a time, on a road out of sight if there is one.
       let lp = null;
       for (let k = 0; k < 10 && !lp; k++) {
@@ -420,11 +448,15 @@
       const a = e && e.agent;
       if (!R || !a || a.rampage !== R.token || a._rpCounted) return;
       a._rpCounted = true;
-      if (e.source !== 'player') return;
       const d = R.d, C = this.game.combat;
+      if (e.source !== 'player') {
+        R.wasted++;
+        return;
+      }
       if (d.kind === 'splat') {
         if (e.kind !== 'impact') return this._wrong('Run them over!');
-      } else if (d.kind === 'kill' && d.weapon && C && C.current !== d.weapon && e.kind !== 'fire' && e.kind !== 'blast') {
+      } else if (d.kind === 'kill' && d.weapon && (e.kind === 'impact' || (C && C.current !== d.weapon && e.kind !== 'fire' && e.kind !== 'blast'))) {
+        // (Run over doesn't count either: the loaned gun stays in his hands in a car.)
         return this._wrong('The ' + weaponName(d.weapon) + ' only!');
       }
       this._got(1, null);
@@ -432,6 +464,7 @@
 
     _wrong(text) {
       const g = this.game;
+      if (this.run) this.run.wasted++;
       if (g.time - (this._wrongAt || -99) > 4) {
         this._wrongAt = g.time;
         g.hud.popText(text, 'bad');
@@ -492,9 +525,13 @@
       if (g.audio && g.audio.stopMusic) g.audio.stopMusic(1.0);
       const C = g.combat;
       if (C && C.loan) {
+        // His own kit back exactly, plus anything he picked up or bought on the way (not the loaned gun or its
+        // ammo); what's lying on the street (the last kills' drops), fires and anything thrown stay where they are.
         const was = C.loan;
+        const now = kitOf(C);
         C.loan = null;
-        C.load(was);
+        C.load(was, true);
+        if (R.kit) addGains(C, R.kit, now, R.d.weapon);
       }
       for (const a of R.agents) {
         if (a.removed || a.dead) continue; // (the bodies lie where they fell; the crowd clears them later)
@@ -515,6 +552,8 @@
         if (v.removed) continue;
         v.persistent = false;
         v.rampage = null;
+        v.plow = false; //   (plain traffic again: no shoving, and Jay can take it)
+        v.noEnter = false;
         if (!v.wrecked && g.traffic && VH.LaneDriver) {
           const ctl = new VH.LaneDriver(g.traffic);
           if (ctl.reacquire(v, 30)) {
@@ -576,7 +615,9 @@
     }
 
     reset() {
+      // A new game (or before a save loads): every skull is out there again.
       if (this.run) this.fail(null);
+      this.done = {};
       this.cool = {};
       this._hideAll();
     }

@@ -193,7 +193,7 @@
       need: (g) => !!(g.gravityYard && g.gravityYard.built && !(g.mp && g.mp.active)), on: { 'stuntpark:done': (e) => (e.medal ? 1 : 0) } },
     { id: 'rampage', group: 'rampage', icon: '💀', diff: 3, w: 0.6,
       label: () => 'Finish a rampage', hint: 'Red skulls hidden on gang turf round the city: walk into one. The phone has a rumour where.',
-      need: (g) => !!(g.rampages && g.rampages.left() > 0), on: { 'rampage:done': () => 1 } },
+      need: (g) => !!(g.rampages && g.rampages.left() > 0 && !(g.mp && g.mp.active)), on: { 'rampage:done': () => 1 } },
     { id: 'near_miss', group: 'traffic', icon: '😬', diff: 1,
       make: (L) => ({ goal: span(L, 10, 30, 5) }), label: (n) => 'Make ' + n + ' near misses in traffic',
       hint: 'Drive fast and close past other cars without touching them.',

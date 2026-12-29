@@ -257,6 +257,11 @@
     fixed(v, dt) {
       v.prevPos.copy(v.pos);
       v.prevYaw = v.yaw;
+      if (v.prevPitch !== undefined) {
+        // (stuntphys.js draws a car far off level from these, blended by the render alpha like the rest.)
+        v.prevPitch = v.pitch;
+        v.prevRoll = v.roll;
+      }
       if (v.prevQ) v.prevQ.copy(v.q);
       const P = this.puppets;
       const r = this.ring.around(P.session.renderTime(), P._around);

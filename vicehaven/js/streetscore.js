@@ -540,8 +540,11 @@
 
     // ------------------------------------------------------------ the game's hooks
     reset() {
+      // A new game (or before a save loads): the last game's bests and totals don't carry over.
       this.drop();
       this.sink = null;
+      this.best = BEST0();
+      this.totals = { banked: 0, combos: 0, cash: 0, rolls: 0, flips: 0, loops: 0 };
     }
 
     stop() {

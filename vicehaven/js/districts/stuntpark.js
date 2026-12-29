@@ -127,6 +127,11 @@
       return o;
     },
     edge(Rd) {
+      // Above the lip (the virtual wall) the car stays over the pipe: it comes back down inside it, not past its end.
+      if (Math.abs(Rd.a) > this.aAir) {
+        if (Rd.s < 1 || Rd.s > PIPE.L - 1) Rd.s = Rd.s < 1 ? 1 : PIPE.L - 1;
+        return null;
+      }
       if (Rd.s < 0 || Rd.s > PIPE.L) return Math.abs(Rd.a) <= PIPE.FL + 0.5 ? 'ground' : 'air';
       return null;
     },
@@ -689,7 +694,7 @@
     // ---- the two-minute run
     _session(dt, v, pos, inside) {
       const g = this.game;
-      const busy = (g.missions && g.missions.run) || (g.challenges && g.challenges.active) || (g.mp && g.mp.active) || (g.rampages && g.rampages.active);
+      const busy = (g.missions && g.missions.run) || (g.challenges && g.challenges.active) || (g.mp && g.mp.active) || (g.rampages && g.rampages.active) || (g.oddJobs && g.oddJobs.shift);
       const crossed = this._prevZ < P.lineZ && pos.z >= P.lineZ && pos.x > P.gate[0] - 1 && pos.x < P.gate[1] + 1;
       this._prevZ = pos.z;
       const R = this.run;
@@ -816,8 +821,12 @@
     }
 
     reset() {
+      // A new game (or before a save loads): no best, runs or medals carried over from the last one.
       if (this.run) this._end(null);
       this.told = false;
+      this.best = 0;
+      this.runs = 0;
+      this.medals = { bronze: false, silver: false, gold: false };
     }
 
     stop() {

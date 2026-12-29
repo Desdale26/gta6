@@ -5,10 +5,13 @@
  *
  *   air control   in the air for more than a moment, a car rolls (A / D) and
  *                 pitches (W / S): barrel rolls and flips (a key already held
- *                 at the lip counts once it is let go and pressed again, so a
- *                 car driven flat out off a ramp flies straight). A motorbike only
- *                 pitches (flips). Land within about 65 degrees of upright or
- *                 it's a crash landing: a heavy knock, and the car tumbles back
+ *                 at the lip, or from a ride, counts once it is let go and
+ *                 pressed again, so a car driven flat out off a ramp flies
+ *                 straight). A motorbike only pitches (flips). Let go mid-trick
+ *                 and the car finishes it (on to the next upright past halfway,
+ *                 back if not); held into the ground, or without the air to
+ *                 finish, it lands more than about 70 degrees off upright: a
+ *                 crash landing, a heavy knock, and the car tumbles back
  *                 onto its wheels (stunt:crash). Every landing reports what
  *                 happened up there (stunt:air { v, airTime, rolls, flips, dist,
  *                 crash }) for the street score (streetscore.js).
@@ -63,7 +66,20 @@
   const _w = new THREE.Vector3();
   const _f = { n: null, hd: null, q: null, kappa: 0, lenS: 1, lenA: 1 };
 
+  // Air control rates (rad/s): a car's barrel roll takes under a second and a flip a little more, which
+  // the park's kickers give (the Twister about 0.9 s in the air, the Colossus 1.2-1.4 s).
+  const ROLL_CAR = 7.6;
+  const PITCH_CAR = 5.8;
+  const PITCH_BIKE = 6.0;
+
   let airOn = true;
+
+  /** The rate that takes an angle on to its nearest upright (base + a whole number of turns), looking a little ahead. */
+  function finish(ang, w, base, max) {
+    const ahead = ang + w * 0.3 - base;
+    const tgt = base + Math.round(ahead / TWO_PI) * TWO_PI;
+    return clamp((tgt - ang) * 5, -max, max);
+  }
 
   function st(v) {
     return v.stunt || (v.stunt = {
@@ -73,6 +89,7 @@
       wasAir: false,
       pitchAcc: 0, rollAcc: 0, // rotation since takeoff
       holdP: 0, holdR: 0, //      keys held through the takeoff (ignored till let go)
+      usedP: false, usedR: false, // W/S, A/D pressed on this flight (let go, the car finishes the trick)
       heldP: 0, heldR: 0, //      how long the throttle and the steer have been held on the ground
       tx: 0, tz: 0, //            where it left the ground
       two: null, //               { t, w }: on two wheels
@@ -95,6 +112,15 @@
       }
       ride(v, dt);
       return true;
+    }
+    if (S && v.driver !== 'player' && (Math.abs(v.pitch) > Math.PI || Math.abs(v.roll) > Math.PI)) {
+      // Left mid-flip (bailed out in the air): the turns it made are dropped, so it doesn't spin back through them.
+      v.pitch = wrapAngle(v.pitch);
+      v.roll = wrapAngle(v.roll);
+      if (v.prevPitch !== undefined) {
+        v.prevPitch = v.pitch;
+        v.prevRoll = v.roll;
+      }
     }
     if (S && S.tumble > 0) {
       S.tumble -= dt;
@@ -121,6 +147,7 @@
       S.wr = clamp(S.gwr, -4, 4);
       S.pitchAcc = 0;
       S.rollAcc = 0;
+      S.usedP = S.usedR = false;
       S.tx = v.pos.x;
       S.tz = v.pos.z;
       // Keys already held at the lip (the throttle, a steer) don't count until they're let go: a car driven
@@ -129,18 +156,30 @@
       S.holdR = S.heldR > 0.35 && Math.abs(v.input.steer) > 0.3 ? Math.sign(v.input.steer) : 0;
     }
     const inp = v.input;
-    const k = airOn && S.tumble <= 0 ? smoothstep(0.2, 0.45, v.airTime) : 0;
+    const k = airOn && S.tumble <= 0 ? smoothstep(0.05, 0.2, v.airTime) : 0;
     const bike = !!v.isBike;
     if (S.holdP && Math.sign(inp.accel) !== S.holdP) S.holdP = 0;
     if (S.holdR && Math.sign(inp.steer) !== S.holdR) S.holdR = 0;
     const pIn = S.holdP ? 0 : k * clamp(inp.accel, -1, 1); //            W: nose down, S: nose up
     const rIn = bike || S.holdR ? 0 : -k * clamp(inp.steer, -1, 1); // A: roll left (left side down)
-    const ease = 1 - Math.exp(-6 * dt);
+    const ease = 1 - Math.exp(-10 * dt);
     const coast = Math.exp(-1.6 * dt);
-    if (Math.abs(pIn) > 0.05) S.wp += (pIn * (bike ? 4.2 : 3.2) - S.wp) * ease;
-    else S.wp *= coast;
-    if (Math.abs(rIn) > 0.05) S.wr += (rIn * 4.6 - S.wr) * ease;
-    else S.wr *= coast;
+    const PR = bike ? PITCH_BIKE : PITCH_CAR;
+    // Let go mid-trick and the car finishes it by itself: on round to the next upright if it's past halfway
+    // (or spinning hard that way), back if not. Held into the ground, it's a crash landing.
+    const flight = clamp(-Math.atan2(v.vel.y, Math.max(4, speed)) * 0.8, -0.5, 0.6);
+    if (Math.abs(pIn) > 0.05) {
+      S.wp += (pIn * PR - S.wp) * ease;
+      S.usedP = true;
+    } else if (S.tumble <= 0 && (S.usedP || Math.abs(S.pitchAcc) > 1.6) && (Math.abs(wrapAngle(v.pitch - flight)) > 0.55 || Math.abs(S.wp) > 1.2)) {
+      S.wp += (finish(v.pitch, S.wp, flight, PR) - S.wp) * ease;
+    } else S.wp *= coast;
+    if (Math.abs(rIn) > 0.05) {
+      S.wr += (rIn * ROLL_CAR - S.wr) * ease;
+      S.usedR = true;
+    } else if (S.tumble <= 0 && (S.usedR || Math.abs(S.rollAcc) > 1.6) && (Math.abs(wrapAngle(v.roll)) > 0.55 || Math.abs(S.wr) > 1.2)) {
+      S.wr += (finish(v.roll, S.wr, 0, ROLL_CAR) - S.wr) * ease;
+    } else S.wr *= coast;
     const dp = S.wp * dt;
     const dr = S.wr * dt;
     v.pitch += dp;
@@ -150,7 +189,6 @@
     // Left alone near level, it settles the way it always has: nose along the flight path, wings level.
     const pw = wrapAngle(v.pitch);
     if (Math.abs(pIn) < 0.05 && Math.abs(S.wp) < 1.2 && Math.abs(pw) < 1.1) {
-      const flight = clamp(-Math.atan2(v.vel.y, Math.max(4, speed)) * 0.8, -0.5, 0.6);
       const np = lerp(pw, flight, 1 - Math.exp(-2.2 * dt));
       v.pitch += np - pw;
       S.pitchAcc += np - pw;
@@ -264,7 +302,7 @@
     }
     const rolls = Math.floor((Math.abs(S.rollAcc) + 0.9) / TWO_PI);
     const flips = Math.floor((Math.abs(S.pitchAcc) + 0.9) / TWO_PI);
-    const bad = v.isBike ? Math.abs(p) > 0.95 : Math.abs(r) > 1.15 || Math.abs(p) > 1.05;
+    const bad = v.isBike ? Math.abs(p) > 0.95 : Math.abs(r) > 1.25 || Math.abs(p) > 1.05;
     const dist = Math.hypot(v.pos.x - S.tx, v.pos.z - S.tz);
     VH.events.emit('stunt:air', { v, airTime: v.airTime, rolls, flips, dist, crash: bad, backflip: S.pitchAcc < 0 });
     S.rollAcc = 0;
@@ -276,7 +314,7 @@
         v.pitch = 0;
         if (v.crash) v.crash(Math.max(impact, v.spec.throwAt || 10) + 6, null); // over the bars
         VH.events.emit('stunt:crash', { v, why: 'landing' });
-      } else crash(v, S, 110 + Math.max(0, impact) * 14, 'landing');
+      } else crash(v, S, 80 + Math.max(0, impact) * 11, 'landing'); // (about a fifth of a car off the Colossus)
     } else if (!v.isBike && Math.abs(r) > 0.32 && Math.abs(v.vF) > 7) {
       S.two = { t: 0, w: 0 }; // down on one side: two wheels, if it can be held
     }
@@ -383,8 +421,14 @@
       S.wr = 0;
       S.pitchAcc = 0;
       S.rollAcc = 0;
+      S.usedP = S.usedR = true; // (off a wall or the top of the loop it rights itself on the way down)
       S.tx = v.pos.x;
       S.tz = v.pos.z;
+      // As at a ramp's lip: the throttle or a steer held from the ride (up the pipe, round the wall) counts
+      // only once it's let go and pressed again, so leaving a ride flat out doesn't flip the car.
+      const inp = v.input;
+      S.holdP = inp && Math.abs(inp.accel) > 0.3 ? Math.sign(inp.accel) : 0;
+      S.holdR = inp && Math.abs(inp.steer) > 0.3 ? Math.sign(inp.steer) : 0;
     }
     v.prevPitch = v.pitch;
     v.prevRoll = v.roll;
@@ -438,9 +482,9 @@
       v.boostFx = Math.max(0, v.boostFx - dt * 3);
     }
     R.sp = sp0 + (acc + gh) * dt;
-    // Over the lip a car loses most of what it carries above about 36 km/h (suspension, scrub, the lip
-    // itself): it pops a few metres out of the top instead of flying out of sight.
-    if (inAir && !R.air && Math.abs(R.sp) > 10) R.sp = Math.sign(R.sp) * (10 + (Math.abs(R.sp) - 10) * 0.3);
+    // Over the lip a car loses most of what it carries above about 30 km/h (suspension, scrub, the lip
+    // itself): it pops three to six metres out of the top (11 m/s at 40 m/s in) instead of flying out of sight.
+    if (inAir && !R.air && Math.abs(R.sp) > 8) R.sp = Math.sign(R.sp) * (8 + (Math.abs(R.sp) - 8) * 0.1);
     // Sideways: what the tyres can hold against gravity and the steering's demand.
     const wWant = (R.sp * Math.tan(v.steer)) / v.wheelbase;
     const grip = inAir ? 0 : Math.max(0, N) * v.mu * 1.25;
@@ -530,9 +574,17 @@
   const _up = new THREE.Vector3(0, 1, 0);
   const _ct = new THREE.Vector3();
   let camEl = null;
+  let camV = null;
+  let camT = -1;
   function camera(cam, v, dt) {
     const R = v.ride;
     const on = !!(R && R.el.kind === 'loop' && v.driver === 'player');
+    // (Only called while Jay drives: another car, or a gap since the last call (he got out, died, went
+    // back to the title), starts behind the car again, not easing back from the loop's side view.)
+    const now = v.sys && v.sys.game ? v.sys.game.time : 0;
+    if (v !== camV || now - camT > 0.25 || now < camT) camW = 0;
+    camV = v;
+    camT = now;
     if (on) camEl = R.el;
     camW = clamp(camW + (on ? dt / 0.35 : -dt / 0.5), 0, 1);
     if (camW <= 0 || !camEl) return;
