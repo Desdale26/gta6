@@ -37,6 +37,11 @@ resumed Dec 29 after the weekly limit from the branch's commits; notes in docs/d
   freefall field (P[16] mode 1, 400 + path and bank: no new message type); other players see the pose and the wings; an
   older game reads it as a plain freefall. Shop, lifts, courses and jetpack are story-only (hidden and inert online).
 
+- **Land** (WILD rule 7, SKY's sites): nothing replaced. Cloudbreak fills the existing empty Hangar 2 at Paloma Field
+  (districts/palomafield.js HANGARS[1], x 1340..1384, z -104..-66; its sign on the apron at 1387,-110); the roof lifts are
+  interaction points on the pavement at the foot of Vicehaven Tower (21,-144), Northgate One (-21,-450) and Ardent Tower
+  (21,-448), landing on their roofs; the rocket pack's crate stands in the Paloma Observatory (1246.6,-419.2).
+
 ## Verified
 
 - tools/sky-test.mjs (new, through vb): **43/43 PASS**, all by real key presses (the shop card, Q/W/S/D/Space, E at lifts,
