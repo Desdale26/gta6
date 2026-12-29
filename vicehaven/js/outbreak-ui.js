@@ -52,7 +52,7 @@
       const logo = el('div', 'ob-logo');
       logo.append(el('span', 'ob-logo-word', 'OUTBREAK'), el('span', 'ob-logo-sub', 'Old Market · after dark'));
       card.append(logo);
-      card.append(el('p', 'ob-blurb', 'The VHPD have fenced off four streets of Old Market and left you inside with a pistol and a knife. The Hungry come in waves, through the barricades and over the fences: shamblers, then runners, bloaters that burst and take their friends with them, and the brutes. Kill fast for a bigger multiplier, spend your points between waves, nail the planks back and open the gates for more room. Nobody holds out until dawn.'));
+      card.append(el('p', 'ob-blurb', 'The VHPD have fenced off four streets of Old Market and left you inside with a pistol and a knife. The Hungry come in waves, through the barricades and over the fences: shamblers, then runners, bloaters that burst and take their friends with them, and the brutes. Kill fast for a bigger multiplier, spend your points between waves, nail the planks back, open the gates for more room and grab what the dead drop. Nobody holds out until dawn.'));
       this.keysEl = el('ul', 'ob-keys');
       card.append(this.keysEl);
       panel.append(card);

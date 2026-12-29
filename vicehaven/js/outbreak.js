@@ -269,11 +269,104 @@
       a._tone({ freq: 440 * Math.pow(1.12246, level), wave: 'triangle', attack: 0.004, decay: 0.18, peak: 0.08, bus: a.ui });
     }
 
+    /** A power-up taken: a rising shimmer. */
+    power() {
+      const a = this.au;
+      if (!a) return;
+      const t = a.ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => a._tone({ t: t + i * 0.06, freq: f, wave: 'triangle', attack: 0.005, decay: 0.35, peak: 0.1, bus: a.ui }));
+      a._hit({ t, type: 'highpass', freq: 5000, q: 0.4, attack: 0.05, decay: 0.6, peak: 0.05, bus: a.ui });
+    }
+
     /** The crate's roulette tick. */
     tick(k) {
       const a = this.au;
       if (!a) return;
       a._tone({ freq: 900 + k * 40, wave: 'square', attack: 0.001, decay: 0.03, peak: 0.035, lowpass: 2400, bus: a.ui });
+    }
+
+    // The score: the mode's own, not the challenge track. A low drone a semitone apart (it beats), a heartbeat
+    // that quickens as the horde thickens, dissonant stabs and a ticking hat when it's at its worst.
+    musicStart() {
+      const a = this.au;
+      if (!a || this._mus) return;
+      const ctx = a.ctx;
+      const t = ctx.currentTime;
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.0001, t);
+      out.gain.exponentialRampToValueAtTime(0.55, t + 2.5);
+      out.connect(a.musicBus || a.sfx);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 180;
+      lp.Q.value = 4;
+      lp.connect(out);
+      const oscs = [];
+      for (const [f, type, g] of [[41.2, 'sawtooth', 0.32], [43.65, 'sawtooth', 0.26], [82.4, 'sine', 0.3]]) {
+        const o = ctx.createOscillator();
+        o.type = type;
+        o.frequency.value = f;
+        const og = ctx.createGain();
+        og.gain.value = g;
+        o.connect(og);
+        og.connect(lp);
+        o.start(t);
+        oscs.push(o);
+      }
+      // A slow wobble on the filter.
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 0.13;
+      const lg = ctx.createGain();
+      lg.gain.value = 60;
+      lfo.connect(lg);
+      lg.connect(lp.frequency);
+      lfo.start(t);
+      oscs.push(lfo);
+      this._mus = { out, lp, oscs, next: t + 0.6, beat: 0, k: 0.25 };
+    }
+
+    /** Per frame: k (0..1) how thick the horde is; the beats scheduled a moment ahead (in audio time: pause holds it). */
+    musicUpdate(k) {
+      const m = this._mus;
+      const a = this.au;
+      if (!m || !a) return;
+      const ctx = a.ctx;
+      m.k += (k - m.k) * 0.02;
+      const lf = 160 + 520 * m.k;
+      if (Math.abs(lf - (m.lf || 0)) > 10) {
+        m.lf = lf;
+        m.lp.frequency.setTargetAtTime(lf, ctx.currentTime, 0.5);
+      }
+      if (m.next < ctx.currentTime - 1) m.next = ctx.currentTime + 0.05; // (back from a long stall)
+      while (m.next < ctx.currentTime + 0.2) {
+        const t = m.next;
+        const bus = a.musicBus || a.sfx;
+        const beatLen = 60 / (68 + 56 * m.k);
+        // Lub-dub.
+        a._tone({ t, freq: 62, freqEnd: 38, wave: 'sine', attack: 0.004, decay: 0.22, peak: 0.34, bus });
+        a._tone({ t: t + 0.15, freq: 55, freqEnd: 36, wave: 'sine', attack: 0.004, decay: 0.2, peak: 0.24, bus });
+        if (m.k > 0.65 && m.beat % 2 === 1) a._hit({ t: t + beatLen / 2, type: 'highpass', freq: 7000, q: 0.6, attack: 0.002, decay: 0.04, peak: 0.05, bus });
+        if (m.k > 0.4 && m.beat % 8 === 0) {
+          const root = m.beat % 16 === 0 ? 1 : 1.0595;
+          for (const f of [329.6, 349.2, 466.2]) a._tone({ t, freq: f * root, wave: 'triangle', attack: 0.01, decay: 1.4, peak: 0.035 + 0.03 * m.k, lowpass: 1800, bus });
+        }
+        m.beat++;
+        m.next += beatLen;
+      }
+    }
+
+    musicStop(fade) {
+      const m = this._mus;
+      const a = this.au;
+      this._mus = null;
+      if (!m || !a) return;
+      const t = a.ctx.currentTime;
+      const f = Math.max(0.05, fade || 0.5);
+      m.out.gain.cancelScheduledValues(t);
+      m.out.gain.setValueAtTime(Math.max(0.0001, m.out.gain.value), t);
+      m.out.gain.exponentialRampToValueAtTime(0.0001, t + f);
+      for (const o of m.oscs) o.stop(t + f + 0.05);
+      setTimeout(() => m.out.disconnect(), (f + 0.3) * 1000);
     }
 
     /** Game over: a long falling drone. */
@@ -509,7 +602,7 @@
       g._newsT = 0;
       g.timeScale = 1;
       g._slowT = 0;
-      if (g.audio.stopMusic) g.audio.stopMusic(0.3);
+      if (this.sound) this.sound.musicStop(0.3);
       document.body.classList.remove('ob-on');
       this.active = false;
       this.run = null;
@@ -539,6 +632,7 @@
     }
 
     _clearHungry() {
+      this._powerClear();
       const c = this.game.crowd;
       for (const a of this.hungry || []) if (!a.removed) c.remove(a);
       for (const a of this._corpses || []) if (!a.removed) c.remove(a);
@@ -577,6 +671,7 @@
       if (!this.arena) return;
       this.arena.blips(out);
       for (const a of this.hungry) if (!a.dead && a.ob.mode !== 'approach') out.push({ x: a.pos.x, z: a.pos.z, type: 'obHungry' });
+      if (this._power) out.push({ x: this._power.x, z: this._power.z, type: 'pickup', label: 'Power-up' });
     }
 
     /** Knocked out: the game is over (main.js calls this instead of the hospital). */
@@ -616,6 +711,7 @@
       this.arena.update(dt);
       this._crateStep(dt);
       if (r.dead) {
+        this._powerClear();
         r.overT += dt;
         if (r.overT > 3.2 && !r.shown) {
           r.shown = true;
@@ -640,6 +736,7 @@
       }
       if (r.doubleT > 0) r.doubleT -= dt;
       this._countShots(r);
+      this._powerStep(dt);
       this._waveStep(dt);
       this._repairHold(dt);
       this._leash(dt);
@@ -672,8 +769,8 @@
         r.spawnT = Math.max(0.3, 1.9 - 0.1 * r.wave) * (0.6 + Math.random() * 0.8);
       }
       if (!r.queue.length && alive === 0) this._clearWave();
-      // Music follows how many are up.
-      if (g.audio.setIntensity) g.audio.setIntensity(clamp(alive / 14, 0.25, 1));
+      // The score follows how many are up.
+      this.sound.musicUpdate(clamp(alive / 18, 0.2, 1));
     }
 
     _aliveCap() {
@@ -705,7 +802,7 @@
       r.queue = q.reverse(); // (popped from the end)
       r.spawnT = 1.5;
       this.sound.siren();
-      if (g.audio.startMusic) g.audio.startMusic();
+      this.sound.musicStart();
       this.ui.waveStart(n, brutes > 0);
       VH.events.emit('outbreak:wave', { wave: n });
     }
@@ -718,7 +815,7 @@
       const bonus = 100 + 25 * r.wave;
       this._award(bonus, false); // (the banner says so)
       this.sound.clear();
-      if (g.audio.stopMusic) g.audio.stopMusic(2);
+      this.sound.musicStop(3);
       this.ui.waveClear(r.wave, bonus, this.callKey());
       const A = g.achievements;
       if (A) {
@@ -1166,6 +1263,72 @@
       if (roll < 0.06 && w && w.ammoType) g.combat.addPickup('ammo', w.id, Math.max(w.magSize || 10, 20), a.pos.x, a.pos.y + 0.6, a.pos.z, 0, true);
       else if (roll < 0.065) g.combat.addPickup('armor', null, 25, a.pos.x, a.pos.y + 0.6, a.pos.z, 0, true);
       else if (roll < 0.09) g.combat.addPickup('health', null, 35, a.pos.x, a.pos.y + 0.6, a.pos.z, 0, true);
+      // Rarer: a power-up (one at a time).
+      else if (roll > 0.982 && !this._power && this.arena.inside(a.pos.x, a.pos.z)) this._powerDrop(a.pos.x, a.pos.z);
+    }
+
+    // ------------------------------------------------------------ power-ups
+    /**
+     * A glowing token that floats where one of them fell: Double Points (30 s), Max Ammo (every pool full),
+     * Carpenter (every barricade in the open sectors whole again). Walk through it; gone after 20 s.
+     */
+    _powerDrop(x, z) {
+      const kinds = ['double', 'ammo', 'planks'];
+      const kind = kinds[Math.floor(Math.random() * kinds.length)];
+      const m = this.arena.powerMesh(kind);
+      if (!m) return;
+      m.position.set(x, 1.1, z);
+      m.visible = true;
+      this._power = { kind, x, z, t: 0, mesh: m };
+    }
+
+    _powerStep(dt) {
+      const pw = this._power;
+      if (!pw) return;
+      pw.t += dt;
+      const m = pw.mesh;
+      m.rotation.y += dt * 2.2;
+      m.position.y = 1.1 + Math.sin(pw.t * 3) * 0.12;
+      // Blinking out in its last five seconds.
+      m.visible = pw.t < 15 || Math.sin(pw.t * 18) > -0.2;
+      const p = this.game.player;
+      if (!p.isDead && Math.abs(p.pos.x - pw.x) < 1.2 && Math.abs(p.pos.z - pw.z) < 1.2) this._powerTake(pw);
+      else if (pw.t > 20) this._powerClear();
+    }
+
+    _powerTake(pw) {
+      const g = this.game;
+      const r = this.run;
+      this._powerClear();
+      this.sound.power();
+      if (pw.kind === 'double') {
+        r.doubleT = 30;
+        this.ui.banner('DOUBLE POINTS', 'Everything counts twice for 30 seconds.', 'clear');
+      } else if (pw.kind === 'ammo') {
+        const c = g.combat;
+        for (const id of Object.keys(c.inventory)) {
+          const w = VH.Combat.def(id);
+          if (!w || !w.ammoType) continue;
+          c.addAmmo(w.ammoType, c.ammoRoom(w.ammoType));
+          if (w.magSize && w.kind !== 'thrown') c.inventory[id].mag = w.magSize;
+        }
+        this.ui.banner('MAX AMMO', 'Every gun full.', 'clear');
+      } else {
+        let n = 0;
+        for (const e of this.arena.entries) {
+          if (e.kind !== 'window' || !this.arena.open[e.zone]) continue;
+          while (this.arena.repairPlank(e)) n++;
+        }
+        this.sound.hammer();
+        this._award(Math.min(200, n * 10), false, 'Carpenter');
+        this.ui.banner('CARPENTER', 'Every barricade nailed back up.', 'clear');
+      }
+      r.powers = (r.powers || 0) + 1;
+    }
+
+    _powerClear() {
+      if (this._power) this._power.mesh.visible = false;
+      this._power = null;
     }
 
     /** The bloater goes off: a wet blast that hurts Jay and throws (and kills) the Hungry round it. */
@@ -1551,7 +1714,7 @@
       r.dead = true;
       r.overT = 0;
       this.sound.over();
-      if (g.audio.stopMusic) g.audio.stopMusic(1);
+      this.sound.musicStop(1.2);
       g.slowmo(1.6, 0.35);
       // The table.
       const s = this.store;
@@ -1619,6 +1782,7 @@
         ['Planks nailed back', String(r.planks)],
         ['Gates opened', r.gates + ' of 4'],
         ['Points spent', r.spent.toLocaleString('en-US')],
+        ['Power-ups', String(r.powers || 0)],
         ['Survived', Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')],
       ];
     }

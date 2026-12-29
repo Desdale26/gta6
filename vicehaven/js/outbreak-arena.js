@@ -191,6 +191,20 @@
       for (const c of COVER) this._cover(c, kit);
       // The planks of every barricade: one instanced mesh.
       this._buildPlanks();
+      // The power-ups' tokens (outbreak.js): a glowing diamond each, hidden until one drops (the glow material:
+      // nothing new to compile).
+      this.powers = {};
+      for (const [kind, hex] of [['double', 0xb8f05a], ['ammo', 0xffd24a], ['planks', 0xff9a3a]]) {
+        const pb = new VH.GeometryBuilder();
+        pb.box(-0.2, -0.2, -0.2, 0.2, 0.2, 0.2, VH.col(hex));
+        pb.box(-0.09, -0.32, -0.09, 0.09, 0.32, 0.09, VH.col(0xffffff));
+        const m = new THREE.Mesh(pb.build(), this.mats.glow);
+        m.name = 'outbreak:power';
+        m.rotation.set(Math.PI / 4, 0, Math.PI / 4, 'YXZ');
+        m.visible = false;
+        this.group.add(m);
+        this.powers[kind] = m;
+      }
       const add = (b, mat, name) => {
         if (!b.count) return;
         const m = new THREE.Mesh(b.build(), mat);
@@ -316,6 +330,11 @@
       const C2 = [x - rx * hw - nx * o, y + hh, z - rz * hw - nz * o];
       const D2 = [x + rx * hw - nx * o, y + hh, z + rz * hw - nz * o];
       b.quad(A2, B2, C2, D2, [-nx, 0, -nz], [1, 1, 1], uvs);
+    }
+
+    /** A power-up's token (hidden by outbreak.js when taken). */
+    powerMesh(kind) {
+      return this.powers && this.powers[kind];
     }
 
     /** The tallest solid thing standing at body height at (x, z), the city's own (run before ours exist). */
