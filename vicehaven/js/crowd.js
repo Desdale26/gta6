@@ -117,9 +117,9 @@
       if (VH.Humanoid && VH.Humanoid.nightFill) shader.uniforms.uNightFill = VH.Humanoid.nightFill;
       else shader.uniforms.uNightFill = { value: 0 };
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vCrowd;\nuniform float uNightFill;\nvarying vec4 vRot;\nvarying vec3 vRotSkin;\nvarying float vRotPart;\n' + ROT_NOISE)
-        .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vRot.w > 0.5 ? rotColour(vCrowd) : vCrowd;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uNightFill;\n if (vRot.w > 0.5 && vRotPart > 1.5) totalEmissiveRadiance += vec3(1.5, 1.25, 0.55);');
+        .replace('#include <common>', '#include <common>\nvarying vec3 vCrowd;\nuniform float uNightFill;\nvarying vec4 vRot;\nvarying vec3 vRotSkin;\nvarying float vRotPart;\n#ifdef VH_ROT\n' + ROT_NOISE + '\n#endif')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef VH_ROT\n if (vRot.w > 0.5) diffuseColor.rgb *= rotColour(vCrowd); else diffuseColor.rgb *= vCrowd;\n#else\n diffuseColor.rgb *= vCrowd;\n#endif')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uNightFill;\n#ifdef VH_ROT\n if (vRot.w > 0.5 && vRotPart > 1.5) totalEmissiveRadiance += vec3(1.5, 1.25, 0.55);\n#endif');
     }
   }
 
@@ -179,6 +179,33 @@
         this.meshes.push({ name, mesh });
       }
       this.count = 0;
+    }
+
+    /**
+     * The Hungry's rot (outbreak.js) in the shader, or out of it: a variant of its own (VH_ROT), so the story's
+     * crowd never pays for the noise. Each variant is compiled once and kept by the material (the first time
+     * while the Arcade screen is up: compileRot), so switching is free.
+     */
+    setRot(on) {
+      const m = this.material;
+      if (!!(m.defines && m.defines.VH_ROT) === !!on) return;
+      m.defines = m.defines || {};
+      if (on) m.defines.VH_ROT = 1;
+      else delete m.defines.VH_ROT;
+      m.needsUpdate = true;
+    }
+
+    /** Compile the rot variant now (renderer.compile with VH_ROT on, then back as it was). */
+    compileRot(R, camera, scene) {
+      const was = !!(this.material.defines && this.material.defines.VH_ROT);
+      if (was || !this.meshes.length) return;
+      this.setRot(true);
+      try {
+        R.compile(this.meshes[0].mesh, camera, scene);
+      } catch (err) {
+        // (Built on first use instead.)
+      }
+      this.setRot(false);
     }
 
     _jointOf(part, template) {

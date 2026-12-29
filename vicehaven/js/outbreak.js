@@ -34,6 +34,8 @@
   const CORPSES = 22; //      bodies left lying at most
   const REPAIR_CAP = 25; //   planks a wave that pay
   const OUT_GRACE = 3; //     seconds outside the zone before he is put back
+  // What the airdrop crate can turn up (its roulette).
+  const CRATE_POOL = ['revolver', 'smg', 'pdw', 'shotgun', 'sawnoff', 'autoshotgun', 'rifle', 'lmg', 'dmr', 'sniper', 'rpg', 'glauncher', 'minigun', 'grenade', 'molotov', 'bat'];
 
   // The Hungry. hp/speed by wave n; dmg before difficulty (player.js toughness); points for the kill.
   const TYPES = [
@@ -470,6 +472,7 @@
       g.interaction.filter = (item) => !!item.ob;
       g.crowd.enabled = false;
       g.crowd.clear();
+      if (g.crowd.renderer.setRot) g.crowd.renderer.setRot(true); // (the Hungry's rot in the crowd shader: crowd.js)
       g.traffic.enabled = false;
       g.police.enabled = false;
       g.police.reset();
@@ -584,6 +587,7 @@
       this._off = [];
       g.interaction.filter = null;
       g.crowd.enabled = true;
+      if (g.crowd.renderer.setRot) g.crowd.renderer.setRot(false);
       g.traffic.enabled = true;
       g.police.enabled = true;
       for (const a of this._hidAgents || []) if (!a.removed) a.hidden = false;
@@ -601,6 +605,15 @@
       this._wx = null;
       const w = this._was || {};
       env.freeTime = !!w.freeTime;
+      // The hour it was before (the title's backdrop; Continue loads the save's own).
+      if (typeof w.hours === 'number') {
+        env.setTime(w.hours);
+        g.world.setNightFactor(env.shared.uWindowGlow.value);
+        if (env._regenerateEnvMap) {
+          env._regenerateEnvMap();
+          env._envLast = performance.now();
+        }
+      }
       g._newsShown = !!w.news;
       g._nightTipShown = !!w.night;
       g._tipShown = !!w.tip;
@@ -656,6 +669,7 @@
     }
 
     onPause() {
+      this._callKey = null; // (the keys may be rebound in Settings)
       const r = this.run;
       if (!r) return;
       this.game.ui.setPauseMeta('Outbreak · ' + (r.wave ? 'Wave ' + r.wave : 'Before the first wave') + ' · Score ' + r.score.toLocaleString('en-US') + ' · ' + r.points.toLocaleString('en-US') + ' points');
@@ -696,7 +710,13 @@
     /** The key that brings the next wave on, as the player knows it. */
     callKey() {
       const inp = this.game.input;
-      return inp.lastDevice === 'gamepad' ? inp.labelFor('daytime') : inp.labelFor('lights');
+      // (Asked every frame of a break by the HUD: worked out again only when the device changes, or after a
+      // pause, where the keys can be rebound.)
+      if (this._callDev !== inp.lastDevice || !this._callKey) {
+        this._callDev = inp.lastDevice;
+        this._callKey = inp.lastDevice === 'gamepad' ? inp.labelFor('daytime') : inp.labelFor('lights');
+      }
+      return this._callKey;
     }
 
     /** F inside the fence: no cars here. */
@@ -760,6 +780,8 @@
         if (r.breakT <= 0) this._startWave(r.wave + 1);
         return;
       }
+      // (A G pressed mid-wave does nothing: not kept for the start of the next break, to cut it short.)
+      g.input.discard('lights');
       // Spawning.
       const cap = this._aliveCap();
       r.spawnT -= dt;
@@ -887,7 +909,7 @@
       a.ob = {
         type, T, mode: 'approach', entry: best, t: 0, seed, lane: Math.random() * 2 - 1, routeT: Math.random() * 0.25,
         tx: best.x, tz: best.z, speed: T.speed(n) * (type === SHAMBLER ? 0.85 + Math.random() * 0.35 : 1), sideT: 0, side: 1,
-        hitPts: 0, chargeT: 4 + Math.random() * 4, groanT: 1 + Math.random() * 6, seen: false, lost: 0,
+        hitPts: 0, chargeT: 4 + Math.random() * 4, groanT: 1 + Math.random() * 6, seen: false, lost: 0, ax: sx, az: sz, stuckT: 0,
       };
       // Later waves: some shamblers jog.
       if (type === SHAMBLER && n >= 6 && Math.random() < Math.min(0.4, 0.05 * (n - 5))) a.ob.speed = 2.6 + Math.random() * 0.6;
@@ -1054,6 +1076,18 @@
               o.lost += 0.25;
               if (o.lost > 6) this._rehome(a);
             } else o.lost = 0;
+            // Hung up somewhere (on a parked car, a corner) and getting nowhere for 12 s while he is out of reach:
+            // out of sight, it steps on to where it was heading (so a wave can always end).
+            if (Math.abs(a.pos.x - o.ax) + Math.abs(a.pos.z - o.az) > 1.5 || d < 4 || p.isDead) {
+              o.ax = a.pos.x;
+              o.az = a.pos.z;
+              o.stuckT = 0;
+            } else if ((o.stuckT += 0.25) > 12 && !g.isVisible(a.pos.x, a.pos.y + 1, a.pos.z, 1) && this.arena.inside(R.x, R.z)) {
+              a.pos.x = R.direct ? lerp(a.pos.x, R.x, 0.5) : R.x;
+              a.pos.z = R.direct ? lerp(a.pos.z, R.z, 0.5) : R.z;
+              a.pos.y = g.physics.groundHeight(a.pos.x, a.pos.z, 1);
+              o.stuckT = 0;
+            }
           }
           if (o.direct) {
             o.tx = p.pos.x;
@@ -1070,13 +1104,12 @@
             if (Math.random() < dt * 0.8) z.swipe = 1;
             break;
           }
-          const ady = Math.abs(p.pos.y - a.pos.y);
-          if (o.type === BLOATER && d < o.T.reach && ady < 1.6) {
+          if (o.type === BLOATER && this._inReach(a, d, o.T.reach)) {
             o.mode = 'swell';
             o.t = 0;
             break;
           }
-          if (d < o.T.reach && ady < 1.6) {
+          if (this._inReach(a, d, o.T.reach)) {
             o.mode = 'attack';
             o.t = 0;
             o.hit = false;
@@ -1103,7 +1136,7 @@
           a.heading = dampAngle(a.heading, Math.atan2(dx, dz), 2.2, dt);
           a.moveSpeed = 6.8;
           a.anim.sprint = true;
-          if (d < 1.6 && !p.isDead && Math.abs(p.pos.y - a.pos.y) < 1.6) {
+          if (!p.isDead && this._inReach(a, d, 1.6)) {
             this._hitJay(a, o.T.dmg * 1.15, true);
             o.mode = 'recover';
             o.t = 0;
@@ -1123,7 +1156,7 @@
           if (!o.hit && o.t >= o.T.windup) {
             o.hit = true;
             const d = Math.hypot(dx, dz);
-            if (d < o.T.reach + 0.45 && Math.abs(p.pos.y - a.pos.y) < 1.6 && !p.isDead) this._hitJay(a, o.T.dmg, o.type === BRUTE);
+            if (!p.isDead && this._inReach(a, d, o.T.reach + 0.45)) this._hitJay(a, o.T.dmg, o.type === BRUTE);
           }
           if (o.t >= o.T.windup + o.T.recover) {
             o.mode = 'chase';
@@ -1189,12 +1222,29 @@
       o.lost = 0;
     }
 
+    /**
+     * Can a Hungry `d` metres away (on the flat) get its hands on him? Level with him, or under him when he
+     * stands on a parked car's roof or anything else up to 3 m (it reaches up for his legs, a little further).
+     */
+    _inReach(a, d, reach) {
+      const dy = this.game.player.pos.y - a.pos.y;
+      if (dy > -1.6 && dy < 1.6) return d < reach;
+      return dy >= 1.6 && dy < 3 && d < reach + 1.1;
+    }
+
     /** A Hungry lands a blow. */
     _hitJay(a, dmg, heavy) {
       const g = this.game;
       const p = g.player;
       if (p.inVehicle) return;
-      if (heavy) {
+      if (p.pos.y - a.pos.y >= 1.6) {
+        // Grabbed by the legs from below: dragged off the roof, down among them.
+        const l = Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z) || 1;
+        p.vel.x -= ((p.pos.x - a.pos.x) / l) * 3.5;
+        p.vel.z -= ((p.pos.z - a.pos.z) / l) * 3.5;
+        p.vel.y = 1;
+        p.knock(dmg, 'melee');
+      } else if (heavy) {
         const l = Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z) || 1;
         p.vel.x += ((p.pos.x - a.pos.x) / l) * 7;
         p.vel.z += ((p.pos.z - a.pos.z) / l) * 7;
@@ -1240,7 +1290,8 @@
       a.anim.infected.climb = 0;
       if (!r) return;
       const byJay = e.source === 'player' || e.source === 'burst';
-      if (o.type === BLOATER) this._burst(a, o.selfBurst ? 'bloater' : 'burst');
+      // (A bloater set off by another one's own swell is no more Jay's doing than that one was.)
+      if (o.type === BLOATER) this._burst(a, o.selfBurst || e.source === 'bloater' ? 'bloater' : 'burst');
       if (!byJay) return;
       r.kills++;
       r.byType[o.type]++;
@@ -1427,10 +1478,10 @@
       this.arena.openGate(gt);
       this.run.gates++;
       this.sound.gate();
-      const name = gt.def.name;
-      // (The sector on the far side: the one that wasn't open before.)
-      const far = gt.def.zones.find((q) => !this._wasOpen[q]) || gt.def.zones[1];
-      this.ui.banner('SECTOR ' + VH.OutbreakArena.ZONE_LETTERS[far] + ' OPEN', name + ': more room, more of them.');
+      // (The sector on the far side: the one that wasn't open before, or the one beyond him if both were.)
+      const P = this.game.player.pos;
+      const far = gt.def.zones.find((q) => !this._wasOpen[q]) || this.arena.gateFar(gt, P.x, P.z);
+      this.ui.banner('SECTOR ' + VH.OutbreakArena.ZONE_LETTERS[far] + ' OPEN', VH.OutbreakArena.ZONE_NAMES[far] + ': more room, more of them.');
       if (this.arena.allOpen && this.game.achievements) this.game.achievements.unlock('ob_gates');
       return 1;
     }
@@ -1514,6 +1565,8 @@
     /** The wall-buys' prompts say what pressing will cost now (a gun he has: its ammo, for half). */
     _labels() {
       const c = this.game.combat;
+      const P = this.game.player.pos;
+      this.arena.gateLabels(P.x, P.z);
       for (const it of this.arena.items) {
         if (it.kind !== 'ob_buy' || !it.enabled) continue;
         const st = it.station;
@@ -1583,9 +1636,9 @@
     }
 
     _crateStep(dt) {
+      const POOL = CRATE_POOL;
       const c = this.arena && this.arena.crate;
       if (!c || !this.run) return;
-      const POOL = ['revolver', 'smg', 'pdw', 'shotgun', 'sawnoff', 'autoshotgun', 'rifle', 'lmg', 'dmr', 'sniper', 'rpg', 'glauncher', 'minigun', 'grenade', 'molotov', 'bat'];
       const g = this.game;
       if (c.state === 'rolling') {
         c.t += dt;
@@ -1644,12 +1697,15 @@
         c.show = null;
       }
       if (!VH.WeaponModels) return;
-      let m;
-      if (id) m = VH.WeaponModels.pickup(id);
-      else {
+      // (Each model made once and kept: the roulette flicks through a couple of dozen in a few seconds.)
+      const keep = this._crateModels || (this._crateModels = {});
+      const key = id || 'bear';
+      let m = keep[key];
+      if (!m && id) m = keep[key] = VH.WeaponModels.pickup(id);
+      else if (!m) {
         // The teddy bear: three brown spheres.
-        m = new THREE.Group();
-        const mat = this._bearMat || (this._bearMat = new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.95 }));
+        m = keep[key] = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.95 });
         const s = new THREE.SphereGeometry(0.16, 10, 8);
         const head = new THREE.Mesh(s, mat);
         head.position.y = 0.22;
@@ -1657,6 +1713,7 @@
         m.add(new THREE.Mesh(s, mat), head);
       }
       m.position.set(0, 1.25, 0);
+      m.rotation.y = 0;
       c.show = m;
       c.group.add(m);
     }
@@ -1671,7 +1728,7 @@
         c.group.remove(c.show);
         c.show = null;
       }
-      if (this.arena.crateItem) this.arena.crateItem.label = 'Airdrop crate';
+      if (this.arena.crateItem) this.arena.crateItem.label = VH.OutbreakArena.CRATE_LABEL;
     }
 
     // ------------------------------------------------------------- odds and ends

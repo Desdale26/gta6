@@ -453,7 +453,7 @@
     progress() {
       const c = this._counts();
       const districts = (VH.Data.districts || []).length;
-      const ach = LIST.filter((a) => a.id !== 'hundred');
+      const ach = LIST.filter((a) => a.id !== 'hundred' && a.cat !== 'Arcade'); // (Outbreak's are apart from the story)
       const cats = [
         { label: 'Story jobs', done: c.story, total: c.storyTotal, weight: 35 },
         { label: 'Side stories', done: c.side, total: c.sideTotal, weight: 12 },

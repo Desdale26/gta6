@@ -64,14 +64,16 @@
     { x0: XM, x1: XE + H, z0: ZS - H, z1: ZS + H, zone: 3 },
     { x0: XW - H, x1: XM, z0: ZS - H, z1: ZS + H, zone: 1 },
   ];
-  // The gates: which node, across which axis, the sectors either side, the price and what the sign says.
+  // The gates: which node, across which axis, the sectors either side and the price. (Each face of a gate's sign,
+  // its prompt and its blip name the sector on the far side of it: gateFar.)
   const GATES = [
-    { node: 1, across: 'x', zones: [1, 2], price: 750, name: 'Tanner Row' },
-    { node: 3, across: 'z', zones: [2, 4], price: 1250, name: 'Clocktower Cross' },
-    { node: 5, across: 'x', zones: [4, 3], price: 1250, name: 'Clocktower Cross' },
-    { node: 7, across: 'z', zones: [1, 3], price: 750, name: 'Lamplight Corner' },
+    { node: 1, across: 'x', zones: [1, 2], price: 750 },
+    { node: 3, across: 'z', zones: [2, 4], price: 1250 },
+    { node: 5, across: 'x', zones: [4, 3], price: 1250 },
+    { node: 7, across: 'z', zones: [1, 3], price: 750 },
   ];
   const ZONE_NAMES = ['', 'Market Cross', 'Tanner Row', 'Lamplight Corner', 'Clocktower Cross'];
+  const CRATE_LABEL = 'Airdrop crate (950 pts)'; // (the price: outbreak.js _useCrate)
   const ZONE_LETTERS = ['', 'A', 'B', 'C', 'D'];
   // The street ends: where the fence crosses the road (x or z line), its span, the inward normal, the sector.
   const ENDS = [
@@ -312,8 +314,8 @@
       return [X / 1024 + p, 1 - (Y + 64) / 1024 + p, (X + 256) / 1024 - p, 1 - Y / 1024 - p];
     }
 
-    /** A sign quad facing (nx, nz), centred at (x, y, z), w x h metres, both faces. */
-    _signQuad(b, uv, x, y, z, nx, nz, w, h) {
+    /** A sign quad facing (nx, nz), centred at (x, y, z), w x h metres, both faces (the back one `uvBack`, if given). */
+    _signQuad(b, uv, x, y, z, nx, nz, w, h, uvBack) {
       const rx = -nz;
       const rz = nx;
       const hw = w / 2;
@@ -329,7 +331,8 @@
       const B2 = [x - rx * hw - nx * o, y - hh, z - rz * hw - nz * o];
       const C2 = [x - rx * hw - nx * o, y + hh, z - rz * hw - nz * o];
       const D2 = [x + rx * hw - nx * o, y + hh, z + rz * hw - nz * o];
-      b.quad(A2, B2, C2, D2, [-nx, 0, -nz], [1, 1, 1], uvs);
+      const ub = uvBack || uv;
+      b.quad(A2, B2, C2, D2, [-nx, 0, -nz], [1, 1, 1], uvBack ? [[ub[0], ub[1]], [ub[2], ub[1]], [ub[2], ub[3]], [ub[0], ub[3]]] : uvs);
     }
 
     /** A power-up's token (hidden by outbreak.js when taken). */
@@ -424,7 +427,8 @@
       mesh.quad([x0, 0.28, z0], [x1, 0.28, z1], [x1, FENCE_H, z1], [x0, FENCE_H, z0], [nx, 0, nz], [1, 1, 1],
         [[0, 0], [len * k, 0], [len * k, (FENCE_H - 0.28) * k], [0, (FENCE_H - 0.28) * k]]);
       const t = 0.12;
-      const flags = F().SOLID | F().CAMERA | F().NOFLOOR;
+      // (Solid, but bullets and the camera see through the wire, as you do: no SHOTS, no CAMERA.)
+      const flags = F().SOLID | F().NOFLOOR;
       this._addCol(Math.min(x0, x1) - (ux ? 0 : t), -0.5, Math.min(z0, z1) - (uz ? 0 : t), Math.max(x0, x1) + (ux ? 0 : t), FENCE_H + 0.4, Math.max(z0, z1) + (uz ? 0 : t), 'railing', flags);
     }
 
@@ -561,21 +565,23 @@
       const moving = new THREE.Group();
       moving.position.set(n.x, 0, n.z);
       moving.add(new THREE.Mesh(panel.build(), this.mats.kit), new THREE.Mesh(link.build(), this.mats.mesh));
-      // Its sign: SECTOR B · 750, both faces.
+      // Its sign, SECTOR B · TANNER ROW · 750: each face names the sector behind it, as seen from the front.
+      const front = this.zoneAt(n.x + uz * 4, n.z + ux * 4); // (the sector the sign's front face looks into)
+      const back = front === d.zones[0] ? d.zones[1] : d.zones[0];
       const sb = new VH.GeometryBuilder({ uv: true });
-      const uv = this._sign(['SECTOR ' + ZONE_LETTERS[d.zones[1]] + ' · ' + d.name.toUpperCase(), pts(d.price)], 'gate');
-      this._signQuad(sb, uv, 0, 2.1, 0, uz, ux, 3.2, 0.8);
+      const face = (q) => this._sign(['SECTOR ' + ZONE_LETTERS[q] + ' · ' + ZONE_NAMES[q].toUpperCase(), pts(d.price)], 'gate');
+      this._signQuad(sb, face(back), 0, 2.1, 0, uz, ux, 3.2, 0.8, face(front));
       moving.add(new THREE.Mesh(sb.build(), this.mats.signs));
       g.add(moving);
       this.group.add(g);
-      const flags = F().SOLID | F().CAMERA | F().NOFLOOR;
+      const flags = F().SOLID | F().NOFLOOR; // (see-through mesh: bullets pass, like the fences)
       const t = 0.2;
       const col = this._addCol(n.x - (ux ? half : t), -0.5, n.z - (uz ? half : t), n.x + (ux ? half : t), FENCE_H + 0.4, n.z + (uz ? half : t), 'railing', flags);
-      const gate = { i, def: d, node: d.node, x: n.x, z: n.z, ux, uz, col, panel: moving, open: false, lift: 0 };
+      const gate = { i, def: d, node: d.node, x: n.x, z: n.z, ux, uz, front, col, panel: moving, open: false, lift: 0 };
       this.gates.push(gate);
       this.items.push({
         id: 'ob_gate_' + i, kind: 'ob_gate', ob: true, gate, x: n.x, y: 1, z: n.z, radius: 5,
-        label: 'Open the gate to ' + d.name + ' (' + d.price + ' pts)', enabled: false,
+        label: 'Open the gate to ' + ZONE_NAMES[back] + ' (' + d.price + ' pts)', enabled: false,
       });
     }
 
@@ -674,7 +680,7 @@
         const c = this._addCol(s.x - 0.8, -0.5, s.z - 0.8, s.x + 0.8, 0.95, s.z + 0.8, 'crate', F().SOLID | F().SHOTS | F().CAMERA);
         this.crate.cols.push(c);
       }
-      this.crateItem = { id: 'ob_crate', kind: 'ob_crate', ob: true, x: CRATE_SPOTS[0].x, y: 1, z: CRATE_SPOTS[0].z, radius: 2.5, label: 'Airdrop crate', enabled: false };
+      this.crateItem = { id: 'ob_crate', kind: 'ob_crate', ob: true, x: CRATE_SPOTS[0].x, y: 1, z: CRATE_SPOTS[0].z, radius: 2.5, label: CRATE_LABEL, enabled: false };
       this.items.push(this.crateItem);
       this.moveCrate(0);
     }
@@ -797,6 +803,8 @@
       } catch (err) {
         // (Built on first use instead.)
       }
+      // And the crowd's variant with the Hungry's rot (crowd.js setRot: only on while a game is).
+      if (G.crowd && G.crowd.renderer && G.crowd.renderer.compileRot) G.crowd.renderer.compileRot(R, G.renderer.camera, G.scene);
       if (!was) G.scene.remove(this.group);
       R.setRenderTarget(prev);
     }
@@ -841,6 +849,7 @@
         c.show = null;
       }
       c.lid.rotation.x = 0;
+      if (this.crateItem) this.crateItem.label = CRATE_LABEL; // (not "Take the …" from a game that ended mid-offer)
       this.moveCrate(0);
       this._refreshItems();
     }
@@ -1022,8 +1031,22 @@
         return out;
       }
       const n = NODES[node];
-      // Across the road a little, so they don't file through one point (not at the gates: through the middle).
-      const spread = n.gate === undefined ? 5 * lane : 2.5 * lane;
+      if (n.gate !== undefined) {
+        // Through a gate: spread along its opening (never short of it) and aim 3 m past its line, so they are
+        // well into the next piece before they look again (piecesAt's 1.5 m slack) instead of stopping at it.
+        const gd = GATES[n.gate];
+        const s = 2.5 * lane;
+        if (gd.across === 'x') {
+          out.x = n.x + s;
+          out.z = n.z + (az <= n.z ? 3 : -3);
+        } else {
+          out.x = n.x + (ax <= n.x ? 3 : -3);
+          out.z = n.z + s;
+        }
+        return out;
+      }
+      // Across the road a little at the corners, so they don't file through one point.
+      const spread = 5 * lane;
       out.x = n.x + spread;
       out.z = n.z + spread * 0.7;
       return out;
@@ -1034,13 +1057,32 @@
       return { x: XW + 3.5, z: ZS - 16, yaw: Math.PI };
     }
 
+    /** The sector on the far side of a gate: the shut one, or (both open) the one away from (x, z). */
+    gateFar(gt, x, z) {
+      const a = gt.def.zones[0];
+      const b = gt.def.zones[1];
+      if (this.open[a] !== this.open[b]) return this.open[a] ? b : a;
+      const onFront = (x - gt.x) * gt.uz + (z - gt.z) * gt.ux > 0;
+      const other = gt.front === a ? b : a;
+      return onFront ? other : gt.front;
+    }
+
+    /** The gates' prompts name the sector beyond them from where he stands (outbreak.js, every 0.4 s). */
+    gateLabels(x, z) {
+      for (const it of this.items) {
+        if (it.kind !== 'ob_gate' || !it.enabled) continue;
+        it.label = 'Open the gate to ' + ZONE_NAMES[this.gateFar(it.gate, x, z)] + ' (' + it.gate.def.price + ' pts)';
+      }
+    }
+
     gateCentre(i) {
       return NODES[GATES[i].node];
     }
 
     /** Minimap and map blips: the gates still shut, the wall-buys, the crate (in open sectors and next to them). */
     blips(out) {
-      for (const gt of this.gates) if (!gt.open && (this.open[gt.def.zones[0]] || this.open[gt.def.zones[1]])) out.push({ x: gt.x, z: gt.z, type: 'obGate', label: 'Gate to ' + gt.def.name });
+      const P = this.game.player.pos;
+      for (const gt of this.gates) if (!gt.open && (this.open[gt.def.zones[0]] || this.open[gt.def.zones[1]])) out.push({ x: gt.x, z: gt.z, type: 'obGate', label: 'Gate to ' + ZONE_NAMES[this.gateFar(gt, P.x, P.z)] });
       for (const s of this.stations) if (this.open[s.zone]) out.push({ x: s.x, z: s.z, type: 'obBuy', label: s.name });
       const cs = CRATE_SPOTS[this.crate.spot];
       if (this.open[cs.zone]) out.push({ x: cs.x, z: cs.z, type: 'obCrate', label: 'Airdrop crate' });
@@ -1052,5 +1094,6 @@
   }
 
   OutbreakArena.clampLane = (v) => clamp(v, -1, 1);
+  OutbreakArena.CRATE_LABEL = CRATE_LABEL;
   VH.OutbreakArena = OutbreakArena;
 })();

@@ -30,6 +30,7 @@
       this._v = {};
       this._popI = 0;
       if (this.game.ui.saveBtn) this.game.ui.saveBtn.classList.add('ob-hide'); // (nothing to save in Outbreak: css/outbreak.css)
+      if (this.game.ui.statsBtn) this.game.ui.statsBtn.classList.add('ob-hide'); // (the story's numbers, emptied while it runs: its own are on the game-over screen)
       VH.events.on('input:key', (e) => {
         // Esc on the Arcade screen: back to the title (the game-over screen needs a choice).
         if (e.down && e.code === 'Escape' && this.game.ui.current === 'arcade') this.game.ui.back();
@@ -90,6 +91,59 @@
         this.bestEl.append(c);
       }
       this.game.ui.show('arcade', true);
+      this._padStart();
+    }
+
+    /**
+     * The Arcade screen and the game-over screen on a controller (the game's own presses are off there): the
+     * D-pad or the left stick moves between the buttons, A presses one, B goes back from the Arcade screen.
+     */
+    _padStart() {
+      const pad = this.game.input.pad;
+      this._padPrev = new Set(pad && pad.down ? pad.down : []);
+      this._padDir = null;
+      if (this._padRaf) return;
+      const tick = () => {
+        this._padRaf = 0;
+        const cur = this.game.ui.current;
+        if (cur !== 'arcade' && cur !== 'obover') return;
+        try {
+          this._padStep(cur);
+        } catch (err) {
+          console.warn('[outbreak] pad', err);
+        }
+        this._padRaf = requestAnimationFrame(tick);
+      };
+      this._padRaf = requestAnimationFrame(tick);
+    }
+
+    _padStep(cur) {
+      const pad = this.game.input.pad;
+      if (!pad || !pad.connected) {
+        this._padPrev.clear();
+        return;
+      }
+      const now = pad.down;
+      const prev = this._padPrev;
+      const hit = (a) => now.has(a) && !prev.has(a);
+      const S = 0.55;
+      const dir = now.has('phone') || now.has('lights') || pad.move.y > S || pad.move.x < -S ? -1 : now.has('horn') || now.has('daytime') || pad.move.y < -S || pad.move.x > S ? 1 : 0;
+      const step = dir && dir !== this._padDir ? dir : 0;
+      this._padDir = dir;
+      const back = hit('crouch');
+      const press = hit('jump');
+      prev.clear();
+      for (const a of now) prev.add(a);
+      const scr = this.game.ui.screens[cur];
+      const btns = Array.from(scr.querySelectorAll('.panel-foot button')).filter((b) => !b.disabled);
+      if (!btns.length) return;
+      const i = btns.indexOf(document.activeElement);
+      if (press) (i >= 0 ? btns[i] : btns[btns.length - 1]).click();
+      else if (back && cur === 'arcade') this.game.ui.back();
+      else if (step) {
+        btns[((i < 0 ? btns.length - 1 : i + step) + btns.length) % btns.length].focus();
+        VH.events.emit('ui:click', {});
+      }
     }
 
     /** The high-score table into `box`; `row` (the one just made) lit. */
@@ -312,8 +366,10 @@
       }
       this._fillTable(this.overTable, store, this._row);
       this.game.ui.show('obover');
-      if (ranked && !store.ini) this.iniInput.focus();
+      // (On a controller there is no typing: the initials stay as they were, or ---, and Play again is lit.)
+      if (ranked && !store.ini && this.game.input.lastDevice !== 'gamepad') this.iniInput.focus();
       else this.againBtn.focus();
+      this._padStart();
     }
 
     hideOver() {

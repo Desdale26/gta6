@@ -293,7 +293,7 @@
         sp(this._button('Job log', () => this.openDialog('jobLog'))),
         this._button('Settings', () => this.show('settings', true)),
         sp(this._button('Progress', () => this.show('progress', true))),
-        this._button('Statistics', () => this.show('stats', true)),
+        (this.statsBtn = this._button('Statistics', () => this.show('stats', true))),
         this._button('Stuck? Back to the street', () => this.actions.unstick && this.actions.unstick()),
         (this.saveBtn = this._button('Save game', () => this.actions.save())),
         (this.quitBtn = this._button('Quit to Menu', () => this.actions.quitToTitle()))
@@ -1206,7 +1206,7 @@
       para('three.js r186 — © 2010–2026 three.js authors, MIT licence.');
       para('Fonts: whatever your system provides (Bahnschrift and Segoe UI on Windows).');
       body.append(el('h3', '', 'This build'));
-      para(VH.BUILD_NAME + ' (v' + VH.VERSION + ', ' + VH.UPDATE_NAME + '): the whole bay, from Crestline Estates and the Saltmarsh docks to the twelve new districts, Isla Paloma and its two bridges, and the farms, parks and beaches round the edges; Northgate Heights, the airport and Fort Breakwater; 28 road vehicles, five motorbikes, five aircraft and a tank; 23 weapons, 14 corner shops, three gun shops, four body shops, eight businesses (with upgrades), three chop shops, the Sunloop Shuttle, the Wonder Wharf funfair with its rides, stalls and arcade, Street Rep with 50 levels, the Daily Hustles, paramedic, vigilante and courier odd jobs, street encounters, 40 cash stashes, Jay\'s phone, weather, 81 achievements, photo mode, traffic, crowds, the police, three radio stations with their hosts, skydiving with a parachute you open and shut, and two stories: Jay Mercer\'s, 31 main jobs in four acts with four side stories and the jobs in between, and Chasing the Firecrest, 30 jobs in four acts with four side chains.');
+      para(VH.BUILD_NAME + ' (v' + VH.VERSION + ', ' + VH.UPDATE_NAME + '): the whole bay, from Crestline Estates and the Saltmarsh docks to the twelve new districts, Isla Paloma and its two bridges, and the farms, parks and beaches round the edges; Northgate Heights, the airport and Fort Breakwater; 28 road vehicles, five motorbikes, five aircraft and a tank; 23 weapons, 14 corner shops, three gun shops, four body shops, eight businesses (with upgrades), three chop shops, the Sunloop Shuttle, the Wonder Wharf funfair with its rides, stalls and arcade, Street Rep with 50 levels, the Daily Hustles, paramedic, vigilante and courier odd jobs, street encounters, 40 cash stashes, Jay\'s phone, weather, ' + (VH.Achievements ? VH.Achievements.LIST.length : 81) + ' achievements, photo mode, traffic, crowds, the police, three radio stations with their hosts, skydiving with a parachute you open and shut, and two stories: Jay Mercer\'s, 31 main jobs in four acts with four side stories and the jobs in between, and Chasing the Firecrest, 30 jobs in four acts with four side chains.');
       const foot = el('div', 'panel-foot');
       foot.append(this._button('Back', () => this.back(), { primary: true }));
       panel.append(head, body, foot);
