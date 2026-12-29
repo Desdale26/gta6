@@ -47,8 +47,10 @@ try {
     };
     const P = (v, pil) => VH.Bikes.ridePose(v.type, pil).pts;
     window.H = {
-      head(v, pil) { const q = P(v, pil); const w = v.localToWorld(0, q.hdZ, {}); return [w.x, v.pos.y + q.hdY, w.z]; },
-      chest(v, pil) { const q = P(v, pil); const w = v.localToWorld(0, (q.hipZ + q.shZ) / 2, {}); return [w.x, v.pos.y + (q.hipY + q.shY) / 2 + 0.05, w.z]; },
+      // (Where the figure is drawn: leaned with the bike, as rayRiders leans it.)
+      at(v, y, z) { const r = v.twoWheeler ? -v.lean : 0; const w = v.localToWorld(-y * Math.sin(r), z, {}); return [w.x, v.pos.y + y * Math.cos(r), w.z]; },
+      head(v, pil) { const q = P(v, pil); return H.at(v, q.hdY, q.hdZ); },
+      chest(v, pil) { const q = P(v, pil); return H.at(v, (q.hipY + q.shY) / 2 + 0.05, (q.hipZ + q.shZ) / 2); },
       engine(v) { const w = v.localToWorld(0, v.hz * 0.55, {}); return [w.x, v.pos.y + 0.5, w.z]; },
       // A traffic bike on Grand Avenue riding away from Jay, `ahead` metres up the road.
       bike(type, ahead, pillion) {
@@ -82,7 +84,7 @@ try {
   // 1. A pistol headshot: the rider comes off dead, the bike goes on alone and down; police are called.
   const s1 = await G(() => {
     const g = VH.game;
-    H.jay(0, -150, 0);
+    H.jay(-6.5, -150, 0);
     g.combat.giveWeapon('pistol', 200, true);
     g.combat.select('pistol');
     const v = H.bike('kestrel', 16, false);
@@ -123,18 +125,23 @@ try {
   const s2 = await G(() => {
     const g = VH.game;
     H.clear();
-    H.jay(0, -150, 0);
+    H.jay(-6.5, -150, 0);
     const v = H.bike('roadhog', 34, false);
     g.advance(1);
     const before = g.crowd.agents.slice();
     window.AIMF = () => H.chest(v);
     T.hold('aim');
     g.advance(0.3);
+    const dist = Math.hypot(v.pos.x - g.player.pos.x, v.pos.z - g.player.pos.z);
+    const seen = [];
+    const trace = g.combat.trace;
+    g.combat.trace = function () { const r = trace.apply(this, arguments); seen.push(r.type + '@' + r.t.toFixed(1)); return r; };
     H.fire(1, 0.05);
+    g.combat.trace = trace;
     window.AIMF = null;
     T.release('aim');
     const a = H.newPeople(before)[0];
-    const r = { off: v.driver === null, alive: !!a && !a.dead, hp: a && Math.round(a.health) };
+    const r = { dist: +dist.toFixed(1), lean: +v.lean.toFixed(2), seen, off: v.driver === null, alive: !!a && !a.dead, hp: a && Math.round(a.health) };
     g.advance(10);
     Object.assign(r, { later: { driver: v.driver, brain: !!(a && a.brain), state: a && a.state, dist: a ? +Math.hypot(a.pos.x - v.pos.x, a.pos.z - v.pos.z).toFixed(1) : null, removed: !!(a && a.removed) } });
     return r;
@@ -147,7 +154,7 @@ try {
   const s3 = await G(() => {
     const g = VH.game;
     H.clear();
-    H.jay(0, -150, 0);
+    H.jay(-6.5, -150, 0);
     const v = H.bike('kestrel', 15, true);
     g.advance(1);
     const vis0 = !!(v.model.pillion && v.model.pillion.visible);
@@ -174,7 +181,7 @@ try {
   const s4 = await G(() => {
     const g = VH.game;
     H.clear();
-    H.jay(0, -150, 0);
+    H.jay(-6.5, -150, 0);
     const v = H.bike('roadhog', 12, false);
     g.advance(0.6);
     const h0 = v.health;
@@ -195,8 +202,8 @@ try {
     const out = {};
     const parked = (type, d) => {
       H.clear();
-      H.jay(0, -150, 0);
-      const v = g.vehicles.spawn(type, 1.5, -150 + d, Math.PI / 2, { role: 'parked' });
+      H.jay(-6.5, -150, 0);
+      const v = g.vehicles.spawn(type, -3.75, -150 + d, Math.PI / 2, { role: 'parked' });
       v.role = 'parked';
       g.advance(0.4);
       return v;
@@ -261,8 +268,8 @@ try {
     T.release();
     // A car takes what it always did: 0.45 of a pistol round (34) a hit.
     H.clear();
-    H.jay(0, -150, 0);
-    const car = g.vehicles.spawn('pipit', 2, -140, Math.PI / 2, { role: 'parked' });
+    H.jay(-6.5, -150, 0);
+    const car = g.vehicles.spawn('pipit', -3.75, -140, Math.PI / 2, { role: 'parked' });
     g.advance(0.3);
     g.combat.giveWeapon('pistol', 200, true);
     g.combat.select('pistol');
@@ -271,7 +278,7 @@ try {
     g.advance(0.3);
     const h0 = car.health;
     H.fire(4, 0.3);
-    out.car = { per: +((h0 - car.health) / 4).toFixed(2), tr: g.combat.trace(2, car.pos.y + 0.8, -150, 0, 0, 1, 30, null, null, true).type };
+    out.car = { per: +((h0 - car.health) / 4).toFixed(2), tr: g.combat.trace(-3.75, car.pos.y + 0.8, -150, 0, 0, 1, 30, null, null, true).type };
     window.AIMF = null;
     T.release();
     return out;
@@ -288,7 +295,7 @@ try {
   const s6 = await G(() => {
     const g = VH.game;
     H.clear();
-    H.jay(0, -150, 0);
+    H.jay(-6.5, -150, 0);
     let v = H.bike('kestrel', 14, true);
     g.advance(0.8);
     let before = g.crowd.agents.slice();
@@ -304,7 +311,7 @@ try {
     const r = { wrecked: v.wrecked, driver: v.driver, people: ppl.length, hurt: ppl.map((a) => (a.dead ? 'dead' : Math.round(a.health))), down: ppl.every((a) => a.state === 'down') };
     // A grenade-sized blast (the frag's own numbers) three metres from a moving bike.
     H.clear();
-    H.jay(0, -150, 0);
+    H.jay(-6.5, -150, 0);
     v = H.bike('roadhog', 18, true);
     g.advance(0.8);
     before = g.crowd.agents.slice();
@@ -326,7 +333,7 @@ try {
     await G(() => {
       const g = VH.game;
       H.clear();
-      H.jay(0, -150, 0);
+      H.jay(-6.5, -150, 0);
       const v = H.bike('kestrel', 14, false);
       g.advance(1);
       const before = g.crowd.agents.slice();
@@ -346,7 +353,7 @@ try {
     await G(() => {
       const g = VH.game;
       H.clear();
-      H.jay(0, -150, 0);
+      H.jay(-6.5, -150, 0);
       const v = H.bike('roadhog', 12, true);
       g.advance(1);
       window._v10 = v;
@@ -370,13 +377,14 @@ try {
     await G(() => {
       const g = VH.game;
       H.clear();
-      H.jay(0, -150, 0);
-      H.jay(0, -175, 0);
-      const v = g.vehicles.spawn('roadhog', 1.6, -168, Math.PI / 2, { role: 'parked' });
+      H.jay(-6.5, -150, 0);
+      H.jay(-6.5, -175, 0);
+      const v = g.vehicles.spawn('roadhog', -3.75, -168, Math.PI / 2, { role: 'parked' });
       v.role = 'abandoned';
       v.damage(150, 'player', 'bullet'); // (130 left: on fire)
       g.advance(2);
       window._v10 = v;
+      window._a10 = null;
     });
     console.log('   shot', await still(p, 'bikeshot-10d-burning', await side()));
     await G(() => { VH.game.advance(6.5); });
@@ -440,7 +448,7 @@ try {
     H.clear();
     const p = g.player;
     const police = Object.values(VH.CarModels.TYPES).filter((t) => t.kind === 'bike' && (t.police || t.siren)).length;
-    H.jay(6, -150, 0);
+    H.jay(-6.5, -150, 0);
     const v = H.bike('kestrel', 12, false);
     g.advance(0.3);
     v.setSpeed && v.setSpeed(0);
@@ -448,17 +456,17 @@ try {
     v.input.accel = 0;
     v.input.handbrake = 1;
     g.advance(0.5);
-    const shooter = g.combat.spawnEnemy(v.pos.x - 8, v.pos.z, { faction: 'halberd', weapon: 'pistol', alert: false, hostile: false, health: 100 });
+    const shooter = g.combat.spawnEnemy(v.pos.x, v.pos.z - 8, { faction: 'halberd', weapon: 'pistol', alert: false, hostile: false, health: 100 });
     shooter.brain = null;
-    const target = g.combat.spawnEnemy(v.pos.x + 8, v.pos.z, { faction: 'civilian', weapon: 'fists', alert: false, hostile: false, health: 100 });
+    const target = g.combat.spawnEnemy(v.pos.x, v.pos.z + 8, { faction: 'civilian', weapon: 'fists', alert: false, hostile: false, health: 100 });
     target.brain = null;
     g.advance(0.2);
     const before = g.crowd.agents.slice();
     const head = H.chest(v);
-    // The shooter's gun is aimed through the rider's chest at the man beyond.
+    // The shooter's gun is aimed (well) at the man beyond the bike: the rider is in the way.
     shooter.heading = Math.atan2(target.pos.x - shooter.pos.x, target.pos.z - shooter.pos.z);
     let n = 0;
-    while (v.driver === 'ai' && n < 30) { g.combat.npcFire(shooter, target, 'pistol', 0); g.advance(0.05); n++; }
+    while (v.driver === 'ai' && n < 30) { g.combat.npcFire(shooter, target, 'pistol', 1); g.advance(0.05); n++; }
     const pp = H.newPeople(before);
     return { police, off: v.driver === null, people: pp.length, hurt: pp.map((a) => (a.dead ? 'dead' : Math.round(a.health))), by: pp[0] && pp[0].lastAttacker === shooter, n, head };
   });
@@ -471,10 +479,10 @@ try {
   const s9 = await G(() => {
     const g = VH.game;
     H.clear();
-    H.jay(0, -150, 0);
+    H.jay(-6.5, -150, 0);
     const out = {};
     // Shooter side: another player (id 7) riding a puppet bike (nid 900) 12 m ahead.
-    const v = g.vehicles.spawn('kestrel', 1.6, -138, Math.PI, { role: 'parked' });
+    const v = g.vehicles.spawn('kestrel', -3.75, -138, Math.PI, { role: 'parked' });
     v.netId = 900;
     v.driver = null;
     const sent = [];

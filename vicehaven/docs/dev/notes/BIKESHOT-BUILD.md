@@ -32,4 +32,9 @@ Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scra
       on a bike + onJay branch + rider-in-the-way. feedback.js: bike blast 0.55 / 110 people dmg, smaller smoke.
 - [x] mp-combat.js _traceRider; mp-world.js 'hi' rider/pillion; aircraft.js / tank.js guns seatHit.
 - [x] tools/bikeshot-test.mjs 28/28 (torso capsule had to be flattened: 0.16 deep x 0.26 half-wide, else it hid the head from behind)
-- [ ] smoke, save-test, mp-test --only 3,5,35, validate-story, perf after, report
+- [x] trace: the car box above 0.9 x seat height doesn't shield a rider (shots from behind hit the bike's
+      tail box first); test aims lean-aware (a bike leans 0.4 rad through the junction).
+- [x] wreck burnt look: shared mats().burnt on the frame when setDamage(1).
+- [x] bikeshot-test 28/28, smoke 73/73, save-test all, mp-test --only 3,5,35 44/44, validate-story 0 problems.
+- [x] perf after (scratch perf/after.md); A/B run against a cbed9c9 copy for the drive spot's call variance.
+- [ ] report docs/dev/reports/BIKESHOT-BUILD.md, commit

@@ -139,6 +139,8 @@
       frame: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.45 }),
       tyre: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }),
       rider: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 }),
+      // A burnt-out wreck's frame and forks (the frame's own colours, charred): one for every wreck.
+      burnt: new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x2e2a27, roughness: 0.95, metalness: 0.15 }),
     };
     return M;
   }
@@ -574,8 +576,15 @@
     setDamage(k) {
       k = clamp(+k || 0, 0, 1);
       this.state.damage = k;
-      this.paint.color.setHex(this.color).multiplyScalar(1 - k * 0.55);
-      this.paint.roughness = 0.35 + k * 0.5;
+      // Blown up (vehicle.js explode: 1; a beating stops at 0.9): burnt out, paint and metal alike.
+      const burnt = k >= 0.99;
+      this.paint.color.setHex(this.color).multiplyScalar(burnt ? 0.16 : 1 - k * 0.55);
+      this.paint.roughness = burnt ? 0.95 : 0.35 + k * 0.5;
+      if (burnt && !this._burnt) {
+        this._burnt = true;
+        const mm = mats();
+        for (const m of this.meshes) if (m.material === mm.frame) m.material = mm.burnt;
+      }
     }
 
     /** A respray (sprayshops.js). */

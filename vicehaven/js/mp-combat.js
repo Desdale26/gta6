@@ -158,7 +158,7 @@
       const v = this.s.puppets.vehicles.get(r.vnid) || (g.player.vehicle && g.player.vehicle.netId === r.vnid ? g.player.vehicle : null);
       if (!v || !v.isBike || !v.rayRiders || v === g.player.vehicle || v.wrecked || v.fallen > 0.5) return best;
       const rr = this._rr || (this._rr = { seat: '', head: false });
-      const max = best.t + (best.type === 'car' && best.v === v ? 0.75 : 0);
+      const max = best.type === 'car' && best.v === v ? (oy + dy * best.t > v.pos.y + v.spec.seat.y * 0.9 ? 1e9 : best.t + 0.75) : best.t; // (as combat.js trace)
       const t = v.rayRiders(ox, oy, oz, dx, dy, dz, max, r.mode === 5 ? 1 : 2, rr);
       if (t < 0 || t >= max) return best;
       return { t, type: 'remote', pl: r, head: rr.head };

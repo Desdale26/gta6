@@ -1426,7 +1426,7 @@
 
     /**
      * First thing a ray hits: a person, a car, or the city. riders (bullets): someone sitting on a
-     * bike is hit rather than the bike, unless the bike is well in front of them: { type: 'rider', v,
+     * bike is hit rather than the bike, unless the bike is well in front of them (below the seat): { type: 'rider', v,
      * seat: 'rider' | 'pillion', head } (seatHit makes them a person). (Jay on his: v.driver 'player'.)
      */
     trace(ox, oy, oz, dx, dy, dz, range, ignoreAgent, ignoreVehicle, riders) {
@@ -1442,7 +1442,8 @@
         const m = riders && v.isBike ? v.riderMask() : 0;
         if (m) {
           const tr = v.rayRiders(ox, oy, oz, dx, dy, dz, best.t, m, this._rr || (this._rr = { seat: '', head: false }));
-          if (tr >= 0 && (t < 0 || tr < t + 0.75)) {
+          // (The car box stands in for the bike up to its full height: where it's struck above the seat it's only air round them.)
+          if (tr >= 0 && (t < 0 || tr < t + 0.75 || oy + dy * t > v.pos.y + v.spec.seat.y * 0.9)) {
             best = { t: tr, type: 'rider', v, seat: this._rr.seat, head: this._rr.head };
             continue;
           }
