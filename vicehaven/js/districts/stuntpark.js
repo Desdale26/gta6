@@ -50,7 +50,7 @@
     stand: { x0: -1104, x1: -1062, z0: -735, z1: -723 },
   };
   const LOOP = { ox: -1268, oz: -812, R: 6.5, W: 6, SH: 7.5 };
-  const PIPE = { ox: -1212, oz: -832, L: 58, FL: 4, r: 5.5, VT: 1.0, deck: 3 };
+  const PIPE = { ox: -1212, oz: -832, L: 58, FL: 4, r: 5.5, VT: 1.0, deck: 3, CAP: 1.5, END: 2.3 }; // (end rails from CAP up the curve; a car's middle stays END in from them)
   const WALL = { ox: -1150, oz: -806, Rp: 15, rb: 4.5, VT: 2.5 };
   // (No riding slope over about 0.27: a car's wheels find the ground only so far above its middle, vehicle.js _ground4.)
   const MEGA = { x: -1284, z: -690, w: 12, up: [[0, 0], [10, 0.4], [20, 1.4], [30, 3.2], [40, 5.7], [50, 8.3], [58, 10.4]], down: [[76, 9.4], [84, 8.9], [99, 7.6], [124, 5.2], [154, 2.2], [177, 0]] };
@@ -127,12 +127,26 @@
       return o;
     },
     edge(Rd) {
+      const b = Math.abs(Rd.a);
       // Above the lip (the virtual wall) the car stays over the pipe: it comes back down inside it, not past its end.
-      if (Math.abs(Rd.a) > this.aAir) {
-        if (Rd.s < 1 || Rd.s > PIPE.L - 1) Rd.s = Rd.s < 1 ? 1 : PIPE.L - 1;
+      if (b > this.aAir) {
+        if (Rd.s < PIPE.END || Rd.s > PIPE.L - PIPE.END) Rd.s = Rd.s < PIPE.END ? PIPE.END : PIPE.L - PIPE.END;
         return null;
       }
-      if (Rd.s < 0 || Rd.s > PIPE.L) return Math.abs(Rd.a) <= PIPE.FL + 0.5 ? 'ground' : 'air';
+      // Up a wall at either end: the end rail (buildPipe) stops it running off the end of the curve; what it
+      // carried along the pipe goes into the rail, and it carries on up or down the wall.
+      if (b > PIPE.FL + PIPE.CAP && (Rd.s < PIPE.END || Rd.s > PIPE.L - PIPE.END)) {
+        const end = Rd.s < PIPE.END ? -1 : 1;
+        Rd.s = end < 0 ? PIPE.END : PIPE.L - PIPE.END;
+        if (Math.cos(Rd.psi) * end > 0) {
+          // (Turned back off the rail a little, so it drifts back into the pipe rather than riding the end.)
+          const sg = Math.sin(Rd.psi) >= 0 ? 1 : -1;
+          Rd.sp *= Math.abs(Math.sin(Rd.psi)) * 0.85 + 0.1;
+          Rd.psi = sg * (PI / 2 + end * 0.3);
+        }
+        return null;
+      }
+      if (Rd.s < 0 || Rd.s > PIPE.L) return b <= PIPE.FL + PIPE.CAP ? 'ground' : 'air';
       return null;
     },
     catch(lx, lz, hl, v) {
@@ -237,6 +251,18 @@
     }
   }
 
+  /** A rail standing out of the surface across it (s = const, through the points as[]), `hi` off it, seen from both sides. */
+  function endRail(surf, el, s, as, hi, color) {
+    const col = VH.col(color);
+    for (let j = 0; j < as.length - 1; j++) {
+      const q = [wp(el, s, as[j], 0), wp(el, s, as[j + 1], 0), wp(el, s, as[j + 1], hi), wp(el, s, as[j], hi)];
+      const m = wp(el, s, (as[j] + as[j + 1]) / 2, hi / 2);
+      const e1 = wp(el, s + 1, (as[j] + as[j + 1]) / 2, hi / 2);
+      S().face(surf, q, col, e1);
+      S().face(surf, q.slice().reverse(), col, [2 * m[0] - e1[0], 2 * m[1] - e1[1], 2 * m[2] - e1[2]]);
+    }
+  }
+
   // ------------------------------------------------------------------ the ground, the fence, the gate
   function buildYard(world) {
     const WN = W();
@@ -325,9 +351,10 @@
     for (let i = 0; i < 9; i++) tyres(-1100 + i * 1.0, -672, 4);
     for (let i = 0; i < 6; i++) tyres(-1290, -836 + i * 1.0, 3);
     for (let i = 0; i < 5; i++) tyres(-1062, -840 + i * 1.0, 3);
-    // Tyre walls where the run-outs end at full throttle: the loop's exit lane (into the Colossus's side) and the
-    // Wall of Death's way out (the north fence).
-    for (let i = 0; i < 16; i++) tyres(-1268 + i * 1.0, -697.1, 4);
+    // Tyre walls where the run-outs end at full throttle: the loop's exit lane and the half-pipe's south end (into
+    // the Colossus's side) and the Wall of Death's way out (the north fence).
+    for (let i = 0; i < 43; i++) tyres(-1268 + i * 1.0, -697.1, 4); //  (and the half-pipe's south exit: the kicker's side...)
+    for (let i = 0; i < 22; i++) tyres(-1207 + i * 1.0, -697.1, 4); //  (...and the landing's, either side of the gap)
     for (let i = 0; i < 22; i++) tyres(-1176 + i * 1.0, -860.4, 4);
   }
 
@@ -491,6 +518,16 @@
           const pa = el.P(0, sg * curve[k], { x: 0, y: 0, z: 0 }), pb = el.P(0, sg * curve[k + 1], { x: 0, y: 0, z: 0 });
           const q = [[el.ox + pa.x, KERB, zc], [el.ox + pb.x, KERB, zc], [el.ox + pb.x, KERB + pb.y, zc], [el.ox + pa.x, KERB + pa.y, zc]];
           S().face(ctx.concrete, q, VH.col(0x9a968e), [el.ox + (pa.x + pb.x) / 2, KERB + 0.5, zc + (zc === el.oz ? 1 : -1)]);
+        }
+      }
+      // End rails on the curve (from 20 cm up to the lip), both ends: a car riding the wall into the end is
+      // stopped running off it (pipeEl.edge); the floor between stays open to drive in and out.
+      const ca = [FL + PIPE.CAP].concat(curve.filter((a) => a > FL + PIPE.CAP + 0.2), [aTop]).map((a) => sg * a);
+      for (const sr of [0.25, L - 0.25]) {
+        endRail(ctx.prop, el, sr, ca, 1.0, BRAND.acid);
+        for (let k = 0; k < ca.length - 1; k++) {
+          const pa = el.P(sr, ca[k], { x: 0, y: 0, z: 0 }), pb = el.P(sr, ca[k + 1], { x: 0, y: 0, z: 0 });
+          world.physics.addBox(el.ox + Math.min(pa.x, pb.x) - 0.06, KERB + Math.min(pa.y, pb.y), el.oz + sr - 0.08, el.ox + Math.max(pa.x, pb.x) + 0.06, KERB + Math.max(pa.y, pb.y) + 0.9, el.oz + sr + 0.08, 'railing', F().SOLID | F().CAMERA);
         }
       }
       // Railings along the deck's outer edge.

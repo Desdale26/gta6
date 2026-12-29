@@ -158,11 +158,12 @@ await pic('pipe', [-1190, 12, -790, -1212, 5, -806, 60]);
 S = await p.evaluate(() => SS());
 record('VERT AIR scores', S.c && S.c.feed.some((f) => /VERT AIR/.test(f)), S.c && S.c.feed);
 // Flat out with nitro up the wall in the last third of the pipe: a few metres over the lip, back in, never out past its end.
-await p.evaluate(() => PUT(-1211, -846, 0, 30));
-rows = await p.evaluate(() => RUN(1.2, ['moveForward', 'sprint'], 0.05).concat(RUN(0.4, ['moveForward', 'sprint', 'moveRight'], 0.05), RUN(4, ['moveForward', 'sprint'], 0.1), RUN(2, ['moveBack'], 0.2)));
+// (In at 108 km/h on a slant, it meets the far wall in the pipe's last third, with the end coming up.)
+await p.evaluate(() => PUT(-1213.5, -846, 0.15, 30));
+rows = await p.evaluate(() => RUN(4.5, ['moveForward', 'sprint'], 0.05).concat(RUN(2, ['moveBack'], 0.2)));
 E = await ev();
 const pipeOut = rows.filter((r) => r.z > -773 && r.y > 1);
-record('flat out up the wall near the pipe\'s end: pops at most 7 m over the lip, comes back in, no flip, no crash', max(rows, 'y') < 0.15 + 6.5 + 7 && pipeOut.length === 0 && !E.some((e) => e.n === 'stunt:crash') && !E.some((e) => e.n === 'stunt:air' && e.flips > 0) && rows[rows.length - 1].hp > 900, { top: max(rows, 'y'), out: pipeOut.slice(0, 3), end: rows[rows.length - 1], ev: E.filter((e) => /stunt:(air|crash)/.test(e.n)) });
+record('flat out up the wall near the pipe\'s end: pops at most 7 m over the lip, comes back in (the end rail stops it running off), no flip, no crash', rows.some((r) => r.on === 'pipe' && r.y > 7 && r.z > -795) && max(rows, 'y') < 0.15 + 6.5 + 7 && pipeOut.length === 0 && !E.some((e) => e.n === 'stunt:crash') && !E.some((e) => e.n === 'stunt:air' && e.flips > 0) && rows[rows.length - 1].hp > 900, { top: max(rows, 'y'), out: pipeOut.slice(0, 3), end: rows[rows.length - 1], ev: E.filter((e) => /stunt:(air|crash)/.test(e.n)) });
 // Leaving a ride into the air with W held doesn't flip the car (the key counts once let go and pressed again).
 const held = await p.evaluate(() => {
   const g = VH.game, v = CAR;
