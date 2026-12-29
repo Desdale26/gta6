@@ -76,13 +76,12 @@ I checked every STUNTS-CHECK finding (C1-C6) and every STUNTS-REVIEW finding (R1
   - the purse and bailing out
   - run-overs, gains, drops and car flags after a rampage
   - a new game resetting progress
-- **smoke:** 73/73 (797 draw calls).
-- **save-test:** passed.
-- **mp-test --only 3,35:** 32/32.
+- **smoke:** 73/73 (797 draw calls; 810 on the final code).
+- **save-test:** passed (again on the final code).
+- **mp-test --only 3,35:** 32/32 (again on the final code).
 - **validate-story:** 0 problems, 1 warning (book_van, which was already there).
 - **dry-run --dlc:** 51/51.
 - **solidity:** the pipe ends and the Wall of Death tyres are clean. The Colossus side has 1 INVISIBLE cluster at (-1259, -699): the builder's rail collider (stuntpark.js buildMega). It is pre-existing: 27 hits on 6e3d413, 18 now.
-- The smoke, mp-test and save-test reruns on the final code are listed in the notes.
 
 ## Performance
 tools/perf.mjs, medium preset:

@@ -22,3 +22,4 @@ Scope: STUNTS-CHECK findings C1-C6 and STUNTS-REVIEW findings R1-R14 (C2 = R1).
 - [x] commit 5: finish() weighs timeLeft() (ground under / 0.35 s ahead) with a landing slack (car pitch 0.8, bike 0.6, roll 0.95) and a 0.2 s turn-round cost; PITCH_BIKE 7.6; end-rail colliders cover the whole panel (solidity ghosts gone). f1f sweep: Twister 24/30 A 0.3-1.4 -> R1; Colossus all R1/F1 landed; held 2 s -> crash 264. f8n: bike+nitro (1.8 s air) S 0.35/0.5, W 0.5 flips landed; bike no nitro (0.93 s) backs out safely.
 - st7 stunts-test 45/45 (added bike flips). solidity pipe ends 0/0. smoke rerun 73/73 (810 calls). Colossus side INVISIBLE (-1259,-699) is pre-existing (27 hits on 6e3d413 base tree, 18 now): left, in report.
 - report final. Waiting on mp-test / save-test rerun (another team's perf held the lock).
+- final reruns on the last code: smoke 73/73 (810), mp-test --only 3,35 32/32, save-test passed. DONE.
