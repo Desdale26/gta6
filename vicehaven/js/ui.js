@@ -241,10 +241,13 @@
       news.classList.add('btn-new');
       // Multiplayer (js/mp-session.js): one shared free-roam world.
       const mp = VH.MPSession ? this._button('Multiplayer', () => this.actions.multiplayer && this.actions.multiplayer()) : null;
+      // Arcade (js/outbreak.js): Outbreak, the horde mode, with its own high scores.
+      const arcade = VH.Outbreak ? this._button('Arcade', () => this.actions.arcade && this.actions.arcade()) : null;
       menu.append(
         this.continueBtn,
         this.newGameBtn,
         ...(mp ? [mp] : []),
+        ...(arcade ? [arcade] : []),
         news,
         this._button('Settings', () => this.show('settings', true)),
         this._button('Credits', () => this.show('credits', true)),
@@ -292,7 +295,7 @@
         sp(this._button('Progress', () => this.show('progress', true))),
         this._button('Statistics', () => this.show('stats', true)),
         this._button('Stuck? Back to the street', () => this.actions.unstick && this.actions.unstick()),
-        this._button('Save game', () => this.actions.save()),
+        (this.saveBtn = this._button('Save game', () => this.actions.save())),
         (this.quitBtn = this._button('Quit to Menu', () => this.actions.quitToTitle()))
       );
       this.abandonBtn = this._button('Abandon', () => this.actions.abandonChallenge());

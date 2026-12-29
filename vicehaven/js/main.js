@@ -1108,7 +1108,8 @@
       else if (this.phone) this.phone.handleKey(); // P: the phone (not in a cab or a work vehicle: their own P comes later)
       if (!(this.combat && this.combat.wheelOpen) && inp.consume('daytime')) {
         if (this.mp && this.mp.active) this.mp.openChat(); // online the Daytime keys (T) talk: the clock is shared
-        else if (!(this.outbreak && this.outbreak.active)) this.toggleDaytime(); // (Outbreak: always night)
+        else if (this.outbreak && this.outbreak.active) this.outbreak.callWave(); // (Outbreak: always night; T brings the next wave on)
+        else this.toggleDaytime();
       }
     },
 

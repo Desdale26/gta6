@@ -86,7 +86,7 @@
   const POLICE_BLUE = [47, 123, 255];
 
   // Drawing order: later types sit on top.
-  const PRIORITY = { car: 0, shop: 0, store: 0, spray: 0, gunshop: 0, chopshop: 0, property: 0, owned: 1, pickup: 0, stash: 1, oddjob: 1, plane: 0, heli: 0, tank: 0, safehouse: 1, race: 1, challenge: 1, enemy: 2, encounter: 3, hustle: 3, police: 3, waypoint: 4, mission: 4, dlc: 4, objective: 5 };
+  const PRIORITY = { car: 0, shop: 0, store: 0, spray: 0, gunshop: 0, chopshop: 0, property: 0, owned: 1, pickup: 0, stash: 1, oddjob: 1, plane: 0, heli: 0, tank: 0, safehouse: 1, race: 1, challenge: 1, enemy: 2, obBuy: 1, obCrate: 2, obGate: 2, obHungry: 3, encounter: 3, hustle: 3, police: 3, waypoint: 4, mission: 4, dlc: 4, objective: 5 };
   const MAX_PRIORITY = 5;
 
   const LEGEND = [
@@ -459,6 +459,51 @@
     pickup(g) {
       diamond(g, 4.2);
       inkThenFill(g, '#ffd447', 2.4);
+    },
+    // Outbreak (outbreak.js): one of the Hungry, a sickly green dot with a red core.
+    obHungry(g) {
+      glow(g, 9, '150,230,60', 0.35);
+      g.beginPath();
+      g.arc(0, 0, 3.6, 0, TAU);
+      inkThenFill(g, '#9ee04a', 2.2);
+      g.beginPath();
+      g.arc(0, 0, 1.4, 0, TAU);
+      g.fillStyle = '#c8231e';
+      g.fill();
+    },
+    // A shut gate into another sector: a hazard-striped bar.
+    obGate(g) {
+      roundRectPath(g, -7, -3.6, 14, 7.2, 1.6);
+      inkThenFill(g, '#f2c230', 3);
+      g.fillStyle = '#1a1a1a';
+      for (const x of [-4.5, -0.5, 3.5]) {
+        g.beginPath();
+        g.moveTo(x, -3.6);
+        g.lineTo(x + 2, -3.6);
+        g.lineTo(x - 0.4, 3.6);
+        g.lineTo(x - 2.4, 3.6);
+        g.closePath();
+        g.fill();
+      }
+    },
+    // A wall-buy, the armour locker or the first-aid cabinet: a pale plate with a dot.
+    obBuy(g) {
+      roundRectPath(g, -5.4, -5.4, 10.8, 10.8, 2);
+      inkThenFill(g, '#e6dfa0', 3);
+      g.beginPath();
+      g.arc(0, 0, 2.2, 0, TAU);
+      g.fillStyle = '#2b231c';
+      g.fill();
+    },
+    // The airdrop crate: an olive box with a red beacon.
+    obCrate(g) {
+      glow(g, 12, '255,60,40', 0.4);
+      roundRectPath(g, -6, -4.6, 12, 9.2, 1.4);
+      inkThenFill(g, '#6b7a3f', 3);
+      g.beginPath();
+      g.arc(0, -4.6, 2, 0, TAU);
+      g.fillStyle = '#ff3a2a';
+      g.fill();
     },
     // A spray can: a Fresh Coat body shop (respray, repair, lose the heat).
     spray(g) {

@@ -351,9 +351,10 @@
       this.active = true;
       document.body.classList.add('ob-on');
       // The story's tips are about the story: not here.
-      this._was = { news: !!g._newsShown, night: !!g._nightTipShown, freeTime: !!env.freeTime, hours: env.hours };
+      this._was = { news: !!g._newsShown, night: !!g._nightTipShown, tip: !!g._tipShown, freeTime: !!env.freeTime, hours: env.hours };
       g._newsShown = true;
       g._nightTipShown = true;
+      g._tipShown = true;
       // 1. The opening of newGame(): a clean world.
       g.waypoint = null;
       g._wpRoute = null;
@@ -416,6 +417,7 @@
       g.cameraRig.modeIndex = 0;
       g.cameraRig.zoom = 0;
       g.hud.resetChecklist();
+      g.hud.notifyStack.textContent = ''; // (the story's cards: not here)
       g.hud.show(true);
       g.hud.setFade(1, 0);
       g.state = 'intro';
@@ -506,6 +508,7 @@
       env.freeTime = !!w.freeTime;
       g._newsShown = !!w.news;
       g._nightTipShown = !!w.night;
+      g._tipShown = !!w.tip;
       g._newsT = 0;
       g.timeScale = 1;
       g._slowT = 0;
@@ -585,6 +588,20 @@
       if (r && !r.dead && this.game.player.isDead) this._gameOver();
     }
 
+    /** Between waves: bring the next one on now. */
+    callWave() {
+      const r = this.run;
+      if (!r || r.dead || r.phase !== 'break' || r.breakT <= 1.5) return;
+      r.breakT = 1.5;
+      this.game.hud.showToast('Here they come.');
+    }
+
+    /** The key that brings the next wave on, as the player knows it. */
+    callKey() {
+      const inp = this.game.input;
+      return inp.lastDevice === 'gamepad' ? inp.labelFor('daytime') : inp.labelFor('lights');
+    }
+
     /** F inside the fence: no cars here. */
     noCars() {
       this.game.hud.showToast('No cars in the quarantine zone. You\'re on foot.');
@@ -633,11 +650,8 @@
       const g = this.game;
       if (r.phase === 'break') {
         r.breakT -= dt;
-        // G (the Lights key, unused on foot) calls the next wave early.
-        if (g.input.consume('lights') && r.breakT > 1.5) {
-          r.breakT = 1.5;
-          g.hud.showToast('Here they come.');
-        }
+        // G (the Lights key, unused on foot) calls the next wave early (and T, D-pad right: callWave from main.js).
+        if (g.input.consume('lights')) this.callWave();
         if (r.breakT <= 0) this._startWave(r.wave + 1);
         return;
       }
@@ -702,12 +716,11 @@
       this._award(bonus, false, 'Wave ' + r.wave + ' cleared');
       this.sound.clear();
       if (g.audio.stopMusic) g.audio.stopMusic(2);
-      this.ui.waveClear(r.wave, bonus, g.input.labelFor('lights'));
+      this.ui.waveClear(r.wave, bonus, this.callKey());
       const A = g.achievements;
       if (A) {
         if (r.wave >= 5) A.unlock('ob_wave5');
         if (r.wave >= 10) A.unlock('ob_wave10');
-        if (r.wave >= 15) A.unlock('ob_wave15');
       }
       VH.events.emit('outbreak:clear', { wave: r.wave });
     }

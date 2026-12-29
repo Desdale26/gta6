@@ -103,6 +103,15 @@
     ['fair_arcade', 'Life', '🕹', 'Top of the Table', 'Beat the top score on an Arcade Row cabinet.'],
     ['fair_giant', 'Life', '🦀', 'Crab Champion', 'Win the giant plush crab at the Prize Shack.'],
     ['hundred', 'Life', '🏆', 'Vicehaven 100%', 'Reach 100% completion.'],
+    // Outbreak (outbreak.js: Title → Arcade).
+    ['ob_wave5', 'Arcade', '☣', 'Still Breathing', 'Clear wave 5 in Outbreak.'],
+    ['ob_wave10', 'Arcade', '🧟', 'Last One Standing', 'Clear wave 10 in Outbreak.'],
+    ['ob_brute', 'Arcade', '🪓', 'The Bigger They Are', 'Put down a brute in Outbreak.'],
+    ['ob_combo', 'Arcade', '🔥', 'Bloodbath', 'Reach the x8 multiplier in Outbreak.'],
+    ['ob_chain', 'Arcade', '💥', 'Pop Goes the Bloater', 'Take out 5 of the Hungry with bloater bursts in one game of Outbreak.'],
+    ['ob_gates', 'Arcade', '🚧', 'Room to Breathe', 'Open every gate in one game of Outbreak.'],
+    ['ob_handy', 'Arcade', '🔨', 'Handyman', 'Nail 50 planks back onto the barricades in Outbreak.'],
+    ['ob_score', 'Arcade', '🏅', 'High Roller', 'Score 50,000 in one game of Outbreak.'],
   ].map(([id, cat, icon, title, how]) => ({ id, cat, icon, title, how }));
   const BY_ID = new Map(LIST.map((a) => [a.id, a]));
 

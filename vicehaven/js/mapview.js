@@ -108,6 +108,11 @@
     spot: { name: 'Spot on the map', cat: 'always' },
     you: { name: 'You are here', cat: 'always' },
     online: { name: 'Player', cat: 'always', edge: true, labelAt: 0, tip: 'Another player in your world.' }, // (Multiplayer only)
+    // Outbreak only (outbreak.js).
+    obHungry: { name: 'The Hungry', cat: 'always', labelAt: 99 },
+    obGate: { name: 'Gate', cat: 'always', labelAt: 0, tip: 'Press E at the gate to buy it open: another sector, more room, more of them.' },
+    obBuy: { name: 'Wall-buy', cat: 'always', labelAt: 1.2, tip: 'Press E to buy. A gun you already have: its ammo for half the price.' },
+    obCrate: { name: 'Airdrop crate', cat: 'always', edge: true, labelAt: 0, tip: 'Press E: 950 points for a random weapon. Sometimes it is a joke.' },
   };
 
   // List sections, in order.
