@@ -62,6 +62,7 @@ await p.evaluate(() => {
     wing(x, y, z, yaw, V, gam) {
       const pl = g.player;
       T.release();
+      g.input.pressQueue.clear(); // (no press left over from before)
       pl.health = pl.maxHealth;
       pl.jet = null;
       pl.teleport(x, z, yaw, 0);
@@ -78,6 +79,7 @@ await p.evaluate(() => {
       c.wing = VH.Wingsuit.create(pl);
       c.wing.k = 1;
       c.t = 9;
+      VH.events.emit('wingsuit:spread', { height: y, speed: V }); // (as the key does: the flight's stats and bonus start)
       g.cameraRig.snapBehind(pl);
       g.advance(0.05);
     },
@@ -207,7 +209,7 @@ if (part('shop') || part('flight') || part('courses') || part('base') || part('p
   await p.evaluate(({ s }) => {
     const g = VH.game;
     g.giveMoney(60000, 'test', true);
-    g.player.teleport(s.stand.x + 0.4, s.stand.z, -Math.PI / 2);
+    g.player.teleport(s.stand.x + 0.4, s.stand.z, -Math.PI / 2, 0); // (y: on the hangar floor, not its roof)
     g.cameraRig.yaw = -Math.PI / 2;
     g.advance(1.5);
   }, { s: SHOP });
@@ -267,7 +269,7 @@ if (part('flight')) {
   s = await st();
   const ach1 = await p.evaluate(() => VH.game.achievements.has('wingsuit'));
   record('Q in a freefall spreads the wingsuit (Birdman)', s.wing && ach1, s);
-  await adv(3);
+  await adv(8);
   const a = await p.evaluate(() => ({ x: VH.game.player.pos.x, y: VH.game.player.pos.y, z: VH.game.player.pos.z }));
   let kmin = 999;
   let kmax = 0;
@@ -367,7 +369,10 @@ if (part('base')) {
   await p.evaluate((L) => {
     const g = VH.game;
     g.player.hasWingsuit = g.skySports.owned = true;
-    g.player.teleport(L.at.x + 0.6, L.at.z, -Math.PI / 2);
+    // On the pavement a step back from the door, facing the tower (as a player walks up to it).
+    const yaw = Math.atan2(L.roof.x - L.at.x, L.roof.z - L.at.z);
+    g.player.teleport(L.at.x - Math.sin(yaw) * 1.2, L.at.z - Math.cos(yaw) * 1.2, yaw, 0);
+    g.cameraRig.yaw = yaw;
     g.advance(0.3);
     T.press('interact');
     g.advance(0.1);
@@ -503,7 +508,7 @@ if (part('jet')) {
   const JET = await p.evaluate(() => VH.SkySports.JET);
   await p.evaluate(({ s }) => {
     const g = VH.game;
-    g.player.teleport(s.board.x, s.board.z - 1.3, Math.PI);
+    g.player.teleport(s.board.x, s.board.z - 1.3, Math.PI, 0);
     g.advance(0.3);
     T.press('interact');
     g.advance(0.3);
@@ -513,7 +518,7 @@ if (part('jet')) {
   record('the noticeboard (E) gives the rocket pack away, and so do four radio hosts', note && hint >= 4, { note, hint });
   await p.evaluate((J) => {
     const g = VH.game;
-    g.player.teleport(J.x + 1.1, J.z + 0.9, Math.PI);
+    g.player.teleport(J.x + 1.1, J.z + 0.9, Math.PI, 0); // (under the dome)
     g.advance(0.4);
     T.press('interact');
     g.advance(0.3);
