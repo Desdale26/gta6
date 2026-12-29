@@ -11,8 +11,10 @@
  *   the half-pipe      58 m long, 6.5 m to the lip: drive in at either end
  *                      and up the walls, fly out of the top and drop back in
  *   the Wall of Death  a horseshoe bank that turns vertical: ride round it
- *   the Colossus       the giant ramp: an 11 m kicker, an 18 m gap and a
+ *   the Colossus       the giant ramp: a 10 m kicker, an 18 m gap and a
  *                      100 m landing
+ *   the funbox         a flat-topped box with a ramp up each side
+ *   the scrap jump     a kicker over three crushed cars onto a landing
  *   the yard           the start arch, the office and its board (bests),
  *                      floodlight masts, tyre stacks, a stand on containers,
  *                      a stunt car and a dirt bike waiting by the office
@@ -58,6 +60,8 @@
     { name: 'The Twister', x: -1202, twist: [0.3, 2.6], pts: [[0, 0], [10, 1]] },
     { name: 'The Table', x: -1140, pts: [[0, 0], [4, 0.6], [9, 2.0]], pts2: [[9, 1.5], [19, 1.5], [34, 0]] },
   ];
+  const FUNBOX = { x: -1200, z: -745, half: 4, h: 1.6, run: 6 };
+  const BUSJUMP = { z: -760, kick: -1150, kpts: [[0, 0], [4, 0.5], [9, 1.8]], cars: [-1136, -1122], land: -1118, lpts: [[0, 1.3], [3, 1.2], [12, 0]] };
   const SESSION = 120; // seconds
   const MEDALS = [['gold', 80000, 4000], ['silver', 40000, 1500], ['bronze', 15000, 500]];
   const BRAND = { ink: 0x16181d, acid: 0xd4ff1e, orange: 0xff6a1a, steel: 0x8e959c, red: 0xc8202a, concrete: 0xb9b5ad, pipe: 0xc9c5bc };
@@ -333,7 +337,7 @@
       const a = u0 + (i > 0 && pts[i - 1][1] < y0 ? 3 : 0), b = u1 - 0.1;
       if (b - a < 0.5) continue;
       const um = (a + b) / 2;
-      world.physics.addOrientedBox(x + fx * um, z + fz * um, w / 2, (b - a) / 2, heading, 0, KERB + lo - 0.6, (o && o.tag) || 'metal', F().SOLID | F().SHOTS);
+      world.physics.addOrientedBox(x + fx * um, z + fz * um, w / 2, (b - a) / 2, heading, 0, KERB + lo - Math.min(0.6, lo - 0.45), (o && o.tag) || 'metal', F().SOLID | F().SHOTS);
     }
   }
 
@@ -360,6 +364,33 @@
       }
       W().sign(world, { x: K.x - 3, y: KERB + 1.6, z: z - 4.6, yaw: PI, w: 2.8, h: 0.7, lines: [K.name.toUpperCase()], style: 'brand', colors: { bg: ['#16181d', '#2a2d33'], fg: '#d4ff1e' }, posts: true });
     }
+  }
+
+  // ------------------------------------------------------------------ the funbox and the scrap jump
+  function buildFunbox(world) {
+    const B = FUNBOX, ctx = world.ctxAt(B.x, B.z);
+    const o = { side: 0x5b6168, tag: 'metal' };
+    // Four ramps up to a flat top, one from each side.
+    for (const [hx, hz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const heading = Math.atan2(-hx, -hz); // (towards the middle)
+      const d = B.half + B.run;
+      kicker(world, ctx.propMatte, B.x + hx * d, B.z + hz * d, heading, B.half * 2, [[0, 0], [B.run, B.h]], hx ? BRAND.acid : BRAND.orange, o);
+    }
+    W().solid(world, ctx.propMatte, B.x - B.half, KERB, B.z - B.half, B.x + B.half, KERB + B.h, B.z + B.half, 0x7d838a, null, 'metal', F().ALL);
+    ctx.marks.topRect(B.x - 1.2, B.z - 1.2, B.x + 1.2, B.z + 1.2, KERB + B.h + 0.01, VH.col(BRAND.ink));
+    // The scrap jump: a kicker, three crushed cars, a landing.
+    const J = BUSJUMP, cj = world.ctxAt((J.kick + J.land) / 2, J.z);
+    kicker(world, cj.propMatte, J.kick, J.z, PI / 2, 6, J.kpts, BRAND.acid, o);
+    kicker(world, cj.propMatte, J.land, J.z, PI / 2, 6, J.lpts, 0x7d838a, o);
+    const paint = [0x8a3a2a, 0x2a4a6a, 0x6a6a3a];
+    for (let i = 0; i < 3; i++) {
+      const x0 = J.cars[0] + i * 4.7, x1 = x0 + 4.2;
+      W().solid(world, cj.prop, x0, KERB, J.z - 1.0, x1, KERB + 0.75, J.z + 1.0, paint[i], null, 'car', F().ALL);
+      cj.prop.box(x0 + 0.7, KERB + 0.75, J.z - 0.85, x1 - 0.9, KERB + 1.15, J.z + 0.85, VH.col(paint[i], 0.8)); // the squashed roof (solidity: on the solid body below, under the knee)
+      cj.prop.box(x0 + 0.75, KERB + 0.8, J.z - 0.87, x1 - 0.95, KERB + 1.08, J.z + 0.87, VH.col(0x2a3038));
+      for (const dx of [0.7, 3.4]) for (const sg of [-1, 1]) cj.prop.box(x0 + dx - 0.32, KERB, J.z + sg * 1.0 - 0.1, x0 + dx + 0.32, KERB + 0.62, J.z + sg * 1.0 + 0.1, VH.col(0x16181d));
+    }
+    W().sign(world, { x: J.kick - 2, y: KERB + 1.6, z: J.z - 4.4, yaw: PI, w: 3.2, h: 0.7, lines: ['SCRAP JUMP'], style: 'brand', colors: { bg: ['#16181d', '#2a2d33'], fg: '#d4ff1e' }, posts: true });
   }
 
   // ------------------------------------------------------------------ the loop
@@ -576,6 +607,11 @@
     g.beginPath();
     g.arc(WALL.ox, WALL.oz, WALL.Rp + WALL.rb / 2 + 0.25, 0, PI);
     g.stroke();
+    g.fillStyle = '#7d838a';
+    const fb = FUNBOX.half + FUNBOX.run;
+    R(FUNBOX.x - fb, FUNBOX.z - FUNBOX.half, FUNBOX.x + fb, FUNBOX.z + FUNBOX.half);
+    R(FUNBOX.x - FUNBOX.half, FUNBOX.z - fb, FUNBOX.x + FUNBOX.half, FUNBOX.z + fb);
+    R(BUSJUMP.kick, BUSJUMP.z - 3, BUSJUMP.land + 12, BUSJUMP.z + 3);
     W().mapBox(g, R, P.office.x0, P.office.z0, P.office.x1, P.office.z1, '#2a2d33');
     W().mapBox(g, R, P.stand.x0, P.stand.z0, P.stand.x0 + 41.6, P.stand.z1 - 9.5, '#b8442c');
   });
@@ -800,6 +836,7 @@
       buildPipe(world);
       buildWall(world);
       buildMega(world);
+      buildFunbox(world);
       VH.Districts.open(P.x0 + 2, P.z0 + 2, P.x1 - 2, P.z1 - 2, 'Gravity Yard stunt park');
       world.gravityYardBuilt = true;
       this.buildMs = Math.round(performance.now() - t0);
@@ -823,5 +860,5 @@
   });
 
   // For play-tests (tools/stunts-test.mjs): the plan and the surfaces.
-  VH.GravityYardPlan = { P, LOOP, PIPE, WALL, MEGA, KICKERS, ELEMENTS, MEDALS, SESSION };
+  VH.GravityYardPlan = { P, LOOP, PIPE, WALL, MEGA, KICKERS, FUNBOX, BUSJUMP, ELEMENTS, MEDALS, SESSION };
 })();

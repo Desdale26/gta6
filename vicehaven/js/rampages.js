@@ -158,9 +158,10 @@
       }
     }
 
+    /** Something else has Jay (a job, a challenge, a Gravity Yard run, online). */
     _busy() {
       const g = this.game;
-      return !!((g.missions && g.missions.run) || (g.challenges && g.challenges.active) || (g.gravityYard && g.gravityYard.run) || (g.mp && g.mp.active) || g.state !== 'playing');
+      return !!((g.missions && g.missions.run) || (g.challenges && g.challenges.active) || (g.gravityYard && g.gravityYard.run) || (g.mp && g.mp.active));
     }
 
     // ------------------------------------------------------------ the step
@@ -289,7 +290,7 @@
 
     _step(dt, pos) {
       const g = this.game, R = this.run, d = R.d, s = R.s;
-      if (this._busy() && !(g.state !== 'playing')) {
+      if (this._busy()) {
         this.fail(null);
         return;
       }

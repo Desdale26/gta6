@@ -32,6 +32,9 @@
  *                 roll, two wheels. (Online, another player's car comes in with
  *                 its pitch and roll and is drawn the same way.)
  *
+ *   camera        round the loop the chase camera eases out to a side-on view
+ *                 (camera.js calls in every frame Jay drives).
+ *
  * State lives on the car as v.stunt (made the first time Jay drives it) and
  * v.ride (on a curved surface). Gameplay → Air control turns the rolls and
  * flips off (two wheels, the park and the crash landings stay).
@@ -512,9 +515,38 @@
       return false;
     }
     v._attRoot = true;
-    root.rotation.set(pitch, v.renderYaw, v.isBike ? 0 : roll, 'YXZ');
+    root.rotation.set(pitch, v.renderYaw, v.isBike && !v.ride ? 0 : roll, 'YXZ'); // (a bike leans by itself, except on a curved wall)
     if (S && S.two && !v.ride) root.position.y += (v.track / 2) * Math.sin(Math.abs(wrapAngle(roll))); // up on the low wheels
     return true;
+  }
+
+  // ------------------------------------------------------------ the camera round the loop
+  // The chase camera would end up inside the loop's track; while Jay's car goes round it the view eases
+  // out to the side (beside the way in, level with the loop's middle) and back behind as it comes out.
+  let camW = 0;
+  const _cp = new THREE.Vector3();
+  const _cq = new THREE.Quaternion();
+  const _cm = new THREE.Matrix4();
+  const _up = new THREE.Vector3(0, 1, 0);
+  const _ct = new THREE.Vector3();
+  let camEl = null;
+  function camera(cam, v, dt) {
+    const R = v.ride;
+    const on = !!(R && R.el.kind === 'loop' && v.driver === 'player');
+    if (on) camEl = R.el;
+    camW = clamp(camW + (on ? dt / 0.35 : -dt / 0.5), 0, 1);
+    if (camW <= 0 || !camEl) return;
+    const el = camEl;
+    const k = smoothstep(0, 1, camW);
+    // Beside the way in and a little ahead (clear of the gantry's legs), level with the loop's middle.
+    const lx = -16, ly = el.R + 0.8, lz = 9;
+    _cp.set(el.ox + lx * el.cos + lz * el.sin, el.oy + ly, el.oz - lx * el.sin + lz * el.cos);
+    _ct.set(v.renderPos.x, v.renderPos.y + 0.8, v.renderPos.z);
+    _cm.lookAt(_cp, _ct, _up);
+    _cq.setFromRotationMatrix(_cm);
+    cam.position.lerp(_cp, k);
+    cam.quaternion.slerp(_cq, k);
+    cam.updateMatrixWorld();
   }
 
   VH.events.on('settings:changed', (e) => {
@@ -522,5 +554,5 @@
   });
   if (VH.settings && VH.settings.get) airOn = VH.settings.get('gameplay.airControl') !== false;
 
-  VH.StuntPhys = { pre, air, ground, land, pose, capture, detach, frame, st, RIDE_G };
+  VH.StuntPhys = { pre, air, ground, land, pose, capture, detach, frame, st, camera, RIDE_G };
 })();
