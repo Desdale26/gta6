@@ -341,6 +341,7 @@
         gb.box(x - 0.05, KERB, z - 0.05, x + 0.05, KERB + 1.9, z + 0.05, steel);
         gb.box(x - 0.4, KERB, z - 0.4, x + 0.4, KERB + 0.05, z + 0.4, dark);
         ph.addBox(x - 0.4, 0, z - 0.4, x + 0.4, KERB + 1.9, z + 0.4, 'pole', F.SOLID | F.SHOTS);
+        ph.addBox(x - 0.97, 0, z - 0.1, x + 0.97, KERB + 1.45, z + 0.1, 'pole', F.SOLID | F.SHOTS); // (the wings out to the sides)
         // A body and the wings stretched out from it, facing into the hangar (+z).
         const y = KERB + 1.25;
         gb.box(x - 0.17, y - 0.45, z - 0.08, x + 0.17, y + 0.25, z + 0.08, c2);
