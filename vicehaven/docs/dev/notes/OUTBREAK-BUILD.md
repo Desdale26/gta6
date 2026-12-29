@@ -31,3 +31,17 @@ Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scra
 - tools/outbreak-test.mjs: 35 checks, 34/35 then 35/35 after the test's own fixes (aim from the camera position;
   interaction cooldowns are real time).
 - Next: perf after (perf.mjs + a 30-Hungry spot), smoke, save-test, validate/dry-run not needed (no places/missions data).
+
+## Step 2 (Dec 29): sound, power-ups, polish, checks
+- Outbreak's own score (OutbreakAudio.musicStart/musicUpdate/musicStop: drone E1+F1, heartbeat 68..124 bpm, stabs, hat);
+  the challenge track is no longer used.
+- Power-ups (1.8% a kill, one at a time, 20 s): Double Points 30 s, Max Ammo, Carpenter; tokens are glow-material
+  meshes in the arena group (nothing new to compile); 'pickup' blip; a stats row.
+- Night reflections regenerated at start (env._regenerateEnvMap) so the first frames are not day-lit.
+- Bloater burst: blood, dust, a green cloud, a green screen pulse when close (no fire flash).
+- Spawn entry: a weighted draw (climbers were too rare with the max-of-random pick). Sector banner names the new sector.
+- Accuracy from rounds that left the magazine (gunshot events are throttled to 4/s).
+- HUD update only rebuilds text when its numbers change.
+- Checks: outbreak-test 35/35; smoke 73/73; save-test 24 ok; perf outbreak-after (story spots unchanged);
+  tools/outbreak-perf.mjs: story 637 calls 12.1 ms, mode 0 Hungry 548 calls 9.0 ms, 30 Hungry 532 calls 9.4 ms, crowd 0.4 ms.
+- Next: final smoke + outbreak-test + save-test, report.

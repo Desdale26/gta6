@@ -252,7 +252,7 @@
         glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
         mesh: new THREE.MeshStandardMaterial({ map: linkTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.45, metalness: 0.65, color: 0xb8bcc2 }),
         signs: new THREE.MeshStandardMaterial({ map: this.signTex, emissiveMap: this.signTex, emissive: 0x5a5a5a, roughness: 0.6 }),
-        wood: new THREE.MeshStandardMaterial({ color: 0x8b6b47, roughness: 0.92 }),
+        wood: new THREE.MeshStandardMaterial({ color: 0xb08a5c, roughness: 0.92 }),
       };
     }
 

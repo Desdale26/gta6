@@ -836,19 +836,26 @@
       const A = this.arena;
       const p = g.player.pos;
       // Somewhere they can get in, in an open sector: not right on top of him, not too far either.
-      let best = null;
-      let bestW = 0;
-      for (const e of A.entries) {
-        if (!A.open[e.zone]) continue;
-        if (type === BRUTE && e.where === 'alley') continue;
-        const d = Math.hypot(e.x - p.x, e.z - p.z);
-        let w = d < 7 ? 0.15 : d < 70 ? 1 : 0.35;
-        if (e.kind === 'climb') w *= type === BRUTE || type === BLOATER ? 0 : 0.55;
-        w *= 0.6 + Math.random();
-        if (w > bestW) {
-          bestW = w;
-          best = e;
+      // (A weighted draw: every way in gets used, the near ones most.)
+      let sum = 0;
+      const ws = this._spawnW || (this._spawnW = []);
+      for (let i = 0; i < A.entries.length; i++) {
+        const e = A.entries[i];
+        let w = 0;
+        if (A.open[e.zone] && !(type === BRUTE && e.where === 'alley')) {
+          const d = Math.hypot(e.x - p.x, e.z - p.z);
+          w = d < 7 ? 0.1 : d < 70 ? 1 : 0.35;
+          if (e.kind === 'climb') w *= type === BRUTE || type === BLOATER ? 0 : 0.6;
         }
+        ws[i] = w;
+        sum += w;
+      }
+      if (sum <= 0) return false;
+      let pick = Math.random() * sum;
+      let best = null;
+      for (let i = 0; i < A.entries.length && !best; i++) {
+        pick -= ws[i];
+        if (pick <= 0 && ws[i] > 0) best = A.entries[i];
       }
       if (!best) return false;
       const T = TYPES[type];
@@ -861,7 +868,7 @@
       let ok = false;
       for (let k = 0; k < 4 && !ok; k++) {
         const d = far * (1 - k * 0.25);
-        sx = best.x - best.nx * d + (best.uz !== undefined ? -best.nz : -best.nz) * 0 + (best.nx ? 0 : lat);
+        sx = best.x - best.nx * d + (best.nx ? 0 : lat);
         sz = best.z - best.nz * d + (best.nz ? 0 : lat);
         const y = g.physics.groundHeight(sx, sz, 1.5);
         ok = y < 1.2 && !g.physics.overlaps(sx, sz, 0.35, y + 0.3, y + 1.6, VH.COLLIDE.SOLID);
@@ -1416,12 +1423,14 @@
     _buyGate(gt) {
       if (!this.run || gt.open) return 0.5;
       if (!this._spend(gt.def.price)) return 1;
+      this._wasOpen = this.arena.open.slice();
       this.arena.openGate(gt);
       this.run.gates++;
       this.sound.gate();
       const name = gt.def.name;
-      const z = gt.def.zones.find((q) => true) && gt.def.zones;
-      this.ui.banner('SECTOR ' + VH.OutbreakArena.ZONE_LETTERS[z[1]] + ' OPEN', name + ': more room, more of them.');
+      // (The sector on the far side: the one that wasn't open before.)
+      const far = gt.def.zones.find((q) => !this._wasOpen[q]) || gt.def.zones[1];
+      this.ui.banner('SECTOR ' + VH.OutbreakArena.ZONE_LETTERS[far] + ' OPEN', name + ': more room, more of them.');
       if (this.arena.allOpen && this.game.achievements) this.game.achievements.unlock('ob_gates');
       return 1;
     }
