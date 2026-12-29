@@ -18,5 +18,19 @@ Worktree /home/user/gta6-wild/sky/vicehaven, branch wild/sky. Findings: reports/
 - R7: jetpack.js step sets _fallStartY each frame; wingsuit:spread in the same freefall (same p.parachute) continues the flight.
 - tools/sky-test.mjs: new part 'fixes' with a check per finding.
 
+## Step 2 (this run)
+- sky-test --only fixes: 17/18 first; the failures were test-side (diving 10 s into the ground is the player's choice: now 4 s dive then level;
+  interaction's 1.5 s real-time cooldown between two Ardent rides: cleared in the test; a fake odd-job shift stepped by oddjobs: now only
+  for the moment of asking). Then 18/18. Full sky-test 60/60 (commit 8ee0041).
+- Play script p1 (scratch SKY-FIX/p1.mjs): hover 60 s at heat 2 with officers 1.3-1.8 m under him: bust 0; landed among them: arrested at
+  y 0.1; after: no jet, no flames. Missed finish on Canyon and Bridge: fail, no medal, $0 (the +$800 seen once was a Street Rep level-up bonus).
+  Clean runs still gold. NG1 and Ardent lifts: run off as turned + Q: glide, no crash.
+- Found: Ardent Tower = skyline.js The Wedge (x 38..86, z -461..-435): its roof is a glass slope 196 (west) -> 236 (east), but its collision
+  was two flat boxes (196 west half, 224 east half). The lift's roof (76,-448) put him 3.7 m inside the drawn glass; the camera behind him
+  (yaw 2.0) was inside it: a blank screen. Fixed: skyline.js wedge: the east-half box replaced by physics.addRamp(cx, cz, hd, hw, PI/2, 0,
+  196, 236) (local +Z -> world +X at yaw PI/2, as landmarks.js uses -PI/2 for -X). Lift roof now (82,-449) at 232.7 m, 4.4 m from the high
+  edge, yaw 2.0. Walked down and up the slope fine (p4).
+- Missed finish fail now runs the auto-opener (skysports.autoOpen, shared with challenge:finish); the miss penalty isn't added to a failed time.
+
 ## Next
-node --check, sky-test --only fixes, full sky-test, para-test, smoke, save-test, perf, screenshots, report.
+full sky-test + para-test (running), smoke, save-test, perf (label sky-fix), report.
