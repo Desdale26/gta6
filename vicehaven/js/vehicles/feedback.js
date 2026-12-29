@@ -68,8 +68,10 @@
       });
       VH.events.on('vehicle:explode', (e) => {
         const v = e.v || e;
-        this.explosion(v.pos.x, v.pos.y + 0.6, v.pos.z, 1, v);
-        this.fx.fireAt(v.pos.x, v.pos.y + 0.8, v.pos.z, 25, 0.9);
+        // A bike's tank is a small one: a smaller blast, softer on the people in it, and a smaller fire.
+        const s = v.isBike ? 0.55 : 1;
+        this.explosion(v.pos.x, v.pos.y + 0.6 * s, v.pos.z, s, v, v.isBike ? 110 : undefined);
+        this.fx.fireAt(v.pos.x, v.pos.y + 0.8 * s, v.pos.z, v.isBike ? 14 : 25, 0.9 * s);
       });
       VH.events.on('vehicle:land', (e) => {
         if (e.impact > 5) {
@@ -168,7 +170,7 @@
         // Damage smoke and fire.
         if (!v.wrecked && v.health < 450 && d < 120) {
           const hood = v.localToWorld(0, v.hz * 0.62, this._w);
-          const rate = (450 - v.health) / 450;
+          const rate = ((450 - v.health) / 450) * (v.isBike ? 0.6 : 1); // (a bike's engine is a small one)
           if (Math.random() < 0.25 + rate * 0.6) fx.engineSmoke(hood.x, v.renderPos.y + v.height * 0.75, hood.z, rate, v.vel.x, v.vel.z);
           if (v.burning > 0 && Math.random() < 0.9) fx.flame(hood.x, v.renderPos.y + v.height * 0.62, hood.z, 0.8);
         }

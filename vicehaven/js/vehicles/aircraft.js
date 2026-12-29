@@ -1302,7 +1302,7 @@
       const o = ray.o;
       // Start past the aircraft so the guns don't hit it.
       const t0 = Math.max(0, _v.subVectors(this.pos, o).dot(d) + this.hz);
-      const hit = combat.trace(o.x + d.x * t0, o.y + d.y * t0, o.z + d.z * t0, d.x, d.y, d.z, range, null, this);
+      const hit = combat.trace(o.x + d.x * t0, o.y + d.y * t0, o.z + d.z * t0, d.x, d.y, d.z, range, null, this, true);
       const t = t0 + hit.t;
       return { hit, d, x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t };
     }
@@ -1319,6 +1319,7 @@
       g.fx.tracer(m.x, m.y, m.z, aim.x, aim.y, aim.z);
       g.fx.muzzle(m.x, m.y, m.z, false);
       const hit = aim.hit;
+      if (hit.type === 'rider') combat.seatHit(hit, aim.d, 'player'); // (off a bike: bikes.js)
       if (hit.type === 'agent') {
         const a = hit.agent;
         a.damage(W.gunDamage, 'player', 'bullet', { x: aim.x, y: aim.y, z: aim.z, dx: aim.d.x, dy: aim.d.y, dz: aim.d.z, head: hit.head });
