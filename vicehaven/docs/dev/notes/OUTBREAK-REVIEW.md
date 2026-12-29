@@ -5,7 +5,7 @@ Code review (read-only, no browser) of wild/outbreak (c84dee6) against 8b89f01.
 ## Progress
 - [x] read diff of shared files (main.js, missions.js, ui.js, combat.js, crowd.js, humanoid.js, minimap/mapview, achievements, index.html)
 - [x] read js/outbreak.js, outbreak-arena.js, outbreak-ui.js, css scope check
-- [ ] write report + JSON, commit
+- [x] write report + JSON, commit (done)
 
 ## Checked and fine (no finding)
 - Story save: _autoSave/missions.save/autoSave refuse while active; autoSave refuses at state 'title' (missions.js:3513), so closing the tab after quitting Outbreak can't write the wiped in-memory state.
