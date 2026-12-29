@@ -1,0 +1,15 @@
+{
+  "key": "REL-CHECK",
+  "target": "vicehaven/dist/vicehaven.html @ b9ff7a7",
+  "verdict": "ship; 3 low findings, no page or console errors in 12 runs",
+  "findings": [
+    { "id": "RC-1", "severity": "low", "title": "What's new says the swim stamina bar is under the radar; it is bottom right", "file": "vicehaven/js/ui.js", "evidence": "css/water.css:3-6 .hud-swim right 2rem bottom 1.8rem; rect (1100,650)-(1250,693) at 1280x720; shots s8-swim-sprint, s8b-sprint" },
+    { "id": "RC-2", "severity": "low", "title": "District banner overlaps the swim stamina box (moved for driving and skydiving, not swimming)", "file": "vicehaven/css/hud.css", "evidence": "hud.css:594-601, :1767, :2530; shot s8-swim-sprint" },
+    { "id": "RC-3", "severity": "low", "title": "README says 'eight paints in five finishes'; there are 16 paint colours", "file": "vicehaven/README.md", "evidence": "js/tuning.js:119-125 COLOURS (16) + Car's own" }
+  ],
+  "preExisting": [
+    "Multiplayer screen: Back/Play half cut off at 1280x720 until the panel is scrolled (mp-ui.js unchanged since 796f9bd)",
+    "Multiplayer screen: Esc does nothing while the name field has focus"
+  ],
+  "checked": ["title", "whatsnew", "notice", "about", "settings", "pause", "multiplayer-menu", "multiplayer-live-connect", "edge-ua", "boats", "swimming", "boat-races", "boat-hire", "casino-games", "gilded-room", "heist-unlock-board-prep", "tuning", "lockup", "garage-delivery", "wingsuit", "roof-lift", "wingsuit-courses", "jetpack", "outbreak", "street-score", "gravity-yard", "rampages", "bikeshot", "save-continue-each"]
+}
