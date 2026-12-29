@@ -544,7 +544,8 @@
       if (inp.down('aim') && this._mgT <= 0) {
         this._mgT = 1 / 11;
         const d = b.d;
-        const hit = combat.trace(b.m.x, b.m.y, b.m.z, d.x, d.y, d.z, 220, null, this);
+        const hit = combat.trace(b.m.x, b.m.y, b.m.z, d.x, d.y, d.z, 220, null, this, true);
+        if (hit.type === 'rider') combat.seatHit(hit, d, 'player'); // (off a bike: bikes.js)
         const x = b.m.x + d.x * hit.t;
         const y = b.m.y + d.y * hit.t;
         const z = b.m.z + d.z * hit.t;

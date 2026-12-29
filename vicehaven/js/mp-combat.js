@@ -131,6 +131,10 @@
       if (!P) return best;
       let out = best;
       for (const r of P.players.values()) {
+        if (r.mode === 5 || r.mode === 6) {
+          out = this._traceRider(r, ox, oy, oz, dx, dy, dz, out);
+          continue;
+        }
         if (!this._target(r)) continue;
         const knocked = r.mode === 3;
         const h = knocked ? 0.5 : r.flags & 1 ? TALL * CROUCH : TALL;
@@ -141,6 +145,23 @@
         out = o;
       }
       return out;
+    }
+
+    /**
+     * A player on a bike, riding it or on the back, has no car round them (bikes.js): the ray meets
+     * them in the saddle (the bike's own rayRiders), ahead of the bike unless it's well in front.
+     * Not on the bike we're on ourselves.
+     */
+    _traceRider(r, ox, oy, oz, dx, dy, dz, best) {
+      if (!r.ring.n || r.fade < 0.5 || r.far || (r.flags & 4096) || !r.vnid) return best;
+      const g = this.game;
+      const v = this.s.puppets.vehicles.get(r.vnid) || (g.player.vehicle && g.player.vehicle.netId === r.vnid ? g.player.vehicle : null);
+      if (!v || !v.isBike || !v.rayRiders || v === g.player.vehicle || v.wrecked || v.fallen > 0.5) return best;
+      const rr = this._rr || (this._rr = { seat: '', head: false });
+      const max = best.type === 'car' && best.v === v ? (oy + dy * best.t > v.pos.y + v.spec.seat.y * 0.9 ? 1e9 : best.t + 0.75) : best.t; // (as combat.js trace)
+      const t = v.rayRiders(ox, oy, oz, dx, dy, dz, max, r.mode === 5 ? 1 : 2, rr);
+      if (t < 0 || t >= max) return best;
+      return { t, type: 'remote', pl: r, head: rr.head };
     }
 
     /** Is a remote player hurt by our hits right now (as far as we can see)? */
@@ -381,7 +402,10 @@
       const p = g.player;
       if (p.isDead) return;
       const radius = 6 * clamp(scale, 0.3, 2) + 1.5;
-      if (p.inVehicle) {
+      // (On his own bike he's in the open: the on-foot rules below, and blastDamage throws him off. bikes.js leaves him to us.)
+      const v0 = p.vehicle;
+      const bike = p.inVehicle && v0.isBike && v0.driver === 'player' && !v0.puppet && !p.passengerOf;
+      if (p.inVehicle && !bike) {
         const v = p.vehicle;
         if (by && by !== this.s.id && !p.passengerOf && v && Math.hypot(v.pos.x - x, v.pos.y + 0.8 - y, v.pos.z - z) < radius + (v.hz || 2)) this.lastAttacker = { id: by, weapon: 'blast', t: g.time };
         return;

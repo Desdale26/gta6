@@ -1267,9 +1267,24 @@
           obj.damage(amount, 'remote', e[3] === 'melee' ? 'melee' : 'bullet', hit);
           if (!was && obj.dead) this._crimeBy(from, obj);
         } else {
+          // Someone they shot off a bike of ours (bikes.js; an older game's shot only dents the bike).
+          let dent = amount;
+          if ((e[3] === 'rider' || e[3] === 'pillion') && obj.isBike && obj.unseat) {
+            const a = obj.unseat(e[3], 'shot', null, 'remote');
+            if (a) {
+              a._mpBy = from;
+              a._mpByT = g.time;
+              a.damage(amount, 'remote', 'bullet', { x: e[5] / 100, y: e[6] / 100, z: e[7] / 100, dx: (e[8] || 0) / 100, dy: (e[9] || 0) / 100, dz: (e[10] || 0) / 100, head: !!e[11] });
+              if (a.dead) this._crimeBy(from, a);
+              return;
+            }
+            // (Already off here: the round reached the bike, as a bullet on a vehicle does, combat.js, with no headshot in it.)
+            const wd = VH.Data.weapon ? VH.Data.weapon(String(e[12] || '')) : null;
+            dent = (amount * 0.45) / (e[11] && wd && wd.headshotMult > 1 ? wd.headshotMult : 1);
+          }
           // Our car, with us at the wheel: if it goes up, whoever shot it gets the credit (stage 3).
           if (obj === g.player.vehicle && this.session.combat) this.session.combat.carHit(from, String(e[12] || ''));
-          obj.damage(amount, 'remote', e[3] === 'melee' ? 'melee' : 'bullet');
+          obj.damage(dent, 'remote', e[3] === 'melee' ? 'melee' : 'bullet');
         }
         return;
       }

@@ -109,6 +109,18 @@
     redwater: [['mudpup', 36], ['gravelrat', 30], ['roadhog', 22], ['nippy', 12]],
   };
   const PARKED_SHARE = 0.1;
+  // A share of the two-up traffic: someone on the back (a helmet and a jacket of their own).
+  const PILLION_SHARE = 0.2;
+
+  // What a bike takes, against a car's (vehicle.js damage: 1000 health either way). There's no
+  // shell round it: Jay's bullets reach a vehicle at 0.45 of the weapon's damage (combat.js), so
+  // x5.8 is 2.6 times the weapon's own. A pistol has it on fire in 10 body shots and wrecked in 12,
+  // a Wasp or a Mantis burst in about a second and a half, the Gator in three blasts up close.
+  // Gunfire from the street on Jay's own bike counts for less (most of it is aimed at him, and he
+  // can be hit now: combat.js npcFire). Blasts and fire finish one off sooner; knocks less (it
+  // glances off what it hits).
+  const HURT = { bullet: 5.8, npcOnJay: 3.5, blast: 2.5, fire: 2, crash: 0.45 };
+  const BLOW_JAY = 55; // Jay's knock when the bike goes up under him (its own blast is smaller: feedback.js)
   const HELMETS = [0x16171a, 0xf2f2ee, 0xc8202a, 0x1d4fb8, 0xf2c500];
   const JACKETS = [0x2b2f35, 0x5c3a24, 0x1d2e52, 0x6e1a1a, 0x3a3d42];
 
@@ -127,6 +139,8 @@
       frame: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.45 }),
       tyre: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }),
       rider: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 }),
+      // A burnt-out wreck's frame and forks (the frame's own colours, charred): one for every wreck.
+      burnt: new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x2e2a27, roughness: 0.95, metalness: 0.15 }),
     };
     return M;
   }
@@ -372,7 +386,7 @@
     const arm = ik2(shZ, shY, g.z, g.y, 0.29, 0.3, -1);
     const o = {
       root: { y: hipY - 0.94, z: hipZ },
-      pts: { hipY, hipZ, kneeY: leg.my, kneeZ: leg.mz, peg, shY, shZ, elY: arm.my, elZ: arm.mz, grip: g, lean },
+      pts: { hipY, hipZ, kneeY: leg.my, kneeZ: leg.mz, peg, shY, shZ, elY: arm.my, elZ: arm.mz, grip: g, lean, hdY: shY + Math.cos(lean) * 0.22, hdZ: shZ + Math.sin(lean) * 0.22 + 0.02 },
       jay: {
         w: 1,
         hipL: leg.t1, hipR: leg.t1, kneeL: leg.t1 - leg.t2, kneeR: leg.t1 - leg.t2,
@@ -521,13 +535,13 @@
       if (this.rider) this.rider.visible = on;
     }
 
-    /** A passenger on the back (crew riding along with Jay), in their own colours (crowd.js's look). */
+    /** A passenger on the back (crew riding along with Jay, or traffic's), in their own colours (crowd.js's look; traffic's wear a helmet). */
     setPillion(look) {
       if (look === this._pillionOn || !this.spec.pil) return;
       this._pillionOn = look;
       if (look) {
         const L = look === true ? {} : look;
-        const geo = riderGeo(this.id, true, { helmet: null, top: L.top || JACKETS[(this._look >> 5) % JACKETS.length], bottom: L.bottom || 0x2b3a55, skin: L.skin || 0xc68a62, hair: L.hair === undefined ? 0x2a1a12 : L.hair });
+        const geo = riderGeo(this.id, true, { helmet: L.helmet === undefined ? null : L.helmet, top: L.top || JACKETS[(this._look >> 5) % JACKETS.length], bottom: L.bottom || 0x2b3a55, skin: L.skin || 0xc68a62, hair: L.hair === undefined ? 0x2a1a12 : L.hair });
         if (!this.pillion) this.pillion = this.mesh(geo, mats().rider);
         else this.pillion.geometry = geo;
       }
@@ -562,8 +576,15 @@
     setDamage(k) {
       k = clamp(+k || 0, 0, 1);
       this.state.damage = k;
-      this.paint.color.setHex(this.color).multiplyScalar(1 - k * 0.55);
-      this.paint.roughness = 0.35 + k * 0.5;
+      // Blown up (vehicle.js explode: 1; a beating stops at 0.9): burnt out, paint and metal alike.
+      const burnt = k >= 0.99;
+      this.paint.color.setHex(this.color).multiplyScalar(burnt ? 0.16 : 1 - k * 0.55);
+      this.paint.roughness = burnt ? 0.95 : 0.35 + k * 0.5;
+      if (burnt && !this._burnt) {
+        this._burnt = true;
+        const mm = mats();
+        for (const m of this.meshes) if (m.material === mm.frame) m.material = mm.burnt;
+      }
     }
 
     /** A respray (sprayshops.js). */
@@ -593,6 +614,52 @@
   const _w = { x: 0, z: 0 };
   let game = null;
 
+  /**
+   * Where a ray (o + d·t, d a unit vector) first meets a capsule round the segment (0, ay, az)–(0, by, bz)
+   * (the people on a bike all sit in its middle plane), r across front to back and r / sx from side to
+   * side (a torso is broader than it is deep: x is scaled by sx first), or -1. The entry is taken where
+   * the ray comes within r of the segment's nearest point: near enough for a bullet.
+   */
+  function rayCapsule(ox, oy, oz, dx, dy, dz, ay, az, by, bz, r, sx, maxT) {
+    const vy = by - ay;
+    const vz = bz - az;
+    const wx = ox * sx;
+    const wy = oy - ay;
+    const wz = oz - az;
+    const ux = dx * sx;
+    const a = ux * ux + dy * dy + dz * dz;
+    const b = dy * vy + dz * vz;
+    const cc = vy * vy + vz * vz;
+    const dd = ux * wx + dy * wy + dz * wz;
+    const e = vy * wy + vz * wz;
+    const den = a * cc - b * b;
+    let s = den > 1e-6 ? clamp((a * e - b * dd) / den, 0, 1) : 0;
+    const t = clamp((b * s - dd) / a, 0, maxT);
+    s = clamp(((wy + dy * t) * vy + (wz + dz * t) * vz) / cc, 0, 1);
+    const px = wx + ux * t;
+    const py = wy + dy * t - vy * s;
+    const pz = wz + dz * t - vz * s;
+    const q = px * px + py * py + pz * pz;
+    if (q > r * r) return -1;
+    const t0 = t - Math.sqrt((r * r - q) / a);
+    return t0 < maxT ? Math.max(0, t0) : -1;
+  }
+
+  /** A ray against a sphere at (0, cy, cz) of radius r: the distance in, or -1. */
+  function raySphere(ox, oy, oz, dx, dy, dz, cy, cz, r, maxT) {
+    const wy = oy - cy;
+    const wz = oz - cz;
+    const t = -(ox * dx + wy * dy + wz * dz);
+    if (t < -r) return -1;
+    const px = ox + dx * t;
+    const py = wy + dy * t;
+    const pz = wz + dz * t;
+    const q = px * px + py * py + pz * pz;
+    if (q > r * r) return -1;
+    const t0 = t - Math.sqrt(r * r - q);
+    return t0 < maxT ? Math.max(0, t0) : -1;
+  }
+
   function register() {
     if (!VH.Vehicle || !VH.CarModels) return;
     const T = VH.CarModels.TYPES;
@@ -618,6 +685,8 @@
         this._v0x = 0;
         this._v0z = 0;
         this._riderGone = false; // the AI's rider was pulled or thrown off
+        this.aiPillion = null; //   traffic's passenger on the back (a look for setPillion), or null
+        this._wobble = 0; //        s: its rider shot off at speed, it weaves on before it goes over
         this._crewT = 0;
         this.voiceRange = 60;
         this.camNear = 0.8; // camera.js: in closer and lower than for a car
@@ -640,6 +709,18 @@
         const player = this.driver === 'player';
         this._v0x = this.vel.x;
         this._v0z = this.vel.z;
+        // Its rider shot off (or blown off) at speed: it rolls on, weaving, and goes over.
+        if (this._wobble > 0) {
+          this._wobble -= dt;
+          if (this.driver || this._wobble <= 0 || Math.abs(this.vF) < 2) {
+            this._wobble = 0;
+            inp.steer = 0;
+            if (!this.driver) {
+              this._topple = true;
+              this._fallSide = this.lean >= 0 ? 1 : -1;
+            }
+          } else inp.steer = Math.sin(this._wobble * 13) * 0.45;
+        }
         // Jay bailed out at speed: with nobody on it, it goes over.
         if (this._topple) {
           if (this.driver) this._topple = false;
@@ -741,9 +822,168 @@
         }
       }
 
-      /** A bike glances off what it hits (and its rider takes the knock): crashes dent it less than a car. */
+      /**
+       * A bike glances off what it hits (and its rider takes the knock): crashes dent it less than a
+       * car. Nothing shields it from bullets, blasts or fire, though (HURT). Another player's is
+       * theirs to scale (mp-puppets.js passes the hit on as it came).
+       */
       damage(amount, source, kind) {
-        super.damage(kind === 'crash' ? amount * 0.45 : amount, source, kind);
+        if (!this.puppet) {
+          if (kind === 'crash') amount *= HURT.crash;
+          else if (kind === 'bullet') amount *= this.driver === 'player' && source && typeof source === 'object' ? HURT.npcOnJay : HURT.bullet;
+          else if (kind === 'blast') amount *= HURT.blast;
+          else if (kind === 'fire') amount *= HURT.fire;
+        }
+        super.damage(amount, source, kind);
+      }
+
+      /** It goes up with someone still on: they're thrown off by it (the blast itself, feedback.js, hurts a person; Jay takes BLOW_JAY). */
+      explode() {
+        if (this.wrecked) return;
+        if (!this.puppet) {
+          if (this.driver === 'player') throwJay(this, 12, null, BLOW_JAY, 'blast');
+          else {
+            this.unseat('pillion', 'blast');
+            this.unseat('rider', 'blast');
+          }
+        }
+        super.explode();
+      }
+
+      /**
+       * Who's sitting on it that a bullet can hit (rayRiders; combat.js trace): 1 the rider (the AI's
+       * kit figure, or Jay), 2 someone on the back (traffic's, or a crew member riding with Jay).
+       * Another player on it is theirs to be hit: mp-combat.js traceRemote.
+       */
+      riderMask() {
+        if (this.wrecked || this.fallen > 0.5) return 0;
+        let m = 0;
+        if ((this.driver === 'ai' && !this._riderGone) || (this.driver === 'player' && !this.puppet)) m |= 1;
+        const pil = this.model._pillionOn;
+        if (pil && pil !== this.mpPillion) m |= 2;
+        return m;
+      }
+
+      /**
+       * A ray (unit direction) against the people on it: each a torso (a capsule from the hips to the
+       * shoulders, 0.52 m across and 0.32 deep) and a head, where ridePose sits them, in the bike's frame and leaned with it. mask:
+       * which seats (riderMask). Returns the distance along the ray (or -1) and fills out.seat
+       * ('rider' | 'pillion') and out.head. No allocation: it runs for each bike near each bullet.
+       */
+      rayRiders(ox, oy, oz, dx, dy, dz, maxT, mask, out) {
+        if (!mask) return -1;
+        // Nowhere near (the ray passes more than 2.2 m from a point a metre above it): the usual case.
+        const rx = ox - this.pos.x;
+        const ry = oy - this.pos.y;
+        const rz = oz - this.pos.z;
+        const tc = clamp(-(rx * dx + (ry - 1) * dy + rz * dz), 0, maxT);
+        const qx = rx + dx * tc;
+        const qy = ry - 1 + dy * tc;
+        const qz = rz + dz * tc;
+        if (qx * qx + qy * qy + qz * qz > 4.84) return -1;
+        // Into the bike's frame (+Z forward), then into its lean (the body rolls about its base).
+        const c = Math.cos(this.yaw);
+        const s = Math.sin(this.yaw);
+        let lx = rx * c - rz * s;
+        const lz = rx * s + rz * c;
+        let ldx = dx * c - dz * s;
+        const ldz = dx * s + dz * c;
+        let ly = ry;
+        let ldy = dy;
+        if (this.twoWheeler && this.lean) {
+          const r = -this.lean;
+          const cr = Math.cos(r);
+          const sr = Math.sin(r);
+          const x0 = lx;
+          lx = x0 * cr + ly * sr;
+          ly = -x0 * sr + ly * cr;
+          const d0 = ldx;
+          ldx = d0 * cr + ldy * sr;
+          ldy = -d0 * sr + ldy * cr;
+        }
+        let best = -1;
+        for (let seat = 1; seat <= 2; seat++) {
+          if (!(mask & seat)) continue;
+          const P = ridePose(this.type, seat === 2).pts;
+          const tb = rayCapsule(lx, ly, lz, ldx, ldy, ldz, P.hipY, P.hipZ, P.shY, P.shZ, 0.16, 0.62, maxT);
+          const th = raySphere(lx, ly, lz, ldx, ldy, ldz, P.hdY, P.hdZ, 0.16, maxT);
+          const t = th >= 0 && (tb < 0 || th <= tb + 0.05) ? th : tb;
+          if (t < 0 || (best >= 0 && t >= best)) continue;
+          best = t;
+          out.seat = seat === 2 ? 'pillion' : 'rider';
+          out.head = t === th;
+        }
+        return best;
+      }
+
+      /**
+       * Someone comes off it: the AI's rider or the one on the back becomes a person (crowd.js) at
+       * their seat, in clothes like the kit figure's. why: 'shot' (knocked off with the bike's speed and
+       * the bullet's push, dir; the caller deals the bullet through agent.damage, so they bleed, fall
+       * or die as anyone shot does), 'blast' (left for the explosion event to throw: crowd.js), 'crash'
+       * (thrown with the bike's speed), 'jack' (Jay took the bike: they step off and run). Shot, blown or
+       * thrown off, nobody climbs back on. Without its rider the bike rolls on, weaves and goes down;
+       * without its passenger the rider panics and rides off hard. Returns the person, or null.
+       */
+      unseat(seat, why, dir, source, speed) {
+        const crowd = game && game.crowd;
+        const pil = seat === 'pillion';
+        if (pil ? !this.aiPillion : !(this.driver === 'ai' && !this._riderGone)) return null;
+        const look = this._personLook(pil);
+        if (pil) {
+          this.aiPillion = null;
+          this.model.setPillion(null);
+        } else {
+          if (this.aiPillion) this.unseat('pillion', why === 'shot' ? 'crash' : why, dir, source, speed);
+          this._riderGone = true;
+          this.driver = null;
+          this.controller = null;
+          this.role = 'abandoned';
+          this.input.accel = 0;
+          this.input.boost = 0;
+          this.input.handbrake = why === 'crash' || why === 'jack' ? 1 : 0;
+          this.model.setRider(false);
+          if (this.twoWheeler && why !== 'crash' && why !== 'jack') this._wobble = Math.abs(this.vF) > 3 ? 0.35 + Math.random() * 0.4 : 0.01;
+        }
+        if (pil && this.driver === 'ai' && this.controller && why !== 'jack') {
+          this.controller.aggressive = true;
+          this.controller.speedMul = Math.max(this.controller.speedMul || 1, 1.3);
+        }
+        if (this.wake) this.wake();
+        if (!crowd) return null;
+        const S = this.spec;
+        const at = why === 'jack' ? this.localToWorld((Math.random() < 0.5 ? -1 : 1) * (this.hx + 0.9), pil ? S.pil.z : S.seat.z, {}) : this.localToWorld(0, pil ? S.pil.z : S.seat.z, {});
+        const a = crowd.spawn(at.x, at.z, { y: this.pos.y, heading: this.yaw, look });
+        if (why === 'jack') {
+          if (crowd._flee) crowd._flee(a, this.pos.x, this.pos.z, 6 + Math.random() * 3);
+          return a;
+        }
+        a.pos.y = this.pos.y + 0.5;
+        if (why === 'blast') return a;
+        const vx = this._v0x || this.vel.x;
+        const vz = this._v0z || this.vel.z;
+        const sp = speed !== undefined ? speed : Math.hypot(vx, vz);
+        // (One shot off the back of a bike that rides on goes over the side, out of its way.)
+        const side = pil && this.driver ? (dir && dir.x * Math.cos(this.yaw) - dir.z * Math.sin(this.yaw) < 0 ? -2.5 : 2.5) : 0;
+        const fx = side * Math.cos(this.yaw);
+        const fz = -side * Math.sin(this.yaw);
+        const keep = side ? 0.6 : 0.8;
+        if (why === 'crash') a.knock(vx * 0.7, 3 + sp * 0.12, vz * 0.7, clamp((sp - 6) * 3, 5, 60), 'crash', 2);
+        else a.knock(vx * keep + fx + (dir ? dir.x * 1.5 : 0), 2.2 + sp * 0.06, vz * keep + fz + (dir ? dir.z * 1.5 : 0), 0, source || 'player', 1.4);
+        VH.events.emit('bike:thrown', { v: this, speed: sp, player: false, agent: a, why, seat });
+        return a;
+      }
+
+      /** Clothes for a person coming off it, like the kit figure's: its jacket and jeans, a cap for the helmet. */
+      _personLook(pil) {
+        const L = VH.Crowd ? VH.Crowd.randomLook() : {};
+        const n = this.model._look;
+        const P = pil ? this.aiPillion || {} : null;
+        L.top = L.trim = L.shirt = pil ? P.top || L.top : JACKETS[(n >> 3) % JACKETS.length];
+        L.bottom = pil ? P.bottom || L.bottom : 0x2b3a55;
+        L.skin = pil ? P.skin || L.skin : 0xc68a62;
+        L.cap = true;
+        return L;
       }
 
       /**
@@ -799,7 +1039,10 @@
         const m = this.model;
         // Being pulled off: the real person takes the kit rider's place.
         const e = this.sys.entering;
-        if (e && e.v === this && e.jacked && e.phase !== 'walk') this._riderGone = true;
+        if (e && e.v === this && e.jacked && e.phase !== 'walk') {
+          this._riderGone = true;
+          if (this.aiPillion) this.unseat('pillion', 'jack'); // (whoever was on the back gets off and runs)
+        }
         m.setRider(this.driver === 'ai' && !this._riderGone);
         if (m.stand) m.stand.visible = this._stand > 0.5 && this.fallen < 0.5;
         // A crew member riding with Jay sits on the back (missions.js: crew inCar).
@@ -809,7 +1052,7 @@
           let on = null;
           const crowd = this.driver === 'player' && game && game.crowd;
           if (crowd) for (const a of crowd.agents) if (a.inCar === this && !a.dead) { on = a.look || true; break; }
-          m.setPillion(on || this.mpPillion || null); // (Multiplayer: another player riding along, mp-world.js)
+          m.setPillion(on || this.mpPillion || (this.driver === 'ai' && !this._riderGone && this.aiPillion) || null); // (Multiplayer: another player riding along, mp-world.js)
         }
       }
 
@@ -993,7 +1236,7 @@
 
   // --------------------------------------------------------- coming off
   /** Jay comes off: out of the saddle with the bike's speed, a tumble (a ragdoll), damage, back up. */
-  function throwJay(v, speed, other) {
+  function throwJay(v, speed, other, damage, source) {
     const g = game;
     const p = g.player;
     if (p.vehicle !== v || p.state !== 'vehicle') return;
@@ -1022,31 +1265,62 @@
     // Over the bars: the upper body is flung on ahead of the legs.
     const l = Math.hypot(vx, vz) || 1;
     p.throwHit = { x: vx / l, y: 0.25, z: vz / l, power: clamp(speed * 0.12, 1.5, 4.5) };
-    p.knock(clamp((speed - 7) * 2.3, 6, 65), other && other.driver === 'ai' ? other : 'crash');
+    // (Thrown by a blast: what it took counts towards that blast's own hurt this frame, combat.js blastDamage.)
+    if (source === 'blast') {
+      p._blastT = g.time;
+      p._blastDmg = damage || 0;
+    }
+    p.knock(damage !== undefined ? damage : clamp((speed - 7) * 2.3, 6, 65), source || (other && other.driver === 'ai' ? other : 'crash'));
     VH.events.emit('vehicle:exit', { v, bail: true, thrown: true });
     VH.events.emit('bike:thrown', { v, speed, player: true });
     void sys;
   }
 
-  /** An AI rider comes off: a person on the road (crowd.js), knocked flying. */
-  function throwRider(v, speed) {
-    const crowd = game && game.crowd;
-    const traffic = v.role === 'traffic';
-    v._riderGone = true;
-    v.driver = null;
-    v.controller = null;
-    v.role = 'abandoned';
-    v.input.accel = 0;
-    v.input.handbrake = 1;
-    if (!crowd) return;
+  /**
+   * A blast at (x, y, z) with reach r for a person on foot: Jay comes off his bike if he'd be in it where he
+   * sits (his chest, as combat.js blastDamage measures it), unhurt by the throw itself. True if he did.
+   */
+  function blastThrow(v, x, y, z, r) {
+    const p = game.player;
+    if (p.vehicle !== v || p.state !== 'vehicle' || p.isDead) return false;
+    const at = v.localToWorld(0, v.spec.seat.z + 0.3, _blastAt);
+    const d = Math.hypot(at.x - x, v.pos.y + v.spec.seat.y + 0.9 - (y === undefined ? v.pos.y : y), at.z - z);
+    if (d >= r) return false;
+    throwJay(v, 8 + 10 * (1 - d / r), null, 0, 'blast');
+    return true;
+  }
+  const _blastAt = { x: 0, z: 0 };
+
+  /** Jay died on it (player.js _die has let go of it): his body leaves the saddle with its speed, and it goes over. */
+  function fallOff(v) {
+    const p = game.player;
     const at = v.localToWorld(0, v.spec.seat.z, {});
-    const a = crowd.spawn(at.x, at.z, { y: v.pos.y, heading: v.yaw });
-    a.pos.y = v.pos.y + 0.5;
-    a.knock(v._v0x * 0.7, 3 + speed * 0.12, v._v0z * 0.7, clamp((speed - 6) * 3, 5, 60), 'crash', 2);
+    v.driver = null;
+    v.input.accel = 0;
+    v.input.steer = 0;
+    v.input.boost = 0;
+    v.input.handbrake = 0;
+    v.horn = false;
+    v.role = 'abandoned';
+    v.persistent = !!(v.missionOwned || v.keep);
+    if (v.twoWheeler && !v.wrecked) {
+      v._topple = true;
+      v._fallSide = v.lean >= 0 ? 1 : -1;
+    }
+    p.pos.set(at.x, v.pos.y + 0.3, at.z);
+    p.prevPos.copy(p.pos);
+    p.vel.set(v.vel.x * 0.75, 2, v.vel.z * 0.75);
+    p.model.setVisible(true);
+    VH.events.emit('vehicle:exit', { v, bail: true, thrown: true });
+  }
+
+  /** An AI rider comes off in a smash: a person on the road (crowd.js), knocked flying (Bike.unseat; anyone on the back too). */
+  function throwRider(v, speed) {
+    const traffic = v.role === 'traffic';
+    const a = v.unseat('rider', 'crash', null, 'crash', speed);
     // Once up again, a rider from the traffic picks the bike up and rides on (so it doesn't
-    // lie in the road for good, with the traffic queued behind it).
-    if (traffic) a.brain = remount(v);
-    VH.events.emit('bike:thrown', { v, speed, player: false, agent: a });
+    // lie in the road for good, with the traffic queued behind it). Not one who was shot off.
+    if (a && traffic) a.brain = remount(v);
   }
 
   /** The thrown rider's brain once back on their feet: walk back to the bike and ride off on it, unless it's gone, taken, or Jay is standing over it. */
@@ -1107,6 +1381,34 @@
       if (e.v && e.v.isBike) e.v.crash(e.speed, e.other);
       if (e.other && e.other.isBike) e.other.crash(e.speed, e.v);
     });
+    // A blast near a bike throws whoever's on it (vehicles/feedback.js has already dented the bike;
+    // a wreck has thrown them itself: Bike.explode). An AI's rider and passenger become people where
+    // they sat, for crowd.js's own handler of this event (it runs after this one: this is bound as
+    // the scripts load, the crowd's when the game is made) to throw and hurt like anyone in it.
+    VH.events.on('explosion', (e) => {
+      const list = game && game.vehicles && game.vehicles.list;
+      if (!list) return;
+      for (const v of list) {
+        if (!v.isBike || v.puppet || v.wrecked) continue;
+        const d = Math.hypot(v.pos.x - e.x, v.pos.z - e.z);
+        if (d > e.radius * 0.85 || !v.riderMask()) continue;
+        if (v.driver === 'player') {
+          // Jay only comes off here, within the reach the blast has for him on foot (radius / 1.2,
+          // feedback.js): whoever set it off hurts him through combat.js blastDamage, once, as on foot.
+          // Another player's blast goes by the on-foot rules first (mp-combat.js remoteBlast).
+          if (e.source !== 'remote') blastThrow(v, e.x, e.y, e.z, e.radius / 1.2);
+        } else {
+          v.unseat('pillion', 'blast');
+          v.unseat('rider', 'blast');
+        }
+      }
+    });
+    // Jay killed in the saddle (shot, burned): his body comes off and the bike goes on without him.
+    VH.events.on('player:died', () => {
+      const list = game && game.vehicles && game.vehicles.list;
+      if (!list) return;
+      for (const v of list) if (v.isBike && v.driver === 'player' && !v.puppet) fallOff(v);
+    });
     // A good long wheelie gets a word on screen (and five seconds a trophy: achievements.js).
     VH.events.on('bike:wheelie', (e) => {
       if (game && game.hud && e.v === game.player.vehicle) game.hud.showToast('Wheelie! ' + e.time.toFixed(1) + ' s');
@@ -1120,7 +1422,14 @@
         const d = this.world && this.world.districtAt && this.world.districtAt(lp.x, lp.z);
         const share = d && TRAFFIC_SHARE[d.id] !== undefined ? TRAFFIC_SHARE[d.id] : 0.08;
         if (Math.random() < share) type = pick((d && BIKES_BY_DISTRICT[d.id]) || TRAFFIC_BIKES, Math.random());
-        return spawnAt.call(this, lp, type);
+        const v = spawnAt.call(this, lp, type);
+        // Some ride two up (single player: a passenger isn't part of what Multiplayer shares of a bike).
+        const mp = this.game && this.game.mp && this.game.mp.active;
+        if (v && v.isBike && v.spec.pil && !mp && Math.random() < PILLION_SHARE) {
+          const n = Math.floor(Math.random() * 25);
+          v.aiPillion = { helmet: HELMETS[(n + 2) % HELMETS.length], top: JACKETS[Math.floor(n / 5)], bottom: 0x2e3f5c, skin: 0xc68a62 };
+        }
+        return v;
       };
       TS.prototype._bikeWrap = true;
     }
@@ -1155,5 +1464,5 @@
 
   register();
   install();
-  VH.Bikes = { SPECS, TYPES, VOICES, mount, ridePose };
+  VH.Bikes = { SPECS, TYPES, VOICES, mount, ridePose, blastThrow };
 })();
