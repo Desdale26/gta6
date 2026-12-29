@@ -91,6 +91,7 @@
         this.bestEl.append(c);
       }
       this.game.ui.show('arcade', true);
+      this.playBtn.focus({ preventScroll: true }); // (Enter, or A on a pad, plays)
       this._padStart();
     }
 

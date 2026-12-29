@@ -33,4 +33,12 @@ R10 low: crowd shader ternary may run rot noise in story
   - R7 CRATE_POOL module const; callKey cached per device (cleared onPause); crate roulette models cached (_crateModels) instead of a new pickup() every flick.
   - R8 _end restores _was.hours (setTime, night factor, env map).
   - R10 crowd.js: rot code under #ifdef VH_ROT; CrowdRenderer.setRot(on)/compileRot (arena._compile warms it at Arcade); outbreak start/_end toggle it.
-- Next: play-verify script (scratch fix1.mjs), outbreak-test, smoke, save-test, perf, screenshots, report.
+- Step 2 (played: scratch fix1.mjs -> fix1b.log, fix2.mjs -> fix2.log; shots2/, shots3/, sheet-*.png):
+  - C1 8 gate cases (every gate both ways, 7 lanes -1..1, watchdog held off): all within 3 m of Jay in 28-32 s (walk time). All gates open, natural waves 1-3: 163/139/191 s, stuck watch empty.
+  - C2 shambler outside the south fence and behind the shut N gate: killed. Camera may sit outside the wire with Jay's back to it (as at the airfield fence, SOLID only).
+  - R1 Porter (roof 2.44) and Mesa (1.89): first hit 3.9/3.8 s, dragged off 4.6/4.5 s, knocked, 48 hp (shot f-r1-pulled-off).
+  - R5 sign faces were reversed at first (_signQuad's first face is seen from -normal): swapped; 8 stills (sheet-signs1/2) all name the sector beyond. Prompts/blips/banners right.
+  - R2 game-over: D-pad moves Play again <-> Quit, A plays again. Arcade: B backs out, A plays; Play now focused on open.
+  - R3 breakT 19.3 after G mid-wave; R4 label 'Airdrop crate (950 pts)' after Play again; R6 self-swell chain 0 credited, Jay's shot 4; R8 hours 17.22 restored; R10 programs 2 -> 3 at Arcade, no new compile at Play, VH_ROT off after quit; C3 Statistics hidden; C4 Achievements total 80, credits '89 achievements'.
+  - outbreak-test.mjs: new 'what OUTBREAK-FIX put right' section (7 checks) + hours/rot after quit.
+- Next: outbreak-test run, perf.sh (before = git archive c84dee6 in scratch/before), smoke, save-test, report.

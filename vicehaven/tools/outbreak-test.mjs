@@ -114,10 +114,11 @@ try {
     g.quitToTitle();
     const btn = Array.from(document.querySelectorAll('#screen-title .menu-btn')).find((b) => b.textContent.trim() === 'Arcade');
     const before = { built: !!(g.outbreak.arena && g.outbreak.arena.built) };
+    const hours = g.environment.hours;
     btn.click();
     const a = g.outbreak.arena;
     return {
-      before, btn: !!btn, screen: g.ui.current, built: a.built, inScene: !!a.group.parent, colsOn: a.cols.filter((c) => c.flags).length,
+      before, hours, btn: !!btn, screen: g.ui.current, built: a.built, inScene: !!a.group.parent, colsOn: a.cols.filter((c) => c.flags).length,
       items: a.items.filter((i) => i.enabled).length, entries: a.entries.length, windows: a.entries.filter((e) => e.kind === 'window').length,
       climbs: a.entries.filter((e) => e.kind === 'climb').length, stations: a.stations.length, gates: a.gates.length,
       table: !!document.querySelector('#screen-arcade .ob-table'), play: !!document.querySelector('#screen-arcade .btn-primary'),
@@ -418,6 +419,113 @@ try {
   });
   record('Play again: a fresh game where we stand (gates down, barricades whole, 500 points, pistol and knife only)', again.state === 'playing' && again.hp >= 100 && again.wave === 0 && again.points === 500 && again.hungry === 0 && again.gatesShut && again.planks && again.weapons === 'fists,knife,pistol' && !again.screen, again);
 
+  // ------------------------------------------- what OUTBREAK-FIX put right
+  const fx = await p.evaluate(() => {
+    const g = VH.game;
+    const o = g.outbreak;
+    const A = o.arena;
+    const P = g.player;
+    const r = o.run;
+    const out = { rot: !!g.crowd.renderer.material.defines.VH_ROT, crate: A.crateItem.label };
+    // The gate signs, prompts and blips name the sector beyond them (gate 3 from sector A: Lamplight Corner).
+    P.teleport(-246, -96, 0, g.physics.groundHeight(-246, -96, 1.2));
+    g.advance(0.5);
+    o._labels();
+    out.gate3 = A.items.find((it) => it.id === 'ob_gate_3').label;
+    r.points = 9000;
+    // Bullets through the chain-link: a Hungry held outside the south fence, three shots from inside.
+    r.phase = 'wave';
+    r.queue = [];
+    r.wave = 1;
+    P.teleport(-282, -91, 0, 0);
+    g.advance(0.3);
+    o._spawn(0);
+    let a = o.hungry[o.hungry.length - 1];
+    a.pos.set(-282, 0, -81);
+    const h0 = a.health;
+    for (let i = 0; i < 16; i++) {
+      a.ob.mode = 'stagger';
+      a.ob.stagger = 99;
+      const C = g.renderer.camera.position;
+      g.cameraRig.yaw = Math.atan2(a.pos.x - C.x, a.pos.z - C.z);
+      g.cameraRig.pitch = Math.atan2(1.2 - C.y, Math.hypot(a.pos.x - C.x, a.pos.z - C.z));
+      T.hold('aim');
+      if (i % 5 === 0) T.press('fire');
+      g.advance(0.05);
+    }
+    T.release();
+    out.fence = { h0, h1: a.dead ? 0 : Math.round(a.health) };
+    o._clearHungry();
+    // Every gate open: shamblers on the far lanes at the N gate walk through it to Jay 20 m past it (they used to stop at it).
+    for (const gt of A.gates) A.openGate(gt);
+    P.godMode = true;
+    const list = [];
+    for (const lane of [-1, 1]) {
+      o._spawn(0);
+      a = o.hungry[o.hungry.length - 1];
+      a.ob.lane = lane;
+      a.ob.speed = 1.6;
+      a.ob.mode = 'chase';
+      a.pos.set(-252, 0, -192 + lane * 2);
+      list.push(a);
+    }
+    for (let i = 0; i < 260; i++) {
+      g.advance(0.1);
+      P.teleport(-222, -192, 0, 0);
+      for (const x of list) x.ob.stuckT = 0; // (the route alone, not the watchdog)
+    }
+    out.gateWalk = list.map((x) => +Math.hypot(x.pos.x + 222, x.pos.z + 192).toFixed(1));
+    o._clearHungry();
+    // A van roof is no refuge: they drag him off it.
+    const v = g.vehicles.spawn('porter', -284, -118, 0, {});
+    g.advance(0.3);
+    const roof = g.vehicles.roofHeight(v.pos.x, v.pos.z, 9);
+    P.teleport(v.pos.x, v.pos.z, 0, roof);
+    P.pos.y = P.prevPos.y = roof + 0.02;
+    g.advance(0.3);
+    const y0 = P.pos.y;
+    for (let k = 0; k < 3; k++) {
+      o._spawn(0);
+      a = o.hungry[o.hungry.length - 1];
+      a.pos.set(-286 + k * 2, 0, -110);
+      a.ob.mode = 'chase';
+    }
+    P.godMode = false;
+    P.health = P.maxHealth;
+    let off = -1;
+    for (let i = 0; i < 250 && off < 0; i++) {
+      g.advance(0.1);
+      if (P.pos.y < y0 - 1) off = +(i * 0.1).toFixed(1);
+    }
+    out.roof = { roof: +roof.toFixed(2), y0: +y0.toFixed(2), off, hp: Math.round(P.health) };
+    o._clearHungry();
+    g.vehicles.remove(v);
+    g.advance(3);
+    P.health = P.maxHealth;
+    P.armor = 0;
+    if (P.state !== 'ground') P.respawn();
+    o.unstick();
+    // G pressed mid-wave is not kept for the next break.
+    r.phase = 'wave';
+    r.queue = [];
+    T.press('lights');
+    g.advance(0.5);
+    out.breakAfterG = +r.breakT.toFixed(1);
+    // Pause: no Statistics (the story's, emptied while Outbreak runs).
+    g.pause();
+    out.stats = getComputedStyle(g.ui.statsBtn).display;
+    g.resume();
+    g.advance(0.3);
+    return out;
+  });
+  record('the Hungry\'s rot shader variant only while a game is on', fx.rot, fx);
+  record('Play again: the crate\'s prompt is its own again (with its price)', /Airdrop crate \(950/.test(fx.crate), fx);
+  record('a gate\'s prompt names the sector beyond it (S gate from A: Lamplight Corner)', /Lamplight Corner/.test(fx.gate3), fx);
+  record('bullets go through the chain-link fence', fx.fence.h1 < fx.fence.h0, fx);
+  record('through an open gate on the far lanes: they walk on to Jay (none left standing at the gate)', fx.gateWalk.every((d) => d < 3), fx);
+  record('on a van roof they reach him and drag him off', fx.roof.y0 > 2 && fx.roof.off >= 0 && fx.roof.off < 15, fx);
+  record('G mid-wave does not cut the next break short; no Statistics in pause', fx.breakAfterG > 18 && fx.stats === 'none', fx);
+
   // ------------------------------------------------------ quit to title
   const q = await p.evaluate(() => {
     const g = VH.game;
@@ -432,11 +540,13 @@ try {
       items: a.items.filter((i) => i.enabled).length, hungry: g.crowd.agents.filter((x) => x.ob).length, traffic: g.traffic.enabled, crowd: g.crowd.enabled,
       police: g.police.enabled, filter: !!g.interaction.filter, cls: document.body.classList.contains('ob-on'), hud: document.querySelector('.ob-hud').classList.contains('visible'),
       off: g.systems.filter((s) => s.mpOff).length, save: localStorage.getItem('vicehaven.save.v1'),
+      hours: g.environment.hours, rot: !!g.crowd.renderer.material.defines.VH_ROT,
     };
   });
   record('Quit to the title: the arena out of the scene, colliders and prompts off, no Hungry left', q.state === 'title' && !q.active && !q.inScene && q.colsOn === 0 && q.items === 0 && q.hungry === 0 && q.n > 0, q);
   record('… traffic, walkers and police back on, no prompt filter, no world system left off, the HUD gone', q.traffic && q.crowd && q.police && !q.filter && !q.cls && !q.hud && q.off === 0, q);
   record('the story save was never touched by Outbreak', q.save === save0, { same: q.save === save0 });
+  record('… the title\'s hour as it was before, and the crowd shader without the rot', Math.abs(q.hours - t0.hours) < 0.05 && !q.rot, { hours: q.hours, before: t0.hours, rot: q.rot });
 
   // --------------------------------------------- the story afterwards
   const st2 = await p.evaluate(() => {

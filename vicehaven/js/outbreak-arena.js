@@ -565,12 +565,13 @@
       const moving = new THREE.Group();
       moving.position.set(n.x, 0, n.z);
       moving.add(new THREE.Mesh(panel.build(), this.mats.kit), new THREE.Mesh(link.build(), this.mats.mesh));
-      // Its sign, SECTOR B · TANNER ROW · 750: each face names the sector behind it, as seen from the front.
-      const front = this.zoneAt(n.x + uz * 4, n.z + ux * 4); // (the sector the sign's front face looks into)
+      // Its sign, SECTOR B · TANNER ROW · 750: each face names the sector beyond the gate as seen from that face.
+      const front = this.zoneAt(n.x + uz * 4, n.z + ux * 4); // (the sector on the (uz, ux) side)
       const back = front === d.zones[0] ? d.zones[1] : d.zones[0];
       const sb = new VH.GeometryBuilder({ uv: true });
       const face = (q) => this._sign(['SECTOR ' + ZONE_LETTERS[q] + ' · ' + ZONE_NAMES[q].toUpperCase(), pts(d.price)], 'gate');
-      this._signQuad(sb, face(back), 0, 2.1, 0, uz, ux, 3.2, 0.8, face(front));
+      // (_signQuad's first face is the one seen from the far side of its normal: from `back` it reads `front`.)
+      this._signQuad(sb, face(front), 0, 2.1, 0, uz, ux, 3.2, 0.8, face(back));
       moving.add(new THREE.Mesh(sb.build(), this.mats.signs));
       g.add(moving);
       this.group.add(g);
