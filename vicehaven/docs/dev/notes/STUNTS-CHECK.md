@@ -15,3 +15,11 @@ Every browser run through /home/user/gta6-wild/vb.
 - F-b detach('air') leaves S.holdP/holdR at 0 -> W still held from the pipe/wall becomes nose-down input at once: pipe exit -> flips 1, crash (s2 PIPE vireo ev).
 - F-c Colossus run-out: lands 35-39 m/s, 42 m flat to the east fence x -1065.6: W held -> fence at 48-52 m/s, drifter hp 965->315, vireo 850->200 then exploded, Jay knocked out (s2 MEGA, shot s2-mega-vireo). TODO: test braking from touchdown, no nitro.
 - F-d loop exit (x -1260.5 southwards) at 41-48 m/s points at the Colossus side 116 m away. TODO: braking test.
+
+## Resume (Dec 29 06:20 UTC)
+- s3 (braking): Colossus braking from touchdown stops on the landing (x -1152 no nitro, -1124 with nitro): fine. Loop braked from exit stops at z -747..-757: fine. Loop with W held after exit (needed to get round): 48 m/s into the Colossus side at (-1260.5, -698.2), hp 1000->350 (all 3 run-ups). Wall of Death exit with W held: fence at (-1166, -858.5) at 37 m/s, hp 350, combo LOST 864.
+- s3 pipe weave plain W: vertical 12.4 m above the 6.5 m lip (y 18.9) - cap formula stuntphys.js:443 gives 10+(v-10)*0.3 m/s.
+- s4/s8/s9: wheelie scores (WHEELIE 767 banked). Drift: scores only with W held during the handbrake (pattern A); handbrake without throttle (B) or steer only (C) never passes slip 0.26 below 22 m/s. 14 m/s drifts reach 57-78 pts < 120 minimum -> discarded. Not a bug (design), maybe a note.
+- s6/s7 skulls: all 12 reachable on foot (s6 'blocked' were obstacles 15 m out; from 8 m every skull starts from most directions).
+- F-b confirmed in code: detach('air') stuntphys.js:378-388 sets wasAir=true, so the takeoff block (air() :115-130) never sets holdP/holdR; airTime=0.6 -> k=1 at once.
+- NEXT: s10 park run (arch, medals, pause, death, exit), s11 rampages played, s12 title/new game/save/MP, perf.
