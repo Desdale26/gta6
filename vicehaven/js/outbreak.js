@@ -336,9 +336,6 @@
       VH.events.on('agent:died', (e) => this.active && e.agent && e.agent.ob && this._died(e));
       VH.events.on('agent:hurt', (e) => this.active && e.agent && e.agent.ob && this._hurt(e));
       VH.events.on('player:damaged', (e) => this.active && this._playerHurt(e));
-      VH.events.on('gunshot', (e) => {
-        if (this.active && e.byPlayer && this.run) this.run.shots++;
-      });
     }
 
     // ------------------------------------------------------- start / quit
@@ -642,6 +639,7 @@
         }
       }
       if (r.doubleT > 0) r.doubleT -= dt;
+      this._countShots(r);
       this._waveStep(dt);
       this._repairHold(dt);
       this._leash(dt);
@@ -718,7 +716,7 @@
       r.phase = 'break';
       r.breakT = BREAK;
       const bonus = 100 + 25 * r.wave;
-      this._award(bonus, false, 'Wave ' + r.wave + ' cleared');
+      this._award(bonus, false); // (the banner says so)
       this.sound.clear();
       if (g.audio.stopMusic) g.audio.stopMusic(2);
       this.ui.waveClear(r.wave, bonus, this.callKey());
@@ -1317,6 +1315,20 @@
       c.select(st.id);
       g.hud.notify({ title: w.name, text: 'Off the wall and in your hands. Its ammo costs half the price here.', icon: '✦', duration: 3500 });
       return 1;
+    }
+
+    /** Rounds fired (for the accuracy on the game-over screen): what left the magazine of the gun in his hands. */
+    _countShots(r) {
+      const c = this.game.combat;
+      const w = c.weapon;
+      const inv = w && c.inventory[w.id];
+      if (!inv || w.kind === 'melee' || w.kind === 'thrown') {
+        this._shotW = null;
+        return;
+      }
+      if (this._shotW === w.id && inv.mag < this._shotMag) r.shots += this._shotMag - inv.mag;
+      this._shotW = w.id;
+      this._shotMag = inv.mag;
     }
 
     /** The wall-buys' prompts say what pressing will cost now (a gun he has: its ammo, for half). */

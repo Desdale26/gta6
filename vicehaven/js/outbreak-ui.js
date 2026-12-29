@@ -228,7 +228,9 @@
 
     /** "+90 Headshot" floating up (score points, why, and whether the multiplier counted). */
     pop(s, why, mult) {
-      const p = this.pops[this._popI++ % POPS];
+      const k = this._popI++;
+      const p = this.pops[k % POPS];
+      p.style.top = (k % 3) * 1.7 + 'rem'; // (two at once don't sit on top of each other)
       p.textContent = '+' + num(s) + (why ? ' ' + why : '') + (mult ? ' ×' + this.mode.run.mult : '');
       p.classList.remove('show');
       void p.offsetWidth;
