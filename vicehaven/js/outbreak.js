@@ -37,9 +37,9 @@
 
   // The Hungry. hp/speed by wave n; dmg before difficulty (player.js toughness); points for the kill.
   const TYPES = [
-    { id: 'shambler', name: 'Shambler', hp: (n) => 70 + 18 * (n - 1), speed: (n) => Math.min(2.3, 0.85 + 0.05 * n), dmg: 32, reach: 1.35, windup: 0.55, recover: 1.0, points: 60, height: 1, build: 1, radius: 0.3 },
+    { id: 'shambler', name: 'Shambler', hp: (n) => 60 + 16 * (n - 1), speed: (n) => Math.min(2.4, 1.0 + 0.06 * n), dmg: 32, reach: 1.35, windup: 0.55, recover: 1.0, points: 60, height: 1, build: 1, radius: 0.3 },
     { id: 'runner', name: 'Runner', hp: (n) => 50 + 13 * (n - 1), speed: (n) => Math.min(6.4, 4.9 + 0.06 * n), dmg: 22, reach: 1.25, windup: 0.32, recover: 0.75, points: 90, height: 0.97, build: 0.9, radius: 0.28 },
-    { id: 'brute', name: 'Brute', hp: (n) => 900 + 170 * n, speed: () => 1.55, dmg: 64, reach: 1.9, windup: 0.8, recover: 1.5, points: 500, height: 1.2, build: 1.5, radius: 0.48 },
+    { id: 'brute', name: 'Brute', hp: (n) => 700 + 140 * n, speed: () => 1.55, dmg: 64, reach: 1.9, windup: 0.8, recover: 1.5, points: 500, height: 1.2, build: 1.5, radius: 0.48 },
     { id: 'bloater', name: 'Bloater', hp: (n) => 110 + 20 * n, speed: () => 1.05, dmg: 0, reach: 1.7, windup: 0.9, recover: 0, points: 120, height: 1.02, build: 1.65, radius: 0.42 },
   ];
   const SHAMBLER = 0;
@@ -438,7 +438,7 @@
       p.money = 0;
       g.combat.load(null);
       g.combat.giveWeapon('knife', 0, true);
-      g.combat.giveWeapon('pistol', 45, true);
+      g.combat.giveWeapon('pistol', 90, true);
       g.combat.select('pistol');
       const s = this.arena.startSpot();
       p.teleport(s.x, s.z, s.yaw, g.physics.groundHeight(s.x, s.z, 1.2));
@@ -628,6 +628,11 @@
         return;
       }
       r.t += dt;
+      this._labelT = (this._labelT || 0) - dt;
+      if (this._labelT <= 0) {
+        this._labelT = 0.4;
+        this._labels();
+      }
       // The combo wears off.
       if (r.chain > 0) {
         r.chainT -= dt;
@@ -1156,9 +1161,11 @@
       }
       if (o.type === BRUTE && g.achievements) g.achievements.unlock('ob_brute');
       // Now and then they drop something: ammo for what he holds, armour, a first-aid kit.
-      const roll = Math.random();
       const w = g.combat.weapon;
-      if (roll < 0.045 && w && w.ammoType) g.combat.addPickup('ammo', w.id, Math.max(w.magSize || 10, 20), a.pos.x, a.pos.y + 0.6, a.pos.z, 0, true);
+      // (More ammo the less he has left: nobody should be down to the knife for long.)
+      const low = w && w.ammoType && (g.combat.ammo[w.ammoType] || 0) < (w.magSize || 10) * 2;
+      const roll = Math.random() - (low ? 0.1 : 0);
+      if (roll < 0.06 && w && w.ammoType) g.combat.addPickup('ammo', w.id, Math.max(w.magSize || 10, 20), a.pos.x, a.pos.y + 0.6, a.pos.z, 0, true);
       else if (roll < 0.065) g.combat.addPickup('armor', null, 25, a.pos.x, a.pos.y + 0.6, a.pos.z, 0, true);
       else if (roll < 0.09) g.combat.addPickup('health', null, 35, a.pos.x, a.pos.y + 0.6, a.pos.z, 0, true);
     }
@@ -1310,6 +1317,18 @@
       c.select(st.id);
       g.hud.notify({ title: w.name, text: 'Off the wall and in your hands. Its ammo costs half the price here.', icon: '✦', duration: 3500 });
       return 1;
+    }
+
+    /** The wall-buys' prompts say what pressing will cost now (a gun he has: its ammo, for half). */
+    _labels() {
+      const c = this.game.combat;
+      for (const it of this.arena.items) {
+        if (it.kind !== 'ob_buy' || !it.enabled) continue;
+        const st = it.station;
+        if (st.kind !== 'weapon') continue;
+        const owned = c.has(st.id);
+        it.label = owned ? st.name + ' ammo (' + Math.round(st.price / 20) * 10 + ' pts)' : st.name + ' (' + st.price + ' pts)';
+      }
     }
 
     /** Hold the Interact key at a barricade: a plank every half second. */

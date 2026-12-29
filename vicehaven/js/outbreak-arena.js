@@ -97,6 +97,7 @@
   ];
   // What hangs on the walls: per sector, the stations and roughly where (side index, along).
   const STATIONS = [
+    { zone: 1, side: 0, t: -140, kind: 'weapon', id: 'pistol', price: 400 },
     { zone: 1, side: 1, t: -128, kind: 'weapon', id: 'smg', price: 1000 },
     { zone: 1, side: 6, t: -268, kind: 'weapon', id: 'sawnoff', price: 900 },
     { zone: 1, side: 0, t: -120, kind: 'throw', id: 'grenade', price: 400, n: 3 },
@@ -114,7 +115,7 @@
   ];
   // Where the airdrop crate can come down (one per sector), on the pavement corners.
   const CRATE_SPOTS = [
-    { x: XW + 8.6, z: ZS - 32, yaw: Math.PI / 2, zone: 1 },
+    { x: XW + 8.6, z: ZS - 46, yaw: Math.PI / 2, zone: 1 },
     { x: XW - 8.6, z: ZN + 22, yaw: -Math.PI / 2, zone: 2 },
     { x: XE - 22, z: ZS + 8.6, yaw: Math.PI, zone: 3 },
     { x: XE + 8.6, z: ZN + 26, yaw: -Math.PI / 2, zone: 4 },
@@ -432,7 +433,7 @@
       this.entries.push(e);
       // Repairing it: from inside.
       this.items.push({
-        id: 'ob_bar_' + e.id, kind: 'ob_repair', ob: true, entry: e, x: x + nx * 1.1, y: 1, z: z + nz * 1.1, radius: 2.4,
+        id: 'ob_bar_' + e.id, kind: 'ob_repair', ob: true, entry: e, x: x + nx * 0.25, y: 1, z: z + nz * 0.25, radius: 2.4,
         label: 'Repair the barricade', enabled: false,
       });
       return e;
@@ -585,24 +586,29 @@
       const ux = -nz;
       const uz = nx;
       const yaw = Math.atan2(nx, nz);
-      // The board, a lamp over it, the plate under it.
-      const board = VH.col(def.kind === 'armour' ? 0x24344a : def.kind === 'medkit' ? 0xe8e4dc : 0x2b231c);
-      kit.orientedBox(p.x + nx * 0.03, p.z + nz * 0.03, 1.0, 0.05, yaw + Math.PI / 2, 1.05, 2.15, board);
-      kit.orientedBox(p.x + nx * 0.1, p.z + nz * 0.1, 0.6, 0.1, yaw + Math.PI / 2, 2.25, 2.33, VH.col(0x30343a));
-      glow.orientedBox(p.x + nx * 0.14, p.z + nz * 0.14, 0.55, 0.04, yaw + Math.PI / 2, 2.21, 2.25, VH.col(def.kind === 'weapon' || def.kind === 'throw' ? 0xfff1c8 : def.kind === 'armour' ? 0x9fd0ff : 0xff9a9a));
+      // The board, a lamp over it, the plate under it. (orientedBox: hx across the wall, hz along it at `along`.)
+      const along = Math.atan2(ux, uz);
+      // (The board unlit, as if its lamp lit it: it reads at night without a light of its own.)
+      const board = VH.col(def.kind === 'armour' ? 0x24344c : def.kind === 'medkit' ? 0xa8a49c : 0x4e3f2c);
+      glow.orientedBox(p.x + nx * 0.03, p.z + nz * 0.03, 0.05, 1.0, along, 1.05, 2.15, board);
+      kit.orientedBox(p.x + nx * 0.05, p.z + nz * 0.05, 0.05, 1.04, along, 2.12, 2.19, VH.col(0x30343a));
+      kit.orientedBox(p.x + nx * 0.05, p.z + nz * 0.05, 0.05, 1.04, along, 1.01, 1.08, VH.col(0x30343a));
+      kit.orientedBox(p.x + nx * 0.14, p.z + nz * 0.14, 0.1, 0.6, along, 2.25, 2.33, VH.col(0x30343a));
+      glow.orientedBox(p.x + nx * 0.14, p.z + nz * 0.14, 0.04, 0.55, along, 2.21, 2.25, VH.col(def.kind === 'weapon' || def.kind === 'throw' ? 0xfff1c8 : def.kind === 'armour' ? 0x9fd0ff : 0xff9a9a));
       const wd = def.id && VH.Data.weaponsById ? VH.Data.weaponsById[def.id] : null;
       const name = def.kind === 'armour' ? 'Kevlar vest' : def.kind === 'medkit' ? 'First aid' : wd ? wd.name : def.id;
-      const uv = this._sign([name.toUpperCase(), pts(def.price)], 'plate');
+      const gun = def.kind === 'weapon';
+      const uv = this._sign([name.toUpperCase(), pts(def.price) + (gun ? ' · AMMO ' + Math.round(def.price / 20) * 10 : '')], 'plate');
       this._signQuad(signs, uv, p.x + nx * 0.09, 0.82, p.z + nz * 0.09, nx, nz, 1.3, 0.33);
       // What's on the board: the weapon itself, or a vest / a red cross made of boxes.
       if (def.kind === 'armour') {
         const v = VH.col(0x34404e);
-        kit.orientedBox(p.x + nx * 0.14, p.z + nz * 0.14, 0.26, 0.08, yaw + Math.PI / 2, 1.3, 1.9, v);
-        kit.orientedBox(p.x + nx * 0.2 + ux * 0.0, p.z + nz * 0.2, 0.18, 0.03, yaw + Math.PI / 2, 1.55, 1.7, VH.col(0xd8d4c8));
+        kit.orientedBox(p.x + nx * 0.14, p.z + nz * 0.14, 0.08, 0.26, along, 1.3, 1.9, v);
+        kit.orientedBox(p.x + nx * 0.2, p.z + nz * 0.2, 0.03, 0.18, along, 1.55, 1.7, VH.col(0xd8d4c8));
       } else if (def.kind === 'medkit') {
         const r = VH.col(0xc8231e);
-        kit.orientedBox(p.x + nx * 0.1, p.z + nz * 0.1, 0.32, 0.06, yaw + Math.PI / 2, 1.5, 1.68, r);
-        kit.orientedBox(p.x + nx * 0.1, p.z + nz * 0.1, 0.09, 0.06, yaw + Math.PI / 2, 1.3, 1.88, r);
+        kit.orientedBox(p.x + nx * 0.1, p.z + nz * 0.1, 0.06, 0.32, along, 1.5, 1.68, r);
+        kit.orientedBox(p.x + nx * 0.1, p.z + nz * 0.1, 0.06, 0.09, along, 1.3, 1.88, r);
       } else if (VH.WeaponModels && VH.WeaponModels.pickup) {
         const m = VH.WeaponModels.pickup(def.id);
         m.position.set(p.x + nx * 0.2, 1.6, p.z + nz * 0.2);
@@ -617,8 +623,8 @@
       const st = Object.assign({ x: p.x, z: p.z, nx, nz, name }, def);
       this.stations.push(st);
       this.items.push({
-        id: 'ob_buy_' + this.stations.length, kind: 'ob_buy', ob: true, station: st, x: p.x + nx * 0.9, y: 1, z: p.z + nz * 0.9, radius: 2.2,
-        label: name, enabled: false,
+        id: 'ob_buy_' + this.stations.length, kind: 'ob_buy', ob: true, station: st, x: p.x + nx * 0.25, y: 1, z: p.z + nz * 0.25, radius: 2.2,
+        label: name + ' (' + def.price + ' pts)', enabled: false,
       });
     }
 

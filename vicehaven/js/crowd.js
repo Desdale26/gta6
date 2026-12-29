@@ -61,16 +61,16 @@
     vec3 rotColour(vec3 c) {
       float n = rotNoise(vRot.xyz);
       float m = rotNoise(vRot.xyz * 2.3 + 7.0);
-      vec3 blood = vec3(0.16, 0.012, 0.01);
+      vec3 blood = vec3(0.11, 0.018, 0.012);
       if (vRotPart > 1.5) return c;
       if (vRotPart > 0.5) {
         c = mix(c, vRotSkin * vec3(0.78, 0.8, 0.74), smoothstep(0.64, 0.68, n));
         c *= 0.5 + 0.4 * m;
-        return mix(c, blood, smoothstep(0.66, 0.72, m) * 0.9);
+        return mix(c, blood, smoothstep(0.74, 0.8, m) * 0.85);
       }
       c *= vec3(0.86, 0.9, 0.84) * (0.78 + 0.3 * m);
       c = mix(c, vec3(0.32, 0.36, 0.42) * c * 1.6, smoothstep(0.55, 0.8, n) * 0.6);
-      return mix(c, blood, smoothstep(0.72, 0.78, m) * 0.85);
+      return mix(c, blood, smoothstep(0.8, 0.86, m) * 0.8);
     }`;
 
   function patchCrowdShader(shader, depthOnly) {

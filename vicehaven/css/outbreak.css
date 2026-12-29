@@ -445,6 +445,7 @@ body.ob-on .hud-money,
 body.ob-on .hud-wanted,
 body.ob-on .hud-hints,
 body.ob-on .hud-knockout,
+body.ob-on .hud-car-prompt,
 body.ob-on .sp-only,
 body.ob-on .ob-hide {
   display: none !important;
