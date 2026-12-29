@@ -135,6 +135,7 @@
       const press = hit('jump');
       prev.clear();
       for (const a of now) prev.add(a);
+      if (!press && !back && !step) return;
       const scr = this.game.ui.screens[cur];
       const btns = Array.from(scr.querySelectorAll('.panel-foot button')).filter((b) => !b.disabled);
       if (!btns.length) return;

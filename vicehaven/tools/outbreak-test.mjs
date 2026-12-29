@@ -456,6 +456,8 @@ try {
     T.release();
     out.fence = { h0, h1: a.dead ? 0 : Math.round(a.health) };
     o._clearHungry();
+    r.phase = 'break';
+    r.breakT = 999; // (no wave starting while we look at the rest)
     // Every gate open: shamblers on the far lanes at the N gate walk through it to Jay 20 m past it (they used to stop at it).
     for (const gt of A.gates) A.openGate(gt);
     P.godMode = true;
@@ -506,6 +508,7 @@ try {
     if (P.state !== 'ground') P.respawn();
     o.unstick();
     // G pressed mid-wave is not kept for the next break.
+    o._clearHungry();
     r.phase = 'wave';
     r.queue = [];
     T.press('lights');
