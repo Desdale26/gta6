@@ -76,7 +76,12 @@
     }
 
     get mpOff() {
-      return !!(this.game.mp && this.game.mp.active);
+      return !!(this._mpOff || (this.game.mp && this.game.mp.active));
+    }
+
+    /** Switched off like any world system (Outbreak, outbreak.js, turns every system off and back on). */
+    set mpOff(on) {
+      this._mpOff = !!on;
     }
 
     // ------------------------------------------------------------- buying
