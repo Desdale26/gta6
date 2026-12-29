@@ -100,7 +100,10 @@ Resumed from the WIP snapshot (ae10e2c). The snapshot compiled (node --check on 
 | gateway | 12.4 → 10.0 | 605 → 640 (the park is in view) |
 | stuntpark (Freight Road) | 10.8 → 10.6 | 532 → 503 |
 
-The geometry is merged into chunk surfaces, and the park adds no lights or shadow casters of its own. The skull's shaders are compiled ahead. There's no per-frame allocation in the hot paths: StuntPhys uses scratch objects, the meter only writes to the DOM when a value changes, and oncoming is checked 4 times a second.
+The geometry is merged into chunk surfaces and the park adds no lights. Shadow-casting meshes in view at the stuntpark spot rose from 300 to 328 (the merged park surfaces), but its shadow draw calls fell from 92 to 84. The skull's shaders are compiled ahead. There's no per-frame allocation in the hot paths: StuntPhys uses scratch objects, the meter only writes to the DOM when a value changes, and oncoming is checked 4 times a second.
+
+## Process note
+I twice started tools/dry-run.mjs outside /home/user/gta6-wild/vb: I hadn't checked that it opens a browser. I killed both within about a minute, and re-ran it through vb (all clear). The notes now say so.
 
 ## Rough or left
 - Riding works online, but whether another player sees the loop drawn depends on the pitch/roll sync. I didn't measure that online.
