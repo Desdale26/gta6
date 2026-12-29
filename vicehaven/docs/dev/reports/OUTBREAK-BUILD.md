@@ -75,7 +75,7 @@ Title → **Arcade** → **Outbreak**. The VHPD have fenced off four streets of 
   - the story save byte-identical, Continue afterwards, and no start while Multiplayer is on
 - **Other checks:**
   - smoke: 73/73, run twice
-  - save-test: all ok
+  - save-test: all passed (26 ok)
   - node --check: every touched file
   - validate-story and dry-run: not needed (no places, missions or districts touched)
 - **Screenshots I looked at:** the Arcade screen, the start, waves 1 and 5, the line-up of the four types, a swarm, a burst, climbers, a breach, wall-buys, a gate, a power-up and the game over. They led to fixes: the wall-buy boards were turned 90°, the start was day-lit, the burst looked like fire, the blood was too red and pops overlapped.
