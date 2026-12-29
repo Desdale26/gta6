@@ -872,7 +872,7 @@ if (part('fixes')) {
       run._lp = null;
       for (let k = 0; k < 40 && C.run === run; k++) g.advance(0.05);
       const res = C.results ? C.results.data : null;
-      out.push({ id, failed: !!(res && res.failed), reason: res ? res.reason : null, medal: res ? res.medal || null : null, cash: pl.money - m0 });
+      out.push({ id, failed: !!(res && res.failed), reason: res ? res.reason : null, medal: res ? res.medal || null : null, cash: pl.money - m0, canopy: !!(pl.parachute && pl.parachute.open), agl: Math.round(pl.skyAgl) });
       if (C.run) C.abandon(true);
       C._closeResults();
       if (pl.parachute) {
@@ -884,7 +884,7 @@ if (part('fixes')) {
     }
     return out;
   });
-  record('flying past the finish ring ends the run (Grand Avenue Canyon, the Paloma Bridge Run): no medal, no cash', miss.length === 2 && miss.every((m) => m.failed && m.reason === 'Missed the finish' && !m.medal && m.cash === 0), miss);
+  record('flying past the finish ring ends the run (Grand Avenue Canyon, the Paloma Bridge Run): no medal, no cash, and low down the auto-opener puts the canopy out', miss.length === 2 && miss.every((m) => m.failed && m.reason === 'Missed the finish' && !m.medal && m.cash === 0 && m.canopy), miss);
   // Retried while the crash's ragdoll still tumbles: the next crash happens where he crashes, not where he crashed before.
   const rag = await p.evaluate(() => {
     const g = VH.game;

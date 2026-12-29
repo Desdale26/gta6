@@ -47,12 +47,12 @@
   };
   // The roof lifts: where to press E (on the pavement at the foot), where the lift lets him out (the roof's middle) and which way he faces:
   // the clear way off, run straight off and spread the wings (probed: no ledge within 30 m below the edge, nothing in a 2.5:1 glide
-  // for 400 m, ten degrees either way). Not Northgate One's east side (Ardent Tower, 68 m across Grand Avenue) nor Ardent's west side (its
-  // setback, 28 m down: a fall, not a skydive).
+  // for 400 m, ten degrees either way). Not Northgate One's east side (Ardent Tower, 68 m across Grand Avenue) nor straight east off Ardent
+  // (the Corkscrew, 36 m away).
   const LIFTS = [
     { id: 'vhtower', name: 'Vicehaven Tower', at: { x: 21, z: -144 }, roof: { x: 52, z: -144, yaw: -Math.PI / 2 } },
     { id: 'northgate1', name: 'Northgate One', at: { x: -21, z: -450 }, roof: { x: -50, z: -450, yaw: -Math.PI / 2 } }, //  west, away from the towers
-    { id: 'northgate2', name: 'Ardent Tower, Northgate', at: { x: 21, z: -448 }, roof: { x: 76, z: -448, yaw: 2.0 } }, // east-north-east, out towards the water
+    { id: 'northgate2', name: 'Ardent Tower, Northgate', at: { x: 21, z: -448 }, roof: { x: 82, z: -449, yaw: 2.0 } }, // up by the high edge of its sloping glass roof (skyline.js The Wedge), east-north-east, out towards the water
   ];
   // The rocket pack: in its crate in the observatory, under the dome (districts/palomaheights.js OBS: 1250, -414).
   const JET = { x: 1246.6, z: -419.2, yaw: 0.6 };
@@ -487,13 +487,7 @@
       });
       VH.events.on('challenge:finish', (e) => {
         if (!/^wing_/.test(e.id || '')) return;
-        // Low over the last ring: Cloudbreak's auto-opener puts the canopy out (high up, he flies on).
-        const p = g.player;
-        const c = p.parachute;
-        if (c && c.wing && c.wing.on && !c.open && p.skyAgl < 70) {
-          p._openChute(true);
-          g.hud.showToast('Course done: the auto-opener puts your canopy out');
-        }
+        this.autoOpen('Course done: the auto-opener puts your canopy out');
         const C = g.challenges;
         const ids = VH.Data.skyCourses.map((c) => c.id);
         if (ids.every((id) => C.records[id] && C.records[id].best !== undefined)) this._ach('wing_all');
@@ -508,6 +502,16 @@
 
     _online() {
       return !!(this.game.mp && this.game.mp.active);
+    }
+
+    /** Low over the last ring (flown through, or past: challenges.js _miss): Cloudbreak's auto-opener puts the canopy out (high up, he flies on). */
+    autoOpen(text) {
+      const g = this.game;
+      const p = g.player;
+      const c = p.parachute;
+      if (!(c && c.wing && c.wing.on && !c.open && p.skyAgl < 70)) return;
+      p._openChute(true);
+      g.hud.showToast(text);
     }
 
     /** On a job that a ride up (or a course) would teleport him out of: a mission, a challenge, a fare, a shift, a joined encounter (as the shuttle, fasttravel.js _why). */

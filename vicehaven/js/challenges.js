@@ -481,14 +481,15 @@
     _miss(cp) {
       const g = this.game;
       const run = this.run;
-      const pen = run.def.missPenalty || 0;
-      run.time += pen;
-      run.falls++;
       // The finish ring has to be flown through: missed, the run is over (no medal for flying round it).
       if (cp.finish || run.index + 1 >= run.def.checkpoints.length) {
         this._fail('Missed the finish');
+        if (run.def.kind === 'wingsuit' && g.skySports) g.skySports.autoOpen('Missed the finish: the auto-opener puts your canopy out');
         return;
       }
+      const pen = run.def.missPenalty || 0;
+      run.time += pen;
+      run.falls++;
       g.hud.popText('Missed' + (pen ? ' +' + pen + 's' : ''), 'bad');
       if (g.audio.fail) g.audio.fail();
       run.splits.push(run.time);
