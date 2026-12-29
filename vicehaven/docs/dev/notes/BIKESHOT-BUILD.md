@@ -37,4 +37,4 @@ Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scra
 - [x] wreck burnt look: shared mats().burnt on the frame when setDamage(1).
 - [x] bikeshot-test 28/28, smoke 73/73, save-test all, mp-test --only 3,5,35 44/44, validate-story 0 problems.
 - [x] perf after (scratch perf/after.md); A/B run against a cbed9c9 copy for the drive spot's call variance.
-- [ ] report docs/dev/reports/BIKESHOT-BUILD.md, commit
+- [x] report docs/dev/reports/BIKESHOT-BUILD.md, committed. DONE.
