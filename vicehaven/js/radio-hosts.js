@@ -218,6 +218,14 @@
         }
       });
       on('stunt:jump', () => this._event('stunt'));
+      // WILD: STUNTS: a big banked street score, a medal at the Gravity Yard, a rampage finished.
+      on('streetscore:bank', (e) => {
+        if (e.points >= 20000) this._event('stunt');
+      });
+      on('stuntpark:done', (e) => {
+        if (e.medal) this._event('stunt');
+      });
+      on('rampage:done', () => this._event('rampage', 12));
       on('holdup:end', (e) => {
         if (e.robbed) this._event('holdup', e.amount);
       });

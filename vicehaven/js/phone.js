@@ -156,6 +156,7 @@
     paramedic: 'odd:paramedic', vigilante: 'odd:vigilante', courier: 'odd:courier',
     stash: 'stash', lantern: 'lantern', holdup: 'holdup', holdup_safe: 'holdup', race: 'race', stunt: 'stunt',
     story: 'story', side_job: 'side', help: 'street', encounters: 'street', gunshop: 'gunshop', upgrade: 'up:',
+    gravity_medal: 'gravity', rampage: 'rampage', // (WILD: STUNTS)
   };
 
   // Where money comes from (the Bank), by money:changed reason.
@@ -1276,6 +1277,20 @@
         if (lit < all) {
           add({ id: 'lantern', kind: 'lantern', cat: 'cash', emoji: '🏮', title: 'Lost lanterns · ' + lit + ' of ' + all, info: true,
             how: 'Red paper lanterns hidden round the city, high and low. Walk through one to light it.', pay: money(100) + ' each' });
+        }
+      }
+      // WILD: STUNTS: the Gravity Yard, and a rumour of the nearest rampage skull (offline only).
+      if (!(g.mp && g.mp.active)) {
+        const gy = g.gravityYard;
+        if (gy && gy.built) {
+          add({ id: 'gravity', kind: 'gravity', cat: 'cash', emoji: '🛹', title: 'Gravity Yard stunt park', tag: gy.best ? 'BEST ' + Math.round(gy.best).toLocaleString('en-GB') : '',
+            how: 'Freight Road, Gateway Park. Drive through the start arch for two minutes of tricks: the loop, the half-pipe, the Wall of Death, the Colossus.', pay: money(500) + ' to ' + money(4000) + ' for medals', x: -1074, z: -845, gps: 'Gravity Yard' });
+        }
+        const rp = g.rampages;
+        if (rp && rp.left() > 0) {
+          const h = rp.hint();
+          add({ id: 'rampage', kind: 'rampage', cat: 'cash', emoji: '💀', title: 'Rampages · ' + rp.count() + ' of 12', info: true,
+            how: 'Red skulls hidden on gang turf. Walk into one and a timed fight starts.' + (h ? ' Word is there is one in ' + h.district + ', on ' + h.gang + ' turf.' : ''), pay: money(2000) + ' to ' + money(3500) + ' each' });
         }
       }
 

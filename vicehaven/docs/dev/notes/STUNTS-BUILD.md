@@ -24,6 +24,12 @@
 - [x] baseline perf (stunts-before, in docs/dev/perf)
 - [x] snapshot re-checked: all files node --check, boots, no errors
 - [x] stuntpark.js built, park visible, loop ride works (23 m/s + W: full loop, LOOP THE LOOP 2,500)
-- [ ] physics tuning: pipe, wall, mega, two wheels (fixed: WN.solid makes boxes from the ground: the loop beam was a wall)
-- [ ] rampages.js, achievements, rep, dailies, phone, map glyphs, radio
-- [ ] stunts-test.mjs, perf after, smoke, save-test, validate-story, dry-run, mp-test 3,35
+- [x] physics tuning: pipe (pop over the lip capped: 10 m/s + 30% of the rest), wall (rim capA, no flying out), mega and kickers
+      (no slope over ~0.27: vehicle.js _ground4 samples wheels only STEP 0.42 above the car's middle; steeper = nose dives),
+      custom cores (kicker()) 0.6 m under the surface from 3 m into rising segments (profileRamp cores hit a car's nose)
+- [x] air control: keys held >0.35 s at the lip are ignored until let go (holdP/holdR); no nose-down rate carried
+      at takeoff; nose can't drop over a crest at speed (ground(): 1.5 rad/s cap)
+- [x] rampages.js (12 skulls, kill/splat/cars, loan via combat.loan + combat.serialize hook), achievements (8), rep LIMITS.streetScore,
+      dailies (street_combo, gravity_medal, rampage), phone rows (Gravity Yard, rampage rumour) + HUSTLE_AT, radio hooks, map glyph 'stuntpark'
+- [x] tools/stunts-test.mjs (30 checks; ~80 s)
+- [ ] perf after, smoke, save-test, validate-story, dry-run, mp-test 3,35, solidity on the park, report

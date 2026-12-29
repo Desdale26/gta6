@@ -2085,6 +2085,7 @@
 
     /** For saving. */
     serialize() {
+      if (this.loan) return JSON.parse(JSON.stringify(this.loan)); // (a rampage's gun is on loan: Jay's own kit as it was, rampages.js)
       return { v: 2, inventory: JSON.parse(JSON.stringify(this.inventory)), ammo: Object.assign({}, this.ammo), current: this.current };
     }
 

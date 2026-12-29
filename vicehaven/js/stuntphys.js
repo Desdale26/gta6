@@ -4,7 +4,9 @@
  * Jay is driving; every other car drives exactly as before.
  *
  *   air control   in the air for more than a moment, a car rolls (A / D) and
- *                 pitches (W / S): barrel rolls and flips. A motorbike only
+ *                 pitches (W / S): barrel rolls and flips (a key already held
+ *                 at the lip counts once it is let go and pressed again, so a
+ *                 car driven flat out off a ramp flies straight). A motorbike only
  *                 pitches (flips). Land within about 65 degrees of upright or
  *                 it's a crash landing: a heavy knock, and the car tumbles back
  *                 onto its wheels (stunt:crash). Every landing reports what
@@ -67,6 +69,8 @@
       lastP: 0, lastR: 0,
       wasAir: false,
       pitchAcc: 0, rollAcc: 0, // rotation since takeoff
+      holdP: 0, holdR: 0, //      keys held through the takeoff (ignored till let go)
+      heldP: 0, heldR: 0, //      how long the throttle and the steer have been held on the ground
       tx: 0, tz: 0, //            where it left the ground
       two: null, //               { t, w }: on two wheels
       tumble: 0, //               seconds left of a crash landing's tumble
@@ -106,20 +110,28 @@
     if (!mineDriving(v)) return false;
     const S = st(v);
     if (!S.wasAir) {
-      // Takeoff: carry the ground's pitch and roll rates up (a twisted ramp starts a roll).
+      // Takeoff: carry the ground's pitch and roll rates up (a twisted ramp starts a roll). Only a nose-up
+      // pitch rate: a nose-down one is the body settling over the lip (vehicle.js rests it on a crest),
+      // which a car leaving at speed never has.
       S.wasAir = true;
-      S.wp = clamp(S.gwp, -3, 3);
+      S.wp = clamp(S.gwp, -3, 0);
       S.wr = clamp(S.gwr, -4, 4);
       S.pitchAcc = 0;
       S.rollAcc = 0;
       S.tx = v.pos.x;
       S.tz = v.pos.z;
+      // Keys already held at the lip (the throttle, a steer) don't count until they're let go: a car driven
+      // flat out off a ramp flies straight; pressed again up there, they roll and flip it.
+      S.holdP = S.heldP > 0.35 && Math.abs(v.input.accel) > 0.3 ? Math.sign(v.input.accel) : 0;
+      S.holdR = S.heldR > 0.35 && Math.abs(v.input.steer) > 0.3 ? Math.sign(v.input.steer) : 0;
     }
     const inp = v.input;
-    const k = airOn && S.tumble <= 0 ? smoothstep(0.28, 0.6, v.airTime) : 0;
+    const k = airOn && S.tumble <= 0 ? smoothstep(0.2, 0.45, v.airTime) : 0;
     const bike = !!v.isBike;
-    const pIn = k * clamp(inp.accel, -1, 1); //            W: nose down, S: nose up
-    const rIn = bike ? 0 : -k * clamp(inp.steer, -1, 1); // A: roll left (left side down)
+    if (S.holdP && Math.sign(inp.accel) !== S.holdP) S.holdP = 0;
+    if (S.holdR && Math.sign(inp.steer) !== S.holdR) S.holdR = 0;
+    const pIn = S.holdP ? 0 : k * clamp(inp.accel, -1, 1); //            W: nose down, S: nose up
+    const rIn = bike || S.holdR ? 0 : -k * clamp(inp.steer, -1, 1); // A: roll left (left side down)
     const ease = 1 - Math.exp(-6 * dt);
     const coast = Math.exp(-1.6 * dt);
     if (Math.abs(pIn) > 0.05) S.wp += (pIn * (bike ? 4.2 : 3.2) - S.wp) * ease;
@@ -155,6 +167,12 @@
     if (!mineDriving(v)) return false;
     const S = st(v);
     S.wasAir = false;
+    const inp = v.input;
+    S.heldP = Math.abs(inp.accel) > 0.3 ? S.heldP + dt : 0;
+    S.heldR = Math.abs(inp.steer) > 0.3 ? S.heldR + dt : 0;
+    // At speed the nose doesn't drop over a crest (vehicle.js rests the body on it): a car carrying its
+    // momentum leaves a ramp's lip level, not tipping forward.
+    if (Math.abs(v.vF) > 12 && v.pitch - S.lastP > 1.5 * dt) v.pitch = S.lastP + 1.5 * dt;
     // Rates for a takeoff (smoothed: the wheels sample the ground in steps).
     const k = 1 - Math.exp(-12 * dt);
     S.gwp = lerp(S.gwp, (v.pitch - S.lastP) / dt, k);
@@ -417,6 +435,9 @@
       v.boostFx = Math.max(0, v.boostFx - dt * 3);
     }
     R.sp = sp0 + (acc + gh) * dt;
+    // Over the lip a car loses most of what it carries above about 36 km/h (suspension, scrub, the lip
+    // itself): it pops a few metres out of the top instead of flying out of sight.
+    if (inAir && !R.air && Math.abs(R.sp) > 10) R.sp = Math.sign(R.sp) * (10 + (Math.abs(R.sp) - 10) * 0.3);
     // Sideways: what the tyres can hold against gravity and the steering's demand.
     const wWant = (R.sp * Math.tan(v.steer)) / v.wheelbase;
     const grip = inAir ? 0 : Math.max(0, N) * v.mu * 1.25;
@@ -427,7 +448,7 @@
     // Above the lip the car turns to face straight up the (virtual) wall, so it drops back in where it left.
     if (inAir) {
       const up = Math.sin(R.psi) >= 0 ? Math.PI / 2 : -Math.PI / 2;
-      R.psi = wrapAngle(R.psi + wrapAngle(up - R.psi) * (1 - Math.exp(-2.6 * dt)));
+      R.psi = wrapAngle(R.psi + wrapAngle(up - R.psi) * (1 - Math.exp(-4.5 * dt)));
     }
     // Above the lip, going backwards (it stalled pointing up): the car spins round to come down nose first.
     if (inAir && R.sp < 0) {
@@ -439,6 +460,14 @@
     // Move.
     R.s += (R.sp * Math.cos(R.psi) * dt) / F.lenS;
     R.a += (R.sp * Math.sin(R.psi) * dt) / F.lenA;
+    // A rim over the top (the Wall of Death's): it keeps the car under it, running along.
+    if (el.capA !== undefined && R.a > el.capA) {
+      R.a = el.capA;
+      if (Math.sin(R.psi) > 0) {
+        R.sp *= Math.abs(Math.cos(R.psi)) * 0.9 + 0.1;
+        R.psi = Math.cos(R.psi) >= 0 ? 0 : Math.PI;
+      }
+    }
     // Edges.
     const edge = el.edge(R);
     if (edge === 'ground' || edge === 'air') {

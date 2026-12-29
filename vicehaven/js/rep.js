@@ -138,6 +138,7 @@
     evade: [200, 300],
     challenge: [300, 600],
     drive: [90, 600],
+    streetScore: [150, 300], // (streetscore.js: banked combos)
   };
 
   // ============================================================== system

@@ -43,19 +43,20 @@
     x0: -1294, x1: -1057, z0: -863, z1: -667, edge: 1.6,
     gate: [-1082, -1066], //       the drive in from Freight Road
     lineZ: -849, //                 the start arch
-    office: { x0: -1106, x1: -1092, z0: -859, z1: -852 },
+    office: { x0: -1106, x1: -1092, z0: -859.6, z1: -854.6 },
     lane: -846, //                  the kicker row's lane (heading east)
     stand: { x0: -1104, x1: -1062, z0: -735, z1: -723 },
   };
   const LOOP = { ox: -1268, oz: -812, R: 6.5, W: 6, SH: 7.5 };
   const PIPE = { ox: -1212, oz: -832, L: 58, FL: 4, r: 5.5, VT: 1.0, deck: 3 };
   const WALL = { ox: -1150, oz: -806, Rp: 15, rb: 4.5, VT: 2.5 };
-  const MEGA = { x: -1282, z: -690, w: 12, up: [[0, 0], [10, 0.5], [20, 1.8], [30, 3.8], [40, 6.4], [48, 8.8], [54, 10.8]], down: [[72, 9.4], [80, 8.9], [95, 7.6], [120, 5.2], [150, 2.2], [175, 0]] };
+  // (No riding slope over about 0.27: a car's wheels find the ground only so far above its middle, vehicle.js _ground4.)
+  const MEGA = { x: -1284, z: -690, w: 12, up: [[0, 0], [10, 0.4], [20, 1.4], [30, 3.2], [40, 5.7], [50, 8.3], [58, 10.4]], down: [[76, 9.4], [84, 8.9], [99, 7.6], [124, 5.2], [154, 2.2], [177, 0]] };
   const KICKERS = [
-    { name: 'Starter', x: -1272, pts: [[0, 0], [4, 0.5], [7, 1.5]] },
-    { name: 'Side ramp', x: -1236, side: true, pts: [[0, 0], [7, 0.6]] },
-    { name: 'The Twister', x: -1200, twist: [0.7, 2.3], pts: [[0, 0], [8, 1]] },
-    { name: 'The Table', x: -1130, pts: [[0, 0], [8, 2.6]], pts2: [[8, 2.0], [18, 2.0], [34, 0]] },
+    { name: 'Starter', x: -1272, pts: [[0, 0], [4, 0.4], [7, 1.2]] },
+    { name: 'Side ramp', x: -1238, side: true, pts: [[0, 0], [5, 0.6], [9.5, 0.6]] },
+    { name: 'The Twister', x: -1202, twist: [0.3, 2.6], pts: [[0, 0], [10, 1]] },
+    { name: 'The Table', x: -1140, pts: [[0, 0], [4, 0.6], [9, 2.0]], pts2: [[9, 1.5], [19, 1.5], [34, 0]] },
   ];
   const SESSION = 120; // seconds
   const MEDALS = [['gold', 80000, 4000], ['silver', 40000, 1500], ['bronze', 15000, 500]];
@@ -131,7 +132,8 @@
   });
 
   const wallEl = element('wall', WALL.ox, WALL.oz, 0, {
-    aAir: (PI * WALL.rb) / 2 + WALL.VT,
+    capA: (PI * WALL.rb) / 2 + WALL.VT - 0.4, // (a rim over the top: no flying out of it)
+    aTop: (PI * WALL.rb) / 2 + WALL.VT,
     lipY: WALL.rb + WALL.VT,
     P(s, a, o) {
       const f = s / WALL.Rp, rb = WALL.rb;
@@ -274,11 +276,11 @@
     ctx.prop.box(O.x0, KERB + 2.45, O.z1 + 0.01, O.x1, KERB + 2.85, O.z1 + 0.06, VH.col(BRAND.acid)); // a stripe
     VH.Landmarks.sign(world, { x: (O.x0 + O.x1) / 2, y: KERB + 3.75, z: O.z1 + 0.1, yaw: 0, w: 8, h: 0.9, lines: ['GRAVITY YARD · OFFICE'], style: 'brand', colors: { bg: ['#16181d', '#2a2d33'], fg: '#d4ff1e' } });
     // The board by the door (the interactable reads it out).
-    const bx = O.x0 + 6, bz = O.z1 + 1.4;
-    WN.solid(world, ctx.prop, bx - 1.3, KERB, bz - 0.08, bx - 1.2, KERB + 2.2, bz + 0.08, BRAND.ink, null, 'pole', F().SOLID | F().SHOTS);
-    WN.solid(world, ctx.prop, bx + 1.2, KERB, bz - 0.08, bx + 1.3, KERB + 2.2, bz + 0.08, BRAND.ink, null, 'pole', F().SOLID | F().SHOTS);
-    VH.Landmarks.sign(world, { x: bx, y: KERB + 1.55, z: bz + 0.02, yaw: 0, w: 2.5, h: 1.2, lines: ['TODAY\'S BEST', 'Gold 80,000 · Silver 40,000 · Bronze 15,000'], style: 'brand', colors: { bg: ['#16181d', '#2a2d33'], fg: '#ffffff' } });
-    world.interactables.push({ id: 'gravity_board', kind: 'gravityBoard', x: bx, y: KERB + 1, z: bz + 1, radius: 1.8, label: 'Read the Gravity Yard board' });
+    const bx = O.x0 - 1.2, bz = O.z0 + 2.5; // (on the office's west end, out of the kicker lane's way)
+    WN.solid(world, ctx.prop, bx - 0.08, KERB, bz - 1.3, bx + 0.08, KERB + 2.2, bz - 1.2, BRAND.ink, null, 'pole', F().SOLID | F().SHOTS);
+    WN.solid(world, ctx.prop, bx - 0.08, KERB, bz + 1.2, bx + 0.08, KERB + 2.2, bz + 1.3, BRAND.ink, null, 'pole', F().SOLID | F().SHOTS);
+    VH.Landmarks.sign(world, { x: bx - 0.02, y: KERB + 1.55, z: bz, yaw: -PI / 2, w: 2.5, h: 1.2, lines: ['TODAY\'S BEST', 'Gold 80,000 · Silver 40,000 · Bronze 15,000'], style: 'brand', colors: { bg: ['#16181d', '#2a2d33'], fg: '#ffffff' } });
+    world.interactables.push({ id: 'gravity_board', kind: 'gravityBoard', x: bx - 1, y: KERB + 1, z: bz, radius: 1.8, label: 'Read the Gravity Yard board' });
     // The stand: a row of containers with benches on top, steps at the end.
     const St = P.stand;
     const sc = world.ctxAt((St.x0 + St.x1) / 2, (St.z0 + St.z1) / 2);
@@ -343,14 +345,14 @@
       const o = { side: 0x5b6168, tag: 'metal' };
       if (K.side) {
         // One side of the car up a narrow ramp; at its end the high side drops: two wheels.
-        kicker(world, ctx.propMatte, K.x, z - 1.15, PI / 2, 1.3, K.pts, BRAND.orange, o);
+        kicker(world, ctx.propMatte, K.x, z - 1.25, PI / 2, 1.7, K.pts, BRAND.orange, o);
       } else if (K.twist) {
         // Six strips, each lip higher than the last: the car leaves it rolling.
         const n = 6, w = 6;
         for (let i = 0; i < n; i++) {
           const h = K.twist[0] + ((K.twist[1] - K.twist[0]) * i) / (n - 1);
           const zz = z - w / 2 + (i + 0.5) * (w / n);
-          kicker(world, ctx.propMatte, K.x, zz, PI / 2, w / n + 0.01, [[0, 0], [8, h]], i % 2 ? BRAND.acid : 0xe9ff6a, o);
+          kicker(world, ctx.propMatte, K.x, zz, PI / 2, w / n + 0.01, [[0, 0], [10, h]], i % 2 ? BRAND.acid : 0xe9ff6a, o);
         }
       } else {
         kicker(world, ctx.propMatte, K.x, z, PI / 2, 6, K.pts, BRAND.acid, o);
@@ -460,7 +462,7 @@
   // ------------------------------------------------------------------ the Wall of Death
   function buildWall(world) {
     const el = wallEl, Rp = WALL.Rp, rb = WALL.rb;
-    const Ls = PI * Rp, aTop = el.aAir;
+    const Ls = PI * Rp, aTop = el.aTop;
     const ctx = world.ctxAt(el.ox, el.oz + 10);
     const as = [];
     for (let k = 0; k <= 8; k++) as.push(((PI * rb) / 2) * (k / 8));
@@ -476,7 +478,9 @@
       const c = [el.ox, KERB + 1, el.oz];
       // The outer wall (painted), its top.
       S().face(ctx.prop, [pt(outR, KERB, f0), pt(outR, KERB, f1), pt(outR, top, f1), pt(outR, top, f0)], VH.col(i % 2 ? BRAND.ink : BRAND.acid), c);
-      S().face(ctx.prop, [pt(Rp + rb, top, f0), pt(Rp + rb, top, f1), pt(outR, top, f1), pt(outR, top, f0)], VH.col(BRAND.steel), [el.ox + (Rp + rb) * Math.cos(fm), -10, el.oz + (Rp + rb) * Math.sin(fm)]);
+      S().face(ctx.prop, [pt(Rp + rb - 0.6, top, f0), pt(Rp + rb - 0.6, top, f1), pt(outR, top, f1), pt(outR, top, f0)], VH.col(BRAND.steel), [el.ox + (Rp + rb) * Math.cos(fm), -10, el.oz + (Rp + rb) * Math.sin(fm)]);
+      S().face(ctx.prop, [pt(Rp + rb - 0.6, top - 0.15, f0), pt(Rp + rb - 0.6, top - 0.15, f1), pt(outR, top - 0.15, f1), pt(outR, top - 0.15, f0)], VH.col(BRAND.steel), [el.ox + (Rp + rb) * Math.cos(fm), 50, el.oz + (Rp + rb) * Math.sin(fm)]);
+      S().face(ctx.prop, [pt(Rp + rb - 0.6, top - 0.15, f0), pt(Rp + rb - 0.6, top - 0.15, f1), pt(Rp + rb - 0.6, top, f1), pt(Rp + rb - 0.6, top, f0)], VH.col(BRAND.steel), [el.ox + 40 * Math.cos(fm), top, el.oz + 40 * Math.sin(fm)]); // (the rim's lip, facing in)
       // Colliders: the gentle foot of the bank as ramps, the rest of it a solid wall to the top.
       const half = (f1 - f0) / 2;
       const yaw = Math.atan2(Math.cos(fm), Math.sin(fm)); // local +Z outwards
@@ -539,7 +543,7 @@
         world.physics.addRamp(M.x + (u0 + u1) / 2, zr, (u1 - u0) / 2, 0.06, PI / 2, KERB, KERB + y0 + 1.1, KERB + y1 + 1.1, 'railing', F().SOLID | F().CAMERA | F().NOFLOOR);
       }
     }
-    VH.Landmarks.sign(world, { x: M.x + 10, y: KERB + 4.4, z: M.z - M.w / 2 - 0.6, yaw: PI, w: 10, h: 1.6, lines: ['THE COLOSSUS', '11 m kicker · 18 m gap · send it'], style: 'brand', colors: { bg: ['#ff6a1a', '#d24f0a'], fg: '#16181d' } });
+    VH.Landmarks.sign(world, { x: M.x + 10, y: KERB + 4.4, z: M.z - M.w / 2 - 0.6, yaw: PI, w: 10, h: 1.6, lines: ['THE COLOSSUS', '10 m kicker · 18 m gap · send it'], style: 'brand', colors: { bg: ['#ff6a1a', '#d24f0a'], fg: '#16181d' } });
     W().solid(world, ctxA.prop, M.x + 6.6, KERB, M.z - M.w / 2 - 0.7, M.x + 6.8, KERB + 4.4, M.z - M.w / 2 - 0.5, BRAND.ink, null, 'pole', F().SOLID | F().SHOTS);
     W().solid(world, ctxA.prop, M.x + 13.2, KERB, M.z - M.w / 2 - 0.7, M.x + 13.4, KERB + 4.4, M.z - M.w / 2 - 0.5, BRAND.ink, null, 'pole', F().SOLID | F().SHOTS);
   }
@@ -552,11 +556,11 @@
     g.fillStyle = '#a8a59e';
     R(P.x0 + e, P.z0 + e, P.x1 - e, P.z1 - e);
     g.fillStyle = '#d4ff1e';
-    for (const K of KICKERS) R(K.x, P.lane - 3, K.x + (K.pts2 ? 34 : 10), P.lane + 3);
+    for (const K of KICKERS) R(K.x, P.lane - 3, K.x + K.pts[K.pts.length - 1][0] + (K.pts2 ? 26 : 0), P.lane + 3);
     g.fillStyle = '#ff6a1a';
-    R(MEGA.x, MEGA.z - MEGA.w / 2, MEGA.x + 54, MEGA.z + MEGA.w / 2);
+    R(MEGA.x, MEGA.z - MEGA.w / 2, MEGA.x + MEGA.up[MEGA.up.length - 1][0], MEGA.z + MEGA.w / 2);
     g.fillStyle = '#9aa0a6';
-    R(MEGA.x + 72, MEGA.z - MEGA.w / 2, MEGA.x + 175, MEGA.z + MEGA.w / 2);
+    R(MEGA.x + MEGA.down[0][0], MEGA.z - MEGA.w / 2, MEGA.x + MEGA.down[MEGA.down.length - 1][0], MEGA.z + MEGA.w / 2);
     g.fillStyle = '#c9c5bc';
     const pw = PIPE.FL + PIPE.r + 0.3 + PIPE.deck;
     R(PIPE.ox - pw, PIPE.oz, PIPE.ox + pw, PIPE.oz + PIPE.L);
@@ -591,7 +595,7 @@
       this.run = null; //       the session under way { t, score, combos }
       this.told = false;
       this._prevZ = 0;
-      this.mpOff = false;
+      game.gravityYard = this; // (rampages.js and the phone look for it here)
       const world = game.world;
       this.built = !!(world && world.gravityYardBuilt);
       if (!this.built) return;
@@ -808,7 +812,7 @@
       if (extra) {
         extra.push(
           { x: (P.gate[0] + P.gate[1]) / 2, z: P.lineZ + 4, yaw: 0, kinds: ['stunt', 'yard', 'parking'], name: 'The start arch, Gravity Yard' },
-          { x: P.office.x0 + 6, z: P.office.z1 + 2.5, yaw: 0, kinds: ['office', 'storefront', 'yard'], name: 'The office, Gravity Yard' },
+          { x: P.office.x0 - 2.5, z: P.office.z0 + 2.5, yaw: PI / 2, kinds: ['office', 'storefront', 'yard'], name: 'The office, Gravity Yard' },
           { x: PIPE.ox + PIPE.FL + PIPE.r + 2, z: PIPE.oz + 20, y: KERB + pipeEl.lipY, yaw: -PI / 2, kinds: ['overlook', 'stunt', 'rooftop'], name: 'On the half-pipe deck, Gravity Yard' },
           { x: P.stand.x0 + 20, z: P.stand.z0 + 1.2, y: KERB + 2.8, yaw: PI, kinds: ['stadium', 'overlook', 'stunt'], name: 'The container stand, Gravity Yard' },
           { x: MEGA.x + 60, z: MEGA.z + MEGA.w / 2 + 4, yaw: 0, kinds: ['stunt', 'yard', 'field'], name: 'Under the Colossus, Gravity Yard' },
