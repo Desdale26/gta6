@@ -1,0 +1,60 @@
+{
+ "key": "STUNTS-CHECK",
+ "commit": "43016c9",
+ "findings": [
+  {
+   "id": 1,
+   "severity": "high",
+   "title": "No barrel roll or flip can be landed in the park; any trick off the Colossus damages or wrecks the car",
+   "file": "js/stuntphys.js",
+   "line": 132,
+   "evidence": "s12/s13: 0 of 36 attempts landed (rolls 0, flips 0). Twister 18-30 m/s A 0.4-1.4 s; Colossus +nitro A/S/W 0.6-1.5 s; air <= 1.43 s vs ~1.7 s needed (roll rate 4.6 rad/s ramped by smoothstep(0.2,0.45,airTime), :142; land tolerance 1.15 rad, :267). Colossus trick inputs cost 254-1000 car hp (A 1.0 s / W 0.5 s = wrecked); flat 0-15 hp, 789-943 pts. stunts-test.mjs:163 only checks roll > 0.7 rad.",
+   "trigger": "Hold A (or D/S/W) for 0.4 s or more in the air off any park ramp."
+  },
+  {
+   "id": 2,
+   "severity": "high",
+   "title": "New Game keeps Gravity Yard best/medals/runs and street-score bests/totals and saves them (confirms STUNTS-REVIEW #1)",
+   "file": "js/districts/stuntpark.js",
+   "line": 818,
+   "evidence": "s18: after load(best 52000, bronze+silver, runs 4) and streetScore best 99999/banked 123456, quitToTitle + newGame: all values unchanged and in the new save. streetscore.js:542 reset() likewise. Skull half not tested (injected format wrong).",
+   "trigger": "Win a medal, quit to title, New Game."
+  },
+  {
+   "id": 3,
+   "severity": "medium",
+   "title": "Half-pipe throws the car out over its end from 12-18 m above the lip",
+   "file": "js/districts/stuntpark.js",
+   "line": 130,
+   "evidence": "s2 vireo: nitro from the north end, over the lip at z -776 (end -774), detach 'air' outside, 20 m up, 1 flip, crash, hp 1000->200. Lip cap 10+(v-10)*0.3 m/s (stuntphys.js:443) still gives y 18.9 with plain W (s3, VERT AIR 12.3 m).",
+   "trigger": "Ride up either wall in the last third of the pipe at 30+ m/s."
+  },
+  {
+   "id": 4,
+   "severity": "medium",
+   "title": "Leaving a ride into the air turns a held W/A/D into full air input at once",
+   "file": "js/stuntphys.js",
+   "line": 378,
+   "evidence": "detach('air') sets wasAir=true and airTime=0.6, so air()'s takeoff block (:115-130) never sets holdP/holdR; k=1 immediately. s2: pipe exit with W held -> flips 1, stunt:crash landing.",
+   "trigger": "Hold W through the half-pipe until it leaves over the lip or end."
+  },
+  {
+   "id": 5,
+   "severity": "medium",
+   "title": "Park run-outs end in walls at full throttle (loop exit into the Colossus side, Wall of Death exit, Colossus landing)",
+   "file": "js/districts/stuntpark.js",
+   "line": 51,
+   "evidence": "s3: loop with W held -> (-1260.5,-698.2) at 48 m/s, hp 1000->350 from all three run-ups; Wall of Death exit -> (-1166,-858.5) at 37 m/s, hp 350, streetscore:lost 864; s2: Colossus W held -> east fence 48-52 m/s, drifter 965->315, vireo 850->200 then exploded, Jay knocked out. Braking from exit/touchdown stops in time (s3).",
+   "trigger": "Keep W held after the loop (needed to get round), the wall, or the Colossus landing."
+  },
+  {
+   "id": 6,
+   "severity": "low",
+   "title": "A wrecked car ends the two-minute run as 'You got out', discarding the score with no medal",
+   "file": "js/districts/stuntpark.js",
+   "line": 698,
+   "evidence": "s10: 34,730 pts (past bronze 15,000), car blew up on a crash landing with Jay inside; notice 'You got out: the run is over.', no result, medal or best.",
+   "trigger": "Wreck the car mid-run (e.g. finding 1)."
+  }
+ ]
+}

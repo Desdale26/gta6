@@ -28,4 +28,4 @@ Every browser run through /home/user/gta6-wild/vb.
 - s12 death on the loop (player.damage): dies, respawns at hospital, run over; next car's camera normal (6.3 m).
 - s14-s17 rampages: car run (repo_men, RPG, lead aim) WON: 6 cars, rampage_one, guns back exactly, wanted 0 after. Kill run (cut_print) with a simple bot: 3-7 of 15 in 105-120 s, enemies hold cover at 13-17 m (pistol 'want' 16 m); kills all counted (source player, bullet, pistol). Bot limitation, not a finding. Splat: my driving bot got stuck. Death and fail restore the kit exactly.
 - s18: quit to title mid-rampage: run ended, card hidden, kit back, agents gone. New Game after a loaded save: Gravity Yard best 52000 + medals and street-score bests/totals carried into the new game and written to its save (rampages: my injected done was an object, load wants an array - not tested).
-- NEXT: perf (running, scratch perf/), report + JSON.
+- perf done (matches builder). Report + JSON written and committed.
