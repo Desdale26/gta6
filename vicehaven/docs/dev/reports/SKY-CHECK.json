@@ -1,0 +1,15 @@
+{
+  "key": "SKY-CHECK",
+  "branch": "wild/sky",
+  "commit": "44475a0",
+  "summary": "SKY play-test: sky-test 43/43, para-test 100/100, perf matches SKY-BUILD. 7 real problems: the Ardent Tower lift's straight BASE jump always kills, Northgate One's lift points at Ardent Tower, the jetpack stays lit into foot challenges (Yard Run gold flown), mid-air arrests while hovering, arrest leaves the jetpack lit, a missed finish ring still medals, the jetpack stays lit through the sea.",
+  "findings": [
+    {"severity": "high", "title": "Ardent Tower roof lift: the straight BASE jump always kills", "file": "vicehaven/js/skysports.js:51", "detail": "The lift faces him (yaw -PI/2) at the one side of the 224 m crown with a 196 m setback (16-36 m out; the other directions drop clear). Running off as turned he lands on the setback at 33 m/s and dies (player:died at 53.3,196,-448), 3 of 3 runs (c1 x2, c2)."},
+    {"severity": "medium", "title": "Northgate One roof lift faces straight at Ardent Tower", "file": "vicehaven/js/skysports.js:50", "detail": "Run off as turned, then Q: wingsuit:crash into Ardent Tower's setback 68 m across Grand Avenue at (37,156,-450) hands off and (38,153,-450) holding W, 3-4 s after leaving; then dead from the fall. shots/chk-base-ng1_1280.png."},
+    {"severity": "medium", "title": "Jetpack stays lit into on-foot challenges; Yard Run won flying", "file": "vicehaven/js/challenges.js:259", "detail": "start()/_place() (challenges.js:292) never cut p.jet; only SkyCourses.place does. Lit at the Yard Run board, flown checkpoint to checkpoint: GOLD 0:29.52 (gold 36 s), +$500 (c4, shots/chk-yard-jet-result_1280.png). Courier Rush starts the same way."},
+    {"severity": "medium", "title": "Arrested in mid-air while hovering on the jetpack", "file": "vicehaven/js/police.js:687", "detail": "_updateBust counts an officer within 1.7 m horizontally at any height. At heat 2 (flying is itself heat 1 every 5 s) officers gathered under him and he was ARRESTED at y=27 (c3, shots/chk-hover-police_1280.png). An older check that the jetpack makes routine."},
+    {"severity": "low", "title": "Arrest leaves the jetpack lit", "file": "vicehaven/js/main.js:1517", "detail": "arrested() teleports him to the precinct and never touches p.jet; skysports.js:823 cuts it only in a vehicle, dead or unlit. Jet lit, flames on at Central Precinct after both a mid-air and a ground arrest (c3, shots/chk-after-arrest_1280.png)."},
+    {"severity": "low", "title": "Missing the finish ring still finishes with a medal and cash", "file": "vicehaven/js/challenges.js:489", "detail": "_miss() on the last ring calls _finish(). With the last ring flown 25 m wide: Grand Avenue Canyon SILVER 25.57 s +$500, Paloma Bridge Run SILVER 18.48 s +$500 (c3)."},
+    {"severity": "low", "title": "Jetpack stays lit through the sea", "file": "vicehaven/js/skysports.js:823", "detail": "Ctrl into the bay: under water to y -4.3, splash, 'Jay swam back to shore', standing on Bayfront Drive with the pack still lit (c4, shots/chk-jet-sea_1280.png)."}
+  ]
+}
