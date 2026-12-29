@@ -28,7 +28,7 @@ const pw = require(path.join(execSync('npm root -g').toString().trim(), 'playwri
 export const OUT = (process.env.SHOTS_DIR || path.join(os.tmpdir(), 'vicehaven-shots')).replace(/\/?$/, '/');
 fs.mkdirSync(OUT, { recursive: true });
 
-/** Boot index.html (or opts.file, e.g. dist/vicehaven.html), start a new game, freeze it, install window.T. */
+/** Boot index.html (or opts.file, e.g. dist/vicehaven.html; or TARGET=dist), start a new game, freeze it, install window.T. */
 export async function boot(w = 1280, h = 720, quality = 'medium', opts = {}) {
   const b = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
   const p = await b.newPage({ viewport: { width: w, height: h } });
@@ -36,7 +36,8 @@ export async function boot(w = 1280, h = 720, quality = 'medium', opts = {}) {
   p.on('pageerror', (e) => { const m = 'PAGE ' + e.message + ' ' + (e.stack || '').split('\n').slice(0, 4).join(' | '); errs.push(m); console.log(m); });
   p.on('console', (m) => { if (m.type() === 'error') { errs.push('error: ' + m.text()); console.log('ERR', m.text()); } if (opts.log && m.type() === 'log') console.log('LOG', m.text()); });
   await p.addInitScript((q) => { try { localStorage.clear(); localStorage.setItem('vicehaven.settings.v1', JSON.stringify({ version: 1, graphics: { quality: q } })); } catch (e) {} }, quality);
-  const file = opts.file || path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'index.html');
+  // TARGET=dist (as smoke.mjs and save-test.mjs take it) boots the single-file build instead of index.html.
+  const file = opts.file || path.join(path.dirname(new URL(import.meta.url).pathname), '..', process.env.TARGET === 'dist' ? 'dist/vicehaven.html' : 'index.html');
   await p.goto('file://' + path.resolve(file));
   await p.waitForFunction(() => (window.VH && VH.game && VH.game.state === 'title') || (window.VHBoot && VHBoot.fatalShown), null, { timeout: 400000 });
   await p.evaluate(() => { const g = VH.game; g.freeze(true); g.noAutoStory = true; g.noAutoSave = true; g.input.requestLock = () => Promise.resolve(false); g.newGame(); g.advance(3); });
