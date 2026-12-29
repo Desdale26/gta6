@@ -872,24 +872,48 @@
        */
       rayRiders(ox, oy, oz, dx, dy, dz, maxT, mask, out) {
         if (!mask) return -1;
-        // Nowhere near (the ray passes more than 2.2 m from a point a metre above it): the usual case.
+        // Nowhere near (the ray passes more than 2.2 m from a point a metre above it, or from the bike
+        // itself while it's turned over in a flip or round the loop): the usual case.
+        const att = this._attRoot;
+        const up = att ? 0 : 1;
         const rx = ox - this.pos.x;
         const ry = oy - this.pos.y;
         const rz = oz - this.pos.z;
-        const tc = clamp(-(rx * dx + (ry - 1) * dy + rz * dz), 0, maxT);
+        const tc = clamp(-(rx * dx + (ry - up) * dy + rz * dz), 0, maxT);
         const qx = rx + dx * tc;
-        const qy = ry - 1 + dy * tc;
+        const qy = ry - up + dy * tc;
         const qz = rz + dz * tc;
         if (qx * qx + qy * qy + qz * qz > 4.84) return -1;
         // Into the bike's frame (+Z forward), then into its lean (the body rolls about its base).
         const c = Math.cos(this.yaw);
         const s = Math.sin(this.yaw);
         let lx = rx * c - rz * s;
-        const lz = rx * s + rz * c;
+        let lz = rx * s + rz * c;
         let ldx = dx * c - dz * s;
-        const ldz = dx * s + dz * c;
+        let ldz = dx * s + dz * c;
         let ly = ry;
         let ldy = dy;
+        // Turned as a whole (stuntphys.js pose: a flip's pitch; round the loop or up the wall its roll too).
+        if (att) {
+          const cp = Math.cos(this.pitch);
+          const sp = Math.sin(this.pitch);
+          const y0 = ly;
+          ly = y0 * cp + lz * sp;
+          lz = -y0 * sp + lz * cp;
+          const d0 = ldy;
+          ldy = d0 * cp + ldz * sp;
+          ldz = -d0 * sp + ldz * cp;
+          if (this.ride && this.roll) {
+            const cr = Math.cos(this.roll);
+            const sr = Math.sin(this.roll);
+            const x0 = lx;
+            lx = x0 * cr + ly * sr;
+            ly = -x0 * sr + ly * cr;
+            const e0 = ldx;
+            ldx = e0 * cr + ldy * sr;
+            ldy = -e0 * sr + ldy * cr;
+          }
+        }
         if (this.twoWheeler && this.lean) {
           const r = -this.lean;
           const cr = Math.cos(r);
@@ -914,6 +938,37 @@
           out.head = t === th;
         }
         return best;
+      }
+
+      /**
+       * Where a shooter aims at whoever's in the saddle: up above the seat (in metres), in the bike's frame and
+       * turned with it as rayRiders turns it (a flip, the loop). Fills out { x, y, z } (world).
+       */
+      saddlePoint(up, out) {
+        let x = 0;
+        let y = this.spec.seat.y + up;
+        let z = this.spec.seat.z;
+        if (this._attRoot) {
+          // (The inverse of rayRiders' turn: roll about Z, then pitch about X.)
+          if (this.ride && this.roll) {
+            const cr = Math.cos(this.roll);
+            const sr = Math.sin(this.roll);
+            const x0 = x;
+            x = x0 * cr - y * sr;
+            y = x0 * sr + y * cr;
+          }
+          const cp = Math.cos(this.pitch);
+          const sp = Math.sin(this.pitch);
+          const y0 = y;
+          y = y0 * cp - z * sp;
+          z = y0 * sp + z * cp;
+        }
+        const c = Math.cos(this.yaw);
+        const s = Math.sin(this.yaw);
+        out.x = this.pos.x + x * c + z * s;
+        out.y = this.pos.y + y;
+        out.z = this.pos.z - x * s + z * c;
+        return out;
       }
 
       /**

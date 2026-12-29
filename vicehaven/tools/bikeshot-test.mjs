@@ -779,6 +779,103 @@ try {
   console.log('  ', JSON.stringify(s14));
   check(!s14.seated && s14.people === 2 && s14.burnt === 2, 'riders on a bike stopped in a molotov\'s flames get off it and burn (' + s14.hurt.join(', ') + ')');
 
+  // 15. The Gravity Yard (stunts, BIKES-MERGE): mid-backflip off the Colossus the bike is drawn turned over as a
+  // whole (stuntphys.js pose); a round meets Jay where he is drawn, and shooters aim at that saddle.
+  const s15 = await G(() => {
+    const g = VH.game;
+    const pl = g.player;
+    if (pl.inVehicle) { g.vehicles.exitVehicle(); g.advance(1.5); }
+    H.clear();
+    const v = g.vehicles.spawn('gravelrat', -1290, -690, Math.PI / 2, { persistent: true });
+    pl.teleport(-1290, -687.8, 0, v.pos.y);
+    g.advance(0.3);
+    T.press('vehicle');
+    g.advance(2.5);
+    const on = pl.vehicle === v;
+    v.vel.set(30, 0, 0);
+    T.hold('moveForward');
+    let t = 0;
+    while (v.grounded && t < 6) { g.advance(0.05); t += 0.05; }
+    T.release();
+    g.advance(0.05);
+    T.hold('moveBack');
+    let mid = null;
+    for (let k = 0; k < 60 && !v.grounded && !mid; k++) {
+      g.advance(0.025);
+      if (!(v._attRoot && Math.abs(VH.math.wrapAngle(v.pitch)) > 2.2)) continue;
+      const pitch = VH.math.wrapAngle(v.pitch);
+      g.renderOnce();
+      const hw = new THREE.Vector3();
+      pl.model.joints.head.getWorldPosition(hw);
+      hw.y += 0.1;
+      const ch = new THREE.Vector3();
+      pl.model.joints.spine.getWorldPosition(ch);
+      // From 8 m off to its side, level, straight at his head as drawn.
+      const ox = hw.x + Math.cos(v.yaw) * 8;
+      const oz = hw.z - Math.sin(v.yaw) * 8;
+      const dx = (hw.x - ox) / 8;
+      const dz = (hw.z - oz) / 8;
+      const out = { seat: '', head: false };
+      const tr = g.combat.trace(ox, hw.y, oz, dx, 0, dz, 20, null, null, true);
+      const sp = v.saddlePoint(0.4, { x: 0, y: 0, z: 0 });
+      mid = { pitch: +pitch.toFixed(2), headBelowBike: +(v.pos.y - hw.y).toFixed(2), hit: tr.type, seat: tr.seat, head: tr.head, t: +tr.t.toFixed(2), saddleToChest: +Math.hypot(sp.x - ch.x, sp.y - ch.y, sp.z - ch.z).toFixed(2) };
+      void out;
+    }
+    T.release();
+    t = 0;
+    while (!v.grounded && t < 4) { g.advance(0.05); t += 0.05; }
+    g.advance(0.5);
+    return { on, mid, landedOn: pl.vehicle === v };
+  });
+  console.log('  ', JSON.stringify(s15));
+  check(s15.on && s15.mid && s15.mid.hit === 'rider' && s15.mid.seat === 'rider' && s15.mid.headBelowBike > 0, 'mid-backflip off the Colossus (upside down: his head ' + (s15.mid && s15.mid.headBelowBike) + ' m below the bike), a round at Jay\'s head as drawn hits him (' + (s15.mid && s15.mid.hit) + (s15.mid && s15.mid.head ? ', head' : '') + ')');
+  check(s15.mid && s15.mid.saddleToChest < 0.6, 'shooters aim at the saddle turned with the bike (' + (s15.mid && s15.mid.saddleToChest) + ' m from his chest as drawn)');
+
+  // 16. Boats (BIKES-MERGE): blown off his bike riding over the quay's edge at Paloma Harbour, Jay comes up
+  // swimming; he doesn't tumble down to lie on the bay's bottom.
+  const s16 = await G(() => {
+    const g = VH.game;
+    const pl = g.player;
+    if (pl.inVehicle) { g.vehicles.exitVehicle(); g.advance(1.5); }
+    H.clear();
+    // A clear stretch of the quay (x ~ 780, the bay to the west) and its edge.
+    let cz = 0;
+    for (let z = 596; z < 780 && !cz; z += 2) {
+      let clear = !g.vehicles.list.some((o) => !o.removed && Math.abs(o.pos.x - 775) < 8 && Math.abs(o.pos.z - z) < 7);
+      g.physics.query(765, z - 3.5, 781.5, z + 3.5, (c) => { if (c.maxY > -1 && c.minY < 1.5 && c.tag !== 'kerb') clear = false; });
+      if (clear) cz = z;
+    }
+    let edge = 0;
+    for (let x = 760; x < 800 && !edge; x += 0.25) {
+      const wy = VH.Water.surface(x, cz);
+      if (wy === null || g.physics.groundHeight(x, cz, 5) > wy + 0.3) edge = x;
+    }
+    const v = g.vehicles.spawn('kestrel', edge + 14, cz, -Math.PI / 2, { persistent: true });
+    pl.teleport(edge + 14, cz + 2.2, 0, v.pos.y);
+    g.advance(0.3);
+    T.press('vehicle');
+    g.advance(2.5);
+    const on = pl.vehicle === v;
+    v.vel.set(-12, 0, 0);
+    T.hold('moveForward');
+    for (let k = 0; k < 60 && v.pos.x > edge + 2.5; k++) g.advance(0.05);
+    T.release();
+    g.vehicleFeedback.explosion(v.pos.x + 2.5, v.pos.y + 0.6, cz + 1.5, 0.5, null, 40);
+    const thrown = pl.vehicle !== v;
+    let t = 0;
+    let swimAt = -1;
+    let low = 0;
+    while (t < 5) {
+      g.advance(0.1);
+      t += 0.1;
+      if (pl.state === 'swim' && swimAt < 0) swimAt = t;
+      low = Math.min(low, pl.pos.y);
+    }
+    return { cz, edge, on, thrown, swimAt: +swimAt.toFixed(1), state: pl.state, lowest: +low.toFixed(2), floor: +VH.Water.floor(pl.pos.x, pl.pos.z, VH.Water.surface(pl.pos.x, pl.pos.z)).toFixed(2) };
+  });
+  console.log('  ', JSON.stringify(s16));
+  check(s16.on && s16.thrown && s16.state === 'swim' && s16.swimAt >= 0 && s16.swimAt < 1.2 && s16.lowest > s16.floor + 0.5, 'blown off his bike over the quay\'s edge, Jay comes up swimming (in the water ' + s16.swimAt + ' s after, lowest ' + s16.lowest + ' m, the bottom ' + s16.floor + ' m)');
+
 } catch (e) {
   console.log('ERROR', e.stack || e);
   check(false, 'the test ran to the end');

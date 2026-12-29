@@ -1537,6 +1537,13 @@
       this.pos.z = next.z;
       const prevY = this.pos.y;
       this.pos.y += this.vel.y * dt;
+      // Knocked into deep water (thrown off a bike at the quay, blown off a jetty): a splash and he swims
+      // (swim.js), rather than tumbling down to lie on the bottom.
+      if (this.swim && this.state !== 'dead' && this.swim.checkAir(prevY)) {
+        this._clearRagdoll();
+        this._thrown = false;
+        return;
+      }
       const g = this._groundFootprint(this.pos.x, this.pos.z, Math.max(prevY, this.pos.y) + 0.3);
       if (this.pos.y <= g) {
         this.pos.y = g;

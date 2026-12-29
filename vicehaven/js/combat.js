@@ -2013,10 +2013,10 @@
       // Jay on a bike has no car round him: most shots are aimed at him in the saddle, the rest low at the bike.
       if (target.isBike && target === p.vehicle) {
         if (Math.random() < 0.65) {
-          const st = target.localToWorld(0, target.spec.seat.z, this._seatW || (this._seatW = { x: 0, z: 0 }));
+          const st = target.saddlePoint(0.4, this._seatW || (this._seatW = { x: 0, y: 0, z: 0 })); // (turned with it in a flip: stuntphys.js)
           tx = st.x;
+          ty = st.y;
           tz = st.z;
-          ty = target.pos.y + target.spec.seat.y + 0.4;
         } else ty = target.pos.y + 0.55;
       }
       const d = Math.hypot(tx - mx, tz - mz);
