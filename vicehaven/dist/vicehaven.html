@@ -14030,6 +14030,11 @@ body.mp-online .sp-only {
   transform: none;
 }
 
+/* Swimming: the district name goes above the stamina bar, not across it. */
+.swimming .hud-banner {
+  bottom: 5.6rem;
+}
+
 .hud-swim .sw-label {
   font-size: 0.72rem;
   letter-spacing: 0.16em;
@@ -110238,7 +110243,7 @@ vec3 transformed;
  *
  *   swimming     W/A/S/D swims where the camera looks (a front crawl once he
  *                is moving, treading water when he stops), Shift a faster
- *                stroke on stamina (the bar under the radar); his head and
+ *                stroke on stamina (the bar at the bottom right); his head and
  *                shoulders ride the swell. Weapons stay holstered (combat.js)
  *   getting in   falling in from anywhere (a splash, a hard one hurts as
  *                before), walking down a beach or a slipway until he floats,
@@ -111047,6 +111052,11 @@ vec3 transformed;
     _hud(on) {
       const g = VH.game;
       if (!g || !g.hud || !g.hud.root) return;
+      // While he swims the district banner moves up off the stamina bar (water.css).
+      if (this._rootSwim !== on) {
+        this._rootSwim = on;
+        g.hud.root.classList.toggle('swimming', on);
+      }
       const show = on && (this.stamina < 0.995 || this.sprint);
       if (!this.hud) {
         if (!show) return;
@@ -220325,7 +220335,7 @@ vec3 transformed;
         body.append(row);
       };
       body.append(el('p', 'whatsnew-lead', 'The Wild Side update: Jay can swim, and the boats are yours. The Gilded Gull casino is open, with a vault under it to rob. Torque Monkeys will tune anything you drive in, a wingsuit and a rocket pack take you up, Outbreak waits in the Arcade, your driving earns a street score with a stunt park to show off in, and motorbikes are no longer bulletproof (nor are the people on them).'));
-      item('🏊  Swimming', 'Jay swims for real in the bay and on Willow Lake. W/A/S/D swims where you look, Shift is a faster stroke on stamina (the bar under the radar), and he treads water when you stop. Space at the edge of a quay, a jetty or the seawall takes a running dive over the railing; Space at a low edge climbs out, and there are ladders up the jetty heads and quays. Walk into the sea at Paloma Cove, or down a slipway. Guns stay holstered while he swims. Drive a car off the quay and it sinks: he swims up out of it. F at a boat\'s side or stern climbs aboard.');
+      item('🏊  Swimming', 'Jay swims for real in the bay and on Willow Lake. W/A/S/D swims where you look, Shift is a faster stroke on stamina (the bar at the bottom right), and he treads water when you stop. Space at the edge of a quay, a jetty or the seawall takes a running dive over the railing; Space at a low edge climbs out, and there are ladders up the jetty heads and quays. Walk into the sea at Paloma Cove, or down a slipway. Guns stay holstered while he swims. Drive a car off the quay and it sinks: he swims up out of it. F at a boat\'s side or stern climbs aboard.');
       item('🚤  Boats', 'Seven boats to take out: the Kobo Riptide jet ski, the Hask Harbour Launch, the Ardea Swift 22 speedboat and the Dunmore Thunderchild offshore at Coral Marina and Paloma Harbour, jet skis on the beach at Paloma Cove, the Thornbury Marsh Hog airboat on Willow Lake, and rowing boats ($8) and kayaks ($6) to hire. They ride the swell, climb up onto the plane, bank into turns, power-slide (Space), hop each other\'s wakes and run aground on the beaches. Isla Paloma\'s two bridges now rise over a channel, so you can take a boat out from the lagoon under them. Four boat races with medals and cash: the Lagoon Sprint, the Marina Run, the Grand Tour and the Willow Lake Slalom (on the map and in the phone\'s Jobs; stop in the start ring to begin). At three stars the Harbour Patrol comes out and shoots at you; swim up to a stopped patrol boat and F takes it. Boats and swimming work online too.');
       item('🎰  The Gilded Gull', 'A casino on the Neon Strand. Walk up the steps onto a real gaming floor and press E at a seat: three kinds of slot machine (Gull Rush, Tiki Fortune and Neon Sevens, each showing its payout rate), blackjack (six decks, 3:2, doubles and splits) and single-zero roulette on a board you click, with the wheel and the ball spun in front of you. Chips are cash and the house edge is honest. Get a drink at the Crow\'s Nest bar. Street Rep 8 or $25,000 in your pocket gets you past the rope into the Gilded Room, with limits up to $10,000 a hand. Pull a gun and security will ask you once to put it away. The casino is shut in Multiplayer.');
       item('💰  The Gilded Cage', 'Play at the Gilded Gull once and reach Street Rep 12, and Dolores Finch, the casino\'s old pit boss, has a job for you. Her planning board is in a lock-up on Lantana Avenue: three prep jobs (a keycard and a uniform, a getaway car or a helicopter for the roof, and photos of the cameras), then a crew of drivers, hackers and gunmen, each taking a cut. Go in quiet at 02:30 in a stolen uniform, or loud with a charge on the dock door, a drill on the vault and four stars on the way out. $400,000 to $2,000,000 a go once everyone is paid, and you can do it again after a while. Pause → Abandon job drops a prep.');

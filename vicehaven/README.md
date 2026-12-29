@@ -628,7 +628,7 @@ try parts on. Engine (Street, Sport, Race and the Monkey Mk IV, $3,000 to
 $26,000), a twin-scroll turbo ($12,000), brakes, suspension (lowered,
 slammed, coilovers or raised), nitro, tyres (sport, slicks, drift) and
 tyre smoke in eight colours; 12 rims, four spoilers, three bonnets, three
-body kits, eight paints in five finishes (gloss, metallic, matte, pearl,
+body kits, 16 paint colours in five finishes (gloss, metallic, matte, pearl,
 chrome), five liveries, seven neon colours, three tints, six horns and a
 custom plate. Bikes take the engine, brakes, tyres, smoke, paint and horn.
 Street Rep gives 10% off at levels 6, 17 and 31. Police cars, and any car

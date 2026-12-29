@@ -21,6 +21,11 @@
   transform: none;
 }
 
+/* Swimming: the district name goes above the stamina bar, not across it. */
+.swimming .hud-banner {
+  bottom: 5.6rem;
+}
+
 .hud-swim .sw-label {
   font-size: 0.72rem;
   letter-spacing: 0.16em;

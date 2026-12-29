@@ -8,7 +8,7 @@
  *
  *   swimming     W/A/S/D swims where the camera looks (a front crawl once he
  *                is moving, treading water when he stops), Shift a faster
- *                stroke on stamina (the bar under the radar); his head and
+ *                stroke on stamina (the bar at the bottom right); his head and
  *                shoulders ride the swell. Weapons stay holstered (combat.js)
  *   getting in   falling in from anywhere (a splash, a hard one hurts as
  *                before), walking down a beach or a slipway until he floats,
@@ -817,6 +817,11 @@
     _hud(on) {
       const g = VH.game;
       if (!g || !g.hud || !g.hud.root) return;
+      // While he swims the district banner moves up off the stamina bar (water.css).
+      if (this._rootSwim !== on) {
+        this._rootSwim = on;
+        g.hud.root.classList.toggle('swimming', on);
+      }
       const show = on && (this.stamina < 0.995 || this.sprint);
       if (!this.hud) {
         if (!show) return;
