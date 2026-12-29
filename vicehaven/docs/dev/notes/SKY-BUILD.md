@@ -19,9 +19,22 @@ Started Dec 26. Stopped by the weekly limit after 0e45d46 (WIP snapshot); resume
 - node --check passes on all touched files.
 - Missing: MP wingsuit on the wire (packWire is defined but unused), radio host hint for the jetpack, medal times re-set for the redesigned courses, tools/sky-test.mjs, perf after, smoke, save-test, para-test, report.
 
+## Dec 29 progress
+- 6af7602: courses re-laid: heights worked back at GLIDE 2.25 (2.45 was unflyable with turns: speed sank to 153 km/h and
+  the late rings were missed), dives only as g < 2.25, last ring 32-40 m up; the explicit "skim" points (flatter than any
+  sustained glide) removed; turbines along the north side of the line (z -1730, 12 m outside the blade tips), observatory
+  finish beside the dome (1236,-430,32), marina finish past the lighthouse (560,-1078,32), bridge finish through tower 1's
+  upper window (530,-288,38 r7: beams at 24-26.4 and 49-51.4, legs 19 m apart). All legs checked clear by raycast
+  (scratchpad explore.mjs). Autopilot times: needle 25.9, canyon 22.4, bridge 15.5, turbines 22.8, observatory 18.1,
+  marina 16.9; medals gold = time + 0.5 rounded up, silver x1.15+1, bronze x1.35+1. Rewards 1000/500/250 (were 1500/800/400).
+  Bank drag 0.45 -> 0.25 (wingsuit.js). Auto-opener after a course finish below 70 m (skysports.js challenge:finish).
+  MP: mp-session sends VH.Wingsuit.packWire(gam, roll) in mode 1; mp-puppets _skyPose unpacks it, _wings draws a Membrane.
+  Radio: js/data/radio-sky.js (hint for vern/rex/benji/del, offline; events 'jetpack' (liftoff) and 'wingsuit' (spread,
+  not on a course)); radio-hosts.js EVENTS + listeners; radio-test.mjs FILES; radio-core.js doc. police.js crime 'jetpack'.
+  stop() clears p.jet and skyPin.
+- skysports.js _oneHand(): lit, a two-handed gun is swapped every frame (the best one-handed one, or fists).
+- tools/sky-test.mjs written (autopilot inline).
+
 ## Next
-1. MP: send wingsuit in mode 1 extra (400 + pack(gam/1.35, roll)), puppets draw wings.
-2. Radio host line (radio-core when.event 'jetpack' / note) hinting the observatory.
-3. stop(): clear jet and skyPin.
-4. tools/sky-test.mjs with an autopilot flying all 6 courses via keys; set medals from times.
-5. perf after, smoke, save-test, para-test; report.
+1. sky-test passes; look at the pictures.
+2. perf after (same spots as sky-before), smoke, save-test, para-test, mp-test --only 3,35, radio-test; report.

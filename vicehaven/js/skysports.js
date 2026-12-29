@@ -759,8 +759,25 @@
         this._jetTold++;
         g.hud.showToast('Jetpack lit: Space to climb, ' + g.input.labelFor('crouch') + ' to sink, Shift to boost');
       }
-      // A two-handed gun goes away: the other hand is on the controls.
-      if (g.combat && g.combat.weapon && !g.combat.weapon.drivebyAllowed && g.combat.weapon.kind !== 'melee') g.combat._drivebySwap();
+      this._oneHand();
+    }
+
+    /** Lit, a two-handed gun goes away (the other hand is on the controls): the best one-handed one, or fists. */
+    _oneHand() {
+      const cb = this.game.combat;
+      const w = cb && cb.weapon;
+      if (!w || w.drivebyAllowed || w.kind === 'melee' || w.kind === 'thrown' || w.slot === 'unarmed') return;
+      const told = cb._toldDriveby;
+      cb._toldDriveby = true; // (its own toast is about car windows)
+      cb._drivebySwap();
+      cb._toldDriveby = told;
+      if (cb.weapon === w) {
+        cb.select('fists');
+        if (!this._toldHand) {
+          this._toldHand = true;
+          this.game.hud.showToast('One hand on the rocket pack: pistols, the Wasp, the sawn-off and things to throw');
+        }
+      }
     }
 
     // ------------------------------------------------------------ every step
@@ -791,6 +808,7 @@
       const inp = g.input;
       if (inp.consume('jetpack') && g.state === 'playing') this._toggleJet();
       if (p.jet && (p.state === 'vehicle' || p.isDead || (p.jet && !p.jet.lit))) p.jet = null;
+      if (p.jet && p.jet.lit) this._oneHand(); // (a two-handed gun picked off the wheel in the air goes away again)
       const jetK = p.jet && p.jet.lit ? (p.state === 'air' ? clamp(p.jet.thrust || 0.6, 0, 1.3) : 0.18) : 0;
       this.audio.update(dt, p, jetK);
       // The police see a man flying over the city on a rocket.
