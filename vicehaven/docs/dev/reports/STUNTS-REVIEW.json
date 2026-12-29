@@ -1,0 +1,91 @@
+{
+  "key": "STUNTS-REVIEW",
+  "base": "8b89f01",
+  "head": "43016c9",
+  "findings": [
+    {
+      "severity": "high",
+      "title": "New Game keeps rampage skulls done, Gravity Yard best/medals and street score bests",
+      "file": "js/rampages.js:578; js/districts/stuntpark.js:818; js/streetscore.js:542",
+      "detail": "newGame -> _resetWorld (main.js:558) only calls reset(); other saved systems clear there (rep.js:620, stashes.js:569, dailies.js:588). Finish a skull + medal, quit to title, New Game: skull missing, phone 1 of 12, medal pays $150, autosave writes it into the new save."
+    },
+    {
+      "severity": "medium",
+      "title": "MP: other players cars drawn at a flickering fraction of their pitch/roll",
+      "file": "js/stuntphys.js:506",
+      "detail": "mp-puppets.js fixed() (256-307) never updates prevPitch/prevRoll (0 from vehicle.js:203 place()); pose() lerps 0->pitch by render alpha, so a remote car on the loop/rolling/two wheels flickers."
+    },
+    {
+      "severity": "medium",
+      "title": "Six rampages massacre the Lantern Kings, Jays allied gang",
+      "file": "js/rampages.js:40",
+      "detail": "Teo (story.js:32) leads the Kings; Kings are hostile:false throughout (story-act2.js:366, story-act3m23.js:106,484). Lights Out skull sits at lantern_alley, the start of turf war 1 where Jay defends the Kings (story-extras.js:743)."
+    },
+    {
+      "severity": "medium",
+      "title": "Rampage gang cars keep plow=true and noEnter=true after the run",
+      "file": "js/rampages.js:378",
+      "detail": "_end (513-528) reacquires them as traffic without clearing flags: 6x mass shoving (vehicles.js:430-437), cannot be carjacked (vehicles.js:628)."
+    },
+    {
+      "severity": "medium",
+      "title": "Ending a rampage wipes dropped loot, fires and thrown objects",
+      "file": "js/rampages.js:497",
+      "detail": "combat.load() disposes dropped pickups, clears fires and thrown (combat.js:2110-2116, 2054): the cash/armour/guns of the last kills vanish on a win."
+    },
+    {
+      "severity": "medium",
+      "title": "Street score cash has no rate limit (~$1,900/min drifting)",
+      "file": "js/streetscore.js:249",
+      "detail": "Cap is per combo ($2,500); x10 drift at ~25deg/15 m/s (line 339) reaches 100k in ~80 s; Meridian Suites ($300k) earns ~$1,000/min (properties.js:43,32). Arithmetic, not played."
+    },
+    {
+      "severity": "low",
+      "title": "Rampage spawn caps soft-lock the run after wasted kills",
+      "file": "js/rampages.js:395",
+      "detail": "Cap n+10 people / n+6 cars (365) counts wrong-gun kills, shots in splat runs, kills by others; after 10 wasted nobody spawns until the timer ends."
+    },
+    {
+      "severity": "low",
+      "title": "Kill rampages with SMG/pistol accept run-over kills",
+      "file": "js/rampages.js:427",
+      "detail": "Drive-by-capable loan gun stays current in a car (combat.js:1505), so kind impact kills pass the check."
+    },
+    {
+      "severity": "low",
+      "title": "Gun-shop buys and pickups during a rampage are lost",
+      "file": "js/rampages.js:494",
+      "detail": "Kit restored from the snapshot taken at start (250); gunshops.js:721-730 has no busy check."
+    },
+    {
+      "severity": "low",
+      "title": "Loop camera blend survives leaving the loop and fires elsewhere",
+      "file": "js/stuntphys.js:526",
+      "detail": "camW only decays while driving (camera.js:247), never reset: bail/die/quit on the loop, next car anywhere eases toward the loop side spot ~0.5 s."
+    },
+    {
+      "severity": "low",
+      "title": "Car left mid-flip spins backwards",
+      "file": "js/stuntphys.js:255",
+      "detail": "Bail-out allowed in air (vehicles.js:771); pitch/roll unwrapped and only wrapped in land() for Jays car, so the AI lerp turns it back through a revolution."
+    },
+    {
+      "severity": "low",
+      "title": "Finish a rampage daily offered online where rampages are inert",
+      "file": "js/dailies.js:196",
+      "detail": "need lacks the MP check gravity_medal has (193); dailies run online."
+    },
+    {
+      "severity": "low",
+      "title": "Rampages and Gravity Yard runs start during odd-job shifts",
+      "file": "js/rampages.js:164",
+      "detail": "Busy checks (also stuntpark.js:692) ignore oddJobs.shift; fasttravel.js:575 treats it as busy."
+    },
+    {
+      "severity": "low",
+      "title": "Bailing out banks the street score combo",
+      "file": "js/streetscore.js:322",
+      "detail": "Leaving the car banks; bail just before a crash or explosion keeps the combo."
+    }
+  ]
+}
