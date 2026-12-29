@@ -32,4 +32,8 @@
 - [x] rampages.js (12 skulls, kill/splat/cars, loan via combat.loan + combat.serialize hook), achievements (8), rep LIMITS.streetScore,
       dailies (street_combo, gravity_medal, rampage), phone rows (Gravity Yard, rampage rumour) + HUSTLE_AT, radio hooks, map glyph 'stuntpark'
 - [x] tools/stunts-test.mjs (30 checks; ~80 s)
-- [ ] perf after, smoke, save-test, validate-story, dry-run, mp-test 3,35, solidity on the park, report
+- [x] funbox (-1200,-745) and scrap jump (z -760, kicker x -1150, cars -1136..-1122, landing -1118); side-on loop camera (camera.js hook)
+- [x] solidity on 3 rects over the plot: 0/0 after fixes (pipe cores were turned 90 deg: invisible walls at z -803)
+- [x] perf after (stunts-after), smoke x2, save-test, validate-story, dry-run --dlc (under vb!), mp-test --only 3,35 (32/32)
+- [x] report docs/dev/reports/STUNTS-BUILD.md
+NOTE: dry-run.mjs launches a browser: always through /home/user/gta6-wild/vb.
