@@ -27,8 +27,14 @@ Run: cd scratch && SHOTS_DIR=$PWD/shots timeout 1800 /home/user/gta6-wild/vb nic
   whose target lies >1.5 m short of the gate line reaches it and never enters the next piece (outbreak-arena.js:1024-1027,
   piecesAt :957, route :975).
 
+- play4 (done): gate stall reproduced. Every gate open, 7 shamblers lanes -1..1, Jay 25 m past the gate, 30 s:
+  N gate from the west lane -1 frozen at (-242.3,-193.9) target (-242.5,-193.8); from the east lane +1 frozen (-237.3,-190.1);
+  S gate from the west lane -1 frozen (-242.7,-97.6). W (avenue) gate: none. Natural waves, all open, Jay at Lamplight
+  Corner: wave 1 still '1 left' after 326 s, the last one frozen at (-242,-97.5) lane -0.77. Shot shots/c4-gate-stall.
+
 ## Next
-- play4 running: per-gate reproduction with lanes -1..1, natural waves with gates open.
+- perf (running): perf.mjs oldmarket,downtown_night,downtown medium; perf2.mjs fight with bodies at cap and at 40.
+- then: builder's outbreak-test once; smoke? (read-only: not needed, builder ran it); report + JSON.
 - play2: shoot-through checks with controls, pause menu visibility, city map, perch exploit (Jay on a car roof).
 - perf.mjs same spots (oldmarket, downtown_night, downtown; medium, --out scratch); outbreak-perf at 30 and 40.
 - builder's outbreak-test once.
