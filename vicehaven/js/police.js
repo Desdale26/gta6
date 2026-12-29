@@ -364,6 +364,7 @@
         airport: { heat: 2, report: 1 }, // a security alert Jay set off at the terminal (havoc.js)
         shootPlane: { heat: 2, report: 1 }, // shooting at an airliner (havoc-air.js)
         planeFire: { heat: 3, report: 1 }, // ... and setting one on fire
+        jetpack: { heat: 1, report: 0.35 }, // flying the rocket pack over the city (skysports.js)
       }[kind] || { heat: 1, report: 0.5 };
     }
 
@@ -683,7 +684,8 @@
       } else if (p.state !== 'dead' && p.state !== 'swim') {
         for (const a of this.officers) {
           // On the ground (or being hauled out of their car) they can't cuff anyone; nor from a deck or a quay
-          // above him, or below. (In the water he is out of reach: they don't swim.)
+          // above him, or below, nor while he hovers on a rocket pack over their heads. (In the water he is out
+          // of reach: they don't swim.)
           if (a.dead || a.removed || a.held || a.state === 'down') continue;
           if (Math.abs(a.pos.y - p.pos.y) > 1.2) continue;
           if (Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) < 1.7) close = true;

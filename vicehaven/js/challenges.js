@@ -126,7 +126,7 @@
         g.interaction.register({
           id: 'challenge_' + def.id, kind: 'challenge', challengeId: def.id,
           x: def.marker.x, y: def.marker.y + 1, z: def.marker.z, radius: 2.6,
-          label: 'Start ' + def.name,
+          label: 'Start ' + def.name + (def.kind === 'wingsuit' ? ' (wingsuit course)' : ''),
         });
       }
       g.interaction.on('challenge', (item) => {
@@ -159,6 +159,9 @@
     // ------------------------------------------------------------- courses
     _course(id) {
       const world = this.game.world;
+      // (A course that lays itself out: the wingsuit courses, data/sky-courses.js.)
+      const meta = VH.Data.challenges.find((m) => m.id === id);
+      if (meta && meta.course) return meta.course(this.game);
       if (id === 'yard_run') return world.courses && world.courses.yard_run ? world.courses.yard_run : {};
       if (id === 'courier_rush') return this._courierCourse();
       return {};
@@ -256,8 +259,12 @@
     start(id) {
       const def = this.defs.find((d) => d.id === id);
       if (!def || this.run) return;
+      // A wingsuit course needs a wingsuit (and the story game): skysports.js says why not.
+      if (def.kind === 'wingsuit' && !(VH.SkyCourses && VH.SkyCourses.canStart(this.game, def))) return;
       const g = this.game;
       this._closeResults();
+      // (A lit jetpack goes away: nobody flies the Yard Run. skysports.js)
+      if (g.skySports && g.skySports.stowJet) g.skySports.stowJet();
       const rec = this.records[def.id] || null;
       this.run = {
         def,
@@ -306,6 +313,7 @@
       }
       const g = this.game;
       g.player.frozen = false;
+      g.player.skyPin = false;
       g.audio.stopMusic(0.4);
       this._endRunVisuals();
       this.run = null;
@@ -316,6 +324,7 @@
       const g = this.game;
       this.cpRing.visible = this.cpRingNext.visible = this.cpBeam.visible = false;
       this.ghost.root.visible = false;
+      if (VH.SkyCourses) VH.SkyCourses.hideGhost(this);
       g.hud.showChallenge(false);
       g.hud.setObjective(null);
       g.interaction.enabled = true;
@@ -346,8 +355,12 @@
         if (run.phaseTime > 0.3) {
           const def = run.def;
           const first = def.checkpoints[0];
-          this._place(def.start, def.start.yaw !== undefined ? def.start.yaw : this._yawTo(def.start, first));
-          g.player.frozen = true;
+          // (A wingsuit course: dropped in the air, gliding, held there for the countdown: skysports.js.)
+          if (def.kind === 'wingsuit') VH.SkyCourses.place(g, def);
+          else {
+            this._place(def.start, def.start.yaw !== undefined ? def.start.yaw : this._yawTo(def.start, first));
+            g.player.frozen = true;
+          }
           g.hud.setFade(0, 350);
           this._showCheckpoint();
           run.phase = 'countdown';
@@ -368,6 +381,7 @@
           run.phase = 'running';
           run.phaseTime = 0;
           g.player.frozen = false;
+          if (run.def.kind === 'wingsuit') VH.SkyCourses.release(g, run.def);
           g.hud.bigText('GO!', true);
           g.audio.countdown(0);
           g.audio.startMusic();
@@ -399,6 +413,22 @@
 
       const p = g.player;
       const cp = def.checkpoints[run.index];
+
+      // A wingsuit course: through the ring (or past it: a miss), and over if he hits something, lands or opens up.
+      if (def.kind === 'wingsuit') {
+        const why = VH.SkyCourses.failed(g, run);
+        if (why) {
+          this._fail(why);
+          return;
+        }
+        const hit = VH.SkyCourses.check(g, run, cp);
+        if (hit < 0) this._miss(cp);
+        else if (hit > 0) this._reach(cp);
+        if (!this.run) return;
+        g.audio.setIntensity(0.3 + (run.index / def.checkpoints.length) * 0.6);
+        this._updateHud();
+        return;
+      }
 
       // Knocked out, or fell below this section's floor: back to the last checkpoint.
       if (run.dieTimer > 0) {
@@ -447,6 +477,26 @@
       this._showCheckpoint();
     }
 
+    /** A wingsuit ring flown past or round: the penalty, and on to the next one. */
+    _miss(cp) {
+      const g = this.game;
+      const run = this.run;
+      // The finish ring has to be flown through: missed, the run is over (no medal for flying round it).
+      if (cp.finish || run.index + 1 >= run.def.checkpoints.length) {
+        this._fail('Missed the finish');
+        if (run.def.kind === 'wingsuit' && g.skySports) g.skySports.autoOpen('Missed the finish: the auto-opener puts your canopy out');
+        return;
+      }
+      const pen = run.def.missPenalty || 0;
+      run.time += pen;
+      run.falls++;
+      g.hud.popText('Missed' + (pen ? ' +' + pen + 's' : ''), 'bad');
+      if (g.audio.fail) g.audio.fail();
+      run.splits.push(run.time);
+      run.index++;
+      this._showCheckpoint();
+    }
+
     _showCheckpoint() {
       const run = this.run;
       const cps = run.def.checkpoints;
@@ -464,7 +514,7 @@
       this.cpRing.material.color.setRGB(finishColor[0], finishColor[1], finishColor[2]);
       this.cpBeam.material.uniforms.uColor.value.setRGB(finishColor[0], finishColor[1], finishColor[2]);
       this.cpBeam.position.set(cp.x, cp.surfaceY, cp.z);
-      this.cpBeam.visible = true;
+      this.cpBeam.visible = run.def.kind !== 'wingsuit'; // (a ring in the sky needs no beam from the ground)
       if (next) {
         place(this.cpRingNext, next, cp);
         this.cpRingNext.material.color.setRGB(run.def.color[0] * 0.25, run.def.color[1] * 0.25, run.def.color[2] * 0.25);
@@ -499,6 +549,7 @@
       g.audio.stopMusic(0.3);
       g.audio.fail();
       g.player.frozen = false;
+      g.player.skyPin = false;
       this._endRunVisuals();
       this.run = null;
       this._openResults({ def: run.def, failed: true, reason, run });
@@ -568,7 +619,7 @@
       const lines = [];
       if (r.better) lines.push('New personal best!');
       else lines.push('Best: ' + (def.kind === 'countdown' ? r.best.toFixed(2) + ' s' : formatTime(r.best)));
-      if (r.run.falls) lines.push(r.run.falls + (r.run.falls === 1 ? ' slip' : ' slips'));
+      if (r.run.falls) lines.push(r.run.falls + (def.kind === 'wingsuit' ? (r.run.falls === 1 ? ' ring missed' : ' rings missed') : r.run.falls === 1 ? ' slip' : ' slips'));
       const next = r.medal === 'gold' ? null : MEDALS[Math.max(0, MEDALS.indexOf(r.medal || 'bronze') - (r.medal ? 1 : 0))];
       if (next) lines.push('Next: ' + next + ' at ' + (def.kind === 'countdown' ? def.medals[next] + ' s to spare' : formatTime(def.medals[next])));
       return { title: r.medal ? r.medal.toUpperCase() + ' MEDAL' : 'FINISHED', name: def.name, medal: r.medal, main, lines, reward: r.reward, retry: true };
@@ -603,11 +654,14 @@
       run.recTimer = 0.1;
       const p = this.game.player;
       const flags = (p.grounded ? 1 : 0) | (p.crouched ? 2 : 0) | (p.state === 'climb' ? 4 : 0);
-      run.rec.push([
+      const fr = [
         Math.round(run.time * 100) / 100,
         Math.round(p.pos.x * 100) / 100, Math.round(p.pos.y * 100) / 100, Math.round(p.pos.z * 100) / 100,
         Math.round(p.heading * 1000) / 1000, Math.round(p.speed * 10) / 10, flags,
-      ]);
+      ];
+      // (A wingsuit flight keeps its path angle and bank too, for the ghost's pose: skysports.js.)
+      if (run.def.kind === 'wingsuit' && VH.SkyCourses) VH.SkyCourses.recordExtra(p, fr);
+      run.rec.push(fr);
     }
 
     _playGhost() {
@@ -616,6 +670,7 @@
       const ghost = this.ghost;
       if (!rec || rec.length < 2) {
         ghost.root.visible = false;
+        if (VH.SkyCourses) VH.SkyCourses.hideGhost(this);
         return;
       }
       const t = run.time;
@@ -624,10 +679,15 @@
       const b = rec[run.ghostCursor + 1];
       if (t > rec[rec.length - 1][0] + 1.5) {
         ghost.root.visible = false;
+        if (VH.SkyCourses) VH.SkyCourses.hideGhost(this);
         return;
       }
       const k = clamp((t - a[0]) / Math.max(0.001, b[0] - a[0]), 0, 1);
       ghost.root.visible = true;
+      if (run.def.kind === 'wingsuit' && VH.SkyCourses) {
+        VH.SkyCourses.playGhost(this, a, b, k);
+        return;
+      }
       ghost.root.position.set(lerp(a[1], b[1], k), lerp(a[2], b[2], k), lerp(a[3], b[3], k));
       ghost.root.rotation.set(0, lerpAngle(a[4], b[4], k), 0);
       const flags = a[6];
@@ -645,7 +705,7 @@
       const countdown = def.kind === 'countdown';
       const shown = countdown ? (run.phase === 'running' ? run.remaining : def.startTime) : run.time;
       g.hud.setChallengeTimer(formatTime(Math.max(0, shown)), countdown && shown < 10 ? (shown < 5 ? 'critical' : 'warning') : '');
-      g.hud.setChallengeInfo('Checkpoint ' + Math.min(run.index + 1, def.checkpoints.length) + ' / ' + def.checkpoints.length +
+      g.hud.setChallengeInfo((def.kind === 'wingsuit' ? 'Ring ' : 'Checkpoint ') + Math.min(run.index + 1, def.checkpoints.length) + ' / ' + def.checkpoints.length +
         (run.ghost && run.phase === 'running' ? '   ·   racing your best' : ''));
 
       // Where is the checkpoint on screen?

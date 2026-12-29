@@ -62,6 +62,8 @@
     sprint: ['ShiftLeft', 'ShiftRight'],
     jump: ['Space', null],
     parachute: ['Space', null], // (shares Space with Jump: one works on the ground, the other in the air)
+    wingsuit: ['KeyQ', null], // spread / fold the wingsuit in a freefall (wingsuit.js)
+    jetpack: ['KeyJ', null], // light / cut the jetpack (jetpack.js)
     crouch: ['ControlLeft', 'KeyC'],
     walk: ['CapsLock', null],
     interact: ['KeyE', null],
@@ -114,6 +116,8 @@
     sprint: { label: 'Sprint (hold) / nitro in a car', group: 'On foot' },
     jump: { label: 'Jump / climb / handbrake', group: 'On foot' },
     parachute: { label: 'Open / close parachute (in the air)', group: 'On foot' },
+    wingsuit: { label: 'Spread / fold the wingsuit (in a freefall)', group: 'On foot' },
+    jetpack: { label: 'Jetpack on / off (once you have it)', group: 'On foot' },
     crouch: { label: 'Crouch (toggle)', group: 'On foot' },
     walk: { label: 'Walk (toggle)', group: 'On foot' },
     interact: { label: 'Interact / enter / exit', group: 'On foot' },

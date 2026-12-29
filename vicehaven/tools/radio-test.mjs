@@ -33,7 +33,7 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 // ------------------------------------------------------------- load the data
 const window = { VH: {} };
 const ctx = vm.createContext({ window, console, document: { body: { classList: { contains: () => false } } } });
-const FILES = ['js/data/radio-core.js', 'js/data/radio-sunset.js', 'js/data/radio-pulse.js', 'js/data/radio-harbor.js', 'js/data/radio-ads.js', 'js/radio-hosts.js'];
+const FILES = ['js/data/radio-core.js', 'js/data/radio-sunset.js', 'js/data/radio-pulse.js', 'js/data/radio-harbor.js', 'js/data/radio-sky.js', 'js/data/radio-ads.js', 'js/radio-hosts.js'];
 const fileOf = {}; // bit index → the file it came from
 for (const f of FILES) {
   const R0 = window.VH.Data && window.VH.Data.radio;

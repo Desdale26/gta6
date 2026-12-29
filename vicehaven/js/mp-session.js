@@ -28,7 +28,7 @@
   // Systems that can't be shared and are off online (docs/dev/MP_DESIGN.md §1, §5.4).
   const OFF_SYSTEMS = ['airside', 'airportLife', 'cabin', 'airportHavoc', 'planeSteal', 'achievements', 'storyLog'];
   // Saved state that belongs to the story or to the shared world, never in the profile.
-  const NOT_IN_PROFILE = { weather: 1, airside: 1, progress: 1, storylog: 1, phone: 1, airportLife: 1, cabin: 1, airportHavoc: 1, planeSteal: 1 };
+  const NOT_IN_PROFILE = { weather: 1, airside: 1, progress: 1, storylog: 1, phone: 1, airportLife: 1, cabin: 1, airportHavoc: 1, planeSteal: 1, sky: 1 };
   const BLOCKED_KINDS = { mission: true, cabinControls: true };
   const HIDDEN_APPS = { messages: true, story: true };
   const RESPAWN_FEE = 50;
@@ -970,6 +970,9 @@
       } else if (p.state === 'air') {
         mode = 1;
         if (p.parachute) extra = VH.Skydive.packWire(p.parachute.dive, p.parachute.bank);
+        // (Wings spread: wingsuit.js packWire, over the skydive's range: an older game shows a plain fall.)
+        const wg = p.parachute && p.parachute.wing;
+        if (wg && wg.on && VH.Wingsuit) extra = VH.Wingsuit.packWire(wg.gam, wg.roll);
       }
       if (p.dancing) extra = p.dancing.style | 0;
       P[7] = mode;

@@ -268,7 +268,11 @@
       if (sky) {
         // A/D turn the view round (and Jay faces where it looks); left alone, it tips down to show the ground.
         this.yaw = VH.math.wrapAngle(this.yaw + sky.turn * dt);
-        if (this._lookIdle > 1.5) this.pitch = damp(this.pitch, lerp(-0.36, -0.1, sky.canopy), 0.9, dt);
+        // In a wingsuit (wingsuit.js) it swings round behind him and along his flight path, unless the mouse is looking about.
+        if (sky.wing > 0.01 && this._lookIdle > 0.5) {
+          this.yaw = VH.math.dampAngle(this.yaw, sky.chaseYaw, 3.4 * sky.wing, dt);
+          this.pitch = damp(this.pitch, clamp(sky.chasePitch * 0.7 - 0.17, -0.95, 0.3), 2.6 * sky.wing, dt);
+        } else if (this._lookIdle > 1.5) this.pitch = damp(this.pitch, lerp(-0.36, -0.1, sky.canopy), 0.9, dt);
       }
 
       // Look-behind is a smoothed 180° turn of the view only.
@@ -313,7 +317,7 @@
       const scoped = !!player.scoped;
       this._scoped = scoped;
       targetFov = targetFov * lerp(1, scoped ? zoom / (this.scopeZoom || 1) : zoom, aim) + sprintFactor * 7;
-      if (sky) targetFov += sky.free * sky.speedK * 11 + sky.canopy * 5;
+      if (sky) targetFov += sky.free * sky.speedK * 11 + sky.canopy * 5 + sky.wing * (sky.speedK * 6 + sky.prox * 6);
 
       if (scoped) {
         player.model.setVisible(false);
@@ -330,7 +334,7 @@
         const m = this.mode;
         const baseDist = Math.max(1.4, m.distance + this.zoom);
         let dist = lerp(baseDist + sprintFactor * 0.5, 1.75, aim);
-        if (sky) dist += sky.free * (0.3 + 1.7 * sky.speedK) + sky.canopy * 5.6;
+        if (sky) dist += sky.free * (0.3 + 1.7 * sky.speedK) + sky.canopy * 5.6 + sky.wing * (1.1 - sky.prox * 0.6);
         let side = lerp(0.42, 0.62, aim);
         let up = lerp(m.height, 0.08, aim) - this._dip;
         // In a doorway: the arm in and level (the view still looks where it looks).

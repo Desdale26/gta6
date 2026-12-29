@@ -1,0 +1,20 @@
+/*
+ * sky.css — the wingsuit, the jetpack and the courses (wingsuit.js, jetpack.js, skysports.js).
+ */
+
+/* The wingsuit key under the parachute key on the altimeter (hud.js _updateSky). */
+.hud-sky {
+  grid-template-areas: 'label bar' 'alt bar' 'vs bar' 'key key' 'wing wing' 'warn warn';
+}
+.hud-sky .sky-key.sky-wing {
+  grid-area: wing;
+  display: none;
+  margin-top: 0.3rem;
+}
+.hud-sky .sky-key.sky-wing.visible {
+  display: flex;
+}
+.hud-sky .sky-key.sky-wing kbd {
+  background: #ff8a1f;
+  color: #1a0d02;
+}

@@ -225,7 +225,8 @@
     ctx.addBeacon(x1 - 1, yHigh + 0.4, cz);
     ctx.addBeacon(x0 + 1, yLow + 0.4, cz);
     solidRect(world, cx, cz, hw, hd, 0, yLow);
-    solidRect(world, cx + hw / 2, cz, hw / 2, hd, 0, (yLow + yHigh) / 2 + 8);
+    // The roof is solid where it is drawn: one slope, 196 m in the west up to 236 m in the east (a roof lift lets him out on it, skysports.js).
+    world.physics.addRamp(cx, cz, hd, hw, Math.PI / 2, 0, yLow, yHigh, 'building');
     return { top: yHigh, obstacles: [[cx, cz, 28]] };
   }
 
