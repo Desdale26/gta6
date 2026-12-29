@@ -219,25 +219,29 @@ record('every landing reports what happened up there (stunt:air)', !!air, air);
 // Landed tricks: a key pressed in the air and let go, and the car finishes the turn and lands on its wheels.
 const tricks = await p.evaluate(() => {
   const out = {};
-  for (const [name, x, z, yaw, sp, keys, d, nitro] of [
+  for (const [name, x, z, yaw, sp, keys, d, nitro, type] of [
     ['twisterRoll', -1222, -846, Math.PI / 2, 24, ['moveLeft'], 0.5, false],
     ['twisterRoll30', -1222, -846, Math.PI / 2, 30, ['moveRight'], 0.4, false],
     ['megaRoll', -1290, -690, Math.PI / 2, 26, ['moveLeft'], 0.6, false],
     ['megaBackflip', -1290, -690, Math.PI / 2, 26, ['moveBack'], 0.6, false],
     ['megaFrontflip', -1290, -690, Math.PI / 2, 26, ['moveForward'], 0.8, false],
     ['megaHeld', -1290, -690, Math.PI / 2, 26, ['moveLeft'], 3, false],
+    ['bikeBackflip', -1290, -690, Math.PI / 2, 30, ['moveBack'], 0.4, true, 'gravelrat'],
+    ['bikeFrontflip', -1290, -690, Math.PI / 2, 30, ['moveForward'], 0.5, true, 'gravelrat'],
   ]) {
-    PUT(x, z, yaw, sp);
+    PUT(x, z, yaw, sp, type);
     const r = FLY(keys, d, nitro);
-    out[name] = { rolls: r.air && r.air.rolls, flips: r.air && r.air.flips, crash: r.air && r.air.crash, t: r.air && +r.air.airTime.toFixed(2), hp: r.hp, wrecked: r.wrecked };
+    out[name] = { rolls: r.air && r.air.rolls, flips: r.air && r.air.flips, crash: r.air && r.air.crash, t: r.air && +r.air.airTime.toFixed(2), hp: r.hp, wrecked: r.wrecked, on: VH.game.player.vehicle === CAR };
     RUN(2.5, ['moveBack'], 0.25);
   }
+  PUT(-1250, -740, 0, 0, 'drifter'); // (back in the car for what follows)
   return out;
 });
 const landed = (q, k) => q && q[k] >= 1 && !q.crash && q.hp > 900;
 record('a barrel roll off the Twister (A or D tapped in the air, let go) lands on its wheels', landed(tricks.twisterRoll, 'rolls') && landed(tricks.twisterRoll30, 'rolls'), tricks);
 record('off the Colossus a barrel roll, a backflip (S) and a front flip (W) all land clean (under 100 damage)', landed(tricks.megaRoll, 'rolls') && landed(tricks.megaBackflip, 'flips') && landed(tricks.megaFrontflip, 'flips'), tricks);
 record('a roll held on into the ground is a crash landing: a heavy knock, not a wreck', tricks.megaHeld.crash && !tricks.megaHeld.wrecked && tricks.megaHeld.hp > 550, tricks.megaHeld);
+record('the dirt bike with nitro off the Colossus: a backflip (S) and a front flip (W) land, Jay still on it', landed(tricks.bikeBackflip, 'flips') && landed(tricks.bikeFrontflip, 'flips') && tricks.bikeBackflip.on && tricks.bikeFrontflip.on, { back: tricks.bikeBackflip, front: tricks.bikeFrontflip });
 
 // ------------------------------------------------------------------ 7. two wheels off the side ramp
 await p.evaluate(() => PUT(-1252, -846, Math.PI / 2, 15));

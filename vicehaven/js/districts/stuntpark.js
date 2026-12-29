@@ -526,8 +526,10 @@
       for (const sr of [0.25, L - 0.25]) {
         endRail(ctx.prop, el, sr, ca, 1.0, BRAND.acid);
         for (let k = 0; k < ca.length - 1; k++) {
-          const pa = el.P(sr, ca[k], { x: 0, y: 0, z: 0 }), pb = el.P(sr, ca[k + 1], { x: 0, y: 0, z: 0 });
-          world.physics.addBox(el.ox + Math.min(pa.x, pb.x) - 0.06, KERB + Math.min(pa.y, pb.y), el.oz + sr - 0.08, el.ox + Math.max(pa.x, pb.x) + 0.06, KERB + Math.max(pa.y, pb.y) + 0.9, el.oz + sr + 0.08, 'railing', F().SOLID | F().CAMERA);
+          // (Round the four corners of the rail's panel: on the steep part it stands out sideways from the wall.)
+          const q = [wp(el, sr, ca[k], 0), wp(el, sr, ca[k + 1], 0), wp(el, sr, ca[k + 1], 1.0), wp(el, sr, ca[k], 1.0)];
+          const xs = q.map((c) => c[0]), ys = q.map((c) => c[1]);
+          world.physics.addBox(Math.min(...xs) - 0.04, Math.min(...ys), el.oz + sr - 0.08, Math.max(...xs) + 0.04, Math.max(...ys), el.oz + sr + 0.08, 'railing', F().SOLID | F().CAMERA);
         }
       }
       // Railings along the deck's outer edge.

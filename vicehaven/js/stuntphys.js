@@ -9,10 +9,11 @@
  *                 pressed again, so a car driven flat out off a ramp flies
  *                 straight). A motorbike only pitches (flips). Let go mid-trick
  *                 and the car finishes it (on to the next upright past halfway,
- *                 back if not); held into the ground, or without the air to
- *                 finish, it lands more than about 70 degrees off upright: a
- *                 crash landing, a heavy knock, and the car tumbles back
- *                 onto its wheels (stunt:crash). Every landing reports what
+ *                 back if not, or back if it would land before getting round);
+ *                 held into the ground, or without the air to finish, it lands
+ *                 more than about 70 degrees off upright: a crash landing,
+ *                 a heavy knock, and the car tumbles back onto its wheels
+ *                 (stunt:crash). Every landing reports what
  *                 happened up there (stunt:air { v, airTime, rolls, flips, dist,
  *                 crash }) for the street score (streetscore.js).
  *   two wheels    a car tipped past about 18 degrees as the ground falls away
@@ -70,15 +71,33 @@
   // the park's kickers give (the Twister about 0.9 s in the air, the Colossus 1.2-1.4 s).
   const ROLL_CAR = 7.6;
   const PITCH_CAR = 5.8;
-  const PITCH_BIKE = 6.0;
+  const PITCH_BIKE = 7.6; // (a motorbike's flip is quicker: it gets less air off the same kicker)
 
   let airOn = true;
 
-  /** The rate that takes an angle on to its nearest upright (base + a whole number of turns), looking a little ahead. */
-  function finish(ang, w, base, max) {
+  /**
+   * The rate that takes an angle on to an upright (base + a whole number of turns): the nearest one, looking a
+   * little ahead, unless there isn't the time left before it lands (tLeft) and the other way round is quicker.
+   */
+  function finish(ang, w, base, max, tLeft, slack) {
     const ahead = ang + w * 0.3 - base;
-    const tgt = base + Math.round(ahead / TWO_PI) * TWO_PI;
+    let tgt = base + Math.round(ahead / TWO_PI) * TWO_PI;
+    const lo = base + Math.floor((ang - base) / TWO_PI) * TWO_PI;
+    const other = tgt > ang ? lo : lo + TWO_PI;
+    // (Time to get within `slack` of each, near enough to land on, plus a turn-round if it's spinning the other way.)
+    const need = (t) => Math.max(0, Math.abs(t - ang) - slack) / max + (Math.sign(t - ang) * w > 0.5 * max ? 0 : 0.2);
+    const nt = need(tgt);
+    if (nt > tLeft && need(other) < nt) tgt = other;
     return clamp((tgt - ang) * 5, -max, max);
+  }
+
+  /** Roughly how long till a car in the air lands: the ground under it, or a little way ahead if that's higher (a landing deck past a gap). */
+  function timeLeft(v) {
+    const ph = v.sys && v.sys.physics;
+    let g = v._groundAvg !== undefined ? v._groundAvg : v.pos.y;
+    if (ph) g = Math.max(g, ph.groundHeight(v.pos.x + v.vel.x * 0.35, v.pos.z + v.vel.z * 0.35, v.pos.y));
+    const h = Math.max(0, v.pos.y - g);
+    return (v.vel.y + Math.sqrt(v.vel.y * v.vel.y + 2 * AIR_G * h)) / AIR_G;
   }
 
   function st(v) {
@@ -172,13 +191,13 @@
       S.wp += (pIn * PR - S.wp) * ease;
       S.usedP = true;
     } else if (S.tumble <= 0 && (S.usedP || Math.abs(S.pitchAcc) > 1.6) && (Math.abs(wrapAngle(v.pitch - flight)) > 0.55 || Math.abs(S.wp) > 1.2)) {
-      S.wp += (finish(v.pitch, S.wp, flight, PR) - S.wp) * ease;
+      S.wp += (finish(v.pitch, S.wp, flight, PR, timeLeft(v), bike ? 0.6 : 0.8) - S.wp) * ease;
     } else S.wp *= coast;
     if (Math.abs(rIn) > 0.05) {
       S.wr += (rIn * ROLL_CAR - S.wr) * ease;
       S.usedR = true;
     } else if (S.tumble <= 0 && (S.usedR || Math.abs(S.rollAcc) > 1.6) && (Math.abs(wrapAngle(v.roll)) > 0.55 || Math.abs(S.wr) > 1.2)) {
-      S.wr += (finish(v.roll, S.wr, 0, ROLL_CAR) - S.wr) * ease;
+      S.wr += (finish(v.roll, S.wr, 0, ROLL_CAR, timeLeft(v), 0.95) - S.wr) * ease;
     } else S.wr *= coast;
     const dp = S.wp * dt;
     const dr = S.wr * dt;
