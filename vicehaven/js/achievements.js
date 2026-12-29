@@ -203,6 +203,7 @@
       const a = BY_ID.get(id);
       if (!a || this.has(id)) return false;
       const g = this.game;
+      if (g.outbreak && g.outbreak.active && a.cat !== 'Arcade') return false; // (in Outbreak only its own trophies count)
       if (g.state === 'photo') this._later.add(id);
       if (g.state !== 'playing' && g.state !== 'dialog') return false;
       this.profile.unlocked[id] = new Date().toISOString().slice(0, 10);
@@ -215,6 +216,7 @@
 
     _bump(key, by) {
       if (this.game.mp && this.game.mp.active) return 0; // (nor its counters)
+      if (this.game.outbreak && this.game.outbreak.active) return 0; // (Outbreak's headshots and pickups aren't the story's)
       this.profile.n[key] = (this.profile.n[key] || 0) + by;
       this._dirty = true;
       return this.profile.n[key];
@@ -264,6 +266,12 @@
           this._next();
         }, 450);
       }, 4200);
+    }
+
+    /** Back to the title: the waiting unlock banners go (they were this game's), and the one showing leaves now. */
+    clearToasts() {
+      this._queue.length = 0;
+      if (this._banner) this._banner.classList.remove('is-on');
     }
 
     _chime() {

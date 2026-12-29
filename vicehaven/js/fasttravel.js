@@ -565,18 +565,9 @@
       const p = g.player;
       if (g.police && g.police.level > 0) return NO_COPS;
       if (p.inVehicle) return 'Get out of the vehicle first.';
-      if (g.missions && g.missions.run) return BUSY;
-      if (g.challenges && g.challenges.run) return BUSY;
-      // A street encounter Jay has joined (a race, a lift, a chase, a wallet to hand back): it's on a clock.
-      const enc = g.encounters && g.encounters.cur;
-      if (enc && enc.engaged) return BUSY;
-      const taxi = g.activities && g.activities.taxi;
-      if (taxi && (taxi.on || taxi.fare)) return BUSY;
-      if (g.oddJobs && g.oddJobs.shift) return BUSY;
-      const hu = g.stores && g.stores.holdup;
-      if (hu && (hu.active || hu._inside)) return BUSY;
-      if (g.chopShops && g.chopShops.job) return BUSY;
-      if (g.planeSteal && g.planeSteal.job) return BUSY;
+      // Any job: a mission, a challenge, the heist, a rampage, a race, a fare, a shift, a hold-up, a street
+      // encounter Jay has joined (a race, a lift, a chase, a wallet to hand back)... (core.js jayBusy)
+      if (VH.util.jayBusy(g)) return BUSY;
       if (g.carnival && (g.carnival.session || g.carnival._card)) return BUSY; // a ride, a stall or a cabinet
       if (g.club && g.club.dance) return BUSY;
       if (g.state !== 'playing' || p.state === 'dead' || p.frozen || g.frozenControls || g._arresting) return BUSY;

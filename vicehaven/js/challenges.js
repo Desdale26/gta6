@@ -259,6 +259,11 @@
     start(id) {
       const def = this.defs.find((d) => d.id === id);
       if (!def || this.run) return;
+      // Not on top of another job (a mission, the heist, a rampage, a boat race...: core.js jayBusy).
+      if (VH.util.jayBusy(this.game, 'challenge')) {
+        this.game.hud.showToast('Not now: finish what you are doing first.');
+        return;
+      }
       // A wingsuit course needs a wingsuit (and the story game): skysports.js says why not.
       if (def.kind === 'wingsuit' && !(VH.SkyCourses && VH.SkyCourses.canStart(this.game, def))) return;
       const g = this.game;

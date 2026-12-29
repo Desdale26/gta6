@@ -662,11 +662,13 @@
       if (s && this._used !== s && Math.abs(v.speed) < 1.2 && !busy && this._fits(v, s)) this._open(v, s);
     }
 
-    /** Road cars and bikes, never the police's, and not with them watching. */
+    /** Road cars and bikes, never the police's or a job's, not with them watching, and not in the middle of a job. */
     _fits(v, s) {
       let no = null;
       const k = VH.Tuning.kind(v);
-      if (v.isPolice) no = "Torque Monkeys don't touch police motors. Bring something of your own.";
+      if (VH.util.jayBusy(this.game)) no = "Not in the middle of a job. Finish it and come back."; // (as the chop shops and the lock-up: core.js)
+      else if (v.missionOwned || v.role === 'mission') no = "That's a job car. Torque Monkeys aren't touching it.";
+      else if (v.isPolice) no = "Torque Monkeys don't touch police motors. Bring something of your own.";
       else if (!k) no = 'Torque Monkeys only work on road cars and bikes.';
       else if (this.game.police && this.game.police.level > 0 && this.game.police.seen) no = 'The police can see you. Lose them first.';
       if (!no) return true;

@@ -308,6 +308,30 @@
       });
     },
 
+    /**
+     * The job Jay is on, if any ('mission', 'challenge', 'heist', 'rampage', 'gravity', 'boatrace', 'shift', 'taxi',
+     * 'holdup', 'chop', 'plane', 'encounter'), or null. Every activity that starts by itself or at a marker asks
+     * this one place, so none starts on top of another; `own` is the caller's tag, so its own run doesn't count.
+     */
+    jayBusy(g, own) {
+      if (g.missions && g.missions.run && own !== 'mission') return 'mission';
+      if (g.challenges && g.challenges.run && own !== 'challenge') return 'challenge';
+      if (g.casinoHeist && g.casinoHeist.job && own !== 'heist') return 'heist';
+      if (g.rampages && g.rampages.run && own !== 'rampage') return 'rampage';
+      if (g.gravityYard && g.gravityYard.run && own !== 'gravity') return 'gravity';
+      if (g.marinas && g.marinas.run && own !== 'boatrace') return 'boatrace';
+      if (g.oddJobs && g.oddJobs.shift) return 'shift';
+      const taxi = g.activities && g.activities.taxi;
+      if (taxi && (taxi.on || taxi.fare)) return 'taxi';
+      const hu = g.stores && g.stores.holdup;
+      if (hu && (hu.active || hu._inside)) return 'holdup';
+      if (g.chopShops && g.chopShops.job) return 'chop';
+      if (g.planeSteal && g.planeSteal.job) return 'plane';
+      const enc = g.encounters && g.encounters.cur;
+      if (enc && enc.engaged && own !== 'encounter') return 'encounter';
+      return null;
+    },
+
     formatMoney(amount) {
       const sign = amount < 0 ? '-' : '';
       return sign + '$' + Math.abs(Math.round(amount)).toLocaleString('en-US');

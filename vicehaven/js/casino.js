@@ -740,7 +740,7 @@
       if (stop) {
         li.x = stop.callX; li.z = stop.callZ; li.y = stop.y + 1;
         li.stop = stop;
-        li.label = this.staffAccess || this.liftPass ? 'Staff lift' : 'Staff lift (keycard only)';
+        li.label = this.staffAccess || this.liftPass ? 'Staff lift' : stop.id === 'roof' ? 'Fire stairs down to the street' : 'Staff lift (keycard only)';
       }
     }
 
@@ -1110,6 +1110,11 @@
       const it = this.liftItem;
       if (!it.stop) return 0.5;
       if (!this.staffAccess && !this.liftPass) {
+        // On the roof (jetpacked or glided in) the lift is still staff only, but the fire stairs by it go down.
+        if (it.stop.id === 'roof') {
+          this.ride('street');
+          return 1.5;
+        }
         g.hud.showToast('The staff lift wants a keycard.');
         return 1.5;
       }
@@ -1121,7 +1126,8 @@
     /** Take the staff lift to a stop: a short fade, the doors, and Jay out on that level. */
     ride(id) {
       const g = this.game;
-      const s = this.P.liftStops.find((q) => q.id === id);
+      // 'street': the roof's fire stairs, out at the foot of the front steps (where a save on the roof puts him).
+      const s = id === 'street' ? { id, callX: this.P.street.x, callZ: this.P.street.z, y: KERB } : this.P.liftStops.find((q) => q.id === id);
       if (!s) return;
       if (g.audio && g.audio.click) g.audio.click();
       g.hud.setFade(1, 280);

@@ -5,7 +5,7 @@
  */
 
 /* --------------------------------------------------------- street score */
-.vh-street {
+.vh-sscore {
   position: absolute;
   right: 1.8rem;
   top: 31%;
@@ -20,23 +20,28 @@
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 12px rgba(0, 0, 0, 0.45);
 }
 
-.vh-street.visible {
+.vh-sscore.visible {
   opacity: 1;
   transform: none;
 }
 
-body.in-menu .vh-street {
+body.in-menu .vh-sscore,
+body.cutscene .vh-sscore,
+body.photo-mode .vh-sscore,
+body.map-open .vh-sscore,
+body.phone-open .vh-sscore,
+body.shop-open .vh-sscore {
   opacity: 0;
 }
 
-.vh-street .ss-top {
+.vh-sscore .ss-top {
   display: flex;
   justify-content: flex-end;
   align-items: baseline;
   gap: 0.55rem;
 }
 
-.vh-street .ss-total {
+.vh-sscore .ss-total {
   font-size: 2.1rem;
   font-weight: 700;
   font-style: italic;
@@ -44,7 +49,7 @@ body.in-menu .vh-street {
   font-variant-numeric: tabular-nums;
 }
 
-.vh-street .ss-mult {
+.vh-sscore .ss-mult {
   font-size: 1.35rem;
   font-weight: 700;
   font-style: italic;
@@ -55,7 +60,7 @@ body.in-menu .vh-street {
   text-shadow: none;
 }
 
-.vh-street .ss-mult.bump {
+.vh-sscore .ss-mult.bump {
   animation: ss-bump 0.28s ease-out;
 }
 
@@ -64,7 +69,7 @@ body.in-menu .vh-street {
   100% { transform: scale(1); }
 }
 
-.vh-street .ss-live {
+.vh-sscore .ss-live {
   min-height: 1.3rem;
   margin-top: 0.1rem;
   font-size: 1.05rem;
@@ -73,7 +78,7 @@ body.in-menu .vh-street {
   color: var(--vh-accent-3);
 }
 
-.vh-street .ss-bar {
+.vh-sscore .ss-bar {
   height: 0.28rem;
   margin: 0.3rem 0 0.35rem auto;
   width: 100%;
@@ -82,21 +87,21 @@ body.in-menu .vh-street {
   overflow: hidden;
 }
 
-.vh-street .ss-bar i {
+.vh-sscore .ss-bar i {
   display: block;
   height: 100%;
   background: var(--vh-sunset);
   transform-origin: right center;
 }
 
-.vh-street .ss-feed {
+.vh-sscore .ss-feed {
   font-size: 0.85rem;
   letter-spacing: 0.08em;
   line-height: 1.35;
   color: rgba(255, 255, 255, 0.72);
 }
 
-.vh-street .ss-line.new {
+.vh-sscore .ss-line.new {
   color: #fff;
   animation: ss-in 0.3s ease-out;
 }
@@ -106,7 +111,7 @@ body.in-menu .vh-street {
   100% { transform: none; opacity: 1; }
 }
 
-.vh-street .ss-banner {
+.vh-sscore .ss-banner {
   display: none;
   font-size: 1.2rem;
   font-weight: 700;
@@ -115,26 +120,26 @@ body.in-menu .vh-street {
   white-space: nowrap;
 }
 
-.vh-street.banked .ss-banner,
-.vh-street.lost .ss-banner {
+.vh-sscore.banked .ss-banner,
+.vh-sscore.lost .ss-banner {
   display: block;
 }
 
-.vh-street.banked .ss-top,
-.vh-street.banked .ss-bar,
-.vh-street.banked .ss-feed,
-.vh-street.lost .ss-top,
-.vh-street.lost .ss-bar,
-.vh-street.lost .ss-feed {
+.vh-sscore.banked .ss-top,
+.vh-sscore.banked .ss-bar,
+.vh-sscore.banked .ss-feed,
+.vh-sscore.lost .ss-top,
+.vh-sscore.lost .ss-bar,
+.vh-sscore.lost .ss-feed {
   display: none;
 }
 
-.vh-street.banked .ss-banner {
+.vh-sscore.banked .ss-banner {
   color: var(--vh-money);
   animation: ss-in 0.3s ease-out;
 }
 
-.vh-street.lost .ss-banner {
+.vh-sscore.lost .ss-banner {
   color: var(--vh-danger);
   animation: ss-shake 0.4s ease-out;
 }
@@ -147,10 +152,21 @@ body.in-menu .vh-street {
   80% { transform: translateX(0.2rem); }
 }
 
-/* A challenge or a rampage card on the right already: the meter sits lower. */
-body.in-challenge .vh-street,
-.hud:has(> .vh-rampage.visible) > .vh-street {
+/* A challenge, a rampage card or a street encounter's card on the right already: the meter sits lower, and
+   never higher than the rampage card's foot (13rem + its height) on a short screen (960x540). */
+body.in-challenge .vh-sscore {
   top: 46%;
+}
+
+body.street-on .vh-sscore,
+.hud:has(> .vh-rampage.visible) > .vh-sscore {
+  top: max(46%, 21.5rem);
+}
+
+/* The rampage card takes the getting-started checklist's corner: the checklist steps aside (as for a challenge). */
+.hud:has(> .vh-rampage.visible) .hud-hints {
+  opacity: 0;
+  transform: translateX(20px);
 }
 
 /* ------------------------------------------------------------- rampage */

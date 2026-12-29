@@ -479,6 +479,22 @@ code {
   text-shadow: 0 3px 18px rgba(0, 0, 0, 0.8);
 }
 
+/* A narrow screen (960x540): the card keeps clear of the radar and the place name in the corner below it. */
+@media (max-width: 1100px) {
+  .intro-card {
+    left: 18.5rem;
+    right: 18.5rem;
+  }
+
+  .intro-place {
+    letter-spacing: 0.18em;
+  }
+
+  .intro-line {
+    font-size: 1.7rem;
+  }
+}
+
 @keyframes intro-card {
   0% { opacity: 0; transform: translateY(12px); }
   15% { opacity: 1; transform: none; }

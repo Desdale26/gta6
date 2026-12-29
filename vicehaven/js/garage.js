@@ -359,6 +359,10 @@
       const g = this.game;
       if (!v || e.clearing || !this.ok || !this.owned || this.mpOff || g.state === 'title') return;
       if (v.wrecked || !v.mods || this.slots.some((sl) => sl.v === v)) return;
+      // Nothing left to tow: baled in the Ironside crusher, or at the bottom of the bay (sunk with Jay in it, or
+      // rolled in empty). And a job's car or a story car goes with its job, not to the lock-up.
+      if (v.baled || v.sunk || this._underwater(v)) return;
+      if (v.missionOwned || v.role === 'mission' || v.keep || v.storyName || v.encounter || this._jobCar(v)) return;
       if (this.delivery && this.delivery.v === v) this.delivery = null;
       const sl = this.slots.find((q) => !q.car);
       if (!sl) return;
@@ -367,6 +371,22 @@
       this.towed++;
       const spec = VH.Vehicle.typeSpec(v.type) || {};
       g.dialogue.text(FROM, 'Found your ' + (spec.name || 'car') + ' dumped on the street. Towed it back to the lock-up, no charge. Look after it, yeah?');
+    }
+
+    /** Below the water's surface where it was cleared away. */
+    _underwater(v) {
+      if (!VH.Water || !VH.Water.surface) return false;
+      const wy = VH.Water.surface(v.pos.x, v.pos.z);
+      return wy !== null && wy !== undefined && v.pos.y < wy - 0.3;
+    }
+
+    /** One of a running story job's or heist job's cars (they clear their own cars away when the job ends). */
+    _jobCar(v) {
+      const g = this.game;
+      const run = g.missions && g.missions.run;
+      if (run && run.cars) for (const c of run.cars.values()) if (c === v) return true;
+      const j = g.casinoHeist && g.casinoHeist.job;
+      return !!(j && j.cars && j.cars.indexOf(v) >= 0);
     }
 
     // ------------------------------------------------------------ delivery
@@ -379,7 +399,7 @@
       if (this.delivery) return 'Dee is already on the way with one.';
       const car = this.cars[i];
       if (!car) return 'No car there.';
-      if (g.missions && g.missions.run) return 'Not in the middle of a job.';
+      if (VH.util.jayBusy(g)) return 'Not in the middle of a job.'; // (any job: core.js)
       if (g.player.money < FEE) return 'You need ' + VH.util.formatMoney(FEE) + '.';
       const sl = this.slots.find((q) => q.car === car);
       if (sl && sl.v) {

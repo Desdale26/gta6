@@ -393,7 +393,9 @@
 
     // ---------------------------------------------------------- progress
     _live() {
-      const s = this.game.state;
+      const g = this.game;
+      if (g.outbreak && g.outbreak.active) return false; // (the story's hustles: nothing counts in the arcade)
+      const s = g.state;
       return s === 'playing' || s === 'dialog' || s === 'photo';
     }
 

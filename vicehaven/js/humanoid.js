@@ -1003,6 +1003,30 @@
     sh.updateMatrixWorld(true);
   };
 
+  // _swimPose's scratch (it runs every frame for every swimmer, online too: nothing allocated per call).
+  const SWIM_KEYS = ['hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'lean', 'twist', 'roll', 'headPitch', 'headYaw', 'legSplay'];
+  const SWIM_DIVE = [['hipL', 0.05], ['hipR', 0.05], ['kneeL', 0.05], ['kneeR', 0.05], ['ankleL', -0.7], ['ankleR', -0.7], ['shoulderL', 3.05], ['shoulderR', 3.05], ['elbowL', 0.05], ['elbowR', 0.05], ['lean', 0], ['twist', 0], ['roll', 0], ['headPitch', 0.15], ['headYaw', 0], ['legSplay', 0]];
+  const _swTr = {};
+  const _swCr = {};
+  const _swAl = [0, 0, 0];
+  const _swAr = [0, 0, 0];
+  /** The crawl: one arm round at phase ph, into out = [shoulder, splay, elbow]. */
+  function swimArm(ph, out) {
+    const a = ((ph % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    if (a < Math.PI) {
+      // the pull: from out ahead to the hip, under him
+      out[0] = 3.0 * (1 - a / Math.PI);
+      out[1] = 0.12;
+      out[2] = 0.3 + 0.35 * Math.sin(a);
+      return out;
+    }
+    const r = (a - Math.PI) / Math.PI; // the recovery: up out of the water, elbow high, forward again
+    out[0] = 3.0 * r;
+    out[1] = 0.12 + 0.95 * Math.sin(r * Math.PI);
+    out[2] = 0.25 + 1.5 * Math.sin(r * Math.PI);
+    return out;
+  }
+
   /** Shared see-through material for the challenge ghost. */
   /**
    * Swimming (swim.js), blended over the body by k.w: treading water upright (legs cycling, hands
@@ -1019,38 +1043,50 @@
     const t = k.t || 0;
     const fast = k.fast || 0;
     // Treading: an eggbeater kick, hands sculling out at the sides, leaning a little forward.
-    const tr = {
-      hipL: 0.75 + 0.3 * Math.sin(s * 1.6), hipR: 0.75 + 0.3 * Math.sin(s * 1.6 + Math.PI),
-      kneeL: 1.25 + 0.45 * Math.sin(s * 1.6 + 1.2), kneeR: 1.25 + 0.45 * Math.sin(s * 1.6 + 1.2 + Math.PI),
-      ankleL: -0.3, ankleR: -0.3,
-      shoulderL: 0.55 + 0.18 * Math.sin(s * 2), shoulderR: 0.55 + 0.18 * Math.sin(s * 2 + 0.6),
-      splay: 1.0 + 0.22 * Math.sin(s * 2 + 1.1),
-      elbowL: 0.75, elbowR: 0.75, lean: 0.18, twist: 0, roll: 0, headPitch: -0.25, headYaw: 0.25 * Math.sin(t * 0.35), legSplay: 0.18,
-    };
+    const tr = _swTr;
+    tr.hipL = 0.75 + 0.3 * Math.sin(s * 1.6);
+    tr.hipR = 0.75 + 0.3 * Math.sin(s * 1.6 + Math.PI);
+    tr.kneeL = 1.25 + 0.45 * Math.sin(s * 1.6 + 1.2);
+    tr.kneeR = 1.25 + 0.45 * Math.sin(s * 1.6 + 1.2 + Math.PI);
+    tr.ankleL = tr.ankleR = -0.3;
+    tr.shoulderL = 0.55 + 0.18 * Math.sin(s * 2);
+    tr.shoulderR = 0.55 + 0.18 * Math.sin(s * 2 + 0.6);
+    tr.splay = 1.0 + 0.22 * Math.sin(s * 2 + 1.1);
+    tr.elbowL = tr.elbowR = 0.75;
+    tr.lean = 0.18;
+    tr.twist = 0;
+    tr.roll = 0;
+    tr.headPitch = -0.25;
+    tr.headYaw = 0.25 * Math.sin(t * 0.35);
+    tr.legSplay = 0.18;
     // The crawl: each arm round in turn (left on s, right half a turn behind).
-    const arm = (ph) => {
-      const a = ((ph % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-      if (a < Math.PI) return [3.0 * (1 - a / Math.PI), 0.12, 0.3 + 0.35 * Math.sin(a)]; // the pull: from out ahead to the hip, under him
-      const r = (a - Math.PI) / Math.PI; // the recovery: up out of the water, elbow high, forward again
-      return [3.0 * r, 0.12 + 0.95 * Math.sin(r * Math.PI), 0.25 + 1.5 * Math.sin(r * Math.PI)];
-    };
-    const al = arm(s);
-    const ar = arm(s + Math.PI);
+    const al = swimArm(s, _swAl);
+    const ar = swimArm(s + Math.PI, _swAr);
     const kick = (0.12 + 0.1 * fast) * Math.sin(s * 3);
-    const cr = {
-      hipL: kick - 0.06, hipR: -kick - 0.06, kneeL: 0.08 + Math.max(0, kick) * 0.6, kneeR: 0.08 + Math.max(0, -kick) * 0.6,
-      ankleL: -0.65, ankleR: -0.65,
-      shoulderL: al[0], shoulderR: ar[0], splayL: al[1], splayR: ar[1], elbowL: al[2], elbowR: ar[2],
-      lean: 0, twist: 0.12 * Math.sin(s), roll: 0, headPitch: -0.75, headYaw: 0.55 * Math.max(0, Math.sin(s)) * (1 - fast * 0.5), legSplay: 0.05,
-    };
-    const set = (key, v) => {
-      T[key] = L(T[key] === undefined ? 0 : T[key], v, w);
-    };
-    for (const key of ['hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'lean', 'twist', 'roll', 'headPitch', 'headYaw', 'legSplay']) {
-      set(key, L(tr[key], cr[key], c));
+    const cr = _swCr;
+    cr.hipL = kick - 0.06;
+    cr.hipR = -kick - 0.06;
+    cr.kneeL = 0.08 + Math.max(0, kick) * 0.6;
+    cr.kneeR = 0.08 + Math.max(0, -kick) * 0.6;
+    cr.ankleL = cr.ankleR = -0.65;
+    cr.shoulderL = al[0];
+    cr.shoulderR = ar[0];
+    cr.splayL = al[1];
+    cr.splayR = ar[1];
+    cr.elbowL = al[2];
+    cr.elbowR = ar[2];
+    cr.lean = 0;
+    cr.twist = 0.12 * Math.sin(s);
+    cr.roll = 0;
+    cr.headPitch = -0.75;
+    cr.headYaw = 0.55 * Math.max(0, Math.sin(s)) * (1 - fast * 0.5);
+    cr.legSplay = 0.05;
+    for (let i = 0; i < SWIM_KEYS.length; i++) {
+      const key = SWIM_KEYS[i];
+      T[key] = L(T[key] === undefined ? 0 : T[key], L(tr[key], cr[key], c), w);
     }
     const spl = L(tr.splay, (cr.splayL + cr.splayR) / 2, c);
-    set('splay', spl);
+    T.splay = L(T.splay === undefined ? 0 : T.splay, spl, w);
     // (Each arm's own swing out to the side, as offsets from the splay: the stance code adds them.)
     T.splayDL = L(T.splayDL || 0, L(tr.splay, cr.splayL, c) - T.splay, w);
     T.splayDR = L(T.splayDR || 0, L(tr.splay, cr.splayR, c) - T.splay, w);
@@ -1059,7 +1095,7 @@
     const d = k.dive || 0;
     if (d > 0.001) {
       const dd = d * w;
-      for (const [key, v] of [['hipL', 0.05], ['hipR', 0.05], ['kneeL', 0.05], ['kneeR', 0.05], ['ankleL', -0.7], ['ankleR', -0.7], ['shoulderL', 3.05], ['shoulderR', 3.05], ['elbowL', 0.05], ['elbowR', 0.05], ['lean', 0], ['twist', 0], ['roll', 0], ['headPitch', 0.15], ['headYaw', 0], ['legSplay', 0]]) T[key] = L(T[key], v, dd);
+      for (let i = 0; i < SWIM_DIVE.length; i++) T[SWIM_DIVE[i][0]] = L(T[SWIM_DIVE[i][0]], SWIM_DIVE[i][1], dd);
       T.splay = L(T.splay, 0.12, dd);
       T.splayDL = L(T.splayDL, 0, dd);
       T.splayDR = L(T.splayDR, 0, dd);

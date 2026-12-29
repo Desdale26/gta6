@@ -539,6 +539,9 @@
       this.environment.setShadowExtent(260);
       this.input.enabled = false;
       this.hud.show(false);
+      this.hud.clearTransient(); // (no card, toast or banner carries into the next game: the story into Outbreak or back)
+      if (this.achievements && this.achievements.clearToasts) this.achievements.clearToasts();
+      if (this.ui.intro) this.ui.intro.classList.remove('visible');
       this.ui.hideAll();
       this.ui.show('title');
       document.body.classList.add('in-menu');

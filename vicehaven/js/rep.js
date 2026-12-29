@@ -236,6 +236,7 @@
     add(xp, reason) {
       xp = Math.round(Number(xp) || 0);
       if (xp <= 0) return 0;
+      if (this.game.outbreak && this.game.outbreak.active) return 0; // (the story's: nothing from the arcade)
       if (reason && LIMITS[reason]) xp = this._budget(reason, xp);
       if (xp <= 0) return 0;
       this.total += xp;
@@ -294,7 +295,9 @@
 
     // ------------------------------------------------------------ events
     _live() {
-      const s = this.game.state;
+      const g = this.game;
+      if (g.outbreak && g.outbreak.active) return false; // (Outbreak is the arcade: no Street Rep from it, not even for its own trophies)
+      const s = g.state;
       return s === 'playing' || s === 'dialog';
     }
 

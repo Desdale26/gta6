@@ -820,6 +820,22 @@
       }, n.duration || 4200);
     }
 
+    /**
+     * Back to the title: the pop-up cards, the toast, the district banner and the centre banner go now, not on
+     * their timers, so none carries into the next game (the story into Outbreak or back). The first district
+     * after the next start doesn't banner either (as at boot: the intro card has that corner).
+     */
+    clearTransient() {
+      this.notifyStack.replaceChildren();
+      clearTimeout(this._toastTimer);
+      this.toast.classList.remove('visible');
+      clearTimeout(this._bannerTimer);
+      this.banner.classList.remove('visible');
+      this.cbanner.classList.remove('show');
+      this.cbannerUntil = 0;
+      this._lastDistrict = undefined;
+    }
+
     showBanner(title, sub) {
       this.bannerTitle.textContent = title;
       this.bannerSub.textContent = sub || '';

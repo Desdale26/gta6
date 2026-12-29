@@ -186,10 +186,10 @@
       }
     }
 
-    /** Something else has Jay (a job, a challenge, an odd-job shift, a Gravity Yard run, online). */
+    /** Something else has Jay (any other job: core.js jayBusy) or online. */
     _busy() {
       const g = this.game;
-      return !!((g.missions && g.missions.run) || (g.challenges && g.challenges.active) || (g.oddJobs && g.oddJobs.shift) || (g.gravityYard && g.gravityYard.run) || (g.mp && g.mp.active));
+      return !!(VH.util.jayBusy(g, 'rampage') || (g.mp && g.mp.active));
     }
 
     // ------------------------------------------------------------ the step

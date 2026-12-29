@@ -826,12 +826,7 @@
     /** Something else is using the HUD, the GPS or Jay's attention. */
     _busyElsewhere() {
       const g = this.game;
-      if (g.challenges && g.challenges.run) return true;
-      const taxi = g.activities && g.activities.taxi;
-      if (taxi && (taxi.on || taxi.fare)) return true;
-      const hu = g.stores && g.stores.holdup;
-      if (hu && (hu.active || hu._inside)) return true;
-      if (g.chopShops && g.chopShops.job) return true;
+      if (VH.util.jayBusy(g, 'encounter')) return true; // any job (a challenge, a fare, a hold-up, the heist, a rampage, a Gravity Yard run, a boat race...: core.js)
       const oj = g.oddJobs;
       if (oj && typeof oj.jobs === 'function') {
         try {

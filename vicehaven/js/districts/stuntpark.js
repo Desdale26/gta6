@@ -756,7 +756,7 @@
     // ---- the two-minute run
     _session(dt, v, pos, inside) {
       const g = this.game;
-      const busy = (g.missions && g.missions.run) || (g.challenges && g.challenges.active) || (g.mp && g.mp.active) || (g.rampages && g.rampages.active) || (g.oddJobs && g.oddJobs.shift);
+      const busy = VH.util.jayBusy(g, 'gravity') || (g.mp && g.mp.active); // (any other job: core.js)
       const crossed = this._prevZ < P.lineZ && pos.z >= P.lineZ && pos.x > P.gate[0] - 1 && pos.x < P.gate[1] + 1;
       this._prevZ = pos.z;
       const R = this.run;

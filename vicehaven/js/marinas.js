@@ -513,7 +513,8 @@
           const ang = Math.atan2(at.x - v.pos.x, at.z - v.pos.z);
           const sx = v.pos.x + Math.sin(ang) * (v.hx + 0.4);
           const sz = v.pos.z + Math.cos(ang) * (v.hx + 0.4);
-          const shooter = v._shooter || (v._shooter = { pos: new THREE.Vector3(), heading: 0, look: { height: 1 }, anim: { crouch: 0 }, flinchT: 0 });
+          // (fromVehicle: combat.npcFire leaves their own boat out of the shot's path, or every round hits the hull.)
+          const shooter = v._shooter || (v._shooter = { pos: new THREE.Vector3(), heading: 0, look: { height: 1 }, anim: { crouch: 0 }, flinchT: 0, fromVehicle: v });
           shooter.pos.set(sx, v.pos.y + v.height + 0.05 - 1.35, sz);
           shooter.heading = ang;
           if (g.combat && g.combat.npcFire) g.combat.npcFire(shooter, p.inVehicle ? p.vehicle : p, lvl >= 4 ? 'smg' : 'pistol', 0.34);
@@ -649,7 +650,7 @@
     _raceStartCheck(dt) {
       const g = this.game;
       const p = g.player;
-      if (this.run || (g.missions && g.missions.run) || (g.challenges && g.challenges.active) || (g.mp && g.mp.active)) return;
+      if (this.run || VH.util.jayBusy(g, 'boatrace') || (g.mp && g.mp.active)) return;
       const v = p.inVehicle ? p.vehicle : null;
       if (v !== this._ringBoat) {
         // Aboard (or ashore) somewhere new: whichever ring he is in waits until he has left it.
@@ -893,7 +894,7 @@
       }
       // Start rings near him (off a race, not on a job).
       const p = g.player;
-      const busy = (g.missions && g.missions.run) || (g.mp && g.mp.active);
+      const busy = VH.util.jayBusy(g, 'boatrace') || (g.mp && g.mp.active);
       for (const S of this.starts) {
         const [x, z] = S.R.gates[0];
         const show = !this.run && !busy && Math.abs(p.pos.x - x) < 350 && Math.abs(p.pos.z - z) < 350;

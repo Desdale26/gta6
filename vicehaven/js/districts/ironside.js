@@ -1384,6 +1384,7 @@
       if (run && run.cars) for (const c of run.cars.values()) if (c === v) return;
       const color = v.model && v.model.color !== undefined ? v.model.color : 0x8a8f96;
       const b = { x: v.pos.x, z: v.pos.z, yaw: v.yaw, l: v.hz * 2 * 0.95, w: v.hx * 2 * 0.95, color, path: null, t: 0 };
+      v.baled = true; // (a bale now: the lock-up has nothing to tow home, garage.js)
       this.game.vehicles.remove(v);
       if (this.bales.length > CR.bales.n) this.bales.shift();
       this.bales.push(b);

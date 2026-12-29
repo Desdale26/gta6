@@ -81,7 +81,7 @@
 
     // ------------------------------------------------------------ setup
     _buildDom() {
-      const r = (this.root = el('div', 'vh-street'));
+      const r = (this.root = el('div', 'vh-sscore')); // (not 'vh-street': that's the street-encounter card, street.css)
       this.mult = el('div', 'ss-mult', 'x1');
       this.total = el('div', 'ss-total', '0');
       const top = el('div', 'ss-top');

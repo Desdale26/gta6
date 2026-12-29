@@ -520,18 +520,10 @@
       g.hud.showToast(text);
     }
 
-    /** On a job that a ride up (or a course) would teleport him out of: a mission, a challenge, a fare, a shift, a joined encounter (as the shuttle, fasttravel.js _why). */
+    /** On a job that a ride up (or a course) would teleport him out of: any job core.js jayBusy knows (a mission, a challenge, the heist, a rampage, a race, a fare, a shift, a joined encounter...), or being cuffed. */
     busy() {
       const g = this.game;
-      if ((g.missions && g.missions.run) || (g.challenges && g.challenges.run) || g._arresting) return true;
-      const enc = g.encounters && g.encounters.cur;
-      if (enc && enc.engaged) return true;
-      const taxi = g.activities && g.activities.taxi;
-      if (taxi && (taxi.on || taxi.fare)) return true;
-      if (g.oddJobs && g.oddJobs.shift) return true;
-      const hu = g.stores && g.stores.holdup;
-      if (hu && (hu.active || hu._inside)) return true;
-      return !!((g.chopShops && g.chopShops.job) || (g.planeSteal && g.planeSteal.job));
+      return !!(g._arresting || VH.util.jayBusy(g));
     }
 
     // ------------------------------------------------------------ the shop's card

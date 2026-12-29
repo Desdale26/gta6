@@ -350,6 +350,15 @@
     _hilite() {
       const f = this._focus;
       this._items.forEach((r, ri) => r.forEach((it, ci) => it.el.classList.toggle('focus', ri === f.r && ci === f.c)));
+      // The board scrolls on a short screen (960x540, casino.css max-height): keep the focused card in sight.
+      const box = this.casino.ui && this.casino.ui.body;
+      const it = this._items[f.r] && this._items[f.r][f.c];
+      if (box && it && box.scrollHeight > box.clientHeight) {
+        const b = box.getBoundingClientRect();
+        const r = it.el.getBoundingClientRect();
+        if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 6;
+        else if (r.top < b.top) box.scrollTop -= b.top - r.top + 6;
+      }
     }
 
     _boardKey(code) {
@@ -414,6 +423,10 @@
       }
       if (g.missions && g.missions.run) return false;
       if (this.casino.mpInert) return false;
+      if (VH.util.jayBusy(g, 'heist')) {
+        g.hud.showToast('Not now: finish what you are doing first.'); // (a rampage, a course, a race, a shift...)
+        return false;
+      }
       return true;
     }
 
@@ -435,7 +448,7 @@
       this.job = { id, title, stage: '', t: 0, st: 0, spawned: [], cars: [], data: {} };
       this._prevFilter = g.interaction.filter;
       const prev = this._prevFilter;
-      g.interaction.filter = (it) => it.kind !== 'mission' && it.kind !== 'casinoSeat' && (!prev || prev(it));
+      g.interaction.filter = (it) => it.kind !== 'mission' && it.kind !== 'casinoSeat' && it.kind !== 'challenge' && (!prev || prev(it));
       document.body.classList.add('on-mission');
       g.hud.missionTitle(title, sub || 'The Gilded Cage');
       if (g.audio && g.audio.missionStart) g.audio.missionStart();

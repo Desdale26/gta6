@@ -2010,6 +2010,7 @@
       let tx = target.pos.x;
       let ty = target.pos.y + (target === p ? 1.1 : 0.9);
       let tz = target.pos.z;
+      let atHelm = false;
       // Jay on a bike has no car round him: most shots are aimed at him in the saddle, the rest low at the bike.
       if (target.isBike && target === p.vehicle) {
         if (Math.random() < 0.65) {
@@ -2018,6 +2019,13 @@
           ty = st.y;
           tz = st.z;
         } else ty = target.pos.y + 0.55;
+      } else if (target === p.vehicle && target.kind === 'boat' && target.def && target.def.pose !== 'cabin' && target.model && target.model.seatAnchor && Math.random() < 0.6) {
+        // Jay at the helm of an open boat (a jet ski, a launch, a speedboat) is in plain sight: most shots are at him.
+        const sv = target.model.seatAnchor.getWorldPosition(this._seatV || (this._seatV = new THREE.Vector3()));
+        tx = sv.x;
+        ty = sv.y + 0.55;
+        tz = sv.z;
+        atHelm = true;
       }
       const d = Math.hypot(tx - mx, tz - mz);
       // Chance to hit: range, target speed, difficulty, cover, and whether they've just been hit.
@@ -2039,8 +2047,9 @@
       const dy = ey - my;
       const dz = ez - mz;
       const len = Math.hypot(dx, dy, dz) || 1;
-      // (One riding on a bike, the crew on the back of Jay's, fires from among its riders: not into them.)
-      const own = a.inCar && a.inCar.isBike ? a.inCar : null;
+      // (One riding on a bike, the crew on the back of Jay's, fires from among its riders: not into them. An officer
+      // on a patrol boat's deck (marinas.js) fires over its own rail: `fromVehicle`.)
+      const own = a.inCar && a.inCar.isBike ? a.inCar : a.fromVehicle || null;
       const tr = this.trace(mx, my, mz, dx / len, dy / len, dz / len, Math.min(len + 12, (w.range || 40) * 1.4), a, own, true);
       // (A crew member on the back of Jay's bike is the job's to keep: a round there is the bike's.)
       if (tr.type === 'rider' && tr.v.driver === 'player' && tr.seat === 'pillion') tr.type = 'car';
@@ -2064,7 +2073,7 @@
         // Enemies hit for about 0.3 of the weapon's damage (a shotgun up to four pellets' worth):
         // the game is balanced round these numbers.
         const dmg = base * 0.55 * (w.pellets > 1 ? Math.min(w.pellets, 4) * 0.55 : 0.55);
-        if (target === p) {
+        if (target === p || atHelm) {
           p.damage(dmg, 'bullet');
           if (g.audio.playerHit) g.audio.playerHit(this.pan(mx, mz), p.armor > 0);
           VH.events.emit('player:shot', { from: a, x: mx, z: mz, damage: dmg });
@@ -2095,7 +2104,7 @@
       const gain = this.gain(mx, mz, 14);
       if (g.audio.gunshot) g.audio.gunshot(w.id, pan, gain, clamp((0.5 - gain) / 0.35, 0, 1));
       // A near miss whizzes past.
-      if (!hit && target === p && g.audio.whizz && d < 50) g.audio.whizz(this.pan(ex, ez));
+      if (!hit && (target === p || atHelm) && g.audio.whizz && d < 50) g.audio.whizz(this.pan(ex, ez));
       a._recoilT = 1;
       VH.events.emit('gunshot', { x: mx, z: mz, byPlayer: false, loud: true });
     }
