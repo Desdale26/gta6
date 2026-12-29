@@ -386,7 +386,8 @@
     for (let i = 0; i < 3; i++) {
       const x0 = J.cars[0] + i * 4.7, x1 = x0 + 4.2;
       W().solid(world, cj.prop, x0, KERB, J.z - 1.0, x1, KERB + 0.75, J.z + 1.0, paint[i], null, 'car', F().ALL);
-      cj.prop.box(x0 + 0.7, KERB + 0.75, J.z - 0.85, x1 - 0.9, KERB + 1.15, J.z + 0.85, VH.col(paint[i], 0.8)); // the squashed roof (solidity: on the solid body below, under the knee)
+      cj.prop.box(x0 + 0.7, KERB + 0.75, J.z - 0.85, x1 - 0.9, KERB + 1.15, J.z + 0.85, VH.col(paint[i], 0.8)); // the squashed roof
+      world.physics.addBox(x0 + 0.7, KERB + 0.75, J.z - 0.85, x1 - 0.9, KERB + 1.15, J.z + 0.85, 'car', F().ALL);
       cj.prop.box(x0 + 0.75, KERB + 0.8, J.z - 0.87, x1 - 0.95, KERB + 1.08, J.z + 0.87, VH.col(0x2a3038));
       for (const dx of [0.7, 3.4]) for (const sg of [-1, 1]) cj.prop.box(x0 + dx - 0.32, KERB, J.z + sg * 1.0 - 0.1, x0 + dx + 0.32, KERB + 0.62, J.z + sg * 1.0 + 0.1, VH.col(0x16181d));
     }
@@ -407,12 +408,18 @@
     const plate = VH.col(0xd8d4cc);
     ctx.marks.topRect(el.ox - hw, el.oz - 3, el.ox + hw, el.oz + 0.4, KERB + 0.02, plate);
     ctx.marks.topRect(el.ox + LOOP.SH - hw, el.oz - 0.4, el.ox + LOOP.SH + hw, el.oz + 3, KERB + 0.02, plate);
-    // Colliders: a wall box round every stretch more than a metre up (the bottom you drive straight onto).
+    // Colliders: the low ends of the track (in and out) as ramps people can walk up, and a wall box round
+    // every stretch more than a metre up.
     const n = 48;
     for (let i = 0; i < n; i++) {
       const s0 = (L * i) / n, s1 = (L * (i + 1)) / n;
       const p0 = el.P(s0, 0, { x: 0, y: 0, z: 0 }), p1 = el.P(s1, 0, { x: 0, y: 0, z: 0 });
-      if (Math.max(p0.y, p1.y) < 1.1) continue;
+      if (Math.max(p0.y, p1.y) < 1.1) {
+        const up = p1.y > p0.y; // (rising along +z on the way in, along -z on the way out)
+        const lo = up ? p0 : p1, hi = up ? p1 : p0;
+        world.physics.addRamp(el.ox + (p0.x + p1.x) / 2, el.oz + (p0.z + p1.z) / 2, hw, Math.max(0.05, Math.abs(p1.z - p0.z) / 2), up ? 0 : PI, 0, KERB + lo.y, KERB + hi.y, 'metal', F().ALL);
+        continue;
+      }
       const zMin = Math.min(p0.z, p1.z) - 0.2, zMax = Math.max(p0.z, p1.z) + 0.2;
       const xm = (p0.x + p1.x) / 2;
       world.physics.addOrientedBox(el.ox + xm, el.oz + (zMin + zMax) / 2, hw + 0.1, (zMax - zMin) / 2, 0, KERB + Math.min(p0.y, p1.y) - 0.3, KERB + Math.max(p0.y, p1.y) + 0.3, 'metal', F().ALL);
@@ -477,7 +484,7 @@
         }
         const cx = el.ox + (pa.x + pb.x) / 2, hzr = Math.abs(pb.x - pa.x) / 2;
         world.physics.addRamp(cx, el.oz + L / 2, L / 2, hzr, sg > 0 ? PI / 2 : -PI / 2, 0, KERB + pa.y, KERB + pb.y, 'concrete', F().ALL);
-        if (pa.y > 0.3) world.physics.addOrientedBox(cx, el.oz + L / 2, L / 2, hzr, 0, 0, KERB + pa.y - 0.03, 'concrete', F().SOLID | F().SHOTS);
+        if (pa.y > 0.3) world.physics.addOrientedBox(cx, el.oz + L / 2, hzr, L / 2, 0, 0, KERB + pa.y - 0.03, 'concrete', F().SOLID | F().SHOTS);
       }
       const pw = el.P(0, sg * curve[kWall], { x: 0, y: 0, z: 0 });
       const wx0 = el.ox + pw.x, wx1 = el.ox + sg * (xo + 0.3 + PIPE.deck);
@@ -563,7 +570,7 @@
     const lx = M.x + lip[0];
     ctxA.prop.box(lx - 0.6, KERB + lip[1] - 0.05, M.z - M.w / 2, lx, KERB + lip[1] + 0.04, M.z + M.w / 2, VH.col(BRAND.orange));
     for (const sg of [-1, 1]) {
-      const zr = M.z + sg * (M.w / 2 - 0.05);
+      const zr = M.z + sg * (M.w / 2 - 0.12);
       for (let i = 2; i < M.up.length; i++) {
         const [u, y] = M.up[i];
         ctxA.prop.box(M.x + u - 0.05, KERB + y, zr - 0.05, M.x + u + 0.05, KERB + y + 1.1, zr + 0.05, VH.col(BRAND.steel));
@@ -571,7 +578,7 @@
       for (let i = 2; i < M.up.length - 1; i++) {
         const [u0, y0] = M.up[i], [u1, y1] = M.up[i + 1];
         W().beam(ctxA.prop, M.x + u0, KERB + y0 + 1.05, zr, M.x + u1, KERB + y1 + 1.05, zr, 0.07, VH.col(BRAND.steel));
-        world.physics.addRamp(M.x + (u0 + u1) / 2, zr, (u1 - u0) / 2, 0.06, PI / 2, KERB, KERB + y0 + 1.1, KERB + y1 + 1.1, 'railing', F().SOLID | F().CAMERA | F().NOFLOOR);
+        world.physics.addRamp(M.x + (u0 + u1) / 2, zr, (u1 - u0) / 2, 0.06, PI / 2, KERB + y0, KERB + y0 + 1.1, KERB + y1 + 1.1, 'railing', F().SOLID | F().CAMERA | F().NOFLOOR); // (from the deck up, not from the ground)
       }
     }
     VH.Landmarks.sign(world, { x: M.x + 10, y: KERB + 4.4, z: M.z - M.w / 2 - 0.6, yaw: PI, w: 10, h: 1.6, lines: ['THE COLOSSUS', '10 m kicker · 18 m gap · send it'], style: 'brand', colors: { bg: ['#ff6a1a', '#d24f0a'], fg: '#16181d' } });
