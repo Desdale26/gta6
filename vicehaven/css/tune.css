@@ -1,0 +1,334 @@
+/* Torque Monkeys' tuning menu (tuneshops.js) and the lock-up (garage.js). */
+.tune-menu {
+  position: absolute;
+  top: calc(50% + 1.6rem);
+  right: 1.4rem;
+  z-index: 12;
+  width: 22rem;
+  max-height: calc(100vh - 6.4rem);
+  display: flex;
+  flex-direction: column;
+  padding: 0.9rem 1rem 0.8rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 138, 31, 0.5);
+  background: linear-gradient(160deg, rgba(30, 22, 14, 0.93), rgba(10, 11, 16, 0.93));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translate(1.5rem, -50%);
+  transition: opacity 0.2s, transform 0.25s;
+  pointer-events: none;
+}
+
+/* The speedometer steps aside while the menu is up (it sits where the speedometer is). */
+body.tune-open .hud-speedo {
+  visibility: hidden;
+}
+
+.tune-menu.visible {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+.tune-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.tune-head b {
+  white-space: nowrap;
+  font-family: var(--vh-font-display);
+  font-size: 1.15rem;
+  letter-spacing: 0.12em;
+  background: linear-gradient(90deg, #ffb21f, #ff6a1f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.tune-head span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vh-muted);
+}
+
+.tune-car {
+  margin: 0.15rem 0 0.5rem;
+  font-family: var(--vh-font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.tune-list {
+  flex: 1 1 auto;
+  min-height: 6rem;
+  overflow: hidden;
+  padding-right: 0.1rem;
+}
+
+.tune-group {
+  margin: 0.45rem 0 0.15rem;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffb21f;
+}
+
+.tune-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.16rem 0.45rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: rgba(241, 244, 255, 0.78);
+}
+
+.tune-row.on {
+  background: rgba(255, 138, 31, 0.22);
+  box-shadow: inset 3px 0 0 #ff8a1f;
+  color: #fff;
+}
+
+.tune-row.shut {
+  color: rgba(241, 244, 255, 0.35);
+}
+
+.tune-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.tune-row.on .tune-val {
+  font-weight: 700;
+  color: #ffd27a;
+}
+
+.tune-swatch {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.tune-stats {
+  margin-top: 0.55rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tune-stat {
+  display: grid;
+  grid-template-columns: 6.2rem 1fr 4.4rem;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  color: var(--vh-muted);
+  line-height: 1.6;
+}
+
+.tune-stat em {
+  font-style: normal;
+  text-align: right;
+  color: rgba(241, 244, 255, 0.8);
+  font-variant-numeric: tabular-nums;
+}
+
+.tune-bar {
+  position: relative;
+  height: 0.42rem;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.tune-bar i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+}
+
+.tune-bar i.now {
+  background: #f1f4ff;
+}
+
+.tune-bar i.now.up {
+  background: #7dffa8;
+}
+
+.tune-bar i.now.down {
+  background: #ff8a8a;
+}
+
+.tune-bar i.was {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.tune-bar i.now.up + i.was {
+  background: #f1f4ff;
+}
+
+.tune-bill {
+  margin-top: 0.5rem;
+  font-family: var(--vh-font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #7dffa8;
+}
+
+.tune-bill.fitted {
+  color: rgba(241, 244, 255, 0.6);
+  font-size: 0.88rem;
+}
+
+.tune-warn {
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #ff8a8a;
+}
+
+.tune-warn:empty {
+  display: none;
+}
+
+.tune-plate {
+  display: none;
+  margin-top: 0.4rem;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.tune-plate.visible {
+  display: flex;
+  pointer-events: auto;
+}
+
+.tune-plate input {
+  width: 9rem;
+  padding: 0.25rem 0.45rem;
+  border: 2px solid #1b2a55;
+  border-radius: 5px;
+  background: #f4f1e6;
+  font: 700 1.1rem/1.2 'Arial Narrow', Arial, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #1b2a55;
+  outline: none;
+}
+
+.tune-plate span {
+  font-size: 0.7rem;
+  color: var(--vh-muted);
+}
+
+.tune-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.8rem;
+  margin-top: 0.55rem;
+  font-size: 0.72rem;
+  color: var(--vh-muted);
+}
+
+.tune-keys kbd {
+  display: inline-block;
+  min-width: 1.2rem;
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  font-family: inherit;
+  font-size: 0.7rem;
+  color: #fff;
+  text-align: center;
+}
+
+body.cutscene .tune-menu,
+body.map-open .tune-menu,
+body.phone-open .tune-menu,
+body.in-menu .tune-menu {
+  visibility: hidden;
+}
+
+@media (max-height: 640px) {
+  .tune-menu {
+    width: 20rem;
+    padding: 0.6rem 0.8rem;
+  }
+
+  .tune-row {
+    font-size: 0.72rem;
+    padding: 0.08rem 0.4rem;
+  }
+
+  .tune-group {
+    margin: 0.25rem 0 0.05rem;
+  }
+}
+
+/* The lock-up's car list (garage.js) in the phone's Garage app. */
+.ph-garage-car {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.55rem 0.7rem;
+  margin: 0.35rem 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ph-garage-car b {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+}
+
+.ph-garage-car b i {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.ph-garage-car span {
+  font-size: 0.72rem;
+  color: rgba(241, 244, 255, 0.65);
+}
+
+.ph-garage-car em {
+  font-style: normal;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #ffb21f;
+}
+
+.ph-garage-car.is-sel {
+  background: rgba(255, 138, 31, 0.22);
+  box-shadow: inset 3px 0 0 #ff8a1f;
+}
+
+.ph-garage-note {
+  margin: 0.5rem 0.2rem;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: rgba(241, 244, 255, 0.7);
+}

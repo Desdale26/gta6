@@ -1,0 +1,56 @@
+{
+ "key": "TUNE-CHECK",
+ "branch": "wild/tune",
+ "commit": "6610f22",
+ "summary": "The shops play well (both sites, keys, pause, map, plate, title, police, perf with no regression, mp-test 3,5,35 46/46). The lock-up and the save have 8 real problems: free try-on parts via Quit to Menu, an infinite chop-and-tow money loop, a duplicate stored car on save in the bay, three ways to lose stored or delivered cars, a queued U press that flips the neon, and bike tyres that do nothing.",
+ "findings": [
+  {
+   "severity": "high",
+   "title": "A part you only try on is kept free after Quit to Menu",
+   "file": "js/tuning.js",
+   "detail": "shop4.mjs: tried on the Monkey Mk IV ($26k, not bought), then Quit to Menu and Continue -> engine 4 fitted, top speed 62.7 m/s, money $40,400 before and after. _preview -> Tuning.apply sets v.mods (tuning.js:364); the save writes mods: v.mods (missions.js:3471); quitToTitle saves first (main.js:795). Also TUNE-REVIEW #1."
+  },
+  {
+   "severity": "high",
+   "title": "Infinite money: a sold tuned car is towed home free",
+   "file": "js/garage.js",
+   "detail": "lockup3.mjs: $300 horn on a Pipit, sold at Busted Spanner for $400 -> towed to the lock-up -> driven out -> sold for $390 -> towed again (towed 2). chopshops.js:927 V.remove fires vehicle:removed and _towHome (garage.js:321-334) stores it; _refuse (chopshops.js:835) does not check jays. Also TUNE-REVIEW #2."
+  },
+  {
+   "severity": "high",
+   "title": "Saving while sitting in a stored car in its bay duplicates it",
+   "file": "js/garage.js",
+   "detail": "lockup2.mjs: real _autoSave in the bay-1 Vireo, then Quit to Menu and Continue -> Jay in a Vireo plus the lock-up's own Vireo (vireosHere 2; 3 in lockup.mjs); reversing out leaves 2 Vireos. The save has it as data.vehicle (missions.js:3471) and in garage.cars (serialize, garage.js:479-484)."
+  },
+  {
+   "severity": "medium",
+   "title": "A stored car is lost after Jay sits in it, gets out in the bay and walks away",
+   "file": "js/garage.js",
+   "detail": "lockup.mjs: sit in stored car A and get out, the same for B, walk 180 m -> A removed, lock-up 2 -> 1 cars for good. exitVehicle sets role abandoned and persistent false (vehicles.js:793-797); traffic.js:730-738 culls it past 170 m unseen, before garage FAR 190 (garage.js:30); _watchInside splices it (garage.js:219-223)."
+  },
+  {
+   "severity": "medium",
+   "title": "resetCars near the lock-up deletes every stored car",
+   "file": "js/garage.js",
+   "detail": "lockup2.mjs: resetCars() by the lock-up -> lock-up [vireo, halcyon] -> [] for good. main.js:1556-1566 removes them, garage.js:219-223 splices the entries. A job retry nearby does this. Also TUNE-REVIEW #5."
+  },
+  {
+   "severity": "medium",
+   "title": "Dee's car waiting at the kerb is lost on save and reload, with the $500",
+   "file": "js/garage.js",
+   "detail": "lockup3.mjs: delivery waiting 84 m away, save -> garage.cars [] and vehicle null; after Continue there is no car and no delivery. serialize adds delivery.car only while !delivery.v (garage.js:483). Also TUNE-REVIEW #3."
+  },
+  {
+   "severity": "low",
+   "title": "U pressed on foot flips the neon the next time Jay gets into a car",
+   "file": "js/tuning.js",
+   "detail": "shop4.mjs: neon on, U pressed on foot, then get in -> neonOn true -> false. Queued press (input.js:310) consumed in a car (tuning.js:731). Also TUNE-REVIEW #10."
+  },
+  {
+   "severity": "low",
+   "title": "Bike tyres do nothing for grip",
+   "file": "js/vehicles/bikes.js",
+   "detail": "shop4.mjs: Kestrel mu 1.375, slicks set 1.554, 1 s of riding -> 1.375. bikes.js:690 resets mu from _mu0 every step. Also TUNE-REVIEW #7."
+  }
+ ]
+}

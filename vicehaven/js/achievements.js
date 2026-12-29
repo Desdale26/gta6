@@ -40,6 +40,10 @@
     ['respray', 'Driving', '🎨', 'Fresh Coat', 'Respray a car at a spray shop.'],
     ['ground_crew', 'Driving', '🧳', 'Ground Crew', 'Drive a baggage tug at the airport.'],
     ['wheelie', 'Driving', '🏍', 'Front Wheel Optional', 'Hold a wheelie on a motorbike for 5 seconds.'],
+    ['tune_first', 'Driving', '🔧', 'Monkey Business', 'Have a part fitted at Torque Monkeys.'],
+    ['tune_max', 'Driving', '🏎', 'Fully Loaded', 'Fit the Monkey Mk IV engine, a turbo, race brakes and the race nitro system to one car.'],
+    ['tune_show', 'Driving', '💜', 'Low and Glowing', 'Have a car fitted with neon, a livery, lowered suspension and your own number plate.'],
+    ['lockup_full', 'Life', '🔑', 'The Collection', 'Fill all four bays of your lock-up.'],
     ['first_flight', 'Flying', '✈', 'Wheels Up', 'Take off in a plane.'],
     ['heli', 'Flying', '🚁', 'Rotorhead', 'Take off in a helicopter.'],
     ['jet', 'Flying', '🛩', 'Afterburner', 'Take off in the Talon jet.'],
@@ -289,6 +293,17 @@
       });
       VH.events.on('player:arrested', () => this.unlock('busted'));
       VH.events.on('respray:done', () => this.unlock('respray'));
+      // Torque Monkeys and the lock-up (tuneshops.js, garage.js).
+      VH.events.on('tune:bought', (e) => {
+        this.unlock('tune_first');
+        const m = (e && e.mods) || {};
+        if (m.engine === 4 && m.turbo && m.brakes === 3 && m.nitro === 3) this.unlock('tune_max');
+        if (m.neon && m.livery && m.plate && (m.susp === 1 || m.susp === 2)) this.unlock('tune_show');
+      });
+      VH.events.on('garage:stored', () => {
+        const G = this.game.garage;
+        if (G && G.cars && G.cars.length >= VH.Garage.SLOTS) this.unlock('lockup_full');
+      });
       VH.events.on('bike:wheelie', (e) => {
         if (mine(e.v) && e.time >= 5) this.unlock('wheelie');
       });

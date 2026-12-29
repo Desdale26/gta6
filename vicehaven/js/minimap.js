@@ -86,7 +86,7 @@
   const POLICE_BLUE = [47, 123, 255];
 
   // Drawing order: later types sit on top.
-  const PRIORITY = { casino: 0, heist: 1, car: 0, shop: 0, store: 0, spray: 0, gunshop: 0, chopshop: 0, property: 0, owned: 1, pickup: 0, stash: 1, oddjob: 1, plane: 0, heli: 0, tank: 0, safehouse: 1, race: 1, challenge: 1, enemy: 2, encounter: 3, hustle: 3, police: 3, waypoint: 4, mission: 4, dlc: 4, objective: 5 };
+  const PRIORITY = { casino: 0, heist: 1, car: 0, shop: 0, store: 0, spray: 0, gunshop: 0, chopshop: 0, tune: 0, garage: 1, property: 0, owned: 1, pickup: 0, stash: 1, oddjob: 1, plane: 0, heli: 0, tank: 0, safehouse: 1, race: 1, challenge: 1, enemy: 2, encounter: 3, hustle: 3, police: 3, waypoint: 4, mission: 4, dlc: 4, objective: 5 };
   const MAX_PRIORITY = 5;
 
   const LEGEND = [
@@ -112,6 +112,8 @@
     ['chopshop', 'Busted Spanner chop shop'],
     ['casino', 'The Gilded Gull casino'],
     ['heist', 'The Gilded Cage (heist)'],
+    ['tune', 'Torque Monkeys tuning shop'],
+    ['garage', 'Your lock-up (garage)'],
     ['oddjob', 'Odd job (work vehicle)'],
     ['encounter', 'Something happening'],
     ['hustle', 'Hustle target'],
@@ -491,6 +493,46 @@
       g.fillStyle = '#ff8a3c';
       g.fillRect(-0.95, -6.8, 1.9, 3.6);
       g.restore();
+    },
+    // A wheel on a dark tile with an orange rim: a Torque Monkeys tuning shop.
+    tune(g) {
+      roundRectPath(g, -6.8, -6.8, 13.6, 13.6, 3.4);
+      inkThenFill(g, '#1b1b1f', 3);
+      g.lineWidth = 1.4;
+      g.strokeStyle = '#ff8a1f';
+      g.stroke();
+      g.beginPath();
+      g.arc(0, 0, 4.6, 0, TAU);
+      g.fillStyle = '#ffb21f';
+      g.fill();
+      g.beginPath();
+      g.arc(0, 0, 2.9, 0, TAU);
+      g.fillStyle = '#1b1b1f';
+      g.fill();
+      g.strokeStyle = '#ffb21f';
+      g.lineWidth = 1.1;
+      g.beginPath();
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * TAU - Math.PI / 2;
+        g.moveTo(0, 0);
+        g.lineTo(Math.cos(a) * 2.9, Math.sin(a) * 2.9);
+      }
+      g.stroke();
+    },
+    // A roller-door garage front: Jay's lock-up.
+    garage(g) {
+      g.beginPath();
+      g.moveTo(-7, -1.6);
+      g.lineTo(0, -7);
+      g.lineTo(7, -1.6);
+      g.lineTo(7, 6.4);
+      g.lineTo(-7, 6.4);
+      g.closePath();
+      inkThenFill(g, '#ff8a1f', 3);
+      g.fillStyle = '#2b2f36';
+      g.fillRect(-4.6, -0.6, 9.2, 7);
+      g.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      for (let y = 0.6; y < 6.2; y += 1.6) g.fillRect(-4.6, y, 9.2, 0.6);
     },
     // A briefcase: an odd job's work vehicle waiting at its depot.
     oddjob(g) {

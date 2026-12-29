@@ -24,7 +24,7 @@
   // World systems constructed after the club, in this order (each optional):
   // stores.js, airfield.js, fort.js, ambient.js.
   // The Hustle update (v2.0): Rep and Dailies first (others report to them), the Phone last.
-  const WORLD_SYSTEMS = ['Stores', 'SprayShops', 'GunShops', 'ChopShops', 'Airfield', 'Airside', 'Terminal', 'AirportLife', 'Cabin', 'AirportHavoc', 'PlaneSteal', 'Fort', 'Ambient', 'Weather', 'Properties', 'WorldPickups', 'Rep', 'Dailies', 'OddJobs', 'Encounters', 'Stashes', 'Achievements', 'StoryLog', 'Carnival', 'FastTravel', 'Phone', 'RadioHosts'];
+  const WORLD_SYSTEMS = ['Stores', 'SprayShops', 'GunShops', 'ChopShops', 'Airfield', 'Airside', 'Terminal', 'AirportLife', 'Cabin', 'AirportHavoc', 'PlaneSteal', 'Fort', 'Ambient', 'Weather', 'Properties', 'WorldPickups', 'Rep', 'Dailies', 'OddJobs', 'Encounters', 'Stashes', 'Achievements', 'StoryLog', 'Carnival', 'FastTravel', 'Phone', 'RadioHosts', 'Tuning', 'TuneShops', 'Garage'];
   const SEEN_KEY = 'vicehaven.seen.map-v1.1'; // set once the player has opened the new map
   const NEWS_KEY = 'vicehaven.seen.news-v3.2.2'; // set once the v3.2.2 notice has been shown
   const NIGHT_TIP_KEY = 'vicehaven.seen.night-tip';
@@ -184,6 +184,8 @@
       if (VH.GunShops && VH.GunShops.plan) VH.GunShops.plan(this.layout);
       if (VH.ChopShops && VH.ChopShops.plan) VH.ChopShops.plan(this.layout);
       if (VH.CasinoBuild && VH.CasinoBuild.plan) VH.CasinoBuild.plan(this.layout); // the Gilded Gull takes its block on the Strand (casino-build.js)
+      // Torque Monkeys, the tuning shops, take a car park in Ironside and one in Southgate (tuneshops.js).
+      if (VH.TuneShops && VH.TuneShops.plan) VH.TuneShops.plan(this.layout);
       this.physics = new VH.CollisionWorld(16);
       this.world = new VH.World(scene, materials, this.physics, settings);
       await this.world.build(this.layout, (p, label) => Loading.set(0.16 + p * 0.72, label));

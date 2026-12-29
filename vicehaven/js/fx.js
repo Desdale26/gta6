@@ -835,9 +835,9 @@
     }
 
     // ------------------------------------------------------------ emitters
-    tyreSmoke(x, y, z, strength, vx, vz, surface) {
+    tyreSmoke(x, y, z, strength, vx, vz, surface, tint) {
       const dirt = surface === 'grass' || surface === 'gravel';
-      const c = dirt ? [0.34, 0.27, 0.18] : [0.8, 0.8, 0.82];
+      const c = dirt ? [0.34, 0.27, 0.18] : tint || [0.8, 0.8, 0.82]; // (tint: coloured tyre smoke, tuning.js)
       this.soft.emit({
         x: x + (Math.random() - 0.5) * 0.3, y: y + 0.15, z: z + (Math.random() - 0.5) * 0.3,
         vx: vx * 0.2 + (Math.random() - 0.5) * 1.2, vy: 0.5 + Math.random() * 0.7, vz: vz * 0.2 + (Math.random() - 0.5) * 1.2,

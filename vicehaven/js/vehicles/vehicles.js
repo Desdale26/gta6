@@ -111,6 +111,7 @@
       v.removed = true;
       v.dispose();
       if (this.onRemove) this.onRemove(v); // (Multiplayer: mp-session.js; null in single player)
+      if (v.jays) VH.events.emit('vehicle:removed', { v, clearing: !!this._clearing }); // (a car of Jay's own: garage.js tows it home)
     }
 
     /** Is the player driving? */
@@ -205,7 +206,8 @@
       v.input.steer = steer;
       v.input.handbrake = inp.down('jump') ? 1 : 0;
       v.input.boost = (inp.down('sprint') || inp.down('crouch')) && this.nitro > 0.02 ? 1 : 0;
-      v.horn = inp.down('horn');
+      v.horn = inp.down('horn') || v.honkT > 0; // (honkT: a horn tried on at Torque Monkeys, tuneshops.js)
+      if (v.honkT > 0) v.honkT -= dt;
       if (inp.consume('lights')) {
         v.lightsOn = !v.lightsOn;
         if (v.isPolice) v.siren = !v.siren;
@@ -223,12 +225,13 @@
       }
       // Nitro drains while boosting and fills from style.
       const boosting = v.boostFx > 0.9 && v.input.boost;
-      if (boosting) this.nitro = Math.max(0, this.nitro - dt * 0.3);
+      // (A tuned tank lasts longer and fills faster: v.nitroDrain, v.nitroFill from tuning.js.)
+      if (boosting) this.nitro = Math.max(0, this.nitro - dt * 0.3 * (v.nitroDrain || 1));
       // Refills from empty in about 11 s of ordinary driving; drifts and jumps fill it faster.
       let gain = boosting ? 0 : 0.09;
       if (v.drifting > 0.5 && v.speed > 12) gain += 0.13 * v.drifting;
       if (!v.grounded) gain += 0.12;
-      this._nitroRegen(dt, gain);
+      this._nitroRegen(dt, gain * (v.nitroFill || 1));
       // Near misses: pass close to another car at speed.
       if (v.speed > 14) {
         for (const o of this.list) {
@@ -1068,10 +1071,12 @@
     clear(all) {
       if (this.entering && this.entry) this.entry.abort(this.entering);
       if (this.eject) this.eject.stop();
+      this._clearing = true;
       for (let i = this.list.length - 1; i >= 0; i--) {
         const v = this.list[i];
         if (all || !v.persistent) this.remove(v);
       }
+      this._clearing = false;
       for (const s of this.spots) {
         s.used = !!s.blocked; // (a driveway, a gate, a fixed spot's kerb: never parked in)
         s.vehicle = null;

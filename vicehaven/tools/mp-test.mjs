@@ -782,6 +782,42 @@ try {
       await A.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
       await step(0.5);
     }
+    // A tuned car (tuning.js): its look travels in the descriptor's kind bits; a change made later is sent again.
+    if (want(5) && (await A.evaluate(() => !!VH.Tuning))) {
+      const tc = await A.evaluate(() => {
+        const g = VH.game;
+        if (g.player.inVehicle) g.vehicles.exitVehicle();
+        const sp = g.layout.spawn;
+        const q = g.safeSpotNear(sp.x - 12, sp.z + 12);
+        const y = g.world.physics.groundHeight(q.x, q.z, 60);
+        const v = g.vehicles.spawn('zephyr', q.x, q.z, q.yaw || 0, { y, color: 0xc8102e });
+        VH.Tuning.apply(v, { wheels: 10, spoiler: 4, neon: 3, susp: 2, livery: 1, c2: 0xf2f1ec, engine: 4 });
+        const px = q.x - (v.hx + 0.9);
+        g.player.teleport(px, q.z, 0, g.world.physics.groundHeight(px, q.z, y + 2));
+        return { x: q.x, z: q.z };
+      });
+      await step(0.5);
+      await B.evaluate((c) => { const g = VH.game; const x = c.x + 14, z = c.z + 14; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 80)); g.cameraRig.yaw = Math.atan2(c.x - x, c.z - z); }, tc);
+      await A.evaluate(() => T.press('vehicle'));
+      for (let k = 0; k < 40; k++) {
+        await step(0.1);
+        if (await A.evaluate(() => VH.game.player.inVehicle)) break;
+      }
+      await step(1.5);
+      const look = (nid) => B.evaluate((nid) => { const v = VH.game.mp.puppets.vehicles.get(nid); return v ? { wheels: v.model.wheelStyle || null, kit: !!(v.model.kitTrim && v.model.kitTrim.visible), neon: !!v.neon, ride: v.model.rideY || 0, liv: v.model._liv ? v.model._liv.id : 0, color: v.model.color, top: v.topSpeed } : null; }, nid);
+      const nid = await A.evaluate(() => VH.game.player.vehicle && VH.game.player.vehicle.netId);
+      const t1 = nid ? await look(nid) : null;
+      record("5. a tuned car on B: its rims, wing, neon, lowered ride and stripes (the kind bits), its colour; the physics B's own copy's", !!(t1 && t1.wheels === 'turbine' && t1.kit && t1.neon && t1.ride < 0 && t1.liv === 1 && t1.color === 0xc8102e), t1);
+      await A.evaluate(() => { const v = VH.game.player.vehicle; VH.Tuning.apply(v, Object.assign({}, v.mods, { wheels: 3, neon: 0 })); });
+      await step(2.5);
+      const t2 = nid ? await look(nid) : null;
+      record('5. ... and a change of rims and neon reaches B a moment later', !!(t2 && t2.wheels === 'mag' && !t2.neon), t2);
+      await shot(B, '5-tuned-B-800');
+      await A.evaluate(() => T.press('vehicle'));
+      await step(2.5);
+      await A.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
+      await step(0.5);
+    }
     // Two pages pressing F on the same parked car: one gets in.
     if (want(5)) {
       const c = await A.evaluate(() => {

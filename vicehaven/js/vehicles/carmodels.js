@@ -1303,6 +1303,25 @@
     return m;
   }
 
+  /** Tinted windows (the tuning shop): the car's glass, darker and less see-through, shared per level. */
+  function tintMaterial(see, level) {
+    if (!level) return see ? glassMaterial() : trimMaterial();
+    const key = (see ? 'g' : 't') + level;
+    const tints = cache.tints || (cache.tints = new Map());
+    let m = tints.get(key);
+    if (m) return m;
+    const k = [1, 0.62, 0.38, 0.16][level];
+    const src = see ? glassMaterial() : trimMaterial();
+    m = src.clone();
+    m.onBeforeCompile = src.onBeforeCompile; // (the same program: clone() leaves these behind)
+    m.customProgramCacheKey = src.customProgramCacheKey;
+    m.color.setScalar(k);
+    if (see) m.opacity = [0.5, 0.68, 0.82, 0.93][level];
+    m.name = 'car-tint-' + level;
+    tints.set(key, m);
+    return m;
+  }
+
   /** The one trim material shared by every car and wheel. */
   function trimMaterial() {
     if (cache.trim) return cache.trim;
@@ -1330,25 +1349,93 @@
     if (finish === 'matte') Object.assign(p, { metalness: 0.05, roughness: 0.78, clearcoat: 0.08, clearcoatRoughness: 0.6 });
     if (finish === 'candy') Object.assign(p, { metalness: 0.7, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.03 });
     if (finish === 'pearl') Object.assign(p, { metalness: 0.35, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.04, sheen: 0.4, sheenColor: 0xfff2e0 });
+    // The tuning shop's finishes (tuning.js): solid gloss, heavy metal flake, and chrome.
+    if (finish === 'gloss') Object.assign(p, { color: hex, metalness: 0.04, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 });
+    if (finish === 'metallic') Object.assign(p, { color: hex, metalness: 0.78, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 });
+    if (finish === 'chrome') Object.assign(p, { color: c.clone().lerp(new THREE.Color(0xffffff), 0.35), metalness: 1, roughness: 0.07, clearcoat: 0.5, clearcoatRoughness: 0.02 });
     return p;
   }
-  function paintMaterial(hex, finish) {
-    const key = hex + '|' + (finish || '');
+  function paintMaterial(hex, finish, liv) {
+    const key = hex + '|' + (finish || '') + (liv ? '|' + liveryKey(liv) : '');
     let m = cache.paint.get(key);
     if (!m) {
       m = new THREE.MeshPhysicalMaterial(paintParams(hex, finish));
       m.name = 'car-paint-' + hex.toString(16);
+      if (liv) {
+        const u = liveryUniforms(liv);
+        m.userData.liv = u;
+        m.onBeforeCompile = (shader) => liveryInject(shader, u);
+        m.customProgramCacheKey = () => 'vh-car-livery-v1';
+      }
       cache.paint.set(key, m);
     }
     return m;
   }
 
+  // Liveries (the tuning shop, tuning.js): a pattern in the second colour, worked out in the paint's own
+  // fragment shader from the body's car-space position and normal. No geometry, no extra draw call: one
+  // shared program for every pattern (uLiv picks it). liv = { id: 1..5, c2: hex, dim: [half width, height, half length] }.
+  //   1 twin stripes   2 two-tone   3 side bolt   4 flames   5 chequered bonnet
+  const LIVERY_FRAGMENT = `
+    {
+      vec3 P = vLvP, N = normalize(vLvN);
+      float hw = uLvDim.x, H = uLvDim.y, hl = uLvDim.z, m = 0.0, edge = 0.0;
+      int id = int(uLv + 0.5);
+      float aa = 0.012;
+      if (id == 1) {
+        float ax = abs(P.x);
+        m = smoothstep(0.07, 0.07 + aa, ax) * (1.0 - smoothstep(0.235, 0.235 + aa, ax)) * smoothstep(-0.35, -0.2, N.y) * step(H * 0.28, P.y);
+      } else if (id == 2) {
+        float line = H * 0.43;
+        m = 1.0 - smoothstep(line - aa * 0.5, line + aa * 0.5, P.y);
+        float pin = abs(P.y - line - 0.035);
+        edge = (1.0 - smoothstep(0.007, 0.007 + aa * 0.6, pin)) * smoothstep(0.3, 0.6, abs(N.x));
+      } else if (id == 3) {
+        float side = smoothstep(0.3, 0.6, abs(N.x));
+        float yc = H * (0.4 + 0.17 * P.z / hl);
+        float b = abs(P.y - yc);
+        m = side * (1.0 - smoothstep(H * 0.05, H * 0.05 + aa, b));
+        edge = side * (1.0 - smoothstep(H * 0.012, H * 0.012 + aa * 0.6, abs(b - H * 0.085)));
+      } else if (id == 4) {
+        float s = hl - P.z;
+        float across = abs(N.x) > 0.45 ? P.y / H : abs(P.x) / hw * 0.7 + 0.3;
+        float len = hl * (0.5 + 0.42 * (0.5 + 0.5 * sin(across * 23.0)) * (0.65 + 0.35 * sin(across * 9.0 + 1.3)));
+        m = (1.0 - smoothstep(len - aa, len + aa, s)) * step(H * 0.14, P.y);
+        edge = m * smoothstep(len - 0.14, len - 0.02, s);
+      } else if (id == 5) {
+        float c = mod(floor(P.x / 0.16) + floor(P.z / 0.16), 2.0);
+        m = c * smoothstep(0.55, 0.7, N.y) * step(hl * 0.3, P.z) * step(abs(P.x), hw * 0.72);
+      }
+      vec3 shade = diffuseColor.rgb / max(diffuse, vec3(0.001));
+      vec3 c2 = uLvC2 * clamp(shade, 0.0, 1.0);
+      diffuseColor.rgb = mix(diffuseColor.rgb, c2, clamp(m, 0.0, 1.0));
+      diffuseColor.rgb = mix(diffuseColor.rgb, id == 4 ? min(c2 * 1.6 + vec3(0.12, 0.08, 0.0), vec3(1.0)) : vec3(0.92) * clamp(shade, 0.0, 1.0), clamp(edge, 0.0, 1.0));
+    }`;
+  function liveryKey(liv) {
+    return liv.id + ':' + liv.c2 + ':' + liv.dim.join(',');
+  }
+  function liveryUniforms(liv) {
+    return { uLv: { value: liv.id }, uLvC2: { value: new THREE.Color(liv.c2) }, uLvDim: { value: new THREE.Vector3(liv.dim[0], liv.dim[1], liv.dim[2]) } };
+  }
+  function liveryInject(shader, u) {
+    shader.uniforms.uLv = u.uLv;
+    shader.uniforms.uLvC2 = u.uLvC2;
+    shader.uniforms.uLvDim = u.uLvDim;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLvP;\nvarying vec3 vLvN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLvP = position;\nvLvN = normal;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uLv;\nuniform vec3 uLvC2;\nuniform vec3 uLvDim;\nvarying vec3 vLvP;\nvarying vec3 vLvN;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + LIVERY_FRAGMENT);
+  }
+
   // Damage: dents pushed in along the normal (strongest at the nose and tail),
   // darker, dirtier and rougher paint with a dulled clearcoat.
-  function damagedPaintMaterial(hex, finish, halfLength) {
+  function damagedPaintMaterial(hex, finish, halfLength, liv) {
     const m = new THREE.MeshPhysicalMaterial(paintParams(hex, finish));
     const u = { uDamage: { value: 0 }, uHalfLen: { value: halfLength } };
     m.userData.uniforms = u;
+    const lu = liv ? liveryUniforms(liv) : null;
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uDamage = u.uDamage;
       shader.uniforms.uHalfLen = u.uHalfLen;
@@ -1387,8 +1474,9 @@
         )
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.8, uDamage * 0.85);')
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= 1.0 - uDamage * 0.9;');
+      if (lu) liveryInject(shader, lu); // (after the dirt's own lines go in: the livery lies under the grime)
     };
-    m.customProgramCacheKey = () => 'vh-car-paint-damage-v2';
+    m.customProgramCacheKey = () => 'vh-car-paint-damage-v2' + (lu ? 'l' : '');
     return m;
   }
 
@@ -1435,12 +1523,12 @@
   }
 
   /** The four wheels of a body at rest, in the car's frame, as one geometry with aWheel (cached per type and lod). */
-  function wheelSet(id, B) {
-    const key = id + '|' + B.lod;
+  function wheelSet(id, B, style) {
+    const key = id + '|' + B.lod + (style ? '|' + style : '');
     let g = cache.wheelSets.get(key);
     if (g) return g;
     const d = DEFS[id];
-    const parts = B.wheels.map((w) => wheelGeometry(w.radius, w.width, d.wheel || 'alloy', B.lod, d.whitewall));
+    const parts = B.wheels.map((w) => wheelGeometry(w.radius, w.width, style || d.wheel || 'alloy', B.lod, d.whitewall));
     let nv = 0, ni = 0;
     for (const p of parts) {
       nv += p.attributes.position.count;
@@ -1935,7 +2023,16 @@
     plate(face, y, o) {
       o = o || {};
       const w = o.w || 0.46, h = o.h || 0.115;
-      this.rect(face, o.x || 0, y, w, h, { part: 'lights', round: 0.1, color: 0xffffff, rm: RM.decal, light: face === 'rear' ? G.PLATE : G.NONE, uv: PLATES[plateNow.i], text: true, nu: 2, off: o.off || 0.01, thick: 0.006 });
+      const md = this.rect(face, o.x || 0, y, w, h, { part: 'lights', round: 0.1, color: 0xffffff, rm: RM.decal, light: face === 'rear' ? G.PLATE : G.NONE, uv: PLATES[plateNow.i], text: true, nu: 2, off: o.off || 0.01, thick: 0.006 });
+      // Where it sits (the tuning shop lays a custom plate over it: tuning.js).
+      if (md && md.p.length) {
+        const P = md.p, N = md.n, n = P.length / 3, c = [0, 0, 0], k = [0, 0, 0];
+        for (let i = 0; i < P.length; i += 3) for (let j = 0; j < 3; j++) {
+          c[j] += P[i + j] / n;
+          k[j] += N[i + j];
+        }
+        (this.anchors.plates || (this.anchors.plates = [])).push({ face, w, h, p: c, n: k });
+      }
     }
     grille(y, w, h, o) {
       o = o || {};
@@ -2539,6 +2636,7 @@
     ctx.paint.add(see && !cab ? cutMesh(lower, ctx.holes) : lower, ctx.bodyCol, null, 0, null, false, shadeUnder);
     if (cab) ctx.paint.add(see ? cutMesh(cab, ctx.holes) : cab, d.cabin.color ? ctx.col(d.cabin.color) : ctx.bodyCol, null, 0, null, false, shadeUnder);
     if (see) addInterior(ctx, lower, cab);
+    const fit = lod ? null : fitScan(surf, d);
 
     const trimShell = ctx.trim.build(), interior = see ? ctx.inside.build() : null;
     const out = {
@@ -2552,6 +2650,7 @@
       lights: ctx.lights.build(),
       wheels,
       anchors: ctx.anchors,
+      fit, // where a body kit goes (tuning.js)
       whole: ctx.whole,
       arches: d.noRearArch ? [[zF, d.R, raF]] : [[zF, d.R, raF], [zR, d.R, raR]], // (the doors leave the liners on the body)
       tris: ctx.paint.tris + ctx.trim.tris + ctx.inside.tris + ctx.lights.tris + ctx.glass.tris,
@@ -2563,6 +2662,32 @@
     surf.dispose();
     cache.bodies.set(key, out);
     return out;
+  }
+
+  /**
+   * The body's shape where the tuning shop bolts things on (tuning.js): the top line down the middle
+   * (top[i] at z = -L/2 + L * i / 48, -1 where there is no body), the nose and tail at bumper height, the
+   * underside at the nose, the middle of the sill and the tail, and the sill's outside.
+   */
+  function fitScan(surf, d) {
+    const L = d.L, N = 48, top = new Float32Array(N + 1);
+    for (let i = 0; i <= N; i++) {
+      const h = surf.cast(0, 30, -L / 2 + (L * i) / N, 0, -1, 0);
+      top[i] = h ? +h.p.y.toFixed(3) : -1;
+    }
+    const yb = Math.max(0.3, d.R * 1.05);
+    const ext = (dir) => {
+      const h = surf.cast(0, yb, dir * 30, 0, 0, -dir);
+      return h ? h.p.z : (dir * L) / 2;
+    };
+    const noseZ = ext(1), tailZ = ext(-1);
+    const under = (x, z) => {
+      const h = surf.cast(x, -3, z, 0, 1, 0);
+      return h ? h.p.y : d.sill || 0.3;
+    };
+    const sh = surf.cast(30, (d.sill || 0.3) + 0.08, 0, -1, 0, 0);
+    const sideX = sh ? sh.p.x : d.W / 2;
+    return { top, L, noseZ, tailZ, yb, noseUnder: under(0, noseZ - 0.12), tailUnder: under(0, tailZ + 0.12), sillUnder: under(sideX - 0.07, 0), sideX };
   }
 
   // ------------------------------------------------------ shared details
@@ -3568,6 +3693,9 @@
   // 21. Peregrine: the fastest car in Vicehaven. A long-tail hypercar, the canopy set well forward,
   // louvres in the engine cover, light blades front and back and a huge diffuser.
   WHEEL_STYLES.turbine = { spokes: 10, pair: 0, w0: 0.02, w1: 0.04, col: 0x1b1c1f, rm: [0.3, 0.8], lip: 0xc8a050, dish: 0.03 };
+  // Two more rims for the tuning shop (tuning.js): satin black five-spoke, gold mesh with a polished lip.
+  WHEEL_STYLES.blackout = { spokes: 5, pair: 0, w0: 0.085, w1: 0.11, col: 0x121314, rm: [0.5, 0.35], lip: 0x121314, dish: 0.05 };
+  WHEEL_STYLES.goldmesh = { spokes: 10, pair: 0.1, w0: 0.02, w1: 0.032, col: 0xc9a227, rm: [0.22, 0.95], lip: 0xe2e4e6, dish: 0.07 };
   (function () {
     const gh = greenhouse({ zb: 0.95, yb: 0.74, top: [0.0, 1.05], mid: [-0.45, 1.07, 0.3], rear: [-0.85, 1.03], base: [-2.05, 0.86], bot: 0.62, r: [0.02, 0.4, 0.45, 0.25] });
     DEFS.peregrine = {
@@ -4218,6 +4346,7 @@
 
     _syncDoorPaint() {
       if (this._doorPaint) for (const m of this._doorPaint) m.material = this.paintMesh.material;
+      if (this.kitPaint) this.kitPaint.material = this.paintMesh.material; // (a body kit's painted parts: tuning.js)
     }
 
     /** A new coat of paint (the body shop). Liveries can't be resprayed (false), unless their def says respray. */
@@ -4243,9 +4372,9 @@
         return true;
       }
       this.color = hex;
-      this.finish = d.finishFor ? d.finishFor(hex) : d.finish || '';
+      this.finish = this._finishSet || (d.finishFor ? d.finishFor(hex) : d.finish || '');
       this._paintHex = hex;
-      this._paintShared = paintMaterial(hex, this.finish);
+      this._paintShared = paintMaterial(hex, this.finish, this._liv);
       if (this._dmgMat) this._dmgMat.dispose();
       this._dmgMat = null;
       this.paintMesh.material = this._paintShared;
@@ -4254,13 +4383,42 @@
       return true;
     }
 
+    /**
+     * The tuning shop's paint (tuning.js): a colour, a finish ('' for the car's own: gloss, metallic, matte,
+     * pearl, chrome) and a livery { id, c2 } in a second colour (or null). A livery body can't take it (false).
+     */
+    setPaint(hex, finish, livery) {
+      const d = DEFS[this.id];
+      if (d.livery) return false;
+      this._finishSet = finish || '';
+      this._liv = livery && livery.id ? { id: livery.id, c2: livery.c2 >>> 0, dim: [+(d.W / 2).toFixed(3), +this.spec.height.toFixed(3), +(d.L / 2).toFixed(3)] } : null;
+      return this.setColor(hex);
+    }
+
+    /** The tuning shop's rims (tuning.js): a WHEEL_STYLES name, or null for the car's own. */
+    setWheels(style) {
+      style = style && WHEEL_STYLES[style] ? style : null;
+      if (style === (this.wheelStyle || null)) return;
+      this.wheelStyle = style;
+      this.wheelMesh.geometry = wheelSet(this.id, this._B, style);
+    }
+
+    /** Window tint (tuning.js): 0 the car's own glass, 1..3 darker. One shared material per level. */
+    setTint(level) {
+      level = clamp(level | 0, 0, 3);
+      if (!this.glassMesh || level === (this.tint || 0)) return;
+      this.tint = level;
+      this.glassMesh.material = tintMaterial(this._B.seeThrough, level);
+      if (this._doors) for (const pv of this._doors.pivots) for (const m of pv.children) if (m.name === 'door-glass') m.material = this.glassMesh.material;
+    }
+
     /** 0..1: dents at the nose and tail, darker, rougher, dulled paint. */
     setDamage(dmg) {
       dmg = clamp(+dmg || 0, 0, 1);
       this.state.damage = dmg;
       if (dmg > 0.02) {
         if (!this._dmgMat) {
-          this._dmgMat = damagedPaintMaterial(this._paintHex, this.finish, this.spec.length / 2);
+          this._dmgMat = damagedPaintMaterial(this._paintHex, this.finish, this.spec.length / 2, this._liv);
           this.paintMesh.material = this._dmgMat;
         }
         this._dmgMat.userData.uniforms.uDamage.value = dmg;
@@ -4330,6 +4488,13 @@
     TYPES,
     DEFS, // shapes (vehicles/entry.js fits the opening doors to the windows)
     GROUPS: G,
+    /** For tuning.js: the shared trim material (its body kits are trim, colour per vertex), the rim styles. */
+    trimMaterial() {
+      return trimMaterial();
+    },
+    wheelStyles() {
+      return Object.keys(WHEEL_STYLES);
+    },
     list() {
       return Object.keys(TYPES);
     },

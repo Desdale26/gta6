@@ -438,7 +438,7 @@
       // A car park with a corner shop, a body shop, a gun shop or a chop shop on it (stores.js, sprayshops.js, gunshops.js, chopshops.js)
       // is taken: try the next one. They stay in the list so every other pick lands
       // where it always did.
-      const taken = (l) => l.store || l.spray || l.gun || l.chop;
+      const taken = (l) => l.store || l.spray || l.gun || l.chop || l.tune;
       let k = h % lots.length;
       for (let i = 0; i < lots.length && taken(lots[k]); i++) k = (k + 1) % lots.length;
       if (taken(lots[k])) return null;

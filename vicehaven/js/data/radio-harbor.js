@@ -115,6 +115,7 @@
     { say: "A boat race in the bay just now. The winner gets a medal. Or does he? Who makes the medals, Vicehaven? Who melts them down? Follow the bronze. Always follow the bronze.", when: { event: 'boatrace' } },
     { say: [['vern', "A boat's just gone down in the bay."], ['sable', "An accident?"], ['vern', "Nothing sinks by accident, Sable. Not boats, not soufflés, not my credit rating."]], when: { event: 'boatwreck' } },
     { say: "Fresh Coat have just resprayed a car the police were after. Proper heroes, Fresh Coat. Every car in this city should change colour once a week. Confuse the satellites.", when: { event: 'respray' } },
+    { say: "Somebody's just had a car done up at Torque Monkeys. Big wing on the back. You know what a spoiler really is, brother? An aerial. Pointed straight at the sky. Enjoy your downforce. They're enjoying your conversations.", when: { event: 'tuned' } },
   ]);
 
   R.add({ host: 'vern', kind: 'vehicle' }, [

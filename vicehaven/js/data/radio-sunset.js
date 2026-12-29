@@ -106,6 +106,7 @@
     { say: "A boat's just gone up in flames out on the bay. It'll be down on the bottom by now, with every promise my second husband ever made me.", when: { event: 'boatwreck' } },
     { say: "A shop's been held up. The robber got away with the cash and, according to the owner, some very rude language. Language, sweetheart. Manners cost nothing. Which is all the shop has left.", when: { event: 'holdup' } },
     { say: "The police are after a car that's just had a lightning-fast respray at Fresh Coat. Officers are looking for a different colour. Darling, I've been doing that with my hair for years. Never caught.", when: { event: 'respray' } },
+    { say: "Somebody's just spent a small fortune at Torque Monkeys making a car faster and louder. Darling, I married three of those. They were all faster and louder. None of them lasted.", when: { event: 'tuned' } },
   ]);
 
   R.add({ host: 'rex', kind: 'vehicle' }, [
@@ -286,6 +287,7 @@
     { say: "Another shop robbed tonight. If that was you, sweetheart: you've got the money now. You never have to listen to Rex again. Live a little.", when: { event: 'holdup' } },
     { say: "Somebody just flew a car through the air. Higher than my hopes, longer than my first marriage. Nice landing, honey.", when: { event: 'stunt' } },
     { say: "Fresh Coat just did a late-night respray on a car the police were looking for. Lovely colour, I'm told. Very innocent. Very nothing-to-see-here.", when: { event: 'respray' } },
+    { say: "Torque Monkeys have just bolted a wing the size of a dining table onto somebody's car. Honey, if you need that much grip, maybe just slow down. Or don't. You look gorgeous under those lights.", when: { event: 'tuned' } },
   ]);
 
   R.add({ host: 'del', kind: 'vehicle' }, [

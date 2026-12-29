@@ -3452,6 +3452,7 @@
       const g = this.game;
       const p = g.player;
       const v = p.vehicle;
+      const tp = v && VH.Tuning ? VH.Tuning.paid(v) : null; // (the work paid for, not a part being tried on)
       const data = {
         version: 1,
         savedAt: Date.now(),
@@ -3467,7 +3468,8 @@
         pos: { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.heading },
         // The car Jay is sitting in comes back with him.
         // An aircraft in the air isn't saved (Jay comes back on the ground below).
-        vehicle: v && !v.wrecked && !v.removed && !v.burning && !v.flying ? { type: v.type, color: v.model.color, x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: v.yaw } : null,
+        // (With its tuning, tuning.js.)
+        vehicle: v && !v.wrecked && !v.removed && !v.burning && !v.flying ? { type: v.type, color: tp ? tp.color : v.model.color, x: v.pos.x, y: v.pos.y, z: v.pos.z, yaw: v.yaw, mods: (tp ? tp.mods : v.mods) || undefined, neonOn: v.neon ? v.neonOn !== false : undefined } : null,
         // Closing the tab is not a way to lose the police.
         heat: g.police.level || 0,
         weapons: g.combat.serialize(),
@@ -3568,6 +3570,12 @@
       const c = data.vehicle;
       if (c && VH.CarModels && VH.CarModels.list().includes(c.type)) {
         const v = g.vehicles.spawn(c.type, c.x, c.z, c.yaw, { color: c.color, persistent: true, y: c.y });
+        if (v && c.mods && VH.Tuning) {
+          VH.Tuning.apply(v, c.mods);
+          if (c.neonOn === false) v.neonOn = false;
+          v.jays = true;
+          if (g.tuning) g.tuning.warm();
+        }
         if (v) {
           // The kerbside space it stands in is taken (no parked twin on top of it).
           for (const s of g.vehicles.spots || []) if (Math.hypot(s.x - v.pos.x, s.z - v.pos.z) < 6) s.used = true;
