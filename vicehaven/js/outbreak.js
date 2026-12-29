@@ -500,6 +500,11 @@
         g.weather.setState('overcast', 3);
       }
       g.world.setNightFactor(env.shared.uWindowGlow.value);
+      // (The reflections made for the night now, not up to two seconds into it.)
+      if (env._regenerateEnvMap) {
+        env._regenerateEnvMap();
+        env._envLast = performance.now();
+      }
       // 4. The arena, and a new game in it.
       this.arena.enable(true);
       this._newRun();
@@ -1338,8 +1343,9 @@
       const y = a.pos.y;
       const z = a.pos.z;
       if (g.fx) {
-        g.fx.explosion(x, y + 0.4, z, 0.35);
-        for (let k = 0; k < 6; k++) g.fx.blood(x, y + 1.1, z, Math.random() - 0.5, 0.6, Math.random() - 0.5, 2.2);
+        // Wet, not fiery: blood every way, and a sickly green cloud that hangs.
+        for (let k = 0; k < 10; k++) g.fx.blood(x, y + 1.1, z, Math.random() - 0.5, 0.3 + Math.random() * 0.6, Math.random() - 0.5, 2.6);
+        if (g.fx.dust) g.fx.dust(x, y + 0.3, z, 4);
         for (let k = 0; k < 26; k++) {
           const ang = Math.random() * Math.PI * 2;
           const sp = 1 + Math.random() * 4;
@@ -1351,7 +1357,9 @@
         }
       }
       this.sound.burst(this._pan(a), this._gain(a, 40));
-      g.cameraRig.addShake(clamp(1 - Math.hypot(g.player.pos.x - x, g.player.pos.z - z) / 25, 0, 0.6));
+      const near = clamp(1 - Math.hypot(g.player.pos.x - x, g.player.pos.z - z) / 25, 0, 0.6);
+      g.cameraRig.addShake(near);
+      if (near > 0.3 && g.renderer.post && g.renderer.post.pulse) g.renderer.post.pulse(0.25 * near, [0.35, 0.6, 0.08]);
       // The Hungry round it (crowd.js's explosion listener throws and hurts them; credit to Jay if he set it off).
       VH.events.emit('explosion', { x, y, z, radius: 4.8, power: 0.5, source: source === 'burst' ? 'burst' : 'bloater', damage: 260 });
       // Jay.
