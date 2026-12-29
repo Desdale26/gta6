@@ -158,6 +158,14 @@
   const _b = new THREE.Vector3();
   const _n = new THREE.Vector3();
 
+  /** Write a point into a position array at o; returns the next index. */
+  function put(a, o, v) {
+    a[o] = v.x;
+    a[o + 1] = v.y;
+    a[o + 2] = v.z;
+    return o + 3;
+  }
+
   class Membrane {
     /** look: { ghost } a see-through one for a ghost; palette: other colours (another player's). */
     constructor(scene, opts) {
@@ -225,20 +233,15 @@
       _n.set(0, 0, -1).transformDirection(J.spine.matrixWorld);
       const fl = flutter * 0.05;
       let o = 0;
-      const put = (v) => {
-        a[o++] = v.x;
-        a[o++] = v.y;
-        a[o++] = v.z;
-      };
       for (let s = 0; s < 2; s++) {
         const sh = s ? J.shoulderR : J.shoulderL;
         const el = s ? J.elbowR : J.elbowL;
         const hip = s ? J.hipR : J.hipL;
         const S = _a.setFromMatrixPosition(sh.matrixWorld);
-        put(S);
-        put(_v.setFromMatrixPosition(el.matrixWorld));
+        o = put(a, o, S);
+        o = put(a, o, _v.setFromMatrixPosition(el.matrixWorld));
         el.localToWorld(_v.set(0, -0.27, 0));
-        put(_v);
+        o = put(a, o, _v);
         const W = _b.copy(_v);
         // The trailing edge: from the wrist back to the hip, bellied out between them; folded, tight along the side.
         hip.localToWorld(_v.set(0, -0.12 * k, 0));
@@ -255,19 +258,19 @@
       }
       // The tail wing.
       J.pelvis.localToWorld(_v.set(0, -0.08, 0));
-      put(_v);
+      o = put(a, o, _v);
       J.kneeL.localToWorld(_v.set(0, 0, 0));
-      put(_v);
+      o = put(a, o, _v);
       J.ankleL.localToWorld(_a.set(0, -0.02, 0));
-      put(_a);
+      o = put(a, o, _a);
       J.ankleR.localToWorld(_b.set(0, -0.02, 0));
       const bt = (0.12 + Math.sin(t * 19) * fl) * k;
       a[o++] = (_a.x + _b.x) * 0.5 + _n.x * bt;
       a[o++] = (_a.y + _b.y) * 0.5 + _n.y * bt;
       a[o++] = (_a.z + _b.z) * 0.5 + _n.z * bt;
-      put(_b);
+      o = put(a, o, _b);
       J.kneeR.localToWorld(_v.set(0, 0, 0));
-      put(_v);
+      put(a, o, _v);
       this.pos.needsUpdate = true;
       this.mesh.visible = true;
     }

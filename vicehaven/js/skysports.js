@@ -199,6 +199,10 @@
       const prox = sa ? sa.prox || 0 : 0;
       const wing = sa ? sa.wing || 0 : 0;
       const sp = p.skyView ? p.skyView.speedK : 0;
+      // Silent and already faded out: nothing to schedule (no automation event every frame on foot).
+      const quiet = prox * wing < 0.001 && jetK === 0;
+      if (quiet && this._quiet) return;
+      this._quiet = quiet;
       this.whoosh.gain.gain.setTargetAtTime(Math.pow(prox, 1.4) * 0.55 * wing, t, 0.06);
       this.whoosh.filter.frequency.setTargetAtTime(700 + prox * 2200 + sp * 700, t, 0.08);
       this.jetLow.gain.gain.setTargetAtTime(jetK * 0.6, t, 0.08);

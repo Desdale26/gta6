@@ -227,6 +227,7 @@
       this._sinceDamage += dt;
       // The parachute key only counts in a skydive (Space in a helicopter climbs: not a queued opening).
       if (!this.parachute) this.input.discard('parachute');
+      if (!this.parachute) this.input.discard('wingsuit'); // (and the wingsuit key only in one: wingsuit.js)
       this.skyTurn = 0;
       // (A flared landing's run-out is for the moment he touches down: off his feet, in a car or held, it is over.)
       if (this._runOut > 0 && (this.state !== 'ground' || this.frozen)) this._runOut = 0;
