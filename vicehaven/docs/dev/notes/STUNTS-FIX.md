@@ -19,3 +19,6 @@ Scope: STUNTS-CHECK findings C1-C6 and STUNTS-REVIEW findings R1-R14 (C2 = R1).
 - smoke 73/73 (797 calls), save-test all passed, mp-test --only 3,35 32/32, validate-story 0 problems 1 warning (book_van), dry-run --dlc 51/51 all clear.
 - f6 screenshots (roll mid/landed, backflip mid/landed, loop tyres, pipe rails, wall tyres, Halberd card) looked at: sheet1.png, sheet2.png. f7: the WoD run-out's 77 damage is the landing off the end of the bank (impact 13.7), not the tyres (3.1 m/s).
 - report written docs/dev/reports/STUNTS-FIX.md; NEXT: solidity results, f8 bike flips, commit
+- [x] commit 5: finish() weighs timeLeft() (ground under / 0.35 s ahead) with a landing slack (car pitch 0.8, bike 0.6, roll 0.95) and a 0.2 s turn-round cost; PITCH_BIKE 7.6; end-rail colliders cover the whole panel (solidity ghosts gone). f1f sweep: Twister 24/30 A 0.3-1.4 -> R1; Colossus all R1/F1 landed; held 2 s -> crash 264. f8n: bike+nitro (1.8 s air) S 0.35/0.5, W 0.5 flips landed; bike no nitro (0.93 s) backs out safely.
+- st7 stunts-test 45/45 (added bike flips). solidity pipe ends 0/0. smoke rerun 73/73 (810 calls). Colossus side INVISIBLE (-1259,-699) is pre-existing (27 hits on 6e3d413 base tree, 18 now): left, in report.
+- report final. Waiting on mp-test / save-test rerun (another team's perf held the lock).
