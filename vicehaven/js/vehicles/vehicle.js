@@ -200,6 +200,9 @@
       this.steer = 0;
       this.grounded = true;
       this.pitch = this.roll = 0;
+      this.prevPitch = this.prevRoll = 0;
+      this.ride = null; // (stuntphys.js: off any curved surface, upright)
+      this.stunt = null;
       this._syncModel(1);
     }
 
@@ -251,6 +254,8 @@
     fixedUpdate(dt) {
       this.prevPos.copy(this.pos);
       this.prevYaw = this.yaw;
+      this.prevPitch = this.pitch;
+      this.prevRoll = this.roll;
       if (this.sleeping) return;
       if (this.wrecked) {
         this.input.accel = 0;
@@ -265,6 +270,7 @@
     }
 
     _substep(dt) {
+      if (this.stunt && VH.StuntPhys.pre(this, dt)) return; // a loop or a half-pipe has the car (stuntphys.js)
       const inp = this.input;
       const cy = Math.cos(this.yaw);
       const sy = Math.sin(this.yaw);
@@ -297,8 +303,11 @@
         this.vel.z *= 1 - 0.02 * dt;
         this.omega *= 1 - 0.8 * dt;
         this.yaw = wrapAngle(this.yaw + this.omega * dt);
-        this.pitch = lerp(this.pitch, clamp(-Math.atan2(this.vel.y, Math.max(4, speed)) * 0.8, -0.5, 0.6), 1 - Math.exp(-2.2 * dt));
-        this.roll *= 1 - 1.5 * dt;
+        // (Jay's car: his rolls and flips, stuntphys.js.)
+        if (!(player && VH.StuntPhys && VH.StuntPhys.air(this, dt, speed))) {
+          this.pitch = lerp(this.pitch, clamp(-Math.atan2(this.vel.y, Math.max(4, speed)) * 0.8, -0.5, 0.6), 1 - Math.exp(-2.2 * dt));
+          this.roll *= 1 - 1.5 * dt;
+        }
         this.pos.x += this.vel.x * dt;
         this.pos.z += this.vel.z * dt;
         this.pos.y += this.vel.y * dt;
@@ -479,7 +488,9 @@
         const gLeft = (this._ground[0] + this._ground[2]) / 2;
         const gRight = (this._ground[1] + this._ground[3]) / 2;
         this.pitch = lerp(this.pitch, -Math.atan2(gFront - gRear, L), 1 - Math.exp(-18 * dt));
-        this.roll = lerp(this.roll, Math.atan2(gLeft - gRight, this.track), 1 - Math.exp(-18 * dt));
+        const tRoll = Math.atan2(gLeft - gRight, this.track);
+        // (Jay's car on two wheels, or tumbling back onto them: stuntphys.js.)
+        if (!(player && VH.StuntPhys && VH.StuntPhys.ground(this, dt, tRoll))) this.roll = lerp(this.roll, tRoll, 1 - Math.exp(-18 * dt));
       }
       this.sys.collideStatic(this);
     }
@@ -512,6 +523,7 @@
       this.pos.y = g;
       this.grounded = true;
       this.vel.y = 0;
+      if (this.stunt) VH.StuntPhys.land(this, impact); // rolls, flips, a crash landing (stuntphys.js)
       this._bounceV -= Math.min(4, impact * 0.25);
       if (impact > 11) this.damage((impact - 11) * 28, null, 'landing');
       this.sys.onLand(this, impact, this.airTime);
@@ -664,14 +676,15 @@
       return out;
     }
 
-    _syncModel() {
+    _syncModel(alpha) {
       const m = this.model;
       const root = m.root;
       root.position.copy(this.renderPos);
       root.rotation.y = this.renderYaw;
-      // Body: terrain attitude plus the suspension springs.
-      m.body.rotation.x = this.pitch + this._visPitch;
-      m.body.rotation.z = this.roll + this._visRoll;
+      // Body: terrain attitude plus the suspension springs (or, turned far, the whole car: stuntphys.js).
+      const att = VH.StuntPhys && VH.StuntPhys.pose(this, root, alpha === undefined ? 1 : alpha);
+      m.body.rotation.x = (att ? 0 : this.pitch) + this._visPitch;
+      m.body.rotation.z = (att ? 0 : this.roll) + this._visRoll;
       m.body.position.y = this._bounce * 0.12;
       const wheels = m.wheels;
       for (let i = 0; i < wheels.length; i++) {

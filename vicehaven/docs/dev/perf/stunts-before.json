@@ -1,0 +1,4378 @@
+{
+ "label": "stunts-before",
+ "note": "tools/perf.mjs: headless swiftshader on this machine; compare ms relatively, counts exactly",
+ "runs": [
+  {
+   "meta": {
+    "target": "src",
+    "file": "index.html",
+    "preset": "medium",
+    "version": "3.2.2",
+    "viewport": "1280x720",
+    "date": "2026-12-26T11:29:36.807Z",
+    "bootMs": 6547,
+    "graphics": {
+     "quality": "medium",
+     "fov": 65,
+     "showFps": true,
+     "nightBrightness": 1,
+     "filmGrain": "light",
+     "auto": false,
+     "renderScale": 0.9,
+     "maxPixelRatio": 1,
+     "shadows": "low",
+     "drawDistance": 720,
+     "antialias": false,
+     "msaa": false,
+     "propDensity": 0.85,
+     "effects": "medium",
+     "textures": "medium"
+    }
+   },
+   "spots": {
+    "downtown": {
+     "name": "Downtown, Grand Avenue",
+     "t": {
+      "game.tickPlayTime": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "game.tickExtras": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "cameraRig.handleInput": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.025
+      },
+      "game.vehicleInput": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "combat": {
+       "med": 0.1,
+       "p95": 0.105,
+       "mean": 0.065
+      },
+      "game.laterFeatureHints": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "challenges": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "vehicles.fixedUpdate": {
+       "med": 0.6,
+       "p95": 0.8,
+       "mean": 0.59
+      },
+      "player.fixedUpdate": {
+       "med": 0,
+       "p95": 0.105,
+       "mean": 0.04
+      },
+      "interaction": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.03
+      },
+      "scheduler": {
+       "med": 0,
+       "p95": 0.2,
+       "mean": 0.07
+      },
+      "game.simulate": {
+       "med": 0.7,
+       "p95": 0.9,
+       "mean": 0.73
+      },
+      "vehicles": {
+       "med": 0.3,
+       "p95": 0.405,
+       "mean": 0.34
+      },
+      "player.updateVisual": {
+       "med": 0.1,
+       "p95": 0.2,
+       "mean": 0.065
+      },
+      "missions.updateCamera": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "cameraRig": {
+       "med": 0.1,
+       "p95": 0.1,
+       "mean": 0.06
+      },
+      "game.updateFrustum": {
+       "med": 0,
+       "p95": 0.105,
+       "mean": 0.015
+      },
+      "world": {
+       "med": 0.05,
+       "p95": 0.405,
+       "mean": 0.1
+      },
+      "environment": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "traffic": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "crowd": {
+       "med": 0.1,
+       "p95": 0.33,
+       "mean": 0.18
+      },
+      "police": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "missions": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "activities": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.03
+      },
+      "club": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.stores": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.025
+      },
+      "sys.sprayShops": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.gunShops": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.chopShops": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.airfield": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.airside": {
+       "med": 0.1,
+       "p95": 0.305,
+       "mean": 0.215
+      },
+      "sys.terminal": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "sys.airportLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.cabin": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "sys.airportHavoc": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "sys.planeSteal": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.fort": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.ambient": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.035
+      },
+      "sys.weather": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.properties": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.worldPickups": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.rep": {
+       "med": 0,
+       "p95": 0.115,
+       "mean": 0.115
+      },
+      "sys.dailies": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.oddJobs": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.encounters": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.stashes": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.03
+      },
+      "sys.achievements": {
+       "med": 0,
+       "p95": 0.105,
+       "mean": 0.02
+      },
+      "sys.storyLog": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.carnival": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.fastTravel": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.phone": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.radioHosts": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.WharfLife": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.035
+      },
+      "sys.PalomaFieldLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.CinderCreekLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.SunreelLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.SandpiperLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.VerdeLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.BowlLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.IronLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.OldPalomaLife": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.HaverlyLife": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.RedwaterLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.GatewayLife": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.035
+      },
+      "sys.LanternLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.SouthgateLife": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "sys.PalomaCoveLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.BayBoats": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "sys.fleet": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "dialogue": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "hud.setWeapon": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "hud.setCrosshairState": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "hud.setHeat": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "vehicleFeedback": {
+       "med": 0.1,
+       "p95": 0.105,
+       "mean": 0.07
+      },
+      "fx": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "game.mapState": {
+       "med": 0.1,
+       "p95": 0.2,
+       "mean": 0.115
+      },
+      "minimap": {
+       "med": 0.2,
+       "p95": 0.205,
+       "mean": 0.165
+      },
+      "hud": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.035
+      },
+      "audio": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "render.matrix": {
+       "med": 1.05,
+       "p95": 1.405,
+       "mean": 1.08
+      },
+      "render.shadow": {
+       "med": 1.7,
+       "p95": 2.31,
+       "mean": 1.75
+      },
+      "render.scene": {
+       "med": 11.25,
+       "p95": 13.1,
+       "mean": 11.105
+      },
+      "render.postTotal": {
+       "med": 11.5,
+       "p95": 13.445,
+       "mean": 11.425
+      },
+      "render": {
+       "med": 11.5,
+       "p95": 13.445,
+       "mean": 11.43
+      },
+      "game.drawGameplay": {
+       "med": 13.75,
+       "p95": 16.24,
+       "mean": 13.6
+      },
+      "debug": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "frame": {
+       "med": 14.6,
+       "p95": 17.23,
+       "mean": 14.505
+      },
+      "render.gpu": {
+       "med": 248.4,
+       "p95": 293.97,
+       "mean": 251.01
+      },
+      "frame.interval": {
+       "med": 269.3,
+       "p95": 328.645,
+       "mean": 275.035
+      },
+      "sim": {
+       "med": 2.85,
+       "p95": 4.68,
+       "mean": 3.075
+      },
+      "render.main": {
+       "med": 8.2,
+       "p95": 9.675,
+       "mean": 8.275
+      },
+      "render.post": {
+       "med": 0.3,
+       "p95": 0.535,
+       "mean": 0.32
+      }
+     },
+     "c": {
+      "calls": 621,
+      "callsMain": 531.5,
+      "callsShadow": 88.5,
+      "callsPost": 8,
+      "triangles": 552409,
+      "trianglesMain": 480703,
+      "trianglesShadow": 72591,
+      "callsMax": 671,
+      "objects": 9614.5,
+      "meshes": 8255.5,
+      "visibleMeshes": 910,
+      "inFrustum": 554.5,
+      "shadowCasters": 266,
+      "instanced": 163,
+      "instances": 2530.5,
+      "lights": 5,
+      "pointLights": 1,
+      "spotLights": 2,
+      "shadowLights": 1,
+      "sprites": 6,
+      "programs": 150.5,
+      "textures": 99,
+      "geometries": 904.5,
+      "peds": 6,
+      "cars": 84,
+      "buffer": "1152x648"
+     },
+     "owners": {
+      "main": [
+       [
+        "car",
+        41
+       ],
+       [
+        "humanoid",
+        32
+       ],
+       [
+        "world/concrete",
+        26
+       ],
+       [
+        "world/road",
+        25
+       ],
+       [
+        "world/sidewalk",
+        23
+       ],
+       [
+        "world/building",
+        22
+       ],
+       [
+        "world/prop",
+        20
+       ],
+       [
+        "world/grass",
+        19
+       ],
+       [
+        "world/props:streetlight",
+        19
+       ],
+       [
+        "world/sign",
+        18
+       ],
+       [
+        "world/screen",
+        17
+       ],
+       [
+        "world/grassTop",
+        16
+       ],
+       [
+        "world/asphaltTop",
+        15
+       ],
+       [
+        "world/plazaTop",
+        14
+       ],
+       [
+        "crowd",
+        14
+       ],
+       [
+        "world/props:palmTall",
+        13
+       ],
+       [
+        "world/props:signal-lamps",
+        12
+       ],
+       [
+        "world/props:palm",
+        11
+       ],
+       [
+        "world/props:tree",
+        11
+       ],
+       [
+        "mesh  [inst] (MeshStandard)",
+        11
+       ],
+       [
+        "world/props:treeB",
+        9
+       ],
+       [
+        "world/marks",
+        9
+       ],
+       [
+        "world/interior",
+        8
+       ],
+       [
+        "sale",
+        8
+       ],
+       [
+        "bike-nippy",
+        8
+       ],
+       [
+        "mesh  (Shader)",
+        8
+       ],
+       [
+        "world/wood",
+        7
+       ],
+       [
+        "world/props:signal6",
+        7
+       ],
+       [
+        "place",
+        7
+       ],
+       [
+        "world/hedge",
+        6
+       ]
+      ],
+      "shadow": [
+       [
+        "humanoid",
+        34
+       ],
+       [
+        "crowd",
+        14
+       ],
+       [
+        "car",
+        9
+       ],
+       [
+        "stash",
+        6
+       ],
+       [
+        "world/concrete",
+        4
+       ],
+       [
+        "world/building",
+        3
+       ],
+       [
+        "world/props:signal6",
+        3
+       ],
+       [
+        "world/props:signal11",
+        3
+       ],
+       [
+        "world/props:streetlight",
+        3
+       ],
+       [
+        "world/props:palm",
+        3
+       ],
+       [
+        "world/props:bench",
+        2
+       ],
+       [
+        "world/props:bin",
+        2
+       ],
+       [
+        "world/props:palmTall",
+        2
+       ],
+       [
+        "world/props:planter",
+        2
+       ],
+       [
+        "world/prop",
+        1
+       ]
+      ],
+      "mainTris": [
+       [
+        "car",
+        65235
+       ],
+       [
+        "world/building",
+        62806
+       ],
+       [
+        "world/prop",
+        57824
+       ],
+       [
+        "world/props:palm",
+        45530
+       ],
+       [
+        "world/props:palmTall",
+        34215
+       ],
+       [
+        "world/props:signal-lamps",
+        24780
+       ],
+       [
+        "world/props:tree",
+        24206
+       ],
+       [
+        "world/props:streetlight",
+        22967
+       ],
+       [
+        "world/interior",
+        16143
+       ],
+       [
+        "world/props:treeB",
+        12509
+       ],
+       [
+        "world/screen",
+        12294
+       ],
+       [
+        "world/hedge",
+        11287
+       ],
+       [
+        "world/concrete",
+        7728
+       ],
+       [
+        "crowd",
+        6958
+       ],
+       [
+        "world/props:signal6",
+        6568
+       ],
+       [
+        "world/propMatte",
+        6388
+       ],
+       [
+        "skid",
+        5200
+       ],
+       [
+        "world/marks",
+        5006
+       ],
+       [
+        "mesh  [inst] (MeshStandard)",
+        4710
+       ],
+       [
+        "world/parked",
+        3690
+       ],
+       [
+        "humanoid",
+        3386
+       ],
+       [
+        "world/wind",
+        3168
+       ],
+       [
+        "bike-nippy",
+        3076
+       ],
+       [
+        "bike-roadhog",
+        2850
+       ],
+       [
+        "world/wood",
+        2763
+       ],
+       [
+        "sky",
+        2208
+       ],
+       [
+        "terminal",
+        1962
+       ],
+       [
+        "world/props:bench",
+        1680
+       ],
+       [
+        "aircraft-sparrow",
+        1498
+       ],
+       [
+        "world/props:hydrant",
+        1452
+       ]
+      ],
+      "shadowTris": [
+       [
+        "car",
+        35167
+       ],
+       [
+        "crowd",
+        6958
+       ],
+       [
+        "world/props:palm",
+        6188
+       ],
+       [
+        "world/building",
+        5627
+       ],
+       [
+        "world/props:streetlight",
+        5346
+       ],
+       [
+        "humanoid",
+        3588
+       ],
+       [
+        "world/props:signal6",
+        2812
+       ],
+       [
+        "stash",
+        2016
+       ],
+       [
+        "world/props:palmTall",
+        1632
+       ],
+       [
+        "world/props:planter",
+        1000
+       ],
+       [
+        "world/props:bench",
+        864
+       ],
+       [
+        "world/props:signal11",
+        666
+       ],
+       [
+        "world/props:bin",
+        450
+       ],
+       [
+        "world/prop",
+        188
+       ],
+       [
+        "world/concrete",
+        182
+       ]
+      ]
+     }
+    },
+    "gateway": {
+     "name": "Gateway Park (4.0)",
+     "t": {
+      "game.tickPlayTime": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "game.tickExtras": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "cameraRig.handleInput": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.03
+      },
+      "game.vehicleInput": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "combat": {
+       "med": 0.1,
+       "p95": 0.2,
+       "mean": 0.085
+      },
+      "game.laterFeatureHints": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "challenges": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "vehicles.fixedUpdate": {
+       "med": 0.3,
+       "p95": 5.345,
+       "mean": 5.18
+      },
+      "player.fixedUpdate": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.04
+      },
+      "interaction": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "scheduler": {
+       "med": 0,
+       "p95": 0.105,
+       "mean": 0.04
+      },
+      "game.simulate": {
+       "med": 0.4,
+       "p95": 5.445,
+       "mean": 5.275
+      },
+      "vehicles": {
+       "med": 0.3,
+       "p95": 0.65,
+       "mean": 0.52
+      },
+      "player.updateVisual": {
+       "med": 0.05,
+       "p95": 0.205,
+       "mean": 0.07
+      },
+      "missions.updateCamera": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "cameraRig": {
+       "med": 0.1,
+       "p95": 0.2,
+       "mean": 0.08
+      },
+      "game.updateFrustum": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "world": {
+       "med": 0,
+       "p95": 0.405,
+       "mean": 0.08
+      },
+      "environment": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.025
+      },
+      "traffic": {
+       "med": 0,
+       "p95": 0.045,
+       "mean": 0.045
+      },
+      "crowd": {
+       "med": 0.15,
+       "p95": 0.305,
+       "mean": 0.17
+      },
+      "police": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "missions": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "activities": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.03
+      },
+      "club": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "sys.stores": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "sys.sprayShops": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.gunShops": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "sys.chopShops": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.airfield": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.airside": {
+       "med": 0.1,
+       "p95": 0.2,
+       "mean": 0.13
+      },
+      "sys.terminal": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.airportLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.cabin": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "sys.airportHavoc": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.planeSteal": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.fort": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.ambient": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.weather": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "sys.properties": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.worldPickups": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.rep": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.dailies": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "sys.oddJobs": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.encounters": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.stashes": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.achievements": {
+       "med": 0,
+       "p95": 0.11,
+       "mean": 0.025
+      },
+      "sys.storyLog": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.carnival": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.fastTravel": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.phone": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.radioHosts": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.WharfLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.PalomaFieldLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.CinderCreekLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.SunreelLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.SandpiperLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.VerdeLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.BowlLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.IronLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.OldPalomaLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.HaverlyLife": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.RedwaterLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.GatewayLife": {
+       "med": 0,
+       "p95": 0.13,
+       "mean": 0.04
+      },
+      "sys.LanternLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.SouthgateLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.PalomaCoveLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.BayBoats": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.fleet": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "dialogue": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "hud.setWeapon": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "hud.setCrosshairState": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "hud.setHeat": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "vehicleFeedback": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.03
+      },
+      "fx": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "game.mapState": {
+       "med": 0.1,
+       "p95": 0.2,
+       "mean": 0.105
+      },
+      "minimap": {
+       "med": 0.2,
+       "p95": 0.3,
+       "mean": 0.175
+      },
+      "hud": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "audio": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "render.matrix": {
+       "med": 0.95,
+       "p95": 1.415,
+       "mean": 0.96
+      },
+      "render.shadow": {
+       "med": 1.7,
+       "p95": 7.72,
+       "mean": 2.43
+      },
+      "render.scene": {
+       "med": 9.75,
+       "p95": 20.985,
+       "mean": 12.635
+      },
+      "render.postTotal": {
+       "med": 10.1,
+       "p95": 21.29,
+       "mean": 12.88
+      },
+      "render": {
+       "med": 10.1,
+       "p95": 21.29,
+       "mean": 12.885
+      },
+      "game.drawGameplay": {
+       "med": 11.8,
+       "p95": 24.44,
+       "mean": 15.065
+      },
+      "debug": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "frame": {
+       "med": 12.45,
+       "p95": 64.385,
+       "mean": 20.54
+      },
+      "render.gpu": {
+       "med": 290.3,
+       "p95": 312.7,
+       "mean": 285.605
+      },
+      "frame.interval": {
+       "med": 311.6,
+       "p95": 344.4,
+       "mean": 313.745
+      },
+      "sim": {
+       "med": 2.3,
+       "p95": 16.745,
+       "mean": 7.655
+      },
+      "render.main": {
+       "med": 7.25,
+       "p95": 15.495,
+       "mean": 9.245
+      },
+      "render.post": {
+       "med": 0.2,
+       "p95": 0.4,
+       "mean": 0.245
+      }
+     },
+     "c": {
+      "calls": 604.5,
+      "callsMain": 487.5,
+      "callsShadow": 109,
+      "callsPost": 8,
+      "triangles": 643159.5,
+      "trianglesMain": 481079.5,
+      "trianglesShadow": 195722,
+      "callsMax": 657,
+      "objects": 9511,
+      "meshes": 8219,
+      "visibleMeshes": 960.5,
+      "inFrustum": 509.5,
+      "shadowCasters": 320,
+      "instanced": 138.5,
+      "instances": 3449,
+      "lights": 5,
+      "pointLights": 1,
+      "spotLights": 2,
+      "shadowLights": 1,
+      "sprites": 6,
+      "programs": 157,
+      "textures": 164.5,
+      "geometries": 1639.5,
+      "peds": 11,
+      "cars": 75.5,
+      "buffer": "1152x648"
+     },
+     "owners": {
+      "main": [
+       [
+        "world/sign",
+        35
+       ],
+       [
+        "car",
+        35
+       ],
+       [
+        "world/grass",
+        25
+       ],
+       [
+        "humanoid",
+        24
+       ],
+       [
+        "world/concrete",
+        23
+       ],
+       [
+        "world/asphaltTop",
+        22
+       ],
+       [
+        "world/road",
+        21
+       ],
+       [
+        "world/prop",
+        21
+       ],
+       [
+        "world/building",
+        18
+       ],
+       [
+        "world/grassTop",
+        17
+       ],
+       [
+        "world/screen",
+        17
+       ],
+       [
+        "world/props:streetlight",
+        16
+       ],
+       [
+        "world/hedge",
+        15
+       ],
+       [
+        "world/props:treeB",
+        15
+       ],
+       [
+        "crowd",
+        14
+       ],
+       [
+        "world/marks",
+        12
+       ],
+       [
+        "world/sidewalk",
+        12
+       ],
+       [
+        "world/parked",
+        12
+       ],
+       [
+        "world/plazaTop",
+        10
+       ],
+       [
+        "world/props:tree",
+        8
+       ],
+       [
+        "world/wood",
+        8
+       ],
+       [
+        "world/detail",
+        8
+       ],
+       [
+        "mesh  (Shader)",
+        8
+       ],
+       [
+        "mesh  [inst] (MeshStandard)",
+        7
+       ],
+       [
+        "Group",
+        7
+       ],
+       [
+        "aircraft-albatross",
+        7
+       ],
+       [
+        "world/propMatte",
+        6
+       ],
+       [
+        "terminal",
+        5
+       ],
+       [
+        "bike-mudpup",
+        5
+       ],
+       [
+        "world/interior",
+        4
+       ]
+      ],
+      "shadow": [
+       [
+        "humanoid",
+        26
+       ],
+       [
+        "car",
+        23
+       ],
+       [
+        "crowd",
+        14
+       ],
+       [
+        "bike-roadhog",
+        6
+       ],
+       [
+        "bike-nippy",
+        6
+       ],
+       [
+        "world/parked",
+        5
+       ],
+       [
+        "world/concrete",
+        5
+       ],
+       [
+        "world/building",
+        4
+       ],
+       [
+        "world/prop",
+        4
+       ],
+       [
+        "world/detail",
+        2
+       ],
+       [
+        "world/hedge",
+        2
+       ],
+       [
+        "world/props:streetlight",
+        2
+       ],
+       [
+        "world/props:treeB",
+        2
+       ],
+       [
+        "world/props:signal6",
+        1
+       ],
+       [
+        "world/props:bench",
+        1
+       ],
+       [
+        "world/props:bin",
+        1
+       ]
+      ],
+      "mainTris": [
+       [
+        "world/parked",
+        100940
+       ],
+       [
+        "world/prop",
+        62667
+       ],
+       [
+        "car",
+        54211
+       ],
+       [
+        "world/props:treeB",
+        24270
+       ],
+       [
+        "world/detail",
+        21004
+       ],
+       [
+        "world/building",
+        19838
+       ],
+       [
+        "world/marks",
+        18083
+       ],
+       [
+        "world/detailMatte",
+        16328
+       ],
+       [
+        "world/hedge",
+        15772
+       ],
+       [
+        "aircraft-albatross",
+        15285
+       ],
+       [
+        "world/terminal",
+        13343
+       ],
+       [
+        "world/concrete",
+        10477
+       ],
+       [
+        "world/props:tree",
+        9135
+       ],
+       [
+        "world/props:streetlight",
+        9027
+       ],
+       [
+        "crowd",
+        8946
+       ],
+       [
+        "aircraft-albatrossFreighter",
+        6979
+       ],
+       [
+        "Group",
+        6581
+       ],
+       [
+        "world/screen",
+        5266
+       ],
+       [
+        "skid",
+        5200
+       ],
+       [
+        "world/props:bollard",
+        3346
+       ],
+       [
+        "world/detailWood",
+        3218
+       ],
+       [
+        "world/wind",
+        3168
+       ],
+       [
+        "humanoid",
+        2634
+       ],
+       [
+        "bike-mudpup",
+        2468
+       ],
+       [
+        "world/interior",
+        2458
+       ],
+       [
+        "aircraft-warden",
+        2439
+       ],
+       [
+        "world/props:signal-lamps",
+        2400
+       ],
+       [
+        "world/props:palmTall",
+        2278
+       ],
+       [
+        "sky",
+        2208
+       ],
+       [
+        "bike-roadhog",
+        2066
+       ]
+      ],
+      "shadowTris": [
+       [
+        "car",
+        65878
+       ],
+       [
+        "world/parked",
+        60165
+       ],
+       [
+        "world/prop",
+        22693
+       ],
+       [
+        "crowd",
+        8946
+       ],
+       [
+        "bike-roadhog",
+        4108
+       ],
+       [
+        "world/building",
+        3767
+       ],
+       [
+        "bike-nippy",
+        3052
+       ],
+       [
+        "world/props:treeB",
+        2850
+       ],
+       [
+        "humanoid",
+        2691
+       ],
+       [
+        "world/props:streetlight",
+        1728
+       ],
+       [
+        "world/detail",
+        1710
+       ],
+       [
+        "world/concrete",
+        405
+       ],
+       [
+        "world/props:bench",
+        384
+       ],
+       [
+        "world/props:signal6",
+        296
+       ],
+       [
+        "world/props:bin",
+        150
+       ],
+       [
+        "world/hedge",
+        70
+       ]
+      ]
+     }
+    },
+    "cindercreek": {
+     "name": "Cinder Creek",
+     "t": {
+      "game.tickPlayTime": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "game.tickExtras": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "cameraRig.handleInput": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.025
+      },
+      "game.vehicleInput": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "combat": {
+       "med": 0,
+       "p95": 0.105,
+       "mean": 0.04
+      },
+      "game.laterFeatureHints": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "challenges": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "vehicles.fixedUpdate": {
+       "med": 0.4,
+       "p95": 3.44,
+       "mean": 3.035
+      },
+      "player.fixedUpdate": {
+       "med": 0,
+       "p95": 0.105,
+       "mean": 0.035
+      },
+      "interaction": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.03
+      },
+      "scheduler": {
+       "med": 0,
+       "p95": 0.2,
+       "mean": 0.055
+      },
+      "game.simulate": {
+       "med": 0.45,
+       "p95": 3.54,
+       "mean": 3.14
+      },
+      "vehicles": {
+       "med": 0.25,
+       "p95": 0.4,
+       "mean": 0.255
+      },
+      "player.updateVisual": {
+       "med": 0.1,
+       "p95": 0.105,
+       "mean": 0.065
+      },
+      "missions.updateCamera": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "cameraRig": {
+       "med": 0.05,
+       "p95": 0.2,
+       "mean": 0.065
+      },
+      "game.updateFrustum": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "world": {
+       "med": 0,
+       "p95": 0.57,
+       "mean": 0.235
+      },
+      "environment": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "traffic": {
+       "med": 0,
+       "p95": 0.115,
+       "mean": 0.035
+      },
+      "crowd": {
+       "med": 0.2,
+       "p95": 0.3,
+       "mean": 0.18
+      },
+      "police": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.025
+      },
+      "missions": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "activities": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "club": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "sys.stores": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "sys.sprayShops": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "sys.gunShops": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.chopShops": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.airfield": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.airside": {
+       "med": 0.1,
+       "p95": 0.2,
+       "mean": 0.075
+      },
+      "sys.terminal": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.airportLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.cabin": {
+       "med": 0,
+       "p95": 0.255,
+       "mean": 0.18
+      },
+      "sys.airportHavoc": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "sys.planeSteal": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "sys.fort": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.ambient": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.weather": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "sys.properties": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.worldPickups": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.rep": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.dailies": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.oddJobs": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.encounters": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.stashes": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.achievements": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.storyLog": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.carnival": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.fastTravel": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.phone": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.radioHosts": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.WharfLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.PalomaFieldLife": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.CinderCreekLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.SunreelLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.SandpiperLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.VerdeLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.BowlLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.IronLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.OldPalomaLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.HaverlyLife": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.RedwaterLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.GatewayLife": {
+       "med": 0,
+       "p95": 0.105,
+       "mean": 0.035
+      },
+      "sys.LanternLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.SouthgateLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.PalomaCoveLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.BayBoats": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.fleet": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "dialogue": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "hud.setWeapon": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "hud.setCrosshairState": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "hud.setHeat": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "vehicleFeedback": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.025
+      },
+      "fx": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "game.mapState": {
+       "med": 0.1,
+       "p95": 0.2,
+       "mean": 0.105
+      },
+      "minimap": {
+       "med": 0.1,
+       "p95": 0.6,
+       "mean": 0.265
+      },
+      "hud": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "audio": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "render.matrix": {
+       "med": 0.95,
+       "p95": 1.525,
+       "mean": 1.065
+      },
+      "render.shadow": {
+       "med": 1.45,
+       "p95": 12.035,
+       "mean": 6.945
+      },
+      "render.scene": {
+       "med": 9.45,
+       "p95": 23.735,
+       "mean": 15.245
+      },
+      "render.postTotal": {
+       "med": 9.7,
+       "p95": 23.93,
+       "mean": 15.46
+      },
+      "render": {
+       "med": 9.75,
+       "p95": 23.93,
+       "mean": 15.48
+      },
+      "game.drawGameplay": {
+       "med": 11.2,
+       "p95": 27.975,
+       "mean": 17.71
+      },
+      "debug": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "frame": {
+       "med": 11.75,
+       "p95": 68.275,
+       "mean": 21.005
+      },
+      "render.gpu": {
+       "med": 268.05,
+       "p95": 281.12,
+       "mean": 266.355
+      },
+      "frame.interval": {
+       "med": 286.35,
+       "p95": 323.22,
+       "mean": 292.555
+      },
+      "sim": {
+       "med": 2.1,
+       "p95": 13.885,
+       "mean": 5.525
+      },
+      "render.main": {
+       "med": 6.75,
+       "p95": 9.045,
+       "mean": 7.235
+      },
+      "render.post": {
+       "med": 0.2,
+       "p95": 0.3,
+       "mean": 0.215
+      }
+     },
+     "c": {
+      "calls": 603.5,
+      "callsMain": 497.5,
+      "callsShadow": 98.5,
+      "callsPost": 8,
+      "triangles": 488624,
+      "trianglesMain": 391074,
+      "trianglesShadow": 99522,
+      "callsMax": 610,
+      "objects": 9498,
+      "meshes": 8206,
+      "visibleMeshes": 890.5,
+      "inFrustum": 520.5,
+      "shadowCasters": 306,
+      "instanced": 130,
+      "instances": 1914.5,
+      "lights": 5,
+      "pointLights": 1,
+      "spotLights": 2,
+      "shadowLights": 1,
+      "sprites": 6,
+      "programs": 157,
+      "textures": 230,
+      "geometries": 2048,
+      "peds": 10,
+      "cars": 76.5,
+      "buffer": "1152x648"
+     },
+     "owners": {
+      "main": [
+       [
+        "car",
+        38
+       ],
+       [
+        "humanoid",
+        34
+       ],
+       [
+        "world/concrete",
+        29
+       ],
+       [
+        "world/grass",
+        27
+       ],
+       [
+        "world/building",
+        25
+       ],
+       [
+        "world/asphaltTop",
+        24
+       ],
+       [
+        "world/prop",
+        24
+       ],
+       [
+        "world/road",
+        23
+       ],
+       [
+        "world/grassTop",
+        22
+       ],
+       [
+        "world/screen",
+        22
+       ],
+       [
+        "world/sidewalk",
+        19
+       ],
+       [
+        "world/props:streetlight",
+        17
+       ],
+       [
+        "world/plazaTop",
+        16
+       ],
+       [
+        "crowd",
+        14
+       ],
+       [
+        "world/props:treeB",
+        13
+       ],
+       [
+        "world/marks",
+        11
+       ],
+       [
+        "world/props:tree",
+        10
+       ],
+       [
+        "world/wood",
+        10
+       ],
+       [
+        "world/parked",
+        9
+       ],
+       [
+        "world/sign",
+        9
+       ],
+       [
+        "world/hedge",
+        8
+       ],
+       [
+        "world/detail",
+        8
+       ],
+       [
+        "mesh  (Shader)",
+        8
+       ],
+       [
+        "world/propMatte",
+        7
+       ],
+       [
+        "mesh  [inst] (MeshStandard)",
+        7
+       ],
+       [
+        "world/props:palmTall",
+        6
+       ],
+       [
+        "terminal",
+        6
+       ],
+       [
+        "aircraft-albatross",
+        6
+       ],
+       [
+        "tank",
+        5
+       ],
+       [
+        "place",
+        4
+       ]
+      ],
+      "shadow": [
+       [
+        "humanoid",
+        34
+       ],
+       [
+        "car",
+        22
+       ],
+       [
+        "crowd",
+        14
+       ],
+       [
+        "bike-nippy",
+        6
+       ],
+       [
+        "world/concrete",
+        5
+       ],
+       [
+        "world/prop",
+        4
+       ],
+       [
+        "world/props:streetlight",
+        4
+       ],
+       [
+        "world/building",
+        3
+       ],
+       [
+        "world/detail",
+        3
+       ],
+       [
+        "world/wood",
+        2
+       ],
+       [
+        "world/props:treeB",
+        2
+       ],
+       [
+        "world/props:signal6",
+        1
+       ]
+      ],
+      "mainTris": [
+       [
+        "world/prop",
+        75014
+       ],
+       [
+        "world/parked",
+        58505
+       ],
+       [
+        "car",
+        54226
+       ],
+       [
+        "world/building",
+        37850
+       ],
+       [
+        "world/props:tree",
+        20002
+       ],
+       [
+        "world/props:treeB",
+        19656
+       ],
+       [
+        "world/detail",
+        15165
+       ],
+       [
+        "world/hedge",
+        12355
+       ],
+       [
+        "aircraft-albatross",
+        11496
+       ],
+       [
+        "world/props:palmTall",
+        10946
+       ],
+       [
+        "crowd",
+        8946
+       ],
+       [
+        "world/props:streetlight",
+        8333
+       ],
+       [
+        "world/concrete",
+        7226
+       ],
+       [
+        "world/screen",
+        6509
+       ],
+       [
+        "tank",
+        5832
+       ],
+       [
+        "skid",
+        5200
+       ],
+       [
+        "world/marks",
+        4082
+       ],
+       [
+        "world/props:palm",
+        3724
+       ],
+       [
+        "humanoid",
+        3588
+       ],
+       [
+        "aircraft-albatrossFreighter",
+        3490
+       ],
+       [
+        "world/wind",
+        3168
+       ],
+       [
+        "terminal",
+        2618
+       ],
+       [
+        "world/wood",
+        2590
+       ],
+       [
+        "aircraft-warden",
+        2439
+       ],
+       [
+        "sky",
+        2208
+       ],
+       [
+        "world/props:signal-lamps",
+        1440
+       ],
+       [
+        "bike-kestrel",
+        1147
+       ],
+       [
+        "world/propMatte",
+        938
+       ],
+       [
+        "world/asphaltTop",
+        895
+       ],
+       [
+        "bullet",
+        880
+       ]
+      ],
+      "shadowTris": [
+       [
+        "car",
+        49616
+       ],
+       [
+        "world/prop",
+        21393
+       ],
+       [
+        "crowd",
+        8946
+       ],
+       [
+        "world/detail",
+        3895
+       ],
+       [
+        "humanoid",
+        3588
+       ],
+       [
+        "bike-nippy",
+        3052
+       ],
+       [
+        "world/building",
+        2582
+       ],
+       [
+        "world/props:streetlight",
+        2376
+       ],
+       [
+        "world/props:treeB",
+        1596
+       ],
+       [
+        "world/concrete",
+        838
+       ],
+       [
+        "world/wood",
+        350
+       ],
+       [
+        "world/props:signal6",
+        296
+       ]
+      ]
+     }
+    },
+    "stuntpark": {
+     "name": "Gravity Yard stunt park (WILD), Freight Road",
+     "t": {
+      "game.tickPlayTime": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "game.tickExtras": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "cameraRig.handleInput": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "game.vehicleInput": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "combat": {
+       "med": 0.05,
+       "p95": 0.105,
+       "mean": 0.055
+      },
+      "game.laterFeatureHints": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "challenges": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.03
+      },
+      "vehicles.fixedUpdate": {
+       "med": 0.3,
+       "p95": 0.4,
+       "mean": 0.305
+      },
+      "player.fixedUpdate": {
+       "med": 0.1,
+       "p95": 0.105,
+       "mean": 0.06
+      },
+      "interaction": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "scheduler": {
+       "med": 0.05,
+       "p95": 0.2,
+       "mean": 0.06
+      },
+      "game.simulate": {
+       "med": 0.4,
+       "p95": 0.6,
+       "mean": 0.435
+      },
+      "vehicles": {
+       "med": 0.2,
+       "p95": 0.4,
+       "mean": 0.235
+      },
+      "player.updateVisual": {
+       "med": 0.1,
+       "p95": 0.105,
+       "mean": 0.07
+      },
+      "missions.updateCamera": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "cameraRig": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.025
+      },
+      "game.updateFrustum": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "world": {
+       "med": 0,
+       "p95": 0.305,
+       "mean": 0.075
+      },
+      "environment": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "traffic": {
+       "med": 0,
+       "p95": 0.03,
+       "mean": 0.03
+      },
+      "crowd": {
+       "med": 0.2,
+       "p95": 0.415,
+       "mean": 0.19
+      },
+      "police": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "missions": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "activities": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "club": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.025
+      },
+      "sys.stores": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.015
+      },
+      "sys.sprayShops": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.gunShops": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.chopShops": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.airfield": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.airside": {
+       "med": 0.1,
+       "p95": 0.105,
+       "mean": 0.09
+      },
+      "sys.terminal": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.airportLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.cabin": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.airportHavoc": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "sys.planeSteal": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.fort": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.ambient": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.weather": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.02
+      },
+      "sys.properties": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.worldPickups": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.rep": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.dailies": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.oddJobs": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.encounters": {
+       "med": 0,
+       "p95": 0.2,
+       "mean": 0.11
+      },
+      "sys.stashes": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.achievements": {
+       "med": 0,
+       "p95": 0.11,
+       "mean": 0.02
+      },
+      "sys.storyLog": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.carnival": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.fastTravel": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.phone": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.radioHosts": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.WharfLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.PalomaFieldLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.CinderCreekLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.SunreelLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.SandpiperLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.VerdeLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.BowlLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.IronLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.OldPalomaLife": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.01
+      },
+      "sys.HaverlyLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.RedwaterLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.GatewayLife": {
+       "med": 0,
+       "p95": 0.115,
+       "mean": 0.035
+      },
+      "sys.LanternLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.SouthgateLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.PalomaCoveLife": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.BayBoats": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "sys.fleet": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "dialogue": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "hud.setWeapon": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "hud.setCrosshairState": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "hud.setHeat": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "vehicleFeedback": {
+       "med": 0,
+       "p95": 0.105,
+       "mean": 0.04
+      },
+      "fx": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.025
+      },
+      "game.mapState": {
+       "med": 0.1,
+       "p95": 0.2,
+       "mean": 0.07
+      },
+      "minimap": {
+       "med": 0.2,
+       "p95": 0.3,
+       "mean": 0.17
+      },
+      "hud": {
+       "med": 0,
+       "p95": 0.005,
+       "mean": 0.005
+      },
+      "audio": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "render.matrix": {
+       "med": 0.95,
+       "p95": 1.225,
+       "mean": 0.985
+      },
+      "render.shadow": {
+       "med": 1.3,
+       "p95": 1.6,
+       "mean": 1.295
+      },
+      "render.scene": {
+       "med": 8.8,
+       "p95": 11.015,
+       "mean": 8.735
+      },
+      "render.postTotal": {
+       "med": 8.95,
+       "p95": 11.12,
+       "mean": 8.89
+      },
+      "render": {
+       "med": 8.95,
+       "p95": 11.12,
+       "mean": 8.89
+      },
+      "game.drawGameplay": {
+       "med": 10.25,
+       "p95": 12.805,
+       "mean": 10.4
+      },
+      "debug": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "frame": {
+       "med": 10.85,
+       "p95": 13.495,
+       "mean": 11
+      },
+      "render.gpu": {
+       "med": 234.8,
+       "p95": 265.03,
+       "mean": 236.44
+      },
+      "frame.interval": {
+       "med": 252.55,
+       "p95": 282.235,
+       "mean": 252.77
+      },
+      "sim": {
+       "med": 2.1,
+       "p95": 2.755,
+       "mean": 2.11
+      },
+      "render.main": {
+       "med": 6.4,
+       "p95": 8.255,
+       "mean": 6.455
+      },
+      "render.post": {
+       "med": 0.1,
+       "p95": 0.3,
+       "mean": 0.155
+      }
+     },
+     "c": {
+      "calls": 532,
+      "callsMain": 432.5,
+      "callsShadow": 91.5,
+      "callsPost": 8,
+      "triangles": 610531.5,
+      "trianglesMain": 443515.5,
+      "trianglesShadow": 166430.5,
+      "callsMax": 682,
+      "objects": 9534,
+      "meshes": 8219,
+      "visibleMeshes": 926,
+      "inFrustum": 451.5,
+      "shadowCasters": 300,
+      "instanced": 128.5,
+      "instances": 2719,
+      "lights": 5,
+      "pointLights": 1,
+      "spotLights": 2,
+      "shadowLights": 1,
+      "sprites": 6,
+      "programs": 157,
+      "textures": 238,
+      "geometries": 2106.5,
+      "peds": 11,
+      "cars": 78,
+      "buffer": "1152x648"
+     },
+     "owners": {
+      "main": [
+       [
+        "world/sign",
+        44
+       ],
+       [
+        "car",
+        36
+       ],
+       [
+        "humanoid",
+        34
+       ],
+       [
+        "world/grass",
+        23
+       ],
+       [
+        "world/concrete",
+        22
+       ],
+       [
+        "world/asphaltTop",
+        21
+       ],
+       [
+        "world/prop",
+        20
+       ],
+       [
+        "world/building",
+        18
+       ],
+       [
+        "world/road",
+        18
+       ],
+       [
+        "world/props:streetlight",
+        17
+       ],
+       [
+        "world/parked",
+        17
+       ],
+       [
+        "world/screen",
+        17
+       ],
+       [
+        "world/grassTop",
+        16
+       ],
+       [
+        "world/props:treeB",
+        15
+       ],
+       [
+        "world/hedge",
+        14
+       ],
+       [
+        "crowd",
+        14
+       ],
+       [
+        "world/marks",
+        12
+       ],
+       [
+        "world/sidewalk",
+        11
+       ],
+       [
+        "world/plazaTop",
+        10
+       ],
+       [
+        "world/detail",
+        9
+       ],
+       [
+        "bike-mudpup",
+        9
+       ],
+       [
+        "world/props:tree",
+        8
+       ],
+       [
+        "world/wood",
+        8
+       ],
+       [
+        "mesh  (Shader)",
+        8
+       ],
+       [
+        "mesh  [inst] (MeshStandard)",
+        7
+       ],
+       [
+        "world/propMatte",
+        6
+       ],
+       [
+        "terminal",
+        5
+       ],
+       [
+        "mesh  (Sprite)",
+        4
+       ],
+       [
+        "bike-gravelrat",
+        4
+       ],
+       [
+        "world/barrier",
+        3
+       ]
+      ],
+      "shadow": [
+       [
+        "humanoid",
+        34
+       ],
+       [
+        "car",
+        17
+       ],
+       [
+        "crowd",
+        14
+       ],
+       [
+        "bike-mudpup",
+        7
+       ],
+       [
+        "world/concrete",
+        5
+       ],
+       [
+        "world/parked",
+        5
+       ],
+       [
+        "world/building",
+        4
+       ],
+       [
+        "world/prop",
+        3
+       ],
+       [
+        "world/hedge",
+        3
+       ],
+       [
+        "world/barrier",
+        2
+       ],
+       [
+        "world/props:streetlight",
+        2
+       ],
+       [
+        "world/props:treeB",
+        2
+       ],
+       [
+        "world/props:bench",
+        1
+       ],
+       [
+        "world/props:bin",
+        1
+       ]
+      ],
+      "mainTris": [
+       [
+        "world/parked",
+        149129
+       ],
+       [
+        "world/prop",
+        56904
+       ],
+       [
+        "car",
+        54476
+       ],
+       [
+        "world/props:treeB",
+        23454
+       ],
+       [
+        "world/marks",
+        19309
+       ],
+       [
+        "world/detail",
+        16269
+       ],
+       [
+        "world/building",
+        16137
+       ],
+       [
+        "world/hedge",
+        11584
+       ],
+       [
+        "world/concrete",
+        9551
+       ],
+       [
+        "crowd",
+        8946
+       ],
+       [
+        "world/props:streetlight",
+        8448
+       ],
+       [
+        "world/props:tree",
+        6857
+       ],
+       [
+        "aircraft-albatrossFreighter",
+        6831
+       ],
+       [
+        "world/screen",
+        5352
+       ],
+       [
+        "skid",
+        5200
+       ],
+       [
+        "bike-mudpup",
+        5149
+       ],
+       [
+        "aircraft-albatross",
+        3829
+       ],
+       [
+        "humanoid",
+        3588
+       ],
+       [
+        "world/wind",
+        3168
+       ],
+       [
+        "world/props:bollard",
+        2548
+       ],
+       [
+        "aircraft-warden",
+        2439
+       ],
+       [
+        "sky",
+        2208
+       ],
+       [
+        "terminal",
+        1969
+       ],
+       [
+        "world/props:signal-lamps",
+        1920
+       ],
+       [
+        "world/interior",
+        1652
+       ],
+       [
+        "world/props:palmTall",
+        1530
+       ],
+       [
+        "world/detailMatte",
+        1523
+       ],
+       [
+        "bike-gravelrat",
+        1394
+       ],
+       [
+        "world/detailWood",
+        1338
+       ],
+       [
+        "world/wood",
+        970
+       ]
+      ],
+      "shadowTris": [
+       [
+        "world/parked",
+        60173
+       ],
+       [
+        "car",
+        45356
+       ],
+       [
+        "world/prop",
+        13215
+       ],
+       [
+        "crowd",
+        8946
+       ],
+       [
+        "bike-mudpup",
+        4888
+       ],
+       [
+        "humanoid",
+        3588
+       ],
+       [
+        "world/building",
+        2793
+       ],
+       [
+        "world/props:treeB",
+        1967
+       ],
+       [
+        "world/concrete",
+        1838
+       ],
+       [
+        "world/props:streetlight",
+        1769
+       ],
+       [
+        "world/props:bench",
+        288
+       ],
+       [
+        "world/barrier",
+        192
+       ],
+       [
+        "world/props:bin",
+        113
+       ],
+       [
+        "world/hedge",
+        73
+       ]
+      ]
+     }
+    },
+    "drive": {
+     "name": "Drive at 30 m/s (Anchor St + Grand Ave)",
+     "t": {
+      "game.tickPlayTime": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "game.tickExtras": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.003
+      },
+      "cameraRig.handleInput": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.002
+      },
+      "game.vehicleInput": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.003
+      },
+      "combat": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.016
+      },
+      "game.laterFeatureHints": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "challenges": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.005
+      },
+      "vehicles.fixedUpdate": {
+       "med": 0.2,
+       "p95": 0.4,
+       "mean": 0.248
+      },
+      "player.fixedUpdate": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.006
+      },
+      "scheduler": {
+       "med": 0,
+       "p95": 0.065,
+       "mean": 0.005
+      },
+      "game.simulate": {
+       "med": 0.2,
+       "p95": 0.4,
+       "mean": 0.266
+      },
+      "vehicles": {
+       "med": 0.1,
+       "p95": 0.3,
+       "mean": 0.14
+      },
+      "player.updateVisual": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.002
+      },
+      "missions.updateCamera": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "cameraRig": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.019
+      },
+      "game.updateFrustum": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.004
+      },
+      "world": {
+       "med": 0,
+       "p95": 0.3,
+       "mean": 0.04
+      },
+      "environment": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.004
+      },
+      "traffic": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "crowd": {
+       "med": 0.1,
+       "p95": 0.3,
+       "mean": 0.133
+      },
+      "police": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.003
+      },
+      "missions": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.003
+      },
+      "activities": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.007
+      },
+      "club": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.005
+      },
+      "sys.stores": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.011
+      },
+      "sys.sprayShops": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.004
+      },
+      "sys.gunShops": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.003
+      },
+      "sys.chopShops": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.004
+      },
+      "sys.airfield": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "sys.airside": {
+       "med": 0.1,
+       "p95": 0.2,
+       "mean": 0.089
+      },
+      "sys.terminal": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.002
+      },
+      "sys.airportLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.005
+      },
+      "sys.cabin": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.008
+      },
+      "sys.airportHavoc": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.004
+      },
+      "sys.planeSteal": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.002
+      },
+      "sys.fort": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.003
+      },
+      "sys.ambient": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.006
+      },
+      "sys.weather": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.005
+      },
+      "sys.properties": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "sys.worldPickups": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "sys.rep": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.002
+      },
+      "sys.dailies": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.002
+      },
+      "sys.oddJobs": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.002
+      },
+      "sys.encounters": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.002
+      },
+      "sys.stashes": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.004
+      },
+      "sys.achievements": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.008
+      },
+      "sys.storyLog": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.004
+      },
+      "sys.carnival": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.006
+      },
+      "sys.fastTravel": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "sys.phone": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "sys.radioHosts": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "sys.WharfLife": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.014
+      },
+      "sys.PalomaFieldLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "sys.CinderCreekLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.SunreelLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.SandpiperLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.VerdeLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "sys.BowlLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.IronLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.002
+      },
+      "sys.OldPalomaLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "sys.HaverlyLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.004
+      },
+      "sys.RedwaterLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.GatewayLife": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.021
+      },
+      "sys.LanternLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "sys.SouthgateLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.002
+      },
+      "sys.PalomaCoveLife": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sys.BayBoats": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.007
+      },
+      "sys.fleet": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "dialogue": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "hud.setWeapon": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "hud.setCrosshairState": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "hud.setHeat": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "vehicleFeedback": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.021
+      },
+      "fx": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.014
+      },
+      "game.mapState": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.024
+      },
+      "minimap": {
+       "med": 0.1,
+       "p95": 0.2,
+       "mean": 0.081
+      },
+      "hud": {
+       "med": 0,
+       "p95": 0.1,
+       "mean": 0.011
+      },
+      "audio": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "render.matrix": {
+       "med": 0.9,
+       "p95": 1.2,
+       "mean": 0.946
+      },
+      "render.shadow": {
+       "med": 1,
+       "p95": 1.5,
+       "mean": 1.072
+      },
+      "render.scene": {
+       "med": 7.6,
+       "p95": 11.165,
+       "mean": 8.032
+      },
+      "render.postTotal": {
+       "med": 7.7,
+       "p95": 11.265,
+       "mean": 8.184
+      },
+      "render": {
+       "med": 7.7,
+       "p95": 11.265,
+       "mean": 8.192
+      },
+      "game.drawGameplay": {
+       "med": 8.4,
+       "p95": 12.365,
+       "mean": 8.996
+      },
+      "debug": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0.001
+      },
+      "frame": {
+       "med": 8.8,
+       "p95": 12.965,
+       "mean": 9.31
+      },
+      "render.gpu": {
+       "med": 240.05,
+       "p95": 291.63,
+       "mean": 240.075
+      },
+      "interaction": {
+       "med": 0,
+       "p95": 0,
+       "mean": 0
+      },
+      "sim": {
+       "med": 1,
+       "p95": 1.7,
+       "mean": 1.118
+      },
+      "render.main": {
+       "med": 5.6,
+       "p95": 8.6,
+       "mean": 6.014
+      },
+      "render.post": {
+       "med": 0.1,
+       "p95": 0.3,
+       "mean": 0.151
+      }
+     },
+     "c": {
+      "calls": 490.5,
+      "callsMain": 421,
+      "callsShadow": 59,
+      "callsPost": 8,
+      "triangles": 542020.5,
+      "trianglesMain": 446504,
+      "trianglesShadow": 86817,
+      "callsMax": 666,
+      "objects": 9613.5,
+      "meshes": 8248.5,
+      "visibleMeshes": 738,
+      "inFrustum": 391,
+      "shadowCasters": 211,
+      "instanced": 137.5,
+      "instances": 1906,
+      "lights": 5,
+      "pointLights": 1,
+      "spotLights": 2,
+      "shadowLights": 1,
+      "sprites": 5.5,
+      "programs": 162,
+      "textures": 271.5,
+      "geometries": 2361,
+      "peds": 16.5,
+      "cars": 83.5,
+      "buffer": "1152x648"
+     },
+     "owners": {
+      "main": [
+       [
+        "car",
+        32
+       ],
+       [
+        "world/concrete",
+        21
+       ],
+       [
+        "world/props:streetlight",
+        19
+       ],
+       [
+        "world/road",
+        16
+       ],
+       [
+        "world/sidewalk",
+        16
+       ],
+       [
+        "world/prop",
+        15
+       ],
+       [
+        "world/building",
+        14
+       ],
+       [
+        "world/grass",
+        14
+       ],
+       [
+        "world/grassTop",
+        14
+       ],
+       [
+        "world/screen",
+        14
+       ],
+       [
+        "crowd",
+        14
+       ],
+       [
+        "world/sign",
+        13
+       ],
+       [
+        "world/asphaltTop",
+        12
+       ],
+       [
+        "world/props:palmTall",
+        11
+       ],
+       [
+        "world/marks",
+        11
+       ],
+       [
+        "world/props:tree",
+        9
+       ],
+       [
+        "world/plazaTop",
+        9
+       ],
+       [
+        "mesh  [inst] (MeshStandard)",
+        9
+       ],
+       [
+        "mesh  (Shader)",
+        8
+       ],
+       [
+        "world/props:treeB",
+        7
+       ],
+       [
+        "place",
+        7
+       ],
+       [
+        "world/interior",
+        6
+       ],
+       [
+        "aircraft-sparrow",
+        6
+       ],
+       [
+        "sale",
+        6
+       ],
+       [
+        "world/props:signal-lamps",
+        5
+       ],
+       [
+        "world/props:beacon",
+        5
+       ],
+       [
+        "challenges",
+        5
+       ],
+       [
+        "aircraft-skylark",
+        5
+       ],
+       [
+        "bike-mudpup",
+        5
+       ],
+       [
+        "world/props:palm",
+        4
+       ]
+      ],
+      "shadow": [
+       [
+        "car",
+        19
+       ],
+       [
+        "crowd",
+        14
+       ],
+       [
+        "bike-mudpup",
+        8
+       ],
+       [
+        "bike-kestrel",
+        6
+       ],
+       [
+        "world/concrete",
+        5
+       ],
+       [
+        "world/building",
+        3
+       ],
+       [
+        "world/props:streetlight",
+        3
+       ],
+       [
+        "world/prop",
+        3
+       ],
+       [
+        "world/props:tree",
+        2
+       ],
+       [
+        "world/props:treeB",
+        2
+       ],
+       [
+        "world/props:bench",
+        2
+       ],
+       [
+        "world/props:bin",
+        2
+       ],
+       [
+        "world/props:signal6",
+        2
+       ],
+       [
+        "world/props:dumpster",
+        2
+       ],
+       [
+        "world/props:palmTall",
+        2
+       ],
+       [
+        "world/hedge",
+        1
+       ],
+       [
+        "world/propMatte",
+        1
+       ]
+      ],
+      "mainTris": [
+       [
+        "world/building",
+        48424
+       ],
+       [
+        "car",
+        43311
+       ],
+       [
+        "world/props:tree",
+        35871
+       ],
+       [
+        "world/prop",
+        31084
+       ],
+       [
+        "world/props:palmTall",
+        28808
+       ],
+       [
+        "world/props:palm",
+        18822
+       ],
+       [
+        "world/props:streetlight",
+        16698
+       ],
+       [
+        "aircraft-skylark",
+        14752
+       ],
+       [
+        "world/props:treeB",
+        10203
+       ],
+       [
+        "world/props:signal-lamps",
+        10200
+       ],
+       [
+        "crowd",
+        7952
+       ],
+       [
+        "world/interior",
+        7018
+       ],
+       [
+        "skid",
+        5200
+       ],
+       [
+        "mesh  [inst] (MeshStandard)",
+        4710
+       ],
+       [
+        "world/marks",
+        3932
+       ],
+       [
+        "world/screen",
+        3629
+       ],
+       [
+        "world/wind",
+        3168
+       ],
+       [
+        "aircraft-sparrow",
+        2956
+       ],
+       [
+        "world/props:signal6",
+        2701
+       ],
+       [
+        "bike-mudpup",
+        2468
+       ],
+       [
+        "world/concrete",
+        2425
+       ],
+       [
+        "sky",
+        2208
+       ],
+       [
+        "world/parked",
+        1605
+       ],
+       [
+        "terminal",
+        1512
+       ],
+       [
+        "world/detail",
+        1393
+       ],
+       [
+        "world/props:bench",
+        1344
+       ],
+       [
+        "world/props:beacon",
+        1320
+       ],
+       [
+        "world/propMatte",
+        1072
+       ],
+       [
+        "world/props:bollard",
+        1008
+       ],
+       [
+        "bullet",
+        880
+       ]
+      ],
+      "shadowTris": [
+       [
+        "car",
+        42569
+       ],
+       [
+        "world/hedge",
+        16475
+       ],
+       [
+        "world/building",
+        15306
+       ],
+       [
+        "world/prop",
+        14638
+       ],
+       [
+        "world/props:tree",
+        7973
+       ],
+       [
+        "crowd",
+        7952
+       ],
+       [
+        "bike-mudpup",
+        5314
+       ],
+       [
+        "world/props:streetlight",
+        4617
+       ],
+       [
+        "bike-kestrel",
+        4546
+       ],
+       [
+        "world/props:palmTall",
+        4420
+       ],
+       [
+        "world/props:treeB",
+        2109
+       ],
+       [
+        "world/props:bench",
+        1344
+       ],
+       [
+        "world/props:signal6",
+        1221
+       ],
+       [
+        "world/concrete",
+        920
+       ],
+       [
+        "world/props:dumpster",
+        780
+       ],
+       [
+        "world/props:bin",
+        375
+       ],
+       [
+        "world/propMatte",
+        5
+       ]
+      ]
+     }
+    }
+   },
+   "where": {
+    "downtown": {
+     "x": 19.5,
+     "z": -150,
+     "y": 0.15,
+     "road": null,
+     "district": "downtown",
+     "valid": true
+    },
+    "gateway": {
+     "x": -1036.5,
+     "z": -900,
+     "y": 0.15,
+     "road": null,
+     "district": "gateway",
+     "valid": true
+    },
+    "cindercreek": {
+     "x": -836.5,
+     "z": -400,
+     "y": 0.15,
+     "road": null,
+     "district": "cindercreek",
+     "valid": true
+    },
+    "stuntpark": {
+     "x": -1175,
+     "z": -856.5,
+     "y": 0.15,
+     "road": null,
+     "district": "gateway",
+     "valid": true
+    },
+    "drive": {
+     "driven": 4710,
+     "skipped": 0
+    }
+   },
+   "errors": [],
+   "profiles": {}
+  }
+ ]
+}

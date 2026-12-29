@@ -157,6 +157,8 @@
         confirmClose: true,
         showHints: true,
         slowMotion: true,
+        streetScore: true, // the street score meter while driving (streetscore.js)
+        airControl: true, //  rolls and flips in the air (stuntphys.js)
         skydiveCine: 'full', // the skydive cinematics (skycine.js): full, short or off
         timeOfDay: 'cycle',
         weather: 'dynamic',
