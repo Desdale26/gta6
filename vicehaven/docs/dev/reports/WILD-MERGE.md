@@ -13,7 +13,7 @@
 | a2fd33d | merge wild/outbreak |
 | 64ea65b | garage.js: `mpOff` can be set (Outbreak with Torque Monkeys) |
 | 0a5bb8d | merge wild/stunts |
-| (last) | this report, the notes and the perf files |
+| 3d70017 | this report, the notes and the perf files |
 
 I worked out every conflict first in a trial worktree in scratch, with `git rerere` on. The main-tree merges reused those recorded resolutions. I diffed each main-tree merge against its trial: they are identical apart from my fixes.
 
