@@ -553,6 +553,232 @@ try {
   check(s9.ownerSide.driver === null && s9.ownerSide.people === 1 && s9.ownerSide.dead && s9.ownerSide.cr === 1, "the owner takes the rider off and reports the kill ('cr')");
   check(s9.oldHit.driver === 'ai' && s9.oldHit.dent > 0, 'an ordinary bullet hit from another game still dents the bike (' + s9.oldHit.dent + ')');
 
+  // 10. Blasts on Jay riding a bike: hurt once, as on foot (BIKESHOT-FIX BSC-1/R2): the frag's own Thrown._explode.
+  await G(() => {
+    window.MOUNT = (type) => {
+      const g = VH.game;
+      const pl = g.player;
+      if (pl.state === 'dead') { pl.respawn(); g.advance(1); }
+      if (pl.inVehicle) { g.vehicles.exitVehicle(); g.advance(1); }
+      H.clear();
+      const v = g.vehicles.spawn(type || 'kestrel', 1.6, -146, 0, { role: 'parked' });
+      v.role = 'parked';
+      H.jay(1.6 + 1.2, -146.4, 0);
+      T.press('vehicle');
+      for (let i = 0; i < 25 && !pl.inVehicle; i++) g.advance(0.2);
+      v.vel.set(0, 0, 0);
+      g.advance(0.5);
+      return pl.vehicle === v ? v : null;
+    };
+    // One blast at `dist` metres to the side of where Jay is (on his bike or standing there), and what it did to him.
+    window.BLAST = (onBike, dist, owner, wid) => {
+      const g = VH.game;
+      const pl = g.player;
+      let v = null;
+      if (onBike) v = MOUNT();
+      else {
+        if (pl.state === 'dead') { pl.respawn(); g.advance(1); }
+        if (pl.inVehicle) { g.vehicles.exitVehicle(); g.advance(1); }
+        H.clear();
+        H.jay(1.6, -146, 0);
+        g.advance(0.5);
+      }
+      const base = v ? v.pos : pl.pos;
+      const by = owner === 'player' ? 'player' : g.combat.spawnEnemy(base.x + 30, base.z + 30, { faction: 'halberd', weapon: 'pistol', alert: false, hostile: false });
+      if (by !== 'player') by.brain = null;
+      pl.godMode = false;
+      pl.health = pl.maxHealth;
+      pl.armor = 0;
+      let n = 0;
+      const off = VH.events.on('player:damaged', (e) => { if (e.source === 'blast') n++; });
+      const th = new VH.Combat.Thrown(g.combat, VH.Data.weaponsById[wid || 'grenade'], base.x + dist, base.y + 0.3, base.z, 0, 0, 0, by);
+      th._explode();
+      g.advance(0.05);
+      off();
+      const r = { lost: Math.round(pl.maxHealth - pl.health), n, off: !pl.inVehicle, state: pl.state, wrecked: v ? v.wrecked : null };
+      pl.godMode = true;
+      g.advance(2.5);
+      return r;
+    };
+  });
+  const s10 = await G(() => {
+    const out = {};
+    for (const dist of [2, 4]) out['npc' + dist] = { foot: BLAST(false, dist, 'npc'), bike: BLAST(true, dist, 'npc') };
+    out.own1 = { foot: BLAST(false, 1, 'player'), bike: BLAST(true, 1, 'player') };
+    out.rpg = { foot: BLAST(false, 1.5, 'player', 'rpg'), bike: BLAST(true, 1.5, 'player', 'rpg') };
+    out.diff = VH.game.settings.get('gameplay.difficulty');
+    return out;
+  });
+  console.log('  ', JSON.stringify(s10));
+  for (const dist of [2, 4]) {
+    const r = s10['npc' + dist];
+    check(r.bike.off && r.bike.n === 1 && r.bike.lost <= r.foot.lost + 2 && r.bike.lost >= r.foot.lost * 0.6, 'an NPC frag ' + dist + ' m from Jay on his bike throws him off and hurts him once, as on foot (' + r.bike.lost + ' lost on the bike, ' + r.foot.lost + ' on foot)');
+  }
+  check(s10.own1.bike.off && s10.own1.bike.state !== 'dead' && s10.own1.bike.lost <= 90 && s10.own1.bike.n === 1, 'his own frag at 1 m off his bike hurts but does not kill him below Hard (' + s10.own1.bike.lost + ' lost; on foot ' + s10.own1.foot.lost + '; ' + s10.diff + ')');
+  check(s10.rpg.bike.wrecked && s10.rpg.bike.state !== 'dead' && s10.rpg.bike.lost <= 90, 'his own rocket wrecking the bike under him: thrown, hurt no more than the 90 cap (' + s10.rpg.bike.lost + ' lost; on foot ' + s10.rpg.foot.lost + ')');
+
+  // 11. A crew member riding on the back of Jay's bike shoots at hostiles behind: never into Jay (BSC-2/R1).
+  const s11 = await G(() => {
+    const g = VH.game;
+    const pl = g.player;
+    const v = MOUNT('roadhog');
+    pl.godMode = true;
+    const cw = v.localToWorld(v.hx + 1.2, -0.5, {});
+    const crew = g.crowd.spawn(cw.x, cw.z, { faction: 'crew', persistent: true });
+    crew.brain = new VH.MissionBrains.CrewBrain(g.missions, 'pistol');
+    crew.faction = 'crew';
+    for (let i = 0; i < 20 && crew.inCar !== v; i++) { v.vel.set(0, 0, 0); g.advance(0.2); }
+    const r = { on: crew.inCar === v, shown: !!v.model._pillionOn, fired: 0, onJay: 0, onBike: 0 };
+    const hs = [[0, -16], [2, -20], [-2, -18]].map(([lx, lz]) => { const q = v.localToWorld(lx, lz, {}); const h = g.crowd.spawn(q.x, q.z, { faction: 'gang', persistent: true }); h.missionHostile = true; h.brain = null; return h; });
+    const nf = g.combat.npcFire;
+    g.combat.npcFire = function (a) { if (a === crew) r.fired++; return nf.apply(this, arguments); };
+    const off = VH.events.on('player:shot', (e) => { if (e.from === crew) r.onJay++; });
+    const vd = v.damage;
+    v.damage = function (amt, src) { if (src === crew) r.onBike++; return vd.apply(this, arguments); };
+    const h0 = hs.map((h) => h.health);
+    for (let t = 0; t < 20; t += 0.25) { v.vel.set(0, 0, 0); g.advance(0.25); }
+    off();
+    g.combat.npcFire = nf;
+    delete v.damage;
+    r.hurt = hs.filter((h, i) => h.health < h0[i] || h.dead).length;
+    // And a steady volley at one behind and one behind-left (the review's case: ten well-aimed rounds each).
+    r.volley = 0;
+    r.volleyJay = 0;
+    const off2 = VH.events.on('player:shot', (e) => { if (e.from === crew) r.volleyJay++; });
+    for (const [lx, lz] of [[0, -15], [-8, -13]]) {
+      const q = v.localToWorld(lx, lz, {});
+      const h = g.crowd.spawn(q.x, q.z, { faction: 'gang', persistent: true });
+      h.brain = null;
+      for (let i = 0; i < 10; i++) { g.combat.npcFire(crew, h, 'pistol', 0.95); r.volley++; h.health = 100; g.advance(0.05); }
+      g.crowd.remove(h);
+    }
+    off2();
+    g.crowd.remove(crew);
+    for (const h of hs) g.crowd.remove(h);
+    return r;
+  });
+  console.log('  ', JSON.stringify(s11));
+  check(s11.on && s11.shown && s11.fired >= 1 && s11.onJay === 0 && s11.onBike === 0 && s11.volleyJay === 0, 'a crew member on the back of Jay\'s bike shoots at hostiles behind without hitting Jay or the bike (' + s11.fired + ' rounds of their own, ' + s11.hurt + ' of 3 hostiles hit; then ' + s11.volley + ' aimed rounds behind, ' + s11.volleyJay + ' on Jay)');
+
+  // 12. A rocket and a grenade-launcher round at a stopped rider's head meet them there (BSC-3).
+  const s12 = await G(() => {
+    const g = VH.game;
+    const pl = g.player;
+    if (pl.inVehicle) { g.vehicles.exitVehicle(); g.advance(1); }
+    const out = {};
+    for (const wid of ['rpg', 'glauncher']) {
+      H.clear();
+      H.jay(-6.5, -150, 0);
+      const v = g.vehicles.spawn('kestrel', -3.75, -144.6, Math.PI, { role: 'parked' });
+      v.driver = 'ai';
+      v._riderGone = false;
+      v.role = 'traffic';
+      v.aiPillion = { helmet: 0xf2f2ee, top: 0x6e1a1a, bottom: 0x2e3f5c, skin: 0xc68a62 };
+      g.advance(0.2);
+      v.vel.set(0, 0, 0);
+      const before = g.crowd.agents.slice();
+      let at = null;
+      const off = VH.events.on('explosion', (e) => { if (!at) at = +Math.hypot(e.x - v.pos.x, e.z - v.pos.z).toFixed(1); });
+      g.combat.giveWeapon(wid, 5, true);
+      g.combat.select(wid);
+      const hd = H.head(v);
+      window.AIMF = () => hd;
+      T.hold('aim');
+      g.advance(0.3);
+      T.press('fire');
+      for (let i = 0; i < 12 && at === null; i++) g.advance(0.1);
+      off();
+      window.AIMF = null;
+      T.release();
+      const ppl = H.newPeople(before);
+      out[wid] = { at, dist: +Math.hypot(v.pos.x - pl.pos.x, v.pos.z - pl.pos.z).toFixed(1), people: ppl.length, hurt: ppl.map((a) => (a.dead ? 'dead' : Math.round(a.health))), seated: !!v.driver || !!v.aiPillion };
+      g.advance(1);
+    }
+    return out;
+  });
+  console.log('  ', JSON.stringify(s12));
+  for (const wid of ['rpg', 'glauncher']) {
+    const r = s12[wid];
+    check(r.at !== null && r.at < 2.5 && r.people === 2 && !r.seated, (wid === 'rpg' ? 'a rocket' : 'a grenade-launcher round') + ' at a stopped rider\'s head (' + r.dist + ' m) goes off on them (' + r.at + ' m from the bike) and takes both riders off (' + r.hurt.join(', ') + ')');
+  }
+
+  // 13. Multiplayer: another player's blast on Jay riding a bike goes by the on-foot rules (R3), and a rider
+  //     hit that finds the rider already off dents the owner's bike as a bullet on a vehicle does (R4).
+  const s13 = await G(() => {
+    const g = VH.game;
+    const pl = g.player;
+    const out = {};
+    const mpc = Object.create(VH.MPCombat.prototype);
+    mpc.s = { id: 3 };
+    mpc.game = g;
+    const blastAt = (protect) => {
+      const v = MOUNT();
+      pl.godMode = false;
+      pl.health = pl.maxHealth;
+      pl.armor = 0;
+      mpc.protectUntil = protect ? g.time + 30 : 0;
+      Object.defineProperty(mpc, 'protectedNow', { get: () => protect, configurable: true });
+      mpc.held = () => false;
+      const x = v.pos.x + 2.5;
+      const y = v.pos.y + 0.3;
+      const z = v.pos.z;
+      // (As mp-session.js does with an 'fx' x: our body first, then what we own.)
+      mpc.remoteBlast(x, y, z, 1, 7);
+      g.vehicleFeedback.explosion(x, y, z, 1, 'remote', 160);
+      g.advance(0.05);
+      const r = { lost: Math.round(pl.maxHealth - pl.health), off: !pl.inVehicle, by: mpc.lastAttacker ? mpc.lastAttacker.id : 0 };
+      mpc.lastAttacker = null;
+      pl.godMode = true;
+      g.advance(2);
+      return r;
+    };
+    out.open = blastAt(false);
+    out.protected = blastAt(true);
+    if (pl.inVehicle) { g.vehicles.exitVehicle(); g.advance(1); }
+    // R4: 'hi' rider on a bike of ours whose rider has already gone: a pistol headshot's worth (34 x 2.5).
+    const world = Object.create(VH.MPWorld.prototype);
+    world.game = g;
+    world.session = { owned: new Map(), _ev: () => {}, combat: null };
+    const v2 = H.bike('nippy', 22, false);
+    world.ents = new Map([[903, { mine: true, obj: v2 }]]);
+    g.advance(0.2);
+    v2.unseat('rider', 'crash');
+    const h2 = v2.health;
+    const pistol = VH.Data.weaponsById.pistol;
+    world.event(['hi', 7, 903, 'rider', Math.round(pistol.damage * pistol.headshotMult), 0, 0, 0, 0, 0, 0, 1, 'pistol']);
+    out.late = { dent: Math.round(h2 - v2.health), body: Math.round(pistol.damage * 0.45 * 5.8) };
+    return out;
+  });
+  console.log('  ', JSON.stringify(s13));
+  check(s13.open.off && s13.open.lost > 10 && s13.open.by === 7, 'another player\'s blast beside Jay on his bike throws him off and hurts him as on foot, theirs for the kill feed (' + s13.open.lost + ' lost)');
+  check(!s13.protected.off && s13.protected.lost === 0, 'spawn protection holds for Jay on his bike against another player\'s blast (stayed on, unhurt)');
+  check(Math.abs(s13.late.dent - s13.late.body) <= 2, "a remote rider headshot that finds the rider already off dents the bike as one body round would (" + s13.late.dent + ' of 1000, a body round ' + s13.late.body + ')');
+
+  // 14. A molotov's pool under a bike stopped with two up: they get off and burn (R5); riding through, they ride on.
+  const s14 = await G(() => {
+    const g = VH.game;
+    const pl = g.player;
+    if (pl.inVehicle) { g.vehicles.exitVehicle(); g.advance(1); }
+    H.clear();
+    H.jay(-6.5, -150, 0);
+    const v = g.vehicles.spawn('roadhog', -3.75, -140, Math.PI, { role: 'parked' });
+    v.driver = 'ai';
+    v._riderGone = false;
+    v.role = 'traffic';
+    v.aiPillion = { helmet: 0xf2f2ee, top: 0x6e1a1a, bottom: 0x2e3f5c, skin: 0xc68a62 };
+    g.advance(0.2);
+    v.vel.set(0, 0, 0);
+    const before = g.crowd.agents.slice();
+    g.combat.fires.push({ x: v.pos.x, z: v.pos.z, r: 2.2, t: 6, dps: 22, owner: 'player' });
+    for (let i = 0; i < 12; i++) { v.vel.set(0, 0, 0); g.advance(0.25); }
+    const ppl = H.newPeople(before);
+    const r = { seated: !!v.driver || !!v.aiPillion, people: ppl.length, burnt: ppl.filter((a) => a.dead || a.health < 100).length, hurt: ppl.map((a) => (a.dead ? 'dead' : Math.round(a.health))) };
+    g.combat.fires.length = 0;
+    return r;
+  });
+  console.log('  ', JSON.stringify(s14));
+  check(!s14.seated && s14.people === 2 && s14.burnt === 2, 'riders on a bike stopped in a molotov\'s flames get off it and burn (' + s14.hurt.join(', ') + ')');
+
 } catch (e) {
   console.log('ERROR', e.stack || e);
   check(false, 'the test ran to the end');

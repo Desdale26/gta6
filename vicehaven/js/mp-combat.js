@@ -402,7 +402,10 @@
       const p = g.player;
       if (p.isDead) return;
       const radius = 6 * clamp(scale, 0.3, 2) + 1.5;
-      if (p.inVehicle) {
+      // (On his own bike he's in the open: the on-foot rules below, and blastDamage throws him off. bikes.js leaves him to us.)
+      const v0 = p.vehicle;
+      const bike = p.inVehicle && v0.isBike && v0.driver === 'player' && !v0.puppet && !p.passengerOf;
+      if (p.inVehicle && !bike) {
         const v = p.vehicle;
         if (by && by !== this.s.id && !p.passengerOf && v && Math.hypot(v.pos.x - x, v.pos.y + 0.8 - y, v.pos.z - z) < radius + (v.hz || 2)) this.lastAttacker = { id: by, weapon: 'blast', t: g.time };
         return;

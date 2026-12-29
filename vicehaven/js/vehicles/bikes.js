@@ -1265,11 +1265,31 @@
     // Over the bars: the upper body is flung on ahead of the legs.
     const l = Math.hypot(vx, vz) || 1;
     p.throwHit = { x: vx / l, y: 0.25, z: vz / l, power: clamp(speed * 0.12, 1.5, 4.5) };
+    // (Thrown by a blast: what it took counts towards that blast's own hurt this frame, combat.js blastDamage.)
+    if (source === 'blast') {
+      p._blastT = g.time;
+      p._blastDmg = damage || 0;
+    }
     p.knock(damage !== undefined ? damage : clamp((speed - 7) * 2.3, 6, 65), source || (other && other.driver === 'ai' ? other : 'crash'));
     VH.events.emit('vehicle:exit', { v, bail: true, thrown: true });
     VH.events.emit('bike:thrown', { v, speed, player: true });
     void sys;
   }
+
+  /**
+   * A blast at (x, y, z) with reach r for a person on foot: Jay comes off his bike if he'd be in it where he
+   * sits (his chest, as combat.js blastDamage measures it), unhurt by the throw itself. True if he did.
+   */
+  function blastThrow(v, x, y, z, r) {
+    const p = game.player;
+    if (p.vehicle !== v || p.state !== 'vehicle' || p.isDead) return false;
+    const at = v.localToWorld(0, v.spec.seat.z + 0.3, _blastAt);
+    const d = Math.hypot(at.x - x, v.pos.y + v.spec.seat.y + 0.9 - (y === undefined ? v.pos.y : y), at.z - z);
+    if (d >= r) return false;
+    throwJay(v, 8 + 10 * (1 - d / r), null, 0, 'blast');
+    return true;
+  }
+  const _blastAt = { x: 0, z: 0 };
 
   /** Jay died on it (player.js _die has let go of it): his body leaves the saddle with its speed, and it goes over. */
   function fallOff(v) {
@@ -1373,12 +1393,10 @@
         const d = Math.hypot(v.pos.x - e.x, v.pos.z - e.z);
         if (d > e.radius * 0.85 || !v.riderMask()) continue;
         if (v.driver === 'player') {
-          // Jay as he'd be hurt on foot (combat.js blastDamage), his own rocket capped below Hard.
-          const k = 1 - d / e.radius;
-          let dmg = (e.damage || 160) * k * 0.7;
-          const own = e.source === 'player' || (e.source && e.source.driver === 'player');
-          if (own && game.settings.get('gameplay.difficulty') !== 'hard') dmg = Math.min(dmg, 90);
-          throwJay(v, 8 + 10 * k, null, dmg, 'blast');
+          // Jay only comes off here, within the reach the blast has for him on foot (radius / 1.2,
+          // feedback.js): whoever set it off hurts him through combat.js blastDamage, once, as on foot.
+          // Another player's blast goes by the on-foot rules first (mp-combat.js remoteBlast).
+          if (e.source !== 'remote') blastThrow(v, e.x, e.y, e.z, e.radius / 1.2);
         } else {
           v.unseat('pillion', 'blast');
           v.unseat('rider', 'blast');
@@ -1446,5 +1464,5 @@
 
   register();
   install();
-  VH.Bikes = { SPECS, TYPES, VOICES, mount, ridePose };
+  VH.Bikes = { SPECS, TYPES, VOICES, mount, ridePose, blastThrow };
 })();

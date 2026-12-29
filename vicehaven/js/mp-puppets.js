@@ -375,10 +375,10 @@
     }
 
     /** A direct hit from us (a bullet, a bat) goes to its owner (stage 2, mp-world.js); crashes and blasts are the owner's own physics. */
-    onDamage(v, amount, source, kind) {
+    onDamage(v, amount, source, kind, hit) {
       const W = this.puppets.session.world;
       if (!W || source !== 'player' || kind === 'blast' || kind === 'crash' || kind === 'fire' || v.wrecked) return;
-      W.sendHit(this.nid, kind, amount, null, v.pos);
+      W.sendHit(this.nid, kind, amount, hit || null, v.pos); // (hit: where a rider was struck, and if in the head: combat.js)
     }
   }
 
