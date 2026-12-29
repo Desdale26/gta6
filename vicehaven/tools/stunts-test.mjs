@@ -158,16 +158,17 @@ await pic('pipe', [-1190, 12, -790, -1212, 5, -806, 60]);
 S = await p.evaluate(() => SS());
 record('VERT AIR scores', S.c && S.c.feed.some((f) => /VERT AIR/.test(f)), S.c && S.c.feed);
 // Flat out with nitro up the wall in the last third of the pipe: a few metres over the lip, back in, never out past its end.
-await p.evaluate(() => PUT(-1211, -806, 0, 34));
-rows = await p.evaluate(() => RUN(0.5, ['moveForward', 'sprint', 'moveRight'], 0.05).concat(RUN(4, ['moveForward', 'sprint'], 0.1), RUN(2, ['moveBack'], 0.2)));
+await p.evaluate(() => PUT(-1211, -846, 0, 30));
+rows = await p.evaluate(() => RUN(1.2, ['moveForward', 'sprint'], 0.05).concat(RUN(0.4, ['moveForward', 'sprint', 'moveRight'], 0.05), RUN(4, ['moveForward', 'sprint'], 0.1), RUN(2, ['moveBack'], 0.2)));
 E = await ev();
 const pipeOut = rows.filter((r) => r.z > -773 && r.y > 1);
 record('flat out up the wall near the pipe\'s end: pops at most 7 m over the lip, comes back in, no flip, no crash', max(rows, 'y') < 0.15 + 6.5 + 7 && pipeOut.length === 0 && !E.some((e) => e.n === 'stunt:crash') && !E.some((e) => e.n === 'stunt:air' && e.flips > 0) && rows[rows.length - 1].hp > 900, { top: max(rows, 'y'), out: pipeOut.slice(0, 3), end: rows[rows.length - 1], ev: E.filter((e) => /stunt:(air|crash)/.test(e.n)) });
 // Leaving a ride into the air with W held doesn't flip the car (the key counts once let go and pressed again).
 const held = await p.evaluate(() => {
   const g = VH.game, v = CAR;
-  PUT(-1211, -820, 0, 12);
+  PUT(-1211, -840, 0, 12);
   T.hold(['moveForward']);
+  for (let i = 0; i < 40 && !v.ride; i++) g.advance(0.05);
   g.advance(0.3);
   if (!v.ride) return { ride: false };
   VH.StuntPhys.detach(v, 'air');
@@ -220,10 +221,10 @@ const tricks = await p.evaluate(() => {
   for (const [name, x, z, yaw, sp, keys, d, nitro] of [
     ['twisterRoll', -1222, -846, Math.PI / 2, 24, ['moveLeft'], 0.5, false],
     ['twisterRoll30', -1222, -846, Math.PI / 2, 30, ['moveRight'], 0.4, false],
-    ['megaRoll', -1250, -690, Math.PI / 2, 30, ['moveLeft'], 0.6, true],
-    ['megaBackflip', -1250, -690, Math.PI / 2, 30, ['moveBack'], 0.6, true],
-    ['megaFrontflip', -1250, -690, Math.PI / 2, 30, ['moveForward'], 0.8, true],
-    ['megaHeld', -1250, -690, Math.PI / 2, 30, ['moveLeft'], 3, true],
+    ['megaRoll', -1290, -690, Math.PI / 2, 26, ['moveLeft'], 0.6, false],
+    ['megaBackflip', -1290, -690, Math.PI / 2, 26, ['moveBack'], 0.6, false],
+    ['megaFrontflip', -1290, -690, Math.PI / 2, 26, ['moveForward'], 0.8, false],
+    ['megaHeld', -1290, -690, Math.PI / 2, 26, ['moveLeft'], 3, false],
   ]) {
     PUT(x, z, yaw, sp);
     const r = FLY(keys, d, nitro);
@@ -275,18 +276,26 @@ const off = await p.evaluate(() => {
 record('Gameplay → Street score off: no meter, no scoring', !off.c, off);
 const purse = await p.evaluate(() => {
   const g = VH.game, ss = g.streetScore, pays = [];
-  const off = VH.events.on('streetscore:bank', (e) => pays.push(e.cash));
-  for (let i = 0; i < 3; i++) {
+  let last = null;
+  const off = VH.events.on('streetscore:bank', (e) => (last = e.cash));
+  const big = () => {
+    ss.drop();
     const c = ss._start();
     c.base = 50000;
     c.mult = 2;
+    last = null;
     ss.bank();
-  }
+    pays.push(last);
+  };
+  ss.purse = 3000; // (full, as at the start of a game)
+  ss._purseT = g.time;
+  big();
+  big();
+  big();
+  ss.force(() => {}); // (nothing else pays out of it meanwhile)
   g.advance(60);
-  const c = ss._start();
-  c.base = 50000;
-  c.mult = 2;
-  ss.bank();
+  ss.force(null);
+  big();
   if (typeof off === 'function') off();
   return pays;
 });
