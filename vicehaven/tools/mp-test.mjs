@@ -337,7 +337,9 @@ try {
       const u = VH.game.mp.ui;
       return { warn: getComputedStyle(u.noServer).display !== 'none' && u.noServer.textContent, play: u.playBtn.disabled, ws: window.__ws, url: VH.MPProfile.serverUrl() };
     });
-    record('2. no server: the screen says so, Play disabled, no socket', !!s.warn && s.play && s.ws === 0 && !s.url, s);
+    // (A bundle made with --server has its address built in: nothing to check here on that file.)
+    if (s.url && FILE !== path.resolve(ROOT, 'index.html')) console.log('  -  2. no server: skipped, this bundle has a server built in (' + s.url + ')');
+    else record('2. no server: the screen says so, Play disabled, no socket', !!s.warn && s.play && s.ws === 0 && !s.url, s);
     await B.evaluate(() => VH.game.mp.ui._back());
   }
 

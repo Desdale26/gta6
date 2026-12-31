@@ -149953,7 +149953,8 @@ vec3 transformed;
       }
       const seen = pol.seen && dist < SIGHT[pol.level] + 40;
       // Up on a roof or high in the air on foot (a roof lift, a BASE jump): nothing to drive at; the roads to under him, and wait there.
-      const above = !p.inVehicle && tgt.pos.y - v.pos.y > 8;
+      // (Not under a lit jetpack: hovering over them he is in pistol range, so officers still get out and shoot, as on the street.)
+      const above = !p.inVehicle && !(p.jet && p.jet.lit) && tgt.pos.y - v.pos.y > 8;
       const direct = seen && dist < 55 && !above;
       if (above && seen && dist < 30) {
         v.input.accel = v.vF > 0.5 ? -1 : 0;
@@ -150114,8 +150115,10 @@ vec3 transformed;
         return;
       }
       const armed = pol.level >= 3 || pol.playerArmed;
-      // (In range counting the height too: not at a man on a roof from the street, nor from a roof at one far below.)
-      if (armed && Math.hypot(d, tgt.pos.y - a.pos.y) < 32 && pol.canSee(a.pos.x, a.pos.y + 1.5, a.pos.z)) {
+      // (In range counting the height too: not at a man on a roof from the street, nor from a roof at one far below. A lit jetpack
+      // over their heads is fair game at the street's range.)
+      const rise = p.jet && p.jet.lit ? 0 : tgt.pos.y - a.pos.y;
+      if (armed && Math.hypot(d, rise) < 32 && pol.canSee(a.pos.x, a.pos.y + 1.5, a.pos.z)) {
         // Shoot from where they stand, sidestepping now and then.
         a.heading = VH.math.dampAngle(a.heading, face, 8, dt);
         a.anim.aim = 1;
@@ -150327,7 +150330,7 @@ vec3 transformed;
       // The lobby camera saw which lift: they know where he is.
       pol._sawPlayer();
       pol.fixT = Math.max(pol.fixT, 2);
-      if (!quiet) pol._dispatch('lift', { name: L.name, heli: !!pol.heli || pol.level >= 4 });
+      if (!quiet) pol._dispatch('lift', { name: L.say || L.name, heli: !!pol.heli || pol.level >= 4 });
     }
 
     /** The heat back from a save (Continue) with him up on a lift's roof: they come up the stairs again, as after the ride. */
@@ -150439,11 +150442,16 @@ vec3 transformed;
         // The officers come up (only while he is still up there to meet).
         const lvl = pol.level;
         if (on && r.spawned < ROOF.cops[lvl] && r.t >= ROOF.delay[lvl] + r.spawned * ROOF.gap) this._spawn(r);
-        // A second after he went off the edge: dispatch has seen what he went off it with.
+        // Off the edge: dispatch says what he went off it with, once the wings spread or the canopy opens (a second at the soonest),
+        // or after a few seconds of neither (straight off the edge).
         if (r.jumpT && !r.said && g.time - r.jumpT > 1) {
-          r.said = true;
           const c = g.player.parachute;
-          pol._dispatch('jumped', { name: r.L.name, wings: !!(c && c.wing && c.wing.on), canopy: !!(c && c.open) });
+          const wings = !!(c && c.wing && c.wing.on);
+          const canopy = !!(c && c.open);
+          if (wings || canopy || !c || g.time - r.jumpT > 3.5) {
+            r.said = true;
+            pol._dispatch('jumped', { name: r.L.say || r.L.name, wings, canopy });
+          }
         }
       } else if (!pol.officers.some((a) => a.brain && a.brain.run === r)) this.run = null;
     }
@@ -215688,16 +215696,25 @@ vec3 transformed;
           else if (!v || v.kind !== 'boat') S.armed = false;
           continue;
         }
+        // (Each ring's notice once in a while: the Marina Run's and the Grand Tour's rings nearly touch, so turning about between them
+        // would say it again and again.)
+        const wrong = !v || v.kind !== 'boat' || v.type !== R.boat;
+        let told = false;
+        if (wrong && this._promptRace !== R.id) {
+          this._promptRace = R.id;
+          const at = this._toldRace || (this._toldRace = {});
+          told = !(g.time - (at[R.id] || -99) < 20);
+          if (told) at[R.id] = g.time;
+        }
         if (!v || v.kind !== 'boat') {
-          if (this._promptRace !== R.id) {
-            this._promptRace = R.id;
-            VH.events.emit('notify', { title: R.name, text: 'A boat race: bring a ' + VH.Boats.TYPES[R.boat].spec.make + ' ' + VH.Boats.TYPES[R.boat].spec.name + ' into this ring and stop to start. ' + R.blurb, icon: '🏁' });
+          if (told) {
+            const T = VH.Boats.TYPES[R.boat].spec;
+            VH.events.emit('notify', { title: R.name, text: 'A boat race: bring ' + (/^[AEIOU]/.test(T.make) ? 'an ' : 'a ') + T.make + ' ' + T.name + ' into this ring and stop to start. ' + R.blurb, icon: '🏁' });
           }
           return;
         }
         if (v.type !== R.boat) {
-          if (this._promptRace !== R.id) {
-            this._promptRace = R.id;
+          if (told) {
             const T = VH.Boats.TYPES[R.boat].spec;
             VH.events.emit('notify', { title: R.name, text: 'This one is for the ' + T.make + ' ' + T.name + '. ' + R.blurb, icon: '🏁' });
           }
@@ -216043,6 +216060,7 @@ vec3 transformed;
       this.records = {};
       this.hires = 0;
       this._swimDone = false;
+      this._toldRace = null; // (the clock starts again)
       this._clearBoats();
     }
 
@@ -216159,7 +216177,7 @@ vec3 transformed;
     'Concierge, holding the door: "Sirens? What sirens? Top floor, sir. I never saw you."',
     'Concierge: "Forty dollars and I go blind for five minutes. Lovely doing business."',
     'Concierge: "Christ, not again. Go on, before I have to remember your face."',
-    'Concierge: "They pay me nine dollars an hour. I didn\'t see shit."',
+    'Concierge: "They pay me nine dollars an hour. I didn\'t see a thing."',
     'The lift: "Going up. Please do not bleed on the carpet."',
     'Concierge: "Roof\'s that way. I\'ll tell them you went to the gym. They won\'t believe me either."',
   ];
@@ -216184,7 +216202,7 @@ vec3 transformed;
     // The lobby's east face, on Grand Avenue (skyline.js Coral Spire: an octagon round -51, -450, its east face at x -32.06).
     { id: 'northgate1', name: 'Northgate One', door: { x: -32.06, z: -450, nx: 1, nz: 0 }, roof: { x: -50, z: -450, yaw: -Math.PI / 2 } }, //  west, away from the towers
     // The lobby's west face, on Grand Avenue across from Northgate One (skyline.js The Wedge: x 36.5..87.5).
-    { id: 'northgate2', name: 'Ardent Tower, Northgate', door: { x: 36.5, z: -448, nx: -1, nz: 0 }, roof: { x: 82, z: -449, yaw: 2.0 } }, // up by the high edge of its sloping glass roof (skyline.js The Wedge), east-north-east, out towards the water
+    { id: 'northgate2', name: 'Ardent Tower, Northgate', say: 'Ardent Tower', door: { x: 36.5, z: -448, nx: -1, nz: 0 }, roof: { x: 82, z: -449, yaw: 2.0 } }, // up by the high edge of its sloping glass roof (skyline.js The Wedge), east-north-east, out towards the water
   ];
   const LIFT_RING = 2.5; // the ring's centre out from the door, m
   const LIFT_SEE = 260; //   the doors are drawn this close, m
@@ -216524,7 +216542,7 @@ vec3 transformed;
       this.liftItems = [];
       for (const L of LIFTS) {
         // In the ring in front of the door or up against the doors, whichever way he faces (omni: walked up to the doors, the ring's
-        // middle is behind him), and offered wanted, on a job or short: the press says why not.
+        // middle is behind him), and offered on a job, short or online: the press says why not (wanted, it goes up all the same).
         I.register({ id: 'sky_lift_' + L.id, kind: 'skyLift', lift: L.id, x: L.at.x, y: game.physics.groundHeight(L.at.x, L.at.z, 3) + 1, z: L.at.z, radius: 3.2, omni: true, label: this._liftLabel(L, false) });
         this.liftItems.push(I.items[I.items.length - 1]);
       }
@@ -217313,6 +217331,20 @@ vec3 transformed;
         p.hasWingsuit = true; // (online the wingsuit is everyone's)
         if (p.jet) p.jet = null;
       }
+      // Continued up on a lift's roof (saved there): off the edge is a BASE jump, as after the ride.
+      if (this._fromSave && g.state === 'playing') {
+        this._fromSave = false;
+        if (!online && !p.inVehicle && !p.parachute) {
+          for (const L of LIFTS) {
+            const R = L.roof;
+            if (Math.hypot(p.pos.x - R.x, p.pos.z - R.z) < 45 && p.pos.y > g.physics.groundHeight(R.x, R.z, 400) - 40) {
+              this._liftAt = g.time;
+              this._lastLift = L.id;
+              break;
+            }
+          }
+        }
+      }
       // Nothing to draw a long way off.
       const d = Math.hypot(p.pos.x - 1362, p.pos.z - -86);
       const show = d < 650; // (online too: Hangar 2's props are solid, so they are seen; only Kit and the card stay offline)
@@ -217529,6 +217561,7 @@ vec3 transformed;
       this.proxCash = d.proxCash || 0;
       this.spent = d.spent || 0;
       for (const id of d.base || []) this.base[id] = 1;
+      this._fromSave = true; // (where he stands is put back after this: update looks for a lift's roof under him)
       const p = this.game.player;
       p.hasWingsuit = this.owned;
       p.hasJetpack = this.jetFound;
@@ -217561,6 +217594,7 @@ vec3 transformed;
       p.skyPin = false;
       this._liftAt = -99;
       this._lastLift = null;
+      this._fromSave = false;
       this._toldNone = false;
       if (this.jetHolder) this.jetHolder.visible = true;
       if (this._kit && !this._kit.removed && this.game.crowd) this.game.crowd.remove(this._kit);

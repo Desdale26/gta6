@@ -691,16 +691,25 @@
           else if (!v || v.kind !== 'boat') S.armed = false;
           continue;
         }
+        // (Each ring's notice once in a while: the Marina Run's and the Grand Tour's rings nearly touch, so turning about between them
+        // would say it again and again.)
+        const wrong = !v || v.kind !== 'boat' || v.type !== R.boat;
+        let told = false;
+        if (wrong && this._promptRace !== R.id) {
+          this._promptRace = R.id;
+          const at = this._toldRace || (this._toldRace = {});
+          told = !(g.time - (at[R.id] || -99) < 20);
+          if (told) at[R.id] = g.time;
+        }
         if (!v || v.kind !== 'boat') {
-          if (this._promptRace !== R.id) {
-            this._promptRace = R.id;
-            VH.events.emit('notify', { title: R.name, text: 'A boat race: bring a ' + VH.Boats.TYPES[R.boat].spec.make + ' ' + VH.Boats.TYPES[R.boat].spec.name + ' into this ring and stop to start. ' + R.blurb, icon: '🏁' });
+          if (told) {
+            const T = VH.Boats.TYPES[R.boat].spec;
+            VH.events.emit('notify', { title: R.name, text: 'A boat race: bring ' + (/^[AEIOU]/.test(T.make) ? 'an ' : 'a ') + T.make + ' ' + T.name + ' into this ring and stop to start. ' + R.blurb, icon: '🏁' });
           }
           return;
         }
         if (v.type !== R.boat) {
-          if (this._promptRace !== R.id) {
-            this._promptRace = R.id;
+          if (told) {
             const T = VH.Boats.TYPES[R.boat].spec;
             VH.events.emit('notify', { title: R.name, text: 'This one is for the ' + T.make + ' ' + T.name + '. ' + R.blurb, icon: '🏁' });
           }
@@ -1046,6 +1055,7 @@
       this.records = {};
       this.hires = 0;
       this._swimDone = false;
+      this._toldRace = null; // (the clock starts again)
       this._clearBoats();
     }
 

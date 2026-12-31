@@ -41,7 +41,7 @@
     'Concierge, holding the door: "Sirens? What sirens? Top floor, sir. I never saw you."',
     'Concierge: "Forty dollars and I go blind for five minutes. Lovely doing business."',
     'Concierge: "Christ, not again. Go on, before I have to remember your face."',
-    'Concierge: "They pay me nine dollars an hour. I didn\'t see shit."',
+    'Concierge: "They pay me nine dollars an hour. I didn\'t see a thing."',
     'The lift: "Going up. Please do not bleed on the carpet."',
     'Concierge: "Roof\'s that way. I\'ll tell them you went to the gym. They won\'t believe me either."',
   ];
@@ -66,7 +66,7 @@
     // The lobby's east face, on Grand Avenue (skyline.js Coral Spire: an octagon round -51, -450, its east face at x -32.06).
     { id: 'northgate1', name: 'Northgate One', door: { x: -32.06, z: -450, nx: 1, nz: 0 }, roof: { x: -50, z: -450, yaw: -Math.PI / 2 } }, //  west, away from the towers
     // The lobby's west face, on Grand Avenue across from Northgate One (skyline.js The Wedge: x 36.5..87.5).
-    { id: 'northgate2', name: 'Ardent Tower, Northgate', door: { x: 36.5, z: -448, nx: -1, nz: 0 }, roof: { x: 82, z: -449, yaw: 2.0 } }, // up by the high edge of its sloping glass roof (skyline.js The Wedge), east-north-east, out towards the water
+    { id: 'northgate2', name: 'Ardent Tower, Northgate', say: 'Ardent Tower', door: { x: 36.5, z: -448, nx: -1, nz: 0 }, roof: { x: 82, z: -449, yaw: 2.0 } }, // up by the high edge of its sloping glass roof (skyline.js The Wedge), east-north-east, out towards the water
   ];
   const LIFT_RING = 2.5; // the ring's centre out from the door, m
   const LIFT_SEE = 260; //   the doors are drawn this close, m
@@ -406,7 +406,7 @@
       this.liftItems = [];
       for (const L of LIFTS) {
         // In the ring in front of the door or up against the doors, whichever way he faces (omni: walked up to the doors, the ring's
-        // middle is behind him), and offered wanted, on a job or short: the press says why not.
+        // middle is behind him), and offered on a job, short or online: the press says why not (wanted, it goes up all the same).
         I.register({ id: 'sky_lift_' + L.id, kind: 'skyLift', lift: L.id, x: L.at.x, y: game.physics.groundHeight(L.at.x, L.at.z, 3) + 1, z: L.at.z, radius: 3.2, omni: true, label: this._liftLabel(L, false) });
         this.liftItems.push(I.items[I.items.length - 1]);
       }
@@ -1195,6 +1195,20 @@
         p.hasWingsuit = true; // (online the wingsuit is everyone's)
         if (p.jet) p.jet = null;
       }
+      // Continued up on a lift's roof (saved there): off the edge is a BASE jump, as after the ride.
+      if (this._fromSave && g.state === 'playing') {
+        this._fromSave = false;
+        if (!online && !p.inVehicle && !p.parachute) {
+          for (const L of LIFTS) {
+            const R = L.roof;
+            if (Math.hypot(p.pos.x - R.x, p.pos.z - R.z) < 45 && p.pos.y > g.physics.groundHeight(R.x, R.z, 400) - 40) {
+              this._liftAt = g.time;
+              this._lastLift = L.id;
+              break;
+            }
+          }
+        }
+      }
       // Nothing to draw a long way off.
       const d = Math.hypot(p.pos.x - 1362, p.pos.z - -86);
       const show = d < 650; // (online too: Hangar 2's props are solid, so they are seen; only Kit and the card stay offline)
@@ -1411,6 +1425,7 @@
       this.proxCash = d.proxCash || 0;
       this.spent = d.spent || 0;
       for (const id of d.base || []) this.base[id] = 1;
+      this._fromSave = true; // (where he stands is put back after this: update looks for a lift's roof under him)
       const p = this.game.player;
       p.hasWingsuit = this.owned;
       p.hasJetpack = this.jetFound;
@@ -1443,6 +1458,7 @@
       p.skyPin = false;
       this._liftAt = -99;
       this._lastLift = null;
+      this._fromSave = false;
       this._toldNone = false;
       if (this.jetHolder) this.jetHolder.visible = true;
       if (this._kit && !this._kit.removed && this.game.crowd) this.game.crowd.remove(this._kit);

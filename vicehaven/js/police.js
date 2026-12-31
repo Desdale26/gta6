@@ -117,7 +117,8 @@
       }
       const seen = pol.seen && dist < SIGHT[pol.level] + 40;
       // Up on a roof or high in the air on foot (a roof lift, a BASE jump): nothing to drive at; the roads to under him, and wait there.
-      const above = !p.inVehicle && tgt.pos.y - v.pos.y > 8;
+      // (Not under a lit jetpack: hovering over them he is in pistol range, so officers still get out and shoot, as on the street.)
+      const above = !p.inVehicle && !(p.jet && p.jet.lit) && tgt.pos.y - v.pos.y > 8;
       const direct = seen && dist < 55 && !above;
       if (above && seen && dist < 30) {
         v.input.accel = v.vF > 0.5 ? -1 : 0;
@@ -278,8 +279,10 @@
         return;
       }
       const armed = pol.level >= 3 || pol.playerArmed;
-      // (In range counting the height too: not at a man on a roof from the street, nor from a roof at one far below.)
-      if (armed && Math.hypot(d, tgt.pos.y - a.pos.y) < 32 && pol.canSee(a.pos.x, a.pos.y + 1.5, a.pos.z)) {
+      // (In range counting the height too: not at a man on a roof from the street, nor from a roof at one far below. A lit jetpack
+      // over their heads is fair game at the street's range.)
+      const rise = p.jet && p.jet.lit ? 0 : tgt.pos.y - a.pos.y;
+      if (armed && Math.hypot(d, rise) < 32 && pol.canSee(a.pos.x, a.pos.y + 1.5, a.pos.z)) {
         // Shoot from where they stand, sidestepping now and then.
         a.heading = VH.math.dampAngle(a.heading, face, 8, dt);
         a.anim.aim = 1;
@@ -491,7 +494,7 @@
       // The lobby camera saw which lift: they know where he is.
       pol._sawPlayer();
       pol.fixT = Math.max(pol.fixT, 2);
-      if (!quiet) pol._dispatch('lift', { name: L.name, heli: !!pol.heli || pol.level >= 4 });
+      if (!quiet) pol._dispatch('lift', { name: L.say || L.name, heli: !!pol.heli || pol.level >= 4 });
     }
 
     /** The heat back from a save (Continue) with him up on a lift's roof: they come up the stairs again, as after the ride. */
@@ -603,11 +606,16 @@
         // The officers come up (only while he is still up there to meet).
         const lvl = pol.level;
         if (on && r.spawned < ROOF.cops[lvl] && r.t >= ROOF.delay[lvl] + r.spawned * ROOF.gap) this._spawn(r);
-        // A second after he went off the edge: dispatch has seen what he went off it with.
+        // Off the edge: dispatch says what he went off it with, once the wings spread or the canopy opens (a second at the soonest),
+        // or after a few seconds of neither (straight off the edge).
         if (r.jumpT && !r.said && g.time - r.jumpT > 1) {
-          r.said = true;
           const c = g.player.parachute;
-          pol._dispatch('jumped', { name: r.L.name, wings: !!(c && c.wing && c.wing.on), canopy: !!(c && c.open) });
+          const wings = !!(c && c.wing && c.wing.on);
+          const canopy = !!(c && c.open);
+          if (wings || canopy || !c || g.time - r.jumpT > 3.5) {
+            r.said = true;
+            pol._dispatch('jumped', { name: r.L.say || r.L.name, wings, canopy });
+          }
         }
       } else if (!pol.officers.some((a) => a.brain && a.brain.run === r)) this.run = null;
     }
