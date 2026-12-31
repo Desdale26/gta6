@@ -18,7 +18,8 @@
  * climb out of the roof hatch and stand on the roof (on its height, not falling, not off the edge); a man who stays put is
  * cuffed up there; one who runs off the edge (W + Shift, Space at the parapet) is in a skydive, Q spreads the wings (the
  * Elevator Pitch achievement), dispatch says he jumped, the officers stop at the edge and, once he has gone, go back down
- * the hatch; at four stars the helicopter comes up over the roof. Prints PASS/FAIL; exit code 1 on a FAIL.
+ * the hatch; at four stars the helicopter comes up over the roof. The hatches are solid no higher than drawn (Ardent's slope
+ * too), and the heat put back by Continue up on a roof brings the officers up again. Prints PASS/FAIL; exit code 1 on a FAIL.
  */
 import { boot, shot, still } from './headless.mjs';
 
@@ -456,6 +457,58 @@ const roofCopsOK = (m) => m.cops.some((c) => !c.held) && m.cops.every((c) => c.h
   }, [L]);
   record('three stars up ' + L.name + ': officers out of the hatch on the sloping roof, standing on it', r.lvl === 3 && r.y > 200 && m.first >= ROOF.delay[3] - 0.5 && m.first <= ROOF.delay[3] + ROOF.climb + 1 && roofCopsOK(m) && m.cops.length >= 2, { r: { y: r.y, lvl: r.lvl }, m });
   await p.evaluate(() => (VH.game.player.godMode = false));
+}
+
+// The hatches' curbs: nothing solid above the curb drawn there (Ardent Tower's is on a 40° slope: stepped, no invisible ledge).
+{
+  const hs = await p.evaluate(() => {
+    const g = VH.game;
+    const ph = g.physics;
+    const out = [];
+    for (const id in g.police.roof.hatches) {
+      const H = g.police.roof.hatches[id];
+      // The curb drawn: the frame's top face, H.top at its middle, tilted with the roof (the mesh's own up axis).
+      const e = H.mesh.matrixWorld.elements;
+      const ux = e[4], uy = e[5], uz = e[6];
+      let worst = -9;
+      for (let i = -0.7; i <= 0.71; i += 0.1) {
+        for (let j = -0.7; j <= 0.71; j += 0.1) {
+          const drawn = H.top - (ux * i + uz * j) / uy;
+          worst = Math.max(worst, ph.groundHeight(H.x + i, H.z + j, H.top + 3) - drawn);
+        }
+      }
+      out.push({ id, slope: +Math.hypot(ux / uy, uz / uy).toFixed(2), worst: +worst.toFixed(2) });
+    }
+    return out;
+  });
+  record('each roof hatch is solid no higher than its curb is drawn, on the slope too (worst within 0.05 m)', hs.length === 3 && hs.every((h) => h.worst < 0.05), hs);
+}
+
+// Continued from a save made up on a roof, wanted: the heat comes back (main.js setLevel 'save') and so do the officers.
+{
+  const L = LIFTS.find((l) => l.id === 'northgate1');
+  const c = await p.evaluate(([L, ROOF]) => {
+    const g = VH.game;
+    LIFT.ground(L.at.x, L.at.z, 0);
+    const pl = g.player;
+    pl.teleport(L.roof.x, L.roof.z, L.roof.yaw, g.physics.groundHeight(L.roof.x, L.roof.z, 400));
+    g.advance(0.3);
+    window.__radio.length = 0;
+    g.police.setLevel(1, 'save');
+    g.police._sawPlayer();
+    const run = !!g.police.roof.run;
+    let t = 0;
+    let out = 0;
+    for (; t < ROOF.delay[1] + 4; t += 0.05) {
+      g.advance(0.05);
+      out = LIFT.roofCops().filter((a) => !a.held).length;
+      if (out) break;
+    }
+    const st = { run, t: +t.toFixed(1), out, seen: g.police.seen, lvl: g.police.level, liftCall: window.__radio.some((q) => /lift/i.test(q[1])) };
+    LIFT.ground(L.at.x, L.at.z, 0);
+    return st;
+  }, [L, ROOF]);
+  record('Continue with the heat on a roof: the roof chase picks up again (officers up the hatch, no lobby-camera call)', c.run && c.out >= 1 && c.seen && c.lvl === 1 && !c.liftCall, c);
 }
 
 // Four stars up Vicehaven Tower: the helicopter comes up over the roof.

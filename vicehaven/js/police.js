@@ -454,9 +454,22 @@
         g.scene.add(m);
         H.mesh = m;
         H.lid = lid;
-        // A curb to step up onto, and the top they climb out onto (on a slope, level with its middle: the high side is in the roof).
+        // A curb to step up onto, and the top they climb out onto (level with its middle). On a slope, in steps each no higher
+        // than the curb drawn over it (never a ledge you can't see on the low side; the high side's rim is under knee height).
         H.top = H.y + C;
-        ph.addBox(H.x - W, H.y - 1, H.z - W, H.x + W, H.top, H.z + W, 'prop', VH.COLLIDE.ALL);
+        const ni = Math.min(5, Math.ceil((Math.abs(gx) * 2 * W) / 0.3)) || 1;
+        const nj = Math.min(5, Math.ceil((Math.abs(gz) * 2 * W) / 0.3)) || 1;
+        for (let i = 0; i < ni; i++) {
+          for (let j = 0; j < nj; j++) {
+            const x0 = -W + (2 * W * i) / ni;
+            const x1 = -W + (2 * W * (i + 1)) / ni;
+            const z0 = -W + (2 * W * j) / nj;
+            const z1 = -W + (2 * W * (j + 1)) / nj;
+            const top = H.top + Math.min(gx * x0, gx * x1) + Math.min(gz * z0, gz * z1);
+            ph.addBox(H.x + x0, top - 1.6, H.z + z0, H.x + x1, top, H.z + z1, 'prop', VH.COLLIDE.ALL);
+          }
+        }
+        H.L = L;
         g.interaction.register({ id: 'roof_hatch_' + L.id, kind: 'roofHatch', x: H.x, y: H.top + 1, z: H.z, radius: 1.6, omni: true, label: 'Roof hatch' });
         this.hatches[L.id] = H;
       }
@@ -467,8 +480,8 @@
       });
     }
 
-    /** Jay has just come out of the lift on L's roof, wanted. */
-    start(L) {
+    /** Jay has just come out of the lift on L's roof, wanted. (quiet: picked up from a save, no lobby-camera call.) */
+    start(L, quiet) {
       const pol = this.police;
       const H = this.hatches[L.id];
       if (this.run) this.run.leave = true; // (any still up another tower go down)
@@ -478,7 +491,18 @@
       // The lobby camera saw which lift: they know where he is.
       pol._sawPlayer();
       pol.fixT = Math.max(pol.fixT, 2);
-      pol._dispatch('lift', { name: L.name, heli: !!pol.heli || pol.level >= 4 });
+      if (!quiet) pol._dispatch('lift', { name: L.name, heli: !!pol.heli || pol.level >= 4 });
+    }
+
+    /** The heat back from a save (Continue) with him up on a lift's roof: they come up the stairs again, as after the ride. */
+    resume() {
+      const p = this.game.player;
+      if (p.inVehicle || p.parachute) return;
+      for (const id in this.hatches) {
+        const H = this.hatches[id];
+        const R = H.L.roof;
+        if (Math.hypot(p.pos.x - R.x, p.pos.z - R.z) < ROOF.area && p.pos.y > H.y - ROOF.drop) return this.start(H.L, true);
+      }
     }
 
     /** Up there, wanted: they know where he is (Police.update's line of sight). */
@@ -555,6 +579,7 @@
         a.held = null;
         a.pos.x += Math.sin(a.heading) * 0.5;
         a.pos.z += Math.cos(a.heading) * 0.5;
+        a.pos.y = Math.max(a.pos.y, g.physics.groundHeight(a.pos.x, a.pos.z, a.pos.y + 1)); // (up the slope: onto its curb's step)
       }
       // The lids: up while someone is on the ladder, and down again a moment after. (Not drawn from far off: a speck up there.)
       const cam = g.renderer.camera.position;
@@ -767,6 +792,7 @@
           this.pursuitT = 0;
           this.fixT = Math.max(this.fixT, FIX_TIME[lvl]); // they've been told where he is
           this._dispatch('start');
+          if (reason === 'save') this.roof.resume(); // (Continued up on a roof: main.js puts the heat back)
         } else if (lvl === 4) this._dispatch('air');
         else this._dispatch('escalate');
       }
