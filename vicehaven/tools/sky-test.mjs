@@ -343,12 +343,12 @@ if (part('flight')) {
 
 // --------------------------------------------------------------- how far it goes
 if (part('flight')) {
-  // The numbers: a best glide of about 3.2 to 1 (it was 2.5) at 180 km/h, a sink of about 15 m/s, a full dive still 220 km/h.
+  // The numbers: a hands-off glide of about 3.2 to 1 (it was 2.5) at 180 km/h, a sink of about 15 m/s, a full dive still 220 km/h.
   const ws = await p.evaluate(() => {
     const W = VH.Wingsuit.WS;
     return { ratio: W.ratio, glide: +(1 / Math.tan(-W.gNeutral)).toFixed(2), cruise: Math.round(W.vCruise * 3.6), sink: +(W.vCruise * Math.sin(-W.gNeutral)).toFixed(1), dive: Math.round(Math.sqrt((9.81 * Math.sin(-W.gDive)) / W.kDive) * 3.6) };
   });
-  record('the wingsuit\'s numbers: a best glide of 3.1-3.3 to 1 at about 180 km/h (a sink of 14-16 m/s), a full dive tops out at 210-230 km/h', ws.glide >= 3.1 && ws.glide <= 3.3 && ws.cruise >= 175 && ws.cruise <= 185 && ws.sink >= 14 && ws.sink <= 16 && ws.dive >= 210 && ws.dive <= 230, ws);
+  record('the wingsuit\'s numbers: a hands-off glide of 3.1-3.3 to 1 at about 180 km/h (a sink of 14-16 m/s), a full dive tops out at 210-230 km/h', ws.glide >= 3.1 && ws.glide <= 3.3 && ws.cruise >= 175 && ws.cruise <= 185 && ws.sink >= 14 && ws.sink <= 16 && ws.dive >= 210 && ws.dive <= 230, ws);
   // From 500 m up over Paloma Field, cruising north hands off, all the way down: about 3.2 m on for every metre down (at 2.5 it was 1,250 m from 500).
   await p.evaluate(() => {
     VH.game.player.hasWingsuit = true;

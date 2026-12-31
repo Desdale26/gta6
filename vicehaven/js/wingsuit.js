@@ -5,8 +5,9 @@
  * parachute key still opens the canopy from it (the wings fold as it comes out), and the
  * wingsuit key folds them back into an ordinary freefall.
  *
- *   WS           the numbers: a best glide of about 3.2:1 at 180 km/h, 150 km/h slow,
- *                220 km/h in a dive, a flare that trades the speed back for height
+ *   WS           the numbers: a hands-off glide of about 3.2:1 at 180 km/h (held slow with S,
+ *                nearer 4.4:1 at 155 km/h), 150 km/h slow, 220 km/h in a dive, a flare that
+ *                trades the speed back for height
  *   step()       one step of the flight (player.js _skyStep hands it over): W dives, S
  *                flares, A/D roll and the roll turns him. The flight path can only be held
  *                as flat as the speed allows (slow down and it sinks; fast, it can climb

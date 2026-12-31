@@ -859,7 +859,7 @@
       const p = g.player;
       const rows = [];
       rows.push({ id: 'wingsuit', group: 'Kit', name: 'Wingsuit', price: this.owned ? 0 : PRICES.wingsuit, act: this.owned ? 'Owned' : 'Buy', dim: this.owned,
-        info: 'Spread it in any freefall (' + g.input.labelFor('wingsuit') + '): a glide of about 3.2 to 1 at 180 km/h. W dives, S flares, A and D roll you into a turn. Comes with a parachute rig that Cloudbreak keeps packed for you.' });
+        info: 'Spread it in any freefall (' + g.input.labelFor('wingsuit') + '): a glide of about 3.2 to 1 at 180 km/h. W dives, S flares (hold it on for a flatter, slower glide), A and D roll you into a turn. Comes with a parachute rig that Cloudbreak keeps packed for you.' });
       rows.push({ id: 'rig', group: 'Kit', name: 'Parachute rig', price: p.chutePack ? 0 : PRICES.rig, act: p.chutePack ? 'Wearing one' : 'Strap on', dim: !!p.chutePack,
         info: 'A sport rig on your back: fall far enough off anything and it is a skydive. Space opens it.' });
       rows.push({ id: 'drop', group: 'Jump', name: 'Ride up: skydive over the field', price: PRICES.drop, act: 'Go up',

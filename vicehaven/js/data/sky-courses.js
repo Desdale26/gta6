@@ -20,7 +20,7 @@
   VH.Data = VH.Data || {};
 
   // Each point: [x, z, y, r, g]. y left null is worked out from the point after it, as if flown at
-  // glide g into that point (GLIDE: a little steeper than the wingsuit's best glide of 3.2, so a turn
+  // glide g into that point (GLIDE: a little steeper than the wingsuit's hands-off glide of 3.2, so a turn
   // or a slow patch can be made up; a smaller g is a dive). The last ring always has its y, high enough
   // for the canopy (it opens by itself after the finish if he is low: skysports.js).
   const COURSES = [
