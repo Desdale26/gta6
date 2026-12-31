@@ -996,7 +996,8 @@ $400,000 to $2,000,000, and it can be done again after a cooldown.
 
 **Up in the air (v3.3).** Cloudbreak Skydive Co. in Hangar 2 at Paloma Field
 sells a wingsuit ($6,500) and parachute rigs, and flies you to 950 m for
-$300. Lit ROOF LIFT doors at the foot of Vicehaven Tower (the forecourt),
+$300. The wingsuit glides about 3.2 m forward for every metre down at about
+180 km/h (about 600 m off Vicehaven Tower). Lit ROOF LIFT doors at the foot of Vicehaven Tower (the forecourt),
 Northgate One and Ardent Tower (facing each other across Grand Avenue) take
 you to the roof for a BASE jump: an orange beam over each ring shows the way
 from down the street; stand in the ring or at the doors and press E ($40). Six wingsuit courses (Northgate Needle, Grand Avenue

@@ -8,7 +8,7 @@
  *
  * Plays it through real key presses (tools/headless.mjs: T.press / T.hold on the real bindings): buys the wingsuit at
  * the Cloudbreak counter (E, the card, E), rides up for a skydive (the card), spreads the wings (Q), glides (the ratio and
- * the speed), dives (W), flares (S), rolls into a turn (D), checks the HUD and the chase camera, opens the canopy out of
+ * the speed; the numbers, and how far it goes from 500 m hands off), dives (W), flares (S), rolls into a turn (D), checks the HUD and the chase camera, opens the canopy out of
  * it (Space) and lands; flies into a skyscraper (knocked out of the sky); takes a roof lift (E) and runs off the roof (a
  * BASE jump, then Q); skims the runway (the proximity bonus); flies all six wingsuit courses from their boards with an
  * autopilot that only presses W/A/S/D (every ring, a medal, the auto-opener after the finish, a safe landing), again with
@@ -281,7 +281,7 @@ if (part('flight')) {
   }
   const bpos = await p.evaluate(() => ({ x: VH.game.player.pos.x, y: VH.game.player.pos.y, z: VH.game.player.pos.z }));
   const ratio = Math.hypot(bpos.x - a.x, bpos.z - a.z) / Math.max(0.1, a.y - bpos.y);
-  record('hands off, he glides at about 2.5 to 1, 150-220 km/h', ratio > 2.1 && ratio < 2.9 && kmin >= 150 && kmax <= 220, { ratio: +ratio.toFixed(2), kmin, kmax });
+  record('hands off, he glides at about 3.2 to 1, 150-220 km/h', ratio > 2.95 && ratio < 3.45 && kmin >= 150 && kmax <= 220, { ratio: +ratio.toFixed(2), kmin, kmax });
   const look = await p.evaluate(() => {
     const g = VH.game;
     const pl = g.player;
@@ -339,6 +339,46 @@ if (part('flight')) {
   const op = await st();
   const landed = await until((q) => q.grounded || q.state !== 'air', 120, 0.5); // (down on land, or in the water swimming: swim.js)
   record('Space opens the canopy out of the wingsuit (the wings fold) and he lands under it', op.open && !op.wing && (landed.state === 'ground' || landed.state === 'swim') && landed.hp > 50, { open: op.open, wing: op.wing, landed });
+}
+
+// --------------------------------------------------------------- how far it goes
+if (part('flight')) {
+  // The numbers: a best glide of about 3.2 to 1 (it was 2.5) at 180 km/h, a sink of about 15 m/s, a full dive still 220 km/h.
+  const ws = await p.evaluate(() => {
+    const W = VH.Wingsuit.WS;
+    return { ratio: W.ratio, glide: +(1 / Math.tan(-W.gNeutral)).toFixed(2), cruise: Math.round(W.vCruise * 3.6), sink: +(W.vCruise * Math.sin(-W.gNeutral)).toFixed(1), dive: Math.round(Math.sqrt((9.81 * Math.sin(-W.gDive)) / W.kDive) * 3.6) };
+  });
+  record('the wingsuit\'s numbers: a best glide of 3.1-3.3 to 1 at about 180 km/h (a sink of 14-16 m/s), a full dive tops out at 210-230 km/h', ws.glide >= 3.1 && ws.glide <= 3.3 && ws.cruise >= 175 && ws.cruise <= 185 && ws.sink >= 14 && ws.sink <= 16 && ws.dive >= 210 && ws.dive <= 230, ws);
+  // From 500 m up over Paloma Field, cruising north hands off, all the way down: about 3.2 m on for every metre down (at 2.5 it was 1,250 m from 500).
+  await p.evaluate(() => {
+    VH.game.player.hasWingsuit = true;
+    SKY.wing(1470, 500, 120, Math.PI, VH.Wingsuit.WS.vCruise, VH.Wingsuit.WS.gNeutral);
+  });
+  const far = await p.evaluate(() => {
+    const g = VH.game;
+    const pl = g.player;
+    const x0 = pl.pos.x;
+    const y0 = pl.pos.y;
+    const z0 = pl.pos.z;
+    let t = 0;
+    let sink = 0;
+    let n = 0;
+    while (pl.parachute && pl.parachute.wing && pl.parachute.wing.on && pl.state === 'air' && t < 90) {
+      g.advance(0.05);
+      t += 0.05;
+      sink -= pl.vel.y;
+      n++;
+    }
+    const d = Math.hypot(pl.pos.x - x0, pl.pos.z - z0);
+    return { d: Math.round(d), drop: Math.round(y0 - pl.pos.y), ratio: +(d / Math.max(1, y0 - pl.pos.y)).toFixed(2), t: +t.toFixed(1), sink: +(sink / Math.max(1, n)).toFixed(1), state: pl.state };
+  });
+  record('hands off from 500 m he glides 3.0-3.4 m for every metre down (about 30% further than the old 2.5), at a sink of 14-16 m/s', far.ratio >= 3.0 && far.ratio <= 3.4 && far.d >= 1.2 * 2.5 * far.drop && far.sink >= 14 && far.sink <= 16 && far.t > 25, far);
+  await until((q) => q.state === 'ground' || q.state === 'swim' || q.state === 'dead', 20, 0.5); // (into the ground at 180 km/h he is knocked down: up again)
+  await p.evaluate(() => {
+    const pl = VH.game.player;
+    if (pl.state === 'dead') pl.respawn();
+    pl.health = pl.maxHealth;
+  });
 }
 
 // --------------------------------------------------------------- into a skyscraper
@@ -485,6 +525,27 @@ if (part('courses')) {
   const g2 = await p.evaluate(() => SkyPilot.fly('wing_canyon'));
   await until((q) => q.state !== 'air', 40, 0.5);
   record('a second run races the ghost of the best one, drawn in its wings', g2.ghost > 50 && g2.ghostWings > 50 && !g2.failed, g2);
+  await closeResults();
+  // A ghost saved before the rings were lowered (the old 2.5 glide: 60 m higher at the start) is not flown; the next run's ghost
+  // takes its place, and the best time stays.
+  const old = await p.evaluate(() => {
+    const r = VH.game.challenges.records.wing_canyon;
+    const keep = { best: r.best, ghost: r.ghost };
+    r.ghost = r.ghost.map((f) => { const q = f.slice(); q[2] += 60 * (1 - f[0] / 25); return q; });
+    r.best = 1;
+    window.__keep = keep;
+    return { fits: VH.SkyCourses.ghostFits(VH.game.challenges.defs.find((d) => d.id === 'wing_canyon'), r.ghost) };
+  });
+  const g3 = await p.evaluate(() => SkyPilot.fly('wing_canyon'));
+  await until((q) => q.state !== 'air', 40, 0.5);
+  const oldAfter = await p.evaluate(() => {
+    const C = VH.game.challenges;
+    const r = C.records.wing_canyon;
+    const out = { best: r.best, fits: VH.SkyCourses.ghostFits(C.defs.find((d) => d.id === 'wing_canyon'), r.ghost) };
+    r.best = window.__keep.best;
+    return out;
+  });
+  record('an old ghost (from before the rings were lowered) is not flown; the next run becomes the ghost, and the best time stays', !old.fits && g3.ghost === 0 && !g3.failed && oldAfter.fits && oldAfter.best === 1, { old, ghost: g3.ghost, failed: g3.failed, oldAfter });
   await closeResults();
   if (SHOTS) {
     await p.evaluate(() => SkyPilot.fly('wing_needle', { picAt: 9 }));

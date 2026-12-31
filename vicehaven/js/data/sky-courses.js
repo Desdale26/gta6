@@ -10,7 +10,8 @@
  * before). marker: the start board on the ground,
  * where E starts the course (the phone's Jobs app and the Cloudbreak counter start them too).
  * Medal times were set by flying each course (tools/sky-test.mjs flies them all with its autopilot:
- * gold is its time plus half a second, rounded up).
+ * gold is its time plus half a second, rounded up), with the old 2.5:1 glide; at 3.2:1, with GLIDE
+ * kept at 0.9 of it, the autopilot flies every course within half a second of those times.
  */
 (function () {
   'use strict';
@@ -19,7 +20,7 @@
   VH.Data = VH.Data || {};
 
   // Each point: [x, z, y, r, g]. y left null is worked out from the point after it, as if flown at
-  // glide g into that point (GLIDE: a little steeper than the wingsuit's best glide of 2.5, so a turn
+  // glide g into that point (GLIDE: a little steeper than the wingsuit's best glide of 3.2, so a turn
   // or a slow patch can be made up; a smaller g is a dive). The last ring always has its y, high enough
   // for the canopy (it opens by itself after the finish if he is low: skysports.js).
   const COURSES = [
@@ -111,7 +112,7 @@
       color: [0.5, 2.6, 1.9],
     },
   ];
-  const GLIDE = 2.25;
+  const GLIDE = 2.88; // (0.9 of the best glide, wingsuit.js WS.ratio: 2.25 when that was 2.5, and the medal times were set then)
 
   /** Each point's height (from the last ring back, at its glide): [[x, y, z, r], ...] with the start first. */
   function heights(c) {

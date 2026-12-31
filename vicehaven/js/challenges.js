@@ -282,7 +282,8 @@
         penalty: 0,
         splits: [],
         bestSplits: rec && rec.splits ? rec.splits : null,
-        ghost: rec && rec.ghost ? rec.ghost : null,
+        // (A wingsuit course's ghost from before its rings were lowered flies above them: skysports.js ghostFits.)
+        ghost: rec && rec.ghost && (def.kind !== 'wingsuit' || !VH.SkyCourses || VH.SkyCourses.ghostFits(def, rec.ghost)) ? rec.ghost : null,
         ghostCursor: 0,
         rec: [],
         recTimer: 0,
@@ -579,6 +580,10 @@
       const better = rec.best === undefined || (def.kind === 'countdown' ? score > rec.best : score < rec.best);
       if (better) {
         rec.best = score;
+        rec.splits = run.splits.slice();
+        rec.ghost = run.rec;
+      } else if (rec.ghost && !run.ghost) {
+        // (The saved ghost no longer fits the course: this run is the ghost next time, the best time stays.)
         rec.splits = run.splits.slice();
         rec.ghost = run.rec;
       }

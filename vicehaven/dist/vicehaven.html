@@ -25993,7 +25993,8 @@ void main() {
  * before). marker: the start board on the ground,
  * where E starts the course (the phone's Jobs app and the Cloudbreak counter start them too).
  * Medal times were set by flying each course (tools/sky-test.mjs flies them all with its autopilot:
- * gold is its time plus half a second, rounded up).
+ * gold is its time plus half a second, rounded up), with the old 2.5:1 glide; at 3.2:1, with GLIDE
+ * kept at 0.9 of it, the autopilot flies every course within half a second of those times.
  */
 (function () {
   'use strict';
@@ -26002,7 +26003,7 @@ void main() {
   VH.Data = VH.Data || {};
 
   // Each point: [x, z, y, r, g]. y left null is worked out from the point after it, as if flown at
-  // glide g into that point (GLIDE: a little steeper than the wingsuit's best glide of 2.5, so a turn
+  // glide g into that point (GLIDE: a little steeper than the wingsuit's best glide of 3.2, so a turn
   // or a slow patch can be made up; a smaller g is a dive). The last ring always has its y, high enough
   // for the canopy (it opens by itself after the finish if he is low: skysports.js).
   const COURSES = [
@@ -26094,7 +26095,7 @@ void main() {
       color: [0.5, 2.6, 1.9],
     },
   ];
-  const GLIDE = 2.25;
+  const GLIDE = 2.88; // (0.9 of the best glide, wingsuit.js WS.ratio: 2.25 when that was 2.5, and the medal times were set then)
 
   /** Each point's height (from the last ring back, at its glide): [[x, y, z, r], ...] with the start first. */
   function heights(c) {
@@ -107765,7 +107766,7 @@ vec3 transformed;
  * parachute key still opens the canopy from it (the wings fold as it comes out), and the
  * wingsuit key folds them back into an ordinary freefall.
  *
- *   WS           the numbers: a best glide of about 2.5:1 at 180 km/h, 150 km/h slow,
+ *   WS           the numbers: a best glide of about 3.2:1 at 180 km/h, 150 km/h slow,
  *                220 km/h in a dive, a flare that trades the speed back for height
  *   step()       one step of the flight (player.js _skyStep hands it over): W dives, S
  *                flares, A/D roll and the roll turns him. The flight path can only be held
@@ -107787,9 +107788,10 @@ vec3 transformed;
 
   const G = 9.81;
   const WS = {
-    ratio: 2.5, //       best glide (forward : down)
+    ratio: 3.2, //       best glide hands off (forward : down; a sink of 15 m/s; held slow with S it stretches flatter still)
     vCruise: 50, //      m/s at that glide (180 km/h)
-    gDive: -0.62, //     the flight path held in a full dive (about -35 degrees: 220 km/h)
+    gDive: -0.62, //     the flight path held in a full dive (about -35 degrees)...
+    vDive: 62, //        ... and how fast it tops out there (220 km/h: steeper than its best glide the suit flies less cleanly)
     gFlare: 0.32, //     ... and pulled up in a full flare (climbing, while the speed lasts)
     vSlow: 25, //        below this he is barely flying: the path drops away
     vStall: 40, //       the flattest he can hold is the best glide from here up...
@@ -107803,6 +107805,7 @@ vec3 transformed;
   };
   WS.gNeutral = -Math.atan(1 / WS.ratio);
   WS.kDrag = (G * Math.sin(-WS.gNeutral)) / (WS.vCruise * WS.vCruise);
+  WS.kDive = (G * Math.sin(-WS.gDive)) / (WS.vDive * WS.vDive); // (the drag in a full dive: kDrag there would run on to 250 km/h)
   WS.kFree = G / (53 * 53); // (a belly-down freefall's drag: skydive.js vtBelly)
 
   /** The flattest path he can hold at speed V (rad; negative is down). */
@@ -107852,8 +107855,9 @@ vec3 transformed;
     const target = lerp(-1.35, Math.min(want, maxPath(V)), k);
     const rate = WS.pitchRate * lerp(0.45, 1, smoothstep(12, 42, V)) * (target < gam ? 1.15 : 1);
     gam += clamp(target - gam, -rate * dt, rate * dt);
-    // Speed: gravity along the path, against the air (more of it in a bank, the freefall's while spreading).
-    const drag = lerp(WS.kFree, WS.kDrag, k) * (1 + 0.25 * w.roll * w.roll);
+    // Speed: gravity along the path, against the air (more of it in a bank and the steeper he dives, the freefall's while spreading).
+    const kWing = lerp(WS.kDrag, WS.kDive, clamp((WS.gNeutral - gam) / (WS.gNeutral - WS.gDive), 0, 1));
+    const drag = lerp(WS.kFree, kWing, k) * (1 + 0.25 * w.roll * w.roll);
     V = Math.max(4, V + (-G * Math.sin(gam) - drag * V * V) * dt);
     // Turning: the bank turns him, more slowly the faster he goes (a coordinated turn, quickened).
     psi -= (WS.turnK * G * Math.tan(clamp(w.roll, -1.2, 1.2)) / Math.max(18, V)) * k * dt; // (right is a falling heading)
@@ -215537,7 +215541,7 @@ vec3 transformed;
   // The roof lifts: the lit lift door at the foot of each tower (`door`: on the wall, `n` the way it faces, out to the street or the plaza),
   // the ring in front of it where E calls the lift (`at`: blips and GPS lead here), where the lift lets him out (the roof's middle) and
   // which way he faces: the clear way off, run straight off and spread the wings (probed: no ledge within 30 m below the edge, nothing in
-  // a 2.5:1 glide for 400 m, ten degrees either way). Not Northgate One's east side (Ardent Tower, 68 m across Grand Avenue) nor straight
+  // a 2.5:1 glide for 400 m, ten degrees either way; the 3.2:1 glide flies above that line). Not Northgate One's east side (Ardent Tower, 68 m across Grand Avenue) nor straight
   // east off Ardent (the Corkscrew, 36 m away).
   const LIFTS = [
     // The forecourt on the south side, west of the name stone and the palms (buildings.js buildVicehavenTower: podium x 21..81, z -174..-114).
@@ -216347,7 +216351,7 @@ vec3 transformed;
       const p = g.player;
       const rows = [];
       rows.push({ id: 'wingsuit', group: 'Kit', name: 'Wingsuit', price: this.owned ? 0 : PRICES.wingsuit, act: this.owned ? 'Owned' : 'Buy', dim: this.owned,
-        info: 'Spread it in any freefall (' + g.input.labelFor('wingsuit') + '): a glide of 2.5 to 1 at 180 km/h. W dives, S flares, A and D roll you into a turn. Comes with a parachute rig that Cloudbreak keeps packed for you.' });
+        info: 'Spread it in any freefall (' + g.input.labelFor('wingsuit') + '): a glide of about 3.2 to 1 at 180 km/h. W dives, S flares, A and D roll you into a turn. Comes with a parachute rig that Cloudbreak keeps packed for you.' });
       rows.push({ id: 'rig', group: 'Kit', name: 'Parachute rig', price: p.chutePack ? 0 : PRICES.rig, act: p.chutePack ? 'Wearing one' : 'Strap on', dim: !!p.chutePack,
         info: 'A sport rig on your back: fall far enough off anything and it is a skydive. Space opens it.' });
       rows.push({ id: 'drop', group: 'Jump', name: 'Ride up: skydive over the field', price: PRICES.drop, act: 'Go up',
@@ -217033,6 +217037,15 @@ vec3 transformed;
       if (!c) return p.grounded ? 'Down too soon' : 'Out of the sky';
       if (c.open) return 'Canopy out: the run is over';
       return null;
+    },
+
+    /**
+     * A saved ghost that fits the course as it is: it starts at the start. (The rings sat higher until the wingsuit's glide went
+     * from 2.5 to 3.2 to 1, WING-BUILD: an older ghost would fly over them, so the next run's takes its place.)
+     */
+    ghostFits(def, ghost) {
+      const f = ghost && ghost[0];
+      return !!f && Math.abs(f[2] - def.start.y) < 12 && Math.hypot(f[1] - def.start.x, f[3] - def.start.z) < 30;
     },
 
     /** The path angle and bank on a ghost frame (challenges.js _recordGhost). */
@@ -218103,7 +218116,8 @@ vec3 transformed;
         penalty: 0,
         splits: [],
         bestSplits: rec && rec.splits ? rec.splits : null,
-        ghost: rec && rec.ghost ? rec.ghost : null,
+        // (A wingsuit course's ghost from before its rings were lowered flies above them: skysports.js ghostFits.)
+        ghost: rec && rec.ghost && (def.kind !== 'wingsuit' || !VH.SkyCourses || VH.SkyCourses.ghostFits(def, rec.ghost)) ? rec.ghost : null,
         ghostCursor: 0,
         rec: [],
         recTimer: 0,
@@ -218400,6 +218414,10 @@ vec3 transformed;
       const better = rec.best === undefined || (def.kind === 'countdown' ? score > rec.best : score < rec.best);
       if (better) {
         rec.best = score;
+        rec.splits = run.splits.slice();
+        rec.ghost = run.rec;
+      } else if (rec.ghost && !run.ghost) {
+        // (The saved ghost no longer fits the course: this run is the ghost next time, the best time stays.)
         rec.splits = run.splits.slice();
         rec.ghost = run.rec;
       }
@@ -220697,6 +220715,7 @@ vec3 transformed;
       item('🔧  Torque Monkeys', 'Two tuning shops, in Ironside and Southgate. Drive into the bay and stop: A/D try a part on, E buys it, Space is done. Performance: engine tunes up to the Monkey Mk IV, a twin-scroll turbo that whooshes, race brakes, lowered, slammed or raised suspension, bigger nitro tanks, slicks or drift tyres and coloured tyre smoke. Looks: 12 sets of rims, wings, bonnets, body kits, paint in five finishes up to chrome, liveries, neon underglow (U switches it on and off), window tint, six horns (one plays a tune) and your own number plate. Bikes get the engine, brakes, tyres, smoke, paint and horn. Street Rep takes up to 30% off. Online, everyone sees your rims, wing, neon and stance.');
       item('🏠  Your own lock-up', 'Next door to Torque Monkeys in Ironside: four bays for $40,000. Drive a car in and leave it, and it stays exactly as you left it, mods, colour, dents and all. The phone\'s new Garage app has Dee bring one to you for $500. Lose track of a tuned car of yours and, if there\'s a bay free, it is towed home to the lock-up.');
       item('🪽  Wingsuit', 'Cloudbreak Skydive Co. has opened in Hangar 2 at Paloma Field. Buy a wingsuit ($6,500), then press Q in any freefall to spread it: glide at about 170 km/h, W dives past 200, S flares, A/D roll into a turn, Q folds it and Space opens the canopy. Skim close to buildings at speed for a proximity bonus. Lit ROOF LIFT doors at the foot of Vicehaven Tower, Northgate One and Ardent Tower (stand in the ring at the door, press E, $40) take you up for a BASE jump, and Cloudbreak flies you to 950 m over the field for $300. Six ring courses (the Northgate Needle, Grand Avenue Canyon, the Paloma Bridge Run, Turbine Alley, Observatory Hill and the Lighthouse Line) have medals, cash and the ghost of your best run. The wingsuit works online too; the shop, the lifts and the courses are in the story game.');
+      item('🪽  Longer wingsuit glides', 'The wingsuit now goes about 30% further: about 3.2 metres forward for every metre down instead of 2.5, still at about 180 km/h, with the same dive and flare. Off the roof of Vicehaven Tower that is about 600 m instead of 470. The rings on the six courses sit a little lower to match, so the medal times are the same.');
       item('🚀  Jetpack', 'Somebody at the Paloma Observatory has lost a rocket pack. Listen to the radio. Once it is yours, J lights it and cuts it: Space climbs, Ctrl sinks, let go and it hovers, W flies where you look and Shift boosts. One-handed guns only, and the police take a dim view.');
       item('🧟  Outbreak', 'Title → Arcade → Outbreak. The VHPD have fenced off four streets of Old Market after dark and left you inside. The Hungry come in waves: shamblers, screaming runners, bloaters that burst and take their friends with them, and brutes that charge. Hold E to nail the barricades back up, buy guns off the walls, open the gates for more room, gamble on the airdrop crate and grab what the dead drop (Double Points, Max Ammo, Carpenter). Chain kills for up to x8. Between waves G brings the next one on early. Stand on a car roof and they will drag you off it. Your best scores go on Outbreak\'s own top ten, your story save is never touched, and eight Arcade achievements sit outside the story\'s 100%.');
       item('🔥  Street score', 'Drifts, near misses, driving on the wrong side, big air, barrel rolls and flips, two wheels, wheelies and stoppies chain into a combo, up to x10. Ease off for a moment and it banks cash and Rep; crash, or bail out at speed, and it is gone. In the air, A/D roll the car and W/S flip it: let go and it finishes the turn, so land it the right way up. Settings → Gameplay has Street score and Air control on and off.');

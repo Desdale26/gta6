@@ -49,7 +49,7 @@
   // The roof lifts: the lit lift door at the foot of each tower (`door`: on the wall, `n` the way it faces, out to the street or the plaza),
   // the ring in front of it where E calls the lift (`at`: blips and GPS lead here), where the lift lets him out (the roof's middle) and
   // which way he faces: the clear way off, run straight off and spread the wings (probed: no ledge within 30 m below the edge, nothing in
-  // a 2.5:1 glide for 400 m, ten degrees either way). Not Northgate One's east side (Ardent Tower, 68 m across Grand Avenue) nor straight
+  // a 2.5:1 glide for 400 m, ten degrees either way; the 3.2:1 glide flies above that line). Not Northgate One's east side (Ardent Tower, 68 m across Grand Avenue) nor straight
   // east off Ardent (the Corkscrew, 36 m away).
   const LIFTS = [
     // The forecourt on the south side, west of the name stone and the palms (buildings.js buildVicehavenTower: podium x 21..81, z -174..-114).
@@ -859,7 +859,7 @@
       const p = g.player;
       const rows = [];
       rows.push({ id: 'wingsuit', group: 'Kit', name: 'Wingsuit', price: this.owned ? 0 : PRICES.wingsuit, act: this.owned ? 'Owned' : 'Buy', dim: this.owned,
-        info: 'Spread it in any freefall (' + g.input.labelFor('wingsuit') + '): a glide of 2.5 to 1 at 180 km/h. W dives, S flares, A and D roll you into a turn. Comes with a parachute rig that Cloudbreak keeps packed for you.' });
+        info: 'Spread it in any freefall (' + g.input.labelFor('wingsuit') + '): a glide of about 3.2 to 1 at 180 km/h. W dives, S flares, A and D roll you into a turn. Comes with a parachute rig that Cloudbreak keeps packed for you.' });
       rows.push({ id: 'rig', group: 'Kit', name: 'Parachute rig', price: p.chutePack ? 0 : PRICES.rig, act: p.chutePack ? 'Wearing one' : 'Strap on', dim: !!p.chutePack,
         info: 'A sport rig on your back: fall far enough off anything and it is a skydive. Space opens it.' });
       rows.push({ id: 'drop', group: 'Jump', name: 'Ride up: skydive over the field', price: PRICES.drop, act: 'Go up',
@@ -1545,6 +1545,15 @@
       if (!c) return p.grounded ? 'Down too soon' : 'Out of the sky';
       if (c.open) return 'Canopy out: the run is over';
       return null;
+    },
+
+    /**
+     * A saved ghost that fits the course as it is: it starts at the start. (The rings sat higher until the wingsuit's glide went
+     * from 2.5 to 3.2 to 1, WING-BUILD: an older ghost would fly over them, so the next run's takes its place.)
+     */
+    ghostFits(def, ghost) {
+      const f = ghost && ghost[0];
+      return !!f && Math.abs(f[2] - def.start.y) < 12 && Math.hypot(f[1] - def.start.x, f[3] - def.start.z) < 30;
     },
 
     /** The path angle and bank on a ghost frame (challenges.js _recordGhost). */

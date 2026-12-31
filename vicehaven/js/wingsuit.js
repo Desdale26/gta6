@@ -5,7 +5,7 @@
  * parachute key still opens the canopy from it (the wings fold as it comes out), and the
  * wingsuit key folds them back into an ordinary freefall.
  *
- *   WS           the numbers: a best glide of about 2.5:1 at 180 km/h, 150 km/h slow,
+ *   WS           the numbers: a best glide of about 3.2:1 at 180 km/h, 150 km/h slow,
  *                220 km/h in a dive, a flare that trades the speed back for height
  *   step()       one step of the flight (player.js _skyStep hands it over): W dives, S
  *                flares, A/D roll and the roll turns him. The flight path can only be held
@@ -27,9 +27,10 @@
 
   const G = 9.81;
   const WS = {
-    ratio: 2.5, //       best glide (forward : down)
+    ratio: 3.2, //       best glide hands off (forward : down; a sink of 15 m/s; held slow with S it stretches flatter still)
     vCruise: 50, //      m/s at that glide (180 km/h)
-    gDive: -0.62, //     the flight path held in a full dive (about -35 degrees: 220 km/h)
+    gDive: -0.62, //     the flight path held in a full dive (about -35 degrees)...
+    vDive: 62, //        ... and how fast it tops out there (220 km/h: steeper than its best glide the suit flies less cleanly)
     gFlare: 0.32, //     ... and pulled up in a full flare (climbing, while the speed lasts)
     vSlow: 25, //        below this he is barely flying: the path drops away
     vStall: 40, //       the flattest he can hold is the best glide from here up...
@@ -43,6 +44,7 @@
   };
   WS.gNeutral = -Math.atan(1 / WS.ratio);
   WS.kDrag = (G * Math.sin(-WS.gNeutral)) / (WS.vCruise * WS.vCruise);
+  WS.kDive = (G * Math.sin(-WS.gDive)) / (WS.vDive * WS.vDive); // (the drag in a full dive: kDrag there would run on to 250 km/h)
   WS.kFree = G / (53 * 53); // (a belly-down freefall's drag: skydive.js vtBelly)
 
   /** The flattest path he can hold at speed V (rad; negative is down). */
@@ -92,8 +94,9 @@
     const target = lerp(-1.35, Math.min(want, maxPath(V)), k);
     const rate = WS.pitchRate * lerp(0.45, 1, smoothstep(12, 42, V)) * (target < gam ? 1.15 : 1);
     gam += clamp(target - gam, -rate * dt, rate * dt);
-    // Speed: gravity along the path, against the air (more of it in a bank, the freefall's while spreading).
-    const drag = lerp(WS.kFree, WS.kDrag, k) * (1 + 0.25 * w.roll * w.roll);
+    // Speed: gravity along the path, against the air (more of it in a bank and the steeper he dives, the freefall's while spreading).
+    const kWing = lerp(WS.kDrag, WS.kDive, clamp((WS.gNeutral - gam) / (WS.gNeutral - WS.gDive), 0, 1));
+    const drag = lerp(WS.kFree, kWing, k) * (1 + 0.25 * w.roll * w.roll);
     V = Math.max(4, V + (-G * Math.sin(gam) - drag * V * V) * dt);
     // Turning: the bank turns him, more slowly the faster he goes (a coordinated turn, quickened).
     psi -= (WS.turnK * G * Math.tan(clamp(w.roll, -1.2, 1.2)) / Math.max(18, V)) * k * dt; // (right is a falling heading)
