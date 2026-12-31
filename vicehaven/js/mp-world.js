@@ -1303,8 +1303,14 @@
         return;
       }
       if (code === 'jk') {
-        // A car-jack (§7.8): hand the car over unless it's wrecked, fast, or in the middle of something.
-        if (!ent || !ent.mine || obj.rig || obj.wrecked || obj.speed > 8 || obj === g.player.vehicle || (g.vehicles.entering && g.vehicles.entering.v === obj)) return;
+        // A car-jack (§7.8): hand the car over unless it's wrecked, fast, or in the middle of something. A boat of
+        // ours that we left (nobody aboard): theirs if they are really beside it and it is near enough still.
+        if (obj.rig || obj.wrecked || obj === g.player.vehicle || (g.vehicles.entering && g.vehicles.entering.v === obj)) return;
+        if (ent ? !ent.mine || obj.speed > 8 : obj.kind !== 'boat' || obj.speed > 5) return;
+        if (!ent) {
+          const r = this.session.puppets && this.session.puppets.players.get(from);
+          if (!r || Math.hypot(r.pos.x - obj.pos.x, r.pos.z - obj.pos.z) > 15) return;
+        }
         this.session._ev(['tk', 0, 0, nid, from]);
       }
     }
@@ -1369,12 +1375,27 @@
         return;
       }
       const ent = this.ents.get(nid);
-      if (!ent || ent.mine) {
+      if ((ent && ent.mine) || (!ent && v.kind !== 'boat')) {
         g.hud.showToast("Can't get in");
         return;
       }
+      // Street life someone else's game runs, or a boat another player left (nobody at the helm: at a berth, out on
+      // the water): its owner hands it over (event 'jk', below) unless it is wrecked or moving; no answer in time:
+      // "Can't get in" (frame). One whose owner has left the world is simply ours to take (the server's tk for an
+      // orphan). (A player's own car stays theirs.)
       this._jack = { nid, side: t.side, at: now, lift: false };
-      this.session._ev(['jk', nid, t.side || 1]);
+      const owner = v.puppet.owner;
+      if (!ent && owner && P && !P.players.has(owner)) this.session._ev(['tk', 0, 0, nid]);
+      else this.session._ev(['jk', nid, t.side || 1]);
+    }
+
+    /** The id of the player driving this puppet vehicle, or 0. */
+    puppetDriver(v) {
+      const P = this.session.puppets;
+      const nid = v && v.puppet && v.puppet.nid;
+      if (!P || !nid) return 0;
+      for (const r of P.players.values()) if (r.vnid === nid && r.mode === 5) return r.id;
+      return 0;
     }
 
     /** The driver of the car `vnid` asked for a lift: room in it? (We are its driver.) */

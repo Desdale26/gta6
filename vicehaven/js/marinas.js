@@ -26,8 +26,9 @@
  *
  * Registered as a district builder with no plots (like bay.js), so its
  * build() lays the ladders and the slipway into the chunks and its System
- * runs with the others (game.marinas). Offline only: online the boats you
- * take sync like any vehicle; the races, the police boats and the hire wait.
+ * runs with the others (game.marinas). Online the boats you take (and the
+ * ones you hire) sync like any vehicle, and the map shows where they are; the
+ * races and the police boats wait.
  */
 (function () {
   'use strict';
@@ -86,6 +87,8 @@
     },
   ];
   const MEDALS = ['gold', 'silver', 'bronze'];
+  // The map's markers for where the boats are (Marinas.blips).
+  const ANCHORS = [[QUAY - 12, 680, 'Boats: Paloma Harbour'], [560, -930, 'Boats: Coral Marina'], [1066, 1537, 'Jet skis and kayaks: Paloma Cove'], [-1470, 1290, 'Rowing boats and the airboat: Willow Lake']];
   // The middle of each bridge's navigation span (island.js SPANS), where boats pass between the lagoon and the bays.
   const MOUTHS = [{ x: 602, z: -288 }, { x: 602, z: 790 }];
 
@@ -162,6 +165,9 @@
       }
     }
     for (const z of [606, 655, 700, 742, 772]) ladder(world, QUAY - 0.1, z + 0.5, -PI / 2, KERB, -2.4);
+    // The quay's face, solid from the harbour bed up to the kerb: a boat bumps along it and never climbs it (a car
+    // still drives off the top, a swimmer still climbs out over it). The slipway, south of it, stays open.
+    world.physics.addBox(QUAY - 0.05, -3, SLIP.z1 + 0.2, QUAY + 3, KERB, 782, 'stone', VH.COLLIDE.SOLID | VH.COLLIDE.SHOTS);
     if (VH.Water) VH.Water.addLadder({ x: 1078.1, z: 1548, yaw: PI / 2, top: KERB + 0.05 });
     slipway(world);
   }
@@ -254,18 +260,24 @@
         };
         this.spots.push(V.addFixedSpot(s));
       };
-      // Coral Marina: stern-to the jetties in the empty slips, bows out into the fairway between the jetties.
+      // Coral Marina: in the empty slips, alongside the finger pontoon on their west side, bows out level with its end
+      // (clear of the slip the moment they move: open water ahead and to the east, the marina's way out). You walk
+      // down the finger to step aboard. The yacht club's north slips look straight at the breakwater across a narrow
+      // channel: jet skis there, which turn in their own length.
       const M = W && W.marinaPlan;
       if (M) {
-        const order = ['swift', 'riptide', 'launch', 'swift', 'riptide', 'swift', 'launch', 'riptide'];
+        const order = ['swift', 'launch', 'riptide', 'swift', 'riptide', 'swift', 'launch', 'riptide'];
         let n = 0;
         for (const slip of M.slips) {
           if (n >= order.length) break;
-          const type = order[n];
+          const type = slip.club && slip.s < 0 ? 'riptide' : order[n];
           const B = VH.Boats.TYPES[type];
           if (slip.x1 - slip.x0 < B.spec.width + 2) continue;
           const hz = B.spec.length / 2;
-          add({ type, x: (slip.x0 + slip.x1) / 2, z: slip.z + slip.s * (0.5 + hz), yaw: slip.s > 0 ? 0 : PI, side: 1, stern: true });
+          const hx = B.spec.width / 2;
+          const yaw = slip.s > 0 ? 0 : PI;
+          // (The finger is to the west, -x: on the boat's left with its bow south, on its right with its bow north.)
+          add({ type, x: slip.x0 + hx, z: slip.z + slip.s * ((slip.len || 10) + 0.4 - hz), yaw, side: slip.s > 0 ? -1 : 1, slip: true });
           n++;
         }
         // The Thunderchild alongside the south edge of the last jetty's head, bow east to open water (clear of the Marina Run's slalom).
@@ -289,48 +301,60 @@
       }
     }
 
-    /** Willow Lake's rowing boats and Paloma Cove's kayaks: paid for at the hut, one waits at the jetty. */
+    /** Willow Lake's rowing boats and Paloma Cove's kayaks: paid for at the hut, one waits at the jetty (online too). */
     hire(kind, item, player) {
       const g = this.game;
       const price = item.price;
-      if (g.mp && g.mp.active) return 0; // (online: the old trip round the island, redwater.js / palomacove.js)
       if (player.money < price) {
         VH.events.emit('notify', { title: 'Not enough cash', text: (kind === 'kayak' ? 'A kayak' : 'A rowing boat') + ' is ' + VH.util.formatMoney(price) + ' an hour.', icon: '✕', tone: 'bad' });
         return 1;
       }
-      let at = null;
-      if (kind === 'rowboat') {
-        const WJ = g.world.willowJetty;
-        if (!WJ) return 0;
-        const [x, z] = WJ.J(26.5, -(WJ.w / 2 + 1.05));
-        at = { x, z, yaw: WJ.yaw, side: 1, where: 'at the end of the jetty' };
-      } else {
-        at = { x: 1068, z: 1544.6, yaw: PI / 2, side: -1, where: 'beside the end of the jetty' };
-      }
-      // Last hour's boat, if it is still about, goes back; the new one ties up.
-      const old = this.hired[kind];
-      if (old && !old.removed && old !== g.player.vehicle) g.vehicles.remove(old);
-      const blocked = g.vehicles.list.some((o) => !o.removed && o !== old && Math.hypot(o.pos.x - at.x, o.pos.z - at.z) < 2.5);
-      if (blocked) {
+      const v = this._tieUp(kind);
+      if (v === null) return 0;
+      if (!v) {
         VH.events.emit('notify', { title: 'Hang on', text: 'Something is tied up where the boat goes. Move it and try again.', icon: '⚓' });
         return 1;
       }
       player.money -= price;
       VH.events.emit('money:changed', { delta: -price, reason: kind === 'kayak' ? 'Paloma Cove' : 'Willow Lake' });
+      this.hires++;
+      VH.events.emit('notify', { title: kind === 'kayak' ? 'Kayak hired' : 'Rowing boat hired', text: 'It is waiting ' + v._hireWhere + '. ' + g.input.labelFor('vehicle') + ' to get in; ' + g.input.labelFor('moveForward') + ' to ' + (kind === 'kayak' ? 'paddle' : 'row') + '. Have it back whenever.', icon: kind === 'kayak' ? '🛶' : '🚣', tone: 'good' });
+      return 2;
+    }
+
+    /**
+     * The hired boat ties up at its place (last hour's goes back): the boat, false if something is in the way, null
+     * if there is nowhere to tie it. (Also from a save: one paid for and not yet taken out comes back with it.)
+     */
+    _tieUp(kind) {
+      const g = this.game;
+      let at = null;
+      if (kind === 'rowboat') {
+        const WJ = g.world.willowJetty;
+        if (!WJ) return null;
+        const [x, z] = WJ.J(26.5, -(WJ.w / 2 + 1.05));
+        at = { x, z, yaw: WJ.yaw, side: 1, where: 'at the end of the jetty' };
+      } else if (kind === 'kayak') {
+        at = { x: 1068, z: 1544.6, yaw: PI / 2, side: -1, where: 'beside the end of the jetty' };
+      } else return null;
+      const old = this.hired[kind];
+      if (old && !old.removed && old !== g.player.vehicle) g.vehicles.remove(old);
+      const blocked = g.vehicles.list.some((o) => !o.removed && o !== old && Math.hypot(o.pos.x - at.x, o.pos.z - at.z) < 2.5);
+      if (blocked) return false;
       const v = g.vehicles.spawn(kind, at.x, at.z, at.yaw, { persistent: true, sleeping: true, role: 'parked' });
       v.doorSide = at.side;
       v.keep = true;
       v.hired = true;
+      v._hireWhere = at.where;
       this.hired[kind] = v;
-      this.hires++;
-      VH.events.emit('notify', { title: kind === 'kayak' ? 'Kayak hired' : 'Rowing boat hired', text: 'It is waiting ' + at.where + '. ' + g.input.labelFor('vehicle') + ' to get in; ' + g.input.labelFor('moveForward') + ' to ' + (kind === 'kayak' ? 'paddle' : 'row') + '. Have it back whenever.', icon: kind === 'kayak' ? '🛶' : '🚣', tone: 'good' });
-      return 2;
+      return v;
     }
 
     _entered(e) {
       const v = e && e.v;
       if (!v || v.kind !== 'boat') return;
       const g = this.game;
+      if (v.hired) v._taken = true; // (out on the water now: a save no longer ties it up again, serialize)
       this.boatsTaken[v.type] = true;
       this._ach('boat_first');
       if (v.type === 'patrol') this._ach('police_boat');
@@ -915,9 +939,45 @@
       }
     }
 
+    /**
+     * F found nothing to get into (on foot or swimming, main.js / swim.js): beside a boat that is only scenery (a
+     * moored hull, a bay boat going by, one on a trailer), say so, and where the real ones are. Not more than
+     * every few seconds. True if it spoke.
+     */
+    lookalike(x, z) {
+      const g = this.game;
+      const W = VH.Water;
+      if (!W || !g.hud || g.time - (this._lookT === undefined ? -99 : this._lookT) < 4) return false;
+      let near = W.decorBoatNear(x, z, 4.5);
+      if (!near) {
+        for (const rec of this._movers || []) {
+          if (!rec.b.root.visible) continue;
+          const col = rec.cols[0];
+          const dx = x - col.cx;
+          const dz = z - col.cz;
+          if (Math.abs(dx) > 40 || Math.abs(dz) > 40) continue;
+          const lx = Math.max(0, Math.abs(dx * col.cos - dz * col.sin) - col.hx);
+          const lz = Math.max(0, Math.abs(dx * col.sin + dz * col.cos) - col.hz);
+          if (lx * lx + lz * lz < 4.5 * 4.5) {
+            near = true;
+            break;
+          }
+        }
+      }
+      if (!near) return false;
+      this._lookT = g.time;
+      const at = (a) => Math.hypot(x - a[0], z - a[1]) < 160;
+      g.hud.showToast(at(ANCHORS[3]) ? 'Not that one. Rowing boats are for hire at the hatch by the jetty.' : at(ANCHORS[2]) ? 'Not that one. Kayaks are for hire at the hut on the beach; the jet skis wait in the shallows.' : 'Not that one. Boats you can take are marked ⚓ on the map.');
+      return true;
+    }
+
     // ----------------------------------------------------------- map and phone
     blips(out, missionRunning) {
-      if (missionRunning || (this.game.mp && this.game.mp.active)) return;
+      // Where the boats are: one marker for each harbour, always (on a job and online too): the big map shows them
+      // at any distance, the radar's rim only within 1400 m.
+      const P = this.game.player;
+      for (const [x, z, label] of ANCHORS) out.push({ x, z, type: 'boat', label, noRim: Math.hypot(P.pos.x - x, P.pos.z - z) > 1400 });
+      if (missionRunning || (this.game.mp && this.game.mp.active)) return; // (the races wait: offline and off the job only)
       if (this.run) {
         const R = this.run.R;
         const [x, z] = R.gates[this.run.next];
@@ -928,11 +988,6 @@
         const [x, z] = R.gates[0];
         const rec = this.records[R.id];
         out.push({ x, z, type: 'boatrace', label: R.name + ' (boat race' + (rec && rec.medal ? ', your best: ' + rec.medal : '') + ')' });
-      }
-      // Where the boats are: one marker for each harbour.
-      const P = this.game.player;
-      for (const [x, z, label] of [[QUAY - 12, 680, 'Boats: Paloma Harbour'], [560, -930, 'Boats: Coral Marina'], [1066, 1537, 'Jet skis and kayaks: Paloma Cove'], [-1470, 1290, 'Rowing boats and the airboat: Willow Lake']]) {
-        if (Math.hypot(P.pos.x - x, P.pos.z - z) < 1400) out.push({ x, z, type: 'boat', label });
       }
     }
 
@@ -961,7 +1016,14 @@
     }
 
     serialize() {
-      return { records: this.records, hires: this.hires }; // (the distance swum is one of the player's stats: missions.js saves those)
+      // (A hired boat still waiting at its jetty comes back with the save; one Jay sits in comes back as his vehicle,
+      // missions.js. The distance swum is one of the player's stats: missions.js saves those.)
+      const g = this.game;
+      const waiting = Object.keys(this.hired).filter((k) => {
+        const v = this.hired[k];
+        return v && !v.removed && !v.wrecked && v !== g.player.vehicle && !v._taken;
+      });
+      return { records: this.records, hires: this.hires, hired: waiting.length ? waiting : undefined };
     }
 
     load(d) {
@@ -976,6 +1038,7 @@
       }
       this.hires = (d && +d.hires) || 0;
       this._swimDone = false;
+      if (d && Array.isArray(d.hired)) for (const k of d.hired) if (k === 'rowboat' || k === 'kayak') this._tieUp(k);
     }
 
     reset() {
@@ -1047,7 +1110,7 @@
   }
   const MV = VH.MapView;
   if (MV && MV.TYPES) MV.TYPES.boatrace = { name: 'Boat race', cat: 'jobs', cluster: true, labelAt: 0.75, tip: 'A boat race on the water. Bring the boat it names into the start ring and stop there to start.' };
-  if (MV && MV.TYPES) MV.TYPES.boat = { name: 'Boats', cat: 'places', labelAt: 0.5, tip: 'Boats moored here: walk up to one alongside and press F (or swim up to it). Boat races start from the rings on the water.' };
+  if (MV && MV.TYPES) MV.TYPES.boat = { name: 'Boats', cat: 'vehicles', labelAt: 0.5, tip: 'Boats you can take. At Coral Marina walk down the pontoon beside one; at Paloma Harbour step aboard over the stern from the quay; or swim up to any of them. Then F. Boat races start from the rings on the water.' };
 
   VH.Marinas = Marinas;
   VH.Marinas.RACES = RACES;

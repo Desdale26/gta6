@@ -585,6 +585,8 @@
         if (!V.entering && !p.inVehicle && (p.state === 'ground' || p.state === 'air') && Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) < 9) {
           const d0 = V._doorPoint(v, J.side || 1, 0.5, {});
           V.beginEnter({ v, side: J.side || 1, x: d0.x, z: d0.z });
+        } else if (p.state === 'swim' && p.swim && v.kind === 'boat' && Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) < 9) {
+          p.swim.tryBoard(v); // (asked for from the water: up over its side, swim.js)
         }
       }
       return true;

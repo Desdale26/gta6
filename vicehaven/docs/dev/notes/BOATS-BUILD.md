@@ -1,3 +1,36 @@
+# BOATS-BUILD fix pass (fix/boats, Danny: "why cant i drive any boats")
+
+Worktree /home/user/gta6-boats/repo/vicehaven, branch fix/boats (from 1aed0b6). Scratch + repro scripts:
+/tmp/claude-0/s/691957024189/scratchpad/boatsfix/BOATS-BUILD/ (h.mjs harness on src index.html; t1_continue, t2_steer, berth3, dbg*).
+Browser via flock /tmp/claude-0/s/691957024189/scratchpad/vb.
+
+## WHERE YOU ARE
+- 1 DONE: vehicles.clear(true) -> fixed spots s.v=null, _fresh=2 s, _streamTimer=0; _streamFixed refills while _fresh>0 whoever looks
+  (skips only if Jay stands on the footprint: _onFootprint). t1_continue: spots 0,9,14,18 all back, F boards.
+- 2 DONE: boats.js engine boats auth floor 0.4*|acc| (drive turns, sign by thrust); vehicles._resolveStatic boat wall friction 0.06 (was 0.35).
+- 3 DONE: marinas.build quay-face box x 779.95-783 z 596.8-782 y -3..KERB; boats._groundCheck step >0.6 = wall (back to prevPos, kill vF);
+  propWet = stern in water -> thrust (S backs off a beach). t2_steer s10/s12 no longer climb.
+- 4 DONE: coralmarina edge() gaps at finger roots (fingers walkable); marinas Coral boats alongside west finger, bow 0.4 past tip,
+  doorSide to finger (flank boarding), club north slips riptides. berth3: harbour 15/15, coral B 7/7 (A pocket cases need S, physics OK).
+- 5 DONE: marinas ANCHORS (4) always in blips (noRim far), races offline only; MapView boat cat 'vehicles' + tip; tagline; ui.js What's new.
+- 6 DONE: Water.decor + addDecorBoat/decorBoatNear (westnorth-kit, redwater, palomacove, gateway register); marinas.lookalike
+  (main.js F miss, swim.tryBoard miss; bay movers too; 4 s cooldown). t5: toast on pontoon + swimming, none at a real boat.
+- 7 DONE: marinas.hire online (no early return) + _tieUp; mp-world._askToEnter: undriven puppet BOAT w/o ent -> jk (owner hands
+  over) or tk (owner gone); a player's car still "Can't get in". 'jk' handler hands over our owned undriven boat (<5 m/s, asker
+  within 15 m); puppetDriver(); swim._findBoat allows undriven puppet boats online, tryBoard(v) puppet -> _askToEnter;
+  mp-combat.onHandOver swim -> swim.tryBoard(v). mp-session._driftingV: our last vehicle's V keeps going while it drifts (+1.5 s);
+  mp-puppets: held puppet speed 0. (Tried and dropped: refilling a spot under an idle puppet: asymmetric worlds, broke mp-test 5.)
+- 8 DONE: boats.js no-driver wet drag exp(-1.2 dt): Thunderchild bail 29 m/s -> 22.6 m.
+- low DONE: hired boats saved; passenger seen (passAnchor, posePassenger, mp-puppets mode 6); puppet boat engine/prop.
+- tests: tools/boats-play.mjs 20/20; boats-test 31/31 (quay-face skip in the sink case); smoke, save, sky 60/60, outbreak 43/43;
+  perf docs/dev/perf/boats-fix.md (no change); mp-test 36 PASS (boat hand-over, car stays). mp-test 5 boat case placed A under the
+  finger (new layout): now from above.
+## NEXT
+mp-test 3,5,16,35,36: 52/52. smoke+save rerun after the last vehicles.js touch -> commit (server/node_modules symlink NOT
+committed) -> handback.
+
+---- (older: the original BOATS-BUILD log, v3.3.0) ----
+
 # BOATS-BUILD notes (running log)
 
 Worktree /home/user/gta6-wild/boats/vicehaven, branch wild/boats (from 8b89f01 = v3.2.2).

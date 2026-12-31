@@ -513,6 +513,7 @@
     const fh = o.fh || 1.6; // freeboard above y0
     const along = axis === 'x';
     const P = (a, c, y) => (along ? [x + a * dir, y, z + c] : [x + c, y, z + a * dir]);
+    if (VH.Water && VH.Water.addDecorBoat) VH.Water.addDecorBoat(x, z, w / 2, len / 2, along ? Math.PI / 2 : 0); // (scenery: F says so, marinas.js)
     const hl = len / 2;
     // Hull: a box for the stern two-thirds and a wedge for the bow.
     const sternEnd = hl * 0.35;

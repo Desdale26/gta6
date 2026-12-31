@@ -1000,13 +1000,27 @@
       P[17] = g.police ? g.police.level | 0 : 0;
       const o = this.net.out;
       o.p = P;
-      o.v = v && v.netId && !v.puppet ? this._fillV(v) : 0;
+      // Our car or boat: the one we are in, else the one we just got out of while it still moves (a boat left at
+      // speed drifts on for a few seconds: others see it slow and stop where it really is) and a moment more.
+      let sv = v && v.netId && !v.puppet ? v : null;
+      if (sv) sv._mpDriftAt = Date.now();
+      else if (!p.passengerOf) sv = this._driftingV();
+      o.v = sv ? this._fillV(sv) : 0;
       if (this.world) this.world.fill(o);
       if (this.pendingD.size) {
         const d = o.d || (o.d = {});
         for (const k of Object.keys(d)) if (!this.pendingD.has(+k)) delete d[k];
         for (const [nid, D] of this.pendingD) d[nid] = D;
       } else o.d = null;
+    }
+
+    /** The vehicle we last drove, ours still, while it moves on without us (and 1.5 s after it stops). */
+    _driftingV() {
+      const lv = this.game.vehicles.lastPlayerCar;
+      if (!lv || lv.removed || lv.puppet || !lv.netId || this.owned.get(lv.netId) !== lv) return null;
+      const now = Date.now();
+      if (lv.speed > 0.2 || Math.abs(lv.vel.y) > 0.5) lv._mpDriftAt = now;
+      return lv._mpDriftAt && now - lv._mpDriftAt < 1500 ? lv : null;
     }
 
     _fillV(v, out) {

@@ -1707,6 +1707,7 @@
   function boatTrailer(world, x, z, yaw, hull, trim) {
     const ctx = world.ctxAt(x, z);
     const fr = C().frame(x, z, yaw);
+    if (VH.Water && VH.Water.addDecorBoat) VH.Water.addDecorBoat(x, z, 1.1, 3.2, yaw); // (scenery: F says so, marinas.js)
     const ob = (f, r, hf, hr, y0, y1, c) => {
       const [px, pz] = fr(f, r);
       ctx.prop.orientedBox(px, pz, hr, hf, yaw, KERB + y0, KERB + y1, c);
