@@ -25273,7 +25273,7 @@ void main() {
       ambient: { crowd: 'market', traffic: 'light', peds: 1.0, cars: 0.6 },
     },
     {
-      id: 'coralmarina', name: 'Coral Marina', tagline: 'Boats you can\'t afford, views you can',
+      id: 'coralmarina', name: 'Coral Marina', tagline: 'Yachts you can\'t afford, speedboats you can borrow',
       rect: { minX: 60.01, maxX: 470, minZ: -1100, maxZ: -661 },
       lot: { min: 26, max: 40 }, alleyChance: 0, emptyLotChance: 0.1,
       archetypes: [
@@ -78395,6 +78395,7 @@ function dedupeName(name, taken, max = 16) {
     const fh = o.fh || 1.6; // freeboard above y0
     const along = axis === 'x';
     const P = (a, c, y) => (along ? [x + a * dir, y, z + c] : [x + c, y, z + a * dir]);
+    if (VH.Water && VH.Water.addDecorBoat) VH.Water.addDecorBoat(x, z, w / 2, len / 2, along ? Math.PI / 2 : 0); // (scenery: F says so, marinas.js)
     const hl = len / 2;
     // Hull: a box for the stern two-thirds and a wedge for the bow.
     const sternEnd = hl * 0.35;
@@ -80788,8 +80789,20 @@ function dedupeName(name, taken, max = 16) {
     world.physics.addBox(x0, y - 0.5, z0, x1, y, z1, o.tag || 'pier', F().SOLID | F().SHOTS);
   }
 
-  /** An invisible wall along one side of a deck over the water, plus a low timber kerb you can see. */
-  function edge(world, x0, z0, x1, z1, y) {
+  /**
+   * An invisible wall along one side of a deck over the water, plus a low timber kerb you can see. gaps (along x,
+   * [x0, x1] each): openings in both, where a finger pontoon meets a jetty (you walk down onto it).
+   */
+  function edge(world, x0, z0, x1, z1, y, gaps) {
+    if (gaps && gaps.length && z0 === z1) {
+      let a = Math.min(x0, x1);
+      for (const [g0, g1] of gaps) {
+        if (g0 > a + 0.3) edge(world, a, z0, g0, z1, y);
+        a = Math.max(a, g1);
+      }
+      if (Math.max(x0, x1) > a + 0.3) edge(world, a, z0, Math.max(x0, x1), z1, y);
+      return;
+    }
     VH.Landmarks.invisibleWall(world, Math.min(x0, x1) - 0.15, Math.min(z0, z1) - 0.15, Math.max(x0, x1) + 0.15, Math.max(z0, z1) + 0.15);
     K().tiles(world, Math.min(x0, x1) - 0.1, Math.min(z0, z1) - 0.1, Math.max(x0, x1) + 0.1, Math.max(z0, z1) + 0.1, (a, b, c, d, ctx) => ctx.wood.box(a, y, b, c, y + 0.18, d, VH.col(0x6b5a44)));
   }
@@ -80816,9 +80829,11 @@ function dedupeName(name, taken, max = 16) {
       waterDeck(world, SEA - 0.3, z0, J.x1, z1, y);
       const hx0 = J.x1, hx1 = J.x1 + J.head.len;
       waterDeck(world, hx0, jt.z - J.head.half, hx1, jt.z + J.head.half, y);
-      // Edges: the jetty's sides (open where it meets the head), the head all round.
-      edge(world, SEA + 0.6, z0, hx0, z0, y);
-      edge(world, SEA + 0.6, z1, hx0, z1, y);
+      // Edges: the jetty's sides (open where it meets the head, and at the root of each finger), the head all round.
+      const roots = [];
+      for (let x = SEA + 14; x < J.x1 - 4; x += J.finger.every) roots.push([x - J.finger.w / 2, x + J.finger.w / 2]);
+      edge(world, SEA + 0.6, z0, hx0, z0, y, roots);
+      edge(world, SEA + 0.6, z1, hx0, z1, y, roots);
       edge(world, hx0, jt.z - J.head.half, hx0, z0, y);
       edge(world, hx0, z1, hx0, jt.z + J.head.half, y);
       edge(world, hx0, jt.z - J.head.half, hx1, jt.z - J.head.half, y);
@@ -80843,10 +80858,11 @@ function dedupeName(name, taken, max = 16) {
           ctx.prop.box(x - 0.2, y, (s < 0 ? z0 : z1) - 0.2 * s - 0.1, x + 0.2, y + 0.25, (s < 0 ? z0 : z1) - 0.2 * s + 0.1, VH.col(0x2b2f35));
           // A boat in the slip to the east of this finger (most slips are full).
           const moored = ((n * 7 + (s > 0 ? 3 : 0)) % 10) < 7;
-          if (!moored && x + J.finger.every < J.x1 - 2) plan.slips.push({ x0: x + J.finger.w / 2 + 0.3, x1: x + J.finger.every - J.finger.w / 2 - 0.3, z: s < 0 ? z0 : z1, s, jz: jt.z, club: !!jt.club });
+          if (!moored && x + J.finger.every < J.x1 - 2) plan.slips.push({ x0: x + J.finger.w / 2 + 0.3, x1: x + J.finger.every - J.finger.w / 2 - 0.3, z: s < 0 ? z0 : z1, s, jz: jt.z, club: !!jt.club, len: J.finger.len });
           if (moored && x + J.finger.every < J.x1 - 2) {
             const bx = x + J.finger.every / 2;
-            const len = 8 + ((n * 5) % 6);
+            // (The yacht club's channel side, toward the breakwater, is narrow: its boats end at the finger tips.)
+            const len = jt.club && s < 0 ? Math.min(8 + ((n * 5) % 6), J.finger.len - 1.2) : 8 + ((n * 5) % 6);
             const bz = s < 0 ? z0 - 1.2 - len / 2 : z1 + 1.2 + len / 2;
             const sail = n % 3 === 0;
             W.boat(world, bx, bz, len, 'z', -s, {
@@ -91964,6 +91980,7 @@ function dedupeName(name, taken, max = 16) {
     const K = C();
     const P = K.frame(x, z, yaw);
     const hull = VH.col(hex || 0xf2efe6), inside = VH.col(0xa8885c), trim = VH.col(0x6b4a30);
+    if (VH.Water && VH.Water.addDecorBoat) VH.Water.addDecorBoat(x, z, 0.75, 1.8, yaw); // (scenery: F says so, marinas.js)
     if (up === false) {
       // Upturned on two trestles: the hull's bottom painted, the gunwale underneath.
       const y0 = KERB + 0.55;
@@ -93940,7 +93957,7 @@ function dedupeName(name, taken, max = 16) {
           return 4;
         });
         game.interaction.on('redwaterBoat', (item, player) => {
-          // A real rowing boat, tied up at the end of the jetty (marinas.js); online, the trip round the island as before.
+          // A real rowing boat, tied up at the end of the jetty (marinas.js, online too); the trip round the island only if it can't tie one up.
           const hired = game.marinas && game.marinas.hire ? game.marinas.hire('rowboat', item, player) : 0;
           if (hired) return hired;
           if (player.money < item.price) {
@@ -96695,6 +96712,7 @@ function dedupeName(name, taken, max = 16) {
   function boatTrailer(world, x, z, yaw, hull, trim) {
     const ctx = world.ctxAt(x, z);
     const fr = C().frame(x, z, yaw);
+    if (VH.Water && VH.Water.addDecorBoat) VH.Water.addDecorBoat(x, z, 1.1, 3.2, yaw); // (scenery: F says so, marinas.js)
     const ob = (f, r, hf, hr, y0, y1, c) => {
       const [px, pz] = fr(f, r);
       ctx.prop.orientedBox(px, pz, hr, hf, yaw, KERB + y0, KERB + y1, c);
@@ -102447,6 +102465,7 @@ function dedupeName(name, taken, max = 16) {
       }
       const [cx, cz] = fr(0, 0);
       ctx.detail.orientedBox(cx, cz, 0.22, 0.4, yaw, y + 0.3, y + 0.32, VH.col(0x1b1d22));
+      if (VH.Water && VH.Water.addDecorBoat) VH.Water.addDecorBoat(x, z, 0.4, 2, yaw); // (on the rack or tied up for show: F says so, marinas.js)
     };
     // The rack: two tiers of kayaks on a timber frame.
     const rx = 1018, rz = J.z - 8;
@@ -102534,7 +102553,7 @@ function dedupeName(name, taken, max = 16) {
 
     /** The kayak hire: pay at the hut, paddle out to the end of the jetty and back (as Willow Lake's rowing boats). */
     _kayak(item, player) {
-      // A real kayak beside the end of the jetty (marinas.js); online, the paddle out and back as before.
+      // A real kayak beside the end of the jetty (marinas.js, online too); the paddle out and back only if it can't tie one up.
       const g = this.game;
       const hired = g.marinas && g.marinas.hire ? g.marinas.hire('kayak', item, player) : 0;
       if (hired) return hired;
@@ -110130,11 +110149,13 @@ vec3 transformed;
   const SEAWALL = 424; // citygen.js seawallX
   const lakes = [];
   const ladders = [];
+  const decor = []; // boats that are only scenery (moored hulls, upturned dinghies): { x, z, hx, hz, yaw }
 
   const Water = {
     BAY_Y,
     lakes,
     ladders,
+    decor,
 
     /** A lake: { name, x, z, rx, rz (bounding half sizes), wy, depth, inside(x, z) }. */
     addLake(l) {
@@ -110146,6 +110167,27 @@ vec3 transformed;
     addLadder(l) {
       ladders.push(l);
       return l;
+    },
+
+    /** A boat that is scenery only, for "not that one" (marinas.js): centre, half width and length, yaw (bow along +z at 0). */
+    addDecorBoat(x, z, hx, hz, yaw) {
+      decor.push({ x, z, hx, hz, yaw: yaw || 0 });
+    },
+
+    /** Is a scenery boat within r of (x, z) (its outline, not its middle)? */
+    decorBoatNear(x, z, r) {
+      for (let i = 0; i < decor.length; i++) {
+        const b = decor[i];
+        const dx = x - b.x;
+        const dz = z - b.z;
+        if (Math.abs(dx) > b.hz + r + b.hx || Math.abs(dz) > b.hz + r + b.hx) continue;
+        const c = Math.cos(b.yaw);
+        const s = Math.sin(b.yaw);
+        const lx = Math.max(0, Math.abs(dx * c - dz * s) - b.hx);
+        const lz = Math.max(0, Math.abs(dx * s + dz * c) - b.hz);
+        if (lx * lx + lz * lz < r * r) return true;
+      }
+      return false;
     },
 
     /** The water surface at (x, z), or null where there is none. */
@@ -110900,8 +110942,12 @@ vec3 transformed;
       if (!g || !g.vehicles) return null;
       let best = null;
       let bd = 2.1;
+      const W = g.mp && g.mp.active ? g.mp.world : null;
       for (const v of g.vehicles.list) {
-        if (v.kind !== 'boat' || v.wrecked || v.noEnter || v.puppet || v.speed > 3.5) continue;
+        if (v.kind !== 'boat' || v.wrecked || v.noEnter || v.speed > 3.5) continue;
+        // (Online, another player's boat too: with nobody at the helm F asks its owner for it, with them at the helm
+        // for a lift; tryBoard.)
+        if (v.puppet && !(W && W.online && W.puppetDriver)) continue;
         if (v.driver && !(v.driver === 'ai' && v.isPolice)) continue;
         if (Math.abs(v.pos.x - p.pos.x) > v.hz + 3 || Math.abs(v.pos.z - p.pos.z) > v.hz + 3) continue;
         const l = v.worldToLocal(p.pos.x, p.pos.z, this._l || (this._l = {}));
@@ -110917,10 +110963,22 @@ vec3 transformed;
     }
 
     /** F in the water: up onto the boat alongside. True if he started to. */
-    tryBoard() {
+    tryBoard(boat) {
       const p = this.p;
-      const v = this.boat || this._findBoat();
-      if (!v || this.phase !== 'swim' || p.frozen) return false;
+      const v = boat || this.boat || this._findBoat();
+      const gm = g();
+      if (!v || this.phase !== 'swim' || p.frozen) {
+        if (!v && this.phase === 'swim' && gm && gm.marinas) gm.marinas.lookalike(p.pos.x, p.pos.z); // (scenery only: "not that one")
+        return false;
+      }
+      if (v.puppet) {
+        // Another player's (online): its owner hands it over, then up he goes (mp-combat.js onHandOver calls back here);
+        // or, with them at the helm, they let him ride along (mp-world.js _lift).
+        const W = gm.mp && gm.mp.active ? gm.mp.world : null;
+        const l = v.worldToLocal(p.pos.x, p.pos.z, {});
+        if (W && W._askToEnter) W._askToEnter({ v, side: l.x >= 0 ? 1 : -1 });
+        return false;
+      }
       const l = v.worldToLocal(p.pos.x, p.pos.z, {});
       // Over the stern (a swim platform, a jet ski's tail) if he is behind it, else over the side.
       const stern = l.z < -v.hz * 0.6;
@@ -110982,7 +111040,13 @@ vec3 transformed;
     prompt() {
       if (this.phase !== 'swim') return null;
       const inp = this.p.input;
-      if (this.boat) return { text: (this.boat.driver === 'ai' ? 'Take the ' : 'Climb aboard the ') + (this.boat.storyName || this.boat.name), key: inp.labelFor('vehicle') };
+      if (this.boat) {
+        const b = this.boat;
+        const gm = g();
+        const W = b.puppet && gm && gm.mp && gm.mp.active ? gm.mp.world : null;
+        const verb = b.driver === 'ai' ? 'Take the ' : W && W.puppetDriver && W.puppetDriver(b) ? 'Ask for a lift on the ' : 'Climb aboard the ';
+        return { text: verb + (b.storyName || b.name), key: inp.labelFor('vehicle') };
+      }
       const e = this.exit;
       if (e && !e.walk) return { text: e.ladder ? 'Climb the ladder' : 'Climb out', key: inp.labelFor('jump') };
       return null;
@@ -112786,6 +112850,7 @@ vec3 transformed;
         // Astride a bike (vehicles/bikes.js) he's on show; in a car, he's out of sight; up at an aircraft's
         // door to jump, there.
         if (this.doorBeat && this.vehicle === this.doorBeat.v) this._doorBeatVisual(dt, alpha);
+        else if (this.passengerOf && this.vehicle && this.vehicle.posePassenger) this.vehicle.posePassenger(this, dt); // (riding along in their open boat, online)
         else if (this.vehicle && this.vehicle.poseRider) this.vehicle.poseRider(this, dt, lookPitch);
         else root.visible = false;
         return rp;
@@ -128404,7 +128469,10 @@ vec3 transformed;
       const vt = vpx * tx + vpz * tz;
       const rt = rz * tx - rx * tz;
       let jt = -vt / (invM + rt * rt * invI);
-      const maxT = 0.35 * j;
+      // (A hull on the water slides along a quay or a pontoon on its fenders: little grip, so with the throttle
+      // pressing it on, it can still pivot away instead of sticking where it touched. Grinding along a wall at speed
+      // scrubs more off.)
+      const maxT = (v.kind === 'boat' ? 0.06 + 0.24 * clamp((Math.abs(vt) - 10) / 8, 0, 1) : 0.35) * j;
       jt = clamp(jt, -maxT, maxT);
       v.vel.x += tx * jt * invM;
       v.vel.z += tz * jt * invM;
@@ -129006,29 +129074,66 @@ vec3 transformed;
     }
 
     _streamFixed(fx, fz) {
+      const mp = this.game.mp && this.game.mp.active ? this.game.mp : null;
       for (const s of this.fixedSpots) {
         const v = s.v;
         const r = s.r || 8;
-        if (v && !v.removed && !v.wrecked && Math.hypot(v.pos.x - s.x, v.pos.z - s.z) < r * 3) continue;
+        // (Online it may be another player's, left by the spot: it stays theirs, and F asks them for it: mp-world.js.)
+        if (v && !v.removed && !v.wrecked && Math.hypot(v.pos.x - s.x, v.pos.z - s.z) < r * 3) {
+          s._owed = false;
+          continue;
+        }
         const d = Math.hypot(s.x - fx, s.z - fz);
-        if (d < 25 || (d < 160 && this.game.isVisible(s.x, (s.y || 0) + 2, s.z, r))) continue;
-        if (this.game.mp && this.game.mp.active && this.game.mp.spotWatched(s)) continue; // nor any other player
+        // Fresh (the world was just reset: a new game, Continue, online or Outbreak, under the fade): straight back,
+        // unless Jay stands on the spot itself; then it is owed, and comes as soon as he steps off it, even in view
+        // (else it would wait until he wandered off, and the boat he saved beside would be missing). Otherwise only
+        // where nobody near is looking.
+        if (this._fresh > 0 || s._owed) {
+          if (this._onFootprint(s, fx, fz)) {
+            if (this._fresh > 0) s._owed = true;
+            continue;
+          }
+        } else {
+          if (d < 25 || (d < 160 && this.game.isVisible(s.x, (s.y || 0) + 2, s.z, r))) continue;
+          if (mp && mp.spotWatched(s)) continue; // nor any other player
+        }
         if (v && !v.removed) {
           // A wreck on the spot is cleared away; one driven off is left where it is,
           // and from now on comes and goes like any other abandoned vehicle.
-          if (v.wrecked && v !== this.player.vehicle) this.remove(v);
-          else if (v !== this.player.vehicle && v !== this.lastPlayerCar) {
+          if (v.wrecked && v !== this.player.vehicle && !v.puppet) this.remove(v);
+          else if (v !== this.player.vehicle && v !== this.lastPlayerCar && !v.puppet) {
             v.keep = false;
             v.persistent = !!v.missionOwned;
           }
         }
-        if (this.list.some((o) => !o.removed && o !== v && Math.hypot(o.pos.x - s.x, o.pos.z - s.z) < r)) continue;
+        if (this.list.some((o) => !o.removed && (o !== v || o.puppet) && Math.hypot(o.pos.x - s.x, o.pos.z - s.z) < r)) continue;
         const nv = this.spawn(s.type, s.x, s.z, s.yaw || 0, { color: s.color, persistent: true, sleeping: true, role: 'parked', y: s.y });
         nv.keep = true;
         nv.fixedSpot = s;
         if (s.onSpawn) s.onSpawn(nv);
         s.v = nv;
+        s._owed = false;
       }
+    }
+
+    /**
+     * Is (x, z) inside where a fixed spot's vehicle would stand (its length and width, a little more)? A moored boat's
+     * only counts in the water: Jay on the pontoon or quay beside it (the edge he stands on to board) is not on it.
+     */
+    _onFootprint(s, x, z) {
+      const T = VH.CarModels && VH.CarModels.TYPES[s.type];
+      if (T && T.kind === 'boat' && VH.Water) {
+        const p = this.player;
+        const wy = VH.Water.surface(x, z);
+        if (p && p.state !== 'swim' && wy !== null && p.pos.y > wy + 0.25) return false;
+      }
+      const hz = (T && T.length ? T.length / 2 : 3) + 0.6;
+      const hx = (T && T.width ? T.width / 2 : 1.5) + 0.6;
+      const dx = x - s.x;
+      const dz = z - s.z;
+      const c = Math.cos(s.yaw || 0);
+      const n = Math.sin(s.yaw || 0);
+      return Math.abs(dx * n + dz * c) < hz && Math.abs(dx * c - dz * n) < hx;
     }
 
     // ------------------------------------------------------------- frame
@@ -129036,6 +129141,7 @@ vec3 transformed;
       if (this.entry) this.entry.update(dt);
       if (this.eject) this.eject.update(dt);
       this._streamTimer -= dt;
+      if (this._fresh > 0) this._fresh -= dt;
       if (this._streamTimer <= 0) {
         this._streamTimer = 0.5;
         this._streamParked(focus.x, focus.z);
@@ -129098,6 +129204,13 @@ vec3 transformed;
       for (const s of this.spots) {
         s.used = !!s.blocked; // (a driveway, a gate, a fixed spot's kerb: never parked in)
         s.vehicle = null;
+      }
+      // The planes, tanks and moored boats were cleared too: each spot fills again on the next stream, whoever
+      // is looking (the world is reset under a fade), not only once Jay has wandered off and looked away.
+      if (all) {
+        for (const s of this.fixedSpots) s.v = null;
+        this._fresh = 2; // (seconds: the fade and the title card)
+        this._streamTimer = 0;
       }
       this.nitro = 0.6;
     }
@@ -136080,6 +136193,14 @@ vec3 transformed;
       this.body.add(this.seatAnchor);
       this.wheels = [];
       this.anchors = { driverSeat: { x: this.seatAnchor.position.x || 0.35, y: T.seat.y, z: T.seat.z } };
+      // Where someone riding along sits (online: Boat.posePassenger): across from an off-centre helm, else behind it.
+      if (T.spec.seats > 1 && T.pose !== 'cabin') {
+        this.passAnchor = new THREE.Object3D();
+        const sa = this.seatAnchor.position;
+        if (T.seat.x) this.passAnchor.position.set(-sa.x, sa.y, sa.z);
+        else this.passAnchor.position.set(0, sa.y, sa.z - (T.pose === 'row' ? 1.05 : 0.8));
+        this.body.add(this.passAnchor);
+      }
       this._lit = null;
       this._siren = null;
       this.setHeadlights(false);
@@ -136506,6 +136627,9 @@ vec3 transformed;
       const k2 = (P.thrust * 0.75) / (top * top);
       const airborne = this.airTime > 0.05;
       const wet = this.onWater && !airborne ? 1 : 0;
+      // The drive is at the stern: with that in the water it still pushes (run up a beach or a slipway bow first,
+      // astern backs it off even with the middle of the hull on the sand).
+      const propWet = !airborne && (wet || (W && W.surface(sternX, sternZ) !== null)) ? 1 : 0;
       let thrust = 0;
       const acc = inp.accel;
       // Rowed or paddled: the boat surges with each stroke.
@@ -136516,9 +136640,12 @@ vec3 transformed;
         thrust = acc * P.thrust * pulse;
       } else if (acc > 0) thrust = acc * P.thrust;
       else if (acc < 0) thrust = this.vF > 0.6 ? acc * P.thrust * 0.9 : acc * P.thrust * 0.45 * (1 - smoothstep(top * 0.18, top * 0.28, -this.vF));
-      thrust *= wet * (1 - this.aground * (acc < 0 ? 0.1 : 0.75)); // (aground, astern still shoves it off)
+      thrust *= propWet * (1 - this.aground * (acc < 0 ? 0.1 : 0.75)); // (aground, astern still shoves it off)
       const drag = k1 * this.vF + k2 * this.vF * Math.abs(this.vF) * (acc < 0 && this.vF > 0 ? 1.6 : 1);
       this.vF += (thrust - drag * (wet ? 1 : 0.05)) * dt;
+      // Nobody at the helm (he went over the side): with no power it drops off the plane and settles, stopping within
+      // a few lengths instead of coasting off across the bay, near enough to swim back to.
+      if (!this.driver && wet) this.vF *= Math.exp(-1.2 * dt);
       // Sideways: the hull bites (less in a power slide, less still on an airboat), and some of the slide carries on forward.
       const grip = P.grip * (inp.handbrake ? 0.32 : 1) * (wet ? 1 : 0.05);
       const keep = Math.exp(-grip * dt);
@@ -136530,9 +136657,15 @@ vec3 transformed;
       // Turning: rudder (or jet) authority grows with speed; a jet steers with the throttle at a crawl; a paddler turns on the spot.
       const sp = Math.abs(this.vF);
       let auth = Math.pow(clamp(sp / 3.5, 0, 1), 0.7) * (1 - 0.3 * smoothstep(top * 0.6, top, sp));
+      let dirSign = this.vF < -0.3 && !P.human ? -1 : 1;
       if (P.jet) auth = Math.max(auth, 0.45 * Math.abs(acc));
-      if (P.human) auth = Math.max(auth, 0.75);
-      const dirSign = this.vF < -0.3 && !P.human ? -1 : 1;
+      else if (P.human) auth = Math.max(auth, 0.75);
+      else if (0.4 * Math.abs(acc) > auth) {
+        // An outboard or a sterndrive turns its whole drive: with the throttle open it swings the stern round from
+        // rest (out of a berth, off a pontoon it was pushed against), ahead or astern.
+        auth = 0.4 * Math.abs(acc);
+        dirSign = acc < 0 ? -1 : 1;
+      }
       const want = inp.steer * P.turn * auth * dirSign * (inp.handbrake ? 1.35 : 1) * (wet ? 1 : 0.15);
       const turnRate = 3.2 * Math.pow(1500 / this.mass, 0.2);
       this.omega += clamp(want - this.omega, -turnRate * dt, turnRate * dt);
@@ -136657,9 +136790,43 @@ vec3 transformed;
       const ph = this.sys.physics;
       const P = this.P;
       const keel = this.pos.y - P.draft;
-      const fBow = this._floorAt(this.hz * 0.8, W, ph);
-      const fMid = this._floorAt(0, W, ph);
-      const fStern = this._floorAt(-this.hz * 0.8, W, ph);
+      let fBow = this._floorAt(this.hz * 0.8, W, ph);
+      let fMid = this._floorAt(0, W, ph);
+      let fStern = this._floorAt(-this.hz * 0.8, W, ph);
+      // A step up out of the water (a quay's face, a dock) is a wall, not a ramp: back to where it was, the speed
+      // into it gone, never lifted up onto it. (A beach or a slipway rises gently: that still runs it aground.)
+      const STEP = 0.6;
+      if (Math.max(fBow, fMid, fStern) > keel + STEP && fMid <= keel + STEP && this.aground < 0.5) {
+        const sn = Math.sin(this.yaw);
+        const cs = Math.cos(this.yaw);
+        const end = fBow > keel + STEP ? 1 : fStern > keel + STEP ? -1 : 0;
+        const vF = this.vel.x * sn + this.vel.z * cs;
+        this.pos.x = this.prevPos.x;
+        this.pos.z = this.prevPos.z;
+        if (end && vF * end > 0) {
+          // Head (or stern) on: what was going that way stops, with a little bounce.
+          this.vel.x -= sn * vF * 1.2;
+          this.vel.z -= cs * vF * 1.2;
+          this.omega *= 0.5;
+        } else {
+          this.vel.x *= 0.3;
+          this.vel.z *= 0.3;
+        }
+        if (Math.abs(vF) > 2 && this._scrapeT <= 0) {
+          this._scrapeT = 0.3;
+          const g = this.sys.game;
+          if (g && g.audio && g.audio.scrape && this.driver === 'player') g.audio.scrape(clamp(Math.abs(vF) / 12, 0.2, 0.8), 0);
+          if (Math.abs(vF) > 7) this.damage((Math.abs(vF) - 7) * 8, null, 'crash');
+        }
+        if (Math.max(this._floorAt(this.hz * 0.8, W, ph), this._floorAt(-this.hz * 0.8, W, ph)) > keel + STEP) {
+          // (Swung into it, not driven: the turn goes back too.)
+          this.yaw = this.prevYaw;
+          this.omega = 0;
+        }
+        fBow = this._floorAt(this.hz * 0.8, W, ph);
+        fMid = this._floorAt(0, W, ph);
+        fStern = this._floorAt(-this.hz * 0.8, W, ph);
+      }
       const fl = Math.max(fBow, fMid, fStern);
       if (fl > keel - 0.02) {
         // Up on the bottom: the hull rests on it, tilted along it, and the water (or the sand) stops it.
@@ -136728,19 +136895,30 @@ vec3 transformed;
       super.updateVisual(dt, alpha, night);
       const m = this.model;
       const T = this.def;
+      // Another player's boat (online, a puppet: mp-puppets.js moves it, no physics here): its engine note, propeller
+      // and oars go by the throttle and the speed its owner sends.
+      const pp = this.puppet;
+      if (pp) {
+        const on = pp.driven && !this.wrecked;
+        const sp = Math.abs(this.vF || 0);
+        this.throttle = damp(this.throttle, on ? Math.abs(this.input.accel || 0) : 0, 4, dt);
+        this.rpm = on ? clamp(0.12 + 0.55 * (sp / this.P.top) + 0.38 * this.throttle, 0.1, 1.1) : Math.max(0.1, (this.rpm || 0) - dt);
+        if (this.P.human && on && (this.throttle > 0.05 || sp > 0.3)) this.stroke += dt * 1.15 * PI * 2 * 0.55;
+      }
+      const driven = !!this.driver || !!(pp && pp.driven);
       // The airboat's propeller, the oars, the paddle.
       if (m.part) {
-        if (this.type === 'marshhog') m.part.rotation.z += dt * (6 + this.rpm * 70) * (this.driver ? 1 : 0.2);
+        if (this.type === 'marshhog') m.part.rotation.z += dt * (6 + this.rpm * 70) * (driven ? 1 : 0.2);
         else if (this.type === 'rowboat') {
           const ph = this.stroke;
-          const k = this.driver ? 1 : 0;
+          const k = driven ? 1 : 0;
           const swing = Math.sin(ph) * 0.65 * k;
           const dip = (Math.cos(ph) > 0 ? -0.18 : 0.12) * k - (1 - k) * 0.05;
           m.part.rotation.set(0, swing, dip, 'YXZ');
           if (m.part2) m.part2.rotation.set(0, -swing, -dip, 'YXZ');
         } else if (this.type === 'kayak') {
-          m.part.visible = !!this.driver;
-          if (this.driver) m.part.rotation.set(0, Math.sin(this.stroke * 0.5) * 0.35, Math.sin(this.stroke * 0.5) * 0.55, 'YXZ');
+          m.part.visible = driven;
+          if (driven) m.part.rotation.set(0, Math.sin(this.stroke * 0.5) * 0.35, Math.sin(this.stroke * 0.5) * 0.55, 'YXZ');
         }
       }
       if (this.isPolice) m.setSiren(this.siren && !this.wrecked ? this.sirenTime : null);
@@ -136852,6 +137030,23 @@ vec3 transformed;
       if (p._recoil > 0) p._recoil = Math.max(0, p._recoil - dt * 9);
     }
 
+    /** Someone riding along (online: another player in the passenger seat, mp-puppets.js): sat there, holding on. */
+    posePassenger(p, dt) {
+      const T = this.def;
+      const root = p.model.root;
+      const a = this.model.passAnchor;
+      if (!a) {
+        root.visible = false;
+        return;
+      }
+      this.model.root.updateMatrixWorld(true);
+      a.matrixWorld.decompose(root.position, root.quaternion, _s);
+      root.visible = true;
+      const P = this._passPose || (this._passPose = Object.assign({ w: 1 }, POSES[T.pose === 'astride' || T.pose === 'stand' ? T.pose : 'seat']));
+      const anim = this._passAnim || (this._passAnim = { speed: 0, grounded: true, vy: 0, crouch: 0, aim: 0, reload: 0, climb: -1, pose: P, sprint: false, backwards: false, land: 0, lookPitch: 0, weaponPose: null, recoil: 0 });
+      p.model.animate(dt, anim);
+    }
+
     // ------------------------------------------------------------------ the HUD and sound
     hudInfo() {
       const kmh = Math.abs(this.vF) * 3.6;
@@ -136884,7 +137079,7 @@ vec3 transformed;
     }
 
     updateEngineVoice(vo, gain, pan) {
-      const on = !!this.driver && !this.wrecked;
+      const on = (!!this.driver || !!(this.puppet && this.puppet.driven)) && !this.wrecked;
       if (vo.engine) vo.engine.update({ rpm: on ? this.rpm : 0.1, throttle: on ? this.throttle : 0, load: on ? this.throttle * 0.8 : 0, gain: on ? gain : gain * 0.25, pan });
       if (vo.wash) vo.wash.update({ speed: this.onWater ? this.speed : 0, slap: this.slap, gain, pan });
     }
@@ -214461,8 +214656,9 @@ vec3 transformed;
  *
  * Registered as a district builder with no plots (like bay.js), so its
  * build() lays the ladders and the slipway into the chunks and its System
- * runs with the others (game.marinas). Offline only: online the boats you
- * take sync like any vehicle; the races, the police boats and the hire wait.
+ * runs with the others (game.marinas). Online the boats you take (and the
+ * ones you hire) sync like any vehicle, and the map shows where they are; the
+ * races and the police boats wait.
  */
 (function () {
   'use strict';
@@ -214521,6 +214717,8 @@ vec3 transformed;
     },
   ];
   const MEDALS = ['gold', 'silver', 'bronze'];
+  // The map's markers for where the boats are (Marinas.blips).
+  const ANCHORS = [[QUAY - 12, 680, 'Boats: Paloma Harbour (the Old Paloma quay)'], [560, -930, 'Boats: Coral Marina'], [1066, 1537, 'Jet skis and kayaks: Paloma Cove'], [-1470, 1290, 'Rowing boats and the airboat: Willow Lake']];
   // The middle of each bridge's navigation span (island.js SPANS), where boats pass between the lagoon and the bays.
   const MOUTHS = [{ x: 602, z: -288 }, { x: 602, z: 790 }];
 
@@ -214597,6 +214795,9 @@ vec3 transformed;
       }
     }
     for (const z of [606, 655, 700, 742, 772]) ladder(world, QUAY - 0.1, z + 0.5, -PI / 2, KERB, -2.4);
+    // The quay's face, solid from the harbour bed up to the kerb: a boat bumps along it and never climbs it (a car
+    // still drives off the top, a swimmer still climbs out over it). The slipway, south of it, stays open.
+    world.physics.addBox(QUAY - 0.05, -3, SLIP.z1 + 0.2, QUAY + 3, KERB, 782, 'stone', VH.COLLIDE.SOLID | VH.COLLIDE.SHOTS);
     if (VH.Water) VH.Water.addLadder({ x: 1078.1, z: 1548, yaw: PI / 2, top: KERB + 0.05 });
     slipway(world);
   }
@@ -214689,18 +214890,24 @@ vec3 transformed;
         };
         this.spots.push(V.addFixedSpot(s));
       };
-      // Coral Marina: stern-to the jetties in the empty slips, bows out into the fairway between the jetties.
+      // Coral Marina: in the empty slips, alongside the finger pontoon on their west side, bows out level with its end
+      // (clear of the slip the moment they move: open water ahead and to the east, the marina's way out). You walk
+      // down the finger to step aboard. The yacht club's north slips look straight at the breakwater across a narrow
+      // channel: jet skis there, which turn in their own length.
       const M = W && W.marinaPlan;
       if (M) {
-        const order = ['swift', 'riptide', 'launch', 'swift', 'riptide', 'swift', 'launch', 'riptide'];
+        const order = ['swift', 'launch', 'riptide', 'swift', 'riptide', 'swift', 'launch', 'riptide'];
         let n = 0;
         for (const slip of M.slips) {
           if (n >= order.length) break;
-          const type = order[n];
+          const type = slip.club && slip.s < 0 ? 'riptide' : order[n];
           const B = VH.Boats.TYPES[type];
           if (slip.x1 - slip.x0 < B.spec.width + 2) continue;
           const hz = B.spec.length / 2;
-          add({ type, x: (slip.x0 + slip.x1) / 2, z: slip.z + slip.s * (0.5 + hz), yaw: slip.s > 0 ? 0 : PI, side: 1, stern: true });
+          const hx = B.spec.width / 2;
+          const yaw = slip.s > 0 ? 0 : PI;
+          // (The finger is to the west, -x: on the boat's left with its bow south, on its right with its bow north.)
+          add({ type, x: slip.x0 + hx, z: slip.z + slip.s * ((slip.len || 10) + 0.4 - hz), yaw, side: slip.s > 0 ? -1 : 1, slip: true });
           n++;
         }
         // The Thunderchild alongside the south edge of the last jetty's head, bow east to open water (clear of the Marina Run's slalom).
@@ -214724,48 +214931,60 @@ vec3 transformed;
       }
     }
 
-    /** Willow Lake's rowing boats and Paloma Cove's kayaks: paid for at the hut, one waits at the jetty. */
+    /** Willow Lake's rowing boats and Paloma Cove's kayaks: paid for at the hut, one waits at the jetty (online too). */
     hire(kind, item, player) {
       const g = this.game;
       const price = item.price;
-      if (g.mp && g.mp.active) return 0; // (online: the old trip round the island, redwater.js / palomacove.js)
       if (player.money < price) {
         VH.events.emit('notify', { title: 'Not enough cash', text: (kind === 'kayak' ? 'A kayak' : 'A rowing boat') + ' is ' + VH.util.formatMoney(price) + ' an hour.', icon: '✕', tone: 'bad' });
         return 1;
       }
-      let at = null;
-      if (kind === 'rowboat') {
-        const WJ = g.world.willowJetty;
-        if (!WJ) return 0;
-        const [x, z] = WJ.J(26.5, -(WJ.w / 2 + 1.05));
-        at = { x, z, yaw: WJ.yaw, side: 1, where: 'at the end of the jetty' };
-      } else {
-        at = { x: 1068, z: 1544.6, yaw: PI / 2, side: -1, where: 'beside the end of the jetty' };
-      }
-      // Last hour's boat, if it is still about, goes back; the new one ties up.
-      const old = this.hired[kind];
-      if (old && !old.removed && old !== g.player.vehicle) g.vehicles.remove(old);
-      const blocked = g.vehicles.list.some((o) => !o.removed && o !== old && Math.hypot(o.pos.x - at.x, o.pos.z - at.z) < 2.5);
-      if (blocked) {
+      const v = this._tieUp(kind);
+      if (v === null) return 0;
+      if (!v) {
         VH.events.emit('notify', { title: 'Hang on', text: 'Something is tied up where the boat goes. Move it and try again.', icon: '⚓' });
         return 1;
       }
       player.money -= price;
       VH.events.emit('money:changed', { delta: -price, reason: kind === 'kayak' ? 'Paloma Cove' : 'Willow Lake' });
+      this.hires++;
+      VH.events.emit('notify', { title: kind === 'kayak' ? 'Kayak hired' : 'Rowing boat hired', text: 'It is waiting ' + v._hireWhere + '. ' + g.input.labelFor('vehicle') + ' to get in; ' + g.input.labelFor('moveForward') + ' to ' + (kind === 'kayak' ? 'paddle' : 'row') + '. Have it back whenever.', icon: kind === 'kayak' ? '🛶' : '🚣', tone: 'good' });
+      return 2;
+    }
+
+    /**
+     * The hired boat ties up at its place (last hour's goes back): the boat, false if something is in the way, null
+     * if there is nowhere to tie it. (Also from a save: one paid for and not yet taken out comes back with it.)
+     */
+    _tieUp(kind) {
+      const g = this.game;
+      let at = null;
+      if (kind === 'rowboat') {
+        const WJ = g.world.willowJetty;
+        if (!WJ) return null;
+        const [x, z] = WJ.J(26.5, -(WJ.w / 2 + 1.05));
+        at = { x, z, yaw: WJ.yaw, side: 1, where: 'at the end of the jetty' };
+      } else if (kind === 'kayak') {
+        at = { x: 1068, z: 1544.6, yaw: PI / 2, side: -1, where: 'beside the end of the jetty' };
+      } else return null;
+      const old = this.hired[kind];
+      if (old && !old.removed && old !== g.player.vehicle) g.vehicles.remove(old);
+      const blocked = g.vehicles.list.some((o) => !o.removed && o !== old && Math.hypot(o.pos.x - at.x, o.pos.z - at.z) < 2.5);
+      if (blocked) return false;
       const v = g.vehicles.spawn(kind, at.x, at.z, at.yaw, { persistent: true, sleeping: true, role: 'parked' });
       v.doorSide = at.side;
       v.keep = true;
       v.hired = true;
+      v._hireWhere = at.where;
       this.hired[kind] = v;
-      this.hires++;
-      VH.events.emit('notify', { title: kind === 'kayak' ? 'Kayak hired' : 'Rowing boat hired', text: 'It is waiting ' + at.where + '. ' + g.input.labelFor('vehicle') + ' to get in; ' + g.input.labelFor('moveForward') + ' to ' + (kind === 'kayak' ? 'paddle' : 'row') + '. Have it back whenever.', icon: kind === 'kayak' ? '🛶' : '🚣', tone: 'good' });
-      return 2;
+      return v;
     }
 
     _entered(e) {
       const v = e && e.v;
       if (!v || v.kind !== 'boat') return;
       const g = this.game;
+      if (v.hired) v._taken = true; // (out on the water now: a save no longer ties it up again, serialize)
       this.boatsTaken[v.type] = true;
       this._ach('boat_first');
       if (v.type === 'patrol') this._ach('police_boat');
@@ -215350,9 +215569,45 @@ vec3 transformed;
       }
     }
 
+    /**
+     * F found nothing to get into (on foot or swimming, main.js / swim.js): beside a boat that is only scenery (a
+     * moored hull, a bay boat going by, one on a trailer), say so, and where the real ones are. Not more than
+     * every few seconds. True if it spoke.
+     */
+    lookalike(x, z) {
+      const g = this.game;
+      const W = VH.Water;
+      if (!W || !g.hud || g.time - (this._lookT === undefined ? -99 : this._lookT) < 4) return false;
+      let near = W.decorBoatNear(x, z, 4.5);
+      if (!near) {
+        for (const rec of this._movers || []) {
+          if (!rec.b.root.visible) continue;
+          const col = rec.cols[0];
+          const dx = x - col.cx;
+          const dz = z - col.cz;
+          if (Math.abs(dx) > 40 || Math.abs(dz) > 40) continue;
+          const lx = Math.max(0, Math.abs(dx * col.cos - dz * col.sin) - col.hx);
+          const lz = Math.max(0, Math.abs(dx * col.sin + dz * col.cos) - col.hz);
+          if (lx * lx + lz * lz < 4.5 * 4.5) {
+            near = true;
+            break;
+          }
+        }
+      }
+      if (!near) return false;
+      this._lookT = g.time;
+      const at = (a) => Math.hypot(x - a[0], z - a[1]) < 160;
+      g.hud.showToast(at(ANCHORS[3]) ? 'Not that one. Rowing boats are for hire at the hatch by the jetty.' : at(ANCHORS[2]) ? 'Not that one. Kayaks are for hire at the hut on the beach; the jet skis wait in the shallows.' : 'Not that one. Boats you can take are marked ⚓ on the map.');
+      return true;
+    }
+
     // ----------------------------------------------------------- map and phone
     blips(out, missionRunning) {
-      if (missionRunning || (this.game.mp && this.game.mp.active)) return;
+      // Where the boats are: one marker for each harbour, always (on a job and online too): the big map shows them
+      // at any distance, the radar's rim only within 1400 m.
+      const P = this.game.player;
+      for (const [x, z, label] of ANCHORS) out.push({ x, z, type: 'boat', label, noRim: Math.hypot(P.pos.x - x, P.pos.z - z) > 1400 });
+      if (missionRunning || (this.game.mp && this.game.mp.active)) return; // (the races wait: offline and off the job only)
       if (this.run) {
         const R = this.run.R;
         const [x, z] = R.gates[this.run.next];
@@ -215363,11 +215618,6 @@ vec3 transformed;
         const [x, z] = R.gates[0];
         const rec = this.records[R.id];
         out.push({ x, z, type: 'boatrace', label: R.name + ' (boat race' + (rec && rec.medal ? ', your best: ' + rec.medal : '') + ')' });
-      }
-      // Where the boats are: one marker for each harbour.
-      const P = this.game.player;
-      for (const [x, z, label] of [[QUAY - 12, 680, 'Boats: Paloma Harbour'], [560, -930, 'Boats: Coral Marina'], [1066, 1537, 'Jet skis and kayaks: Paloma Cove'], [-1470, 1290, 'Rowing boats and the airboat: Willow Lake']]) {
-        if (Math.hypot(P.pos.x - x, P.pos.z - z) < 1400) out.push({ x, z, type: 'boat', label });
       }
     }
 
@@ -215396,7 +215646,14 @@ vec3 transformed;
     }
 
     serialize() {
-      return { records: this.records, hires: this.hires }; // (the distance swum is one of the player's stats: missions.js saves those)
+      // (A hired boat still waiting at its jetty comes back with the save; one Jay sits in comes back as his vehicle,
+      // missions.js. The distance swum is one of the player's stats: missions.js saves those.)
+      const g = this.game;
+      const waiting = Object.keys(this.hired).filter((k) => {
+        const v = this.hired[k];
+        return v && !v.removed && !v.wrecked && v !== g.player.vehicle && !v._taken;
+      });
+      return { records: this.records, hires: this.hires, hired: waiting.length ? waiting : undefined };
     }
 
     load(d) {
@@ -215411,6 +215668,7 @@ vec3 transformed;
       }
       this.hires = (d && +d.hires) || 0;
       this._swimDone = false;
+      if (d && Array.isArray(d.hired)) for (const k of d.hired) if (k === 'rowboat' || k === 'kayak') this._tieUp(k);
     }
 
     reset() {
@@ -215482,7 +215740,7 @@ vec3 transformed;
   }
   const MV = VH.MapView;
   if (MV && MV.TYPES) MV.TYPES.boatrace = { name: 'Boat race', cat: 'jobs', cluster: true, labelAt: 0.75, tip: 'A boat race on the water. Bring the boat it names into the start ring and stop there to start.' };
-  if (MV && MV.TYPES) MV.TYPES.boat = { name: 'Boats', cat: 'places', labelAt: 0.5, tip: 'Boats moored here: walk up to one alongside and press F (or swim up to it). Boat races start from the rings on the water.' };
+  if (MV && MV.TYPES) MV.TYPES.boat = { name: 'Boats', cat: 'vehicles', labelAt: 0.5, tip: 'Boats you can take. At Coral Marina walk down the pontoon beside one; at Paloma Harbour step aboard over the stern from the quay; or swim up to any of them. Then F. Boat races start from the rings on the water.' };
 
   VH.Marinas = Marinas;
   VH.Marinas.RACES = RACES;
@@ -220710,7 +220968,7 @@ vec3 transformed;
       };
       body.append(el('p', 'whatsnew-lead', 'The Wild Side update: Jay can swim, and the boats are yours. The Gilded Gull casino is open, with a vault under it to rob. Torque Monkeys will tune anything you drive in, a wingsuit and a rocket pack take you up, Outbreak waits in the Arcade, your driving earns a street score with a stunt park to show off in, and motorbikes are no longer bulletproof (nor are the people on them).'));
       item('🏊  Swimming', 'Jay swims for real in the bay and on Willow Lake. W/A/S/D swims where you look, Shift is a faster stroke on stamina (the bar at the bottom right), and he treads water when you stop. Space at the edge of a quay, a jetty or the seawall takes a running dive over the railing; Space at a low edge climbs out, and there are ladders up the jetty heads and quays. Walk into the sea at Paloma Cove, or down a slipway. Guns stay holstered while he swims. Drive a car off the quay and it sinks: he swims up out of it. F at a boat\'s side or stern climbs aboard.');
-      item('🚤  Boats', 'Seven boats to take out: the Kobo Riptide jet ski, the Hask Harbour Launch, the Ardea Swift 22 speedboat and the Dunmore Thunderchild offshore at Coral Marina and Paloma Harbour, jet skis on the beach at Paloma Cove, the Thornbury Marsh Hog airboat on Willow Lake, and rowing boats ($8) and kayaks ($6) to hire. They ride the swell, climb up onto the plane, bank into turns, power-slide (Space), hop each other\'s wakes and run aground on the beaches. Isla Paloma\'s two bridges now rise over a channel, so you can take a boat out from the lagoon under them. Four boat races with medals and cash: the Lagoon Sprint, the Marina Run, the Grand Tour and the Willow Lake Slalom (on the map and in the phone\'s Jobs; stop in the start ring to begin). At three stars the Harbour Patrol comes out and shoots at you; swim up to a stopped patrol boat and F takes it. Boats and swimming work online too.');
+      item('🚤  Boats', 'Seven boats to take out: the Kobo Riptide jet ski, the Hask Harbour Launch, the Ardea Swift 22 speedboat and the Dunmore Thunderchild offshore at Coral Marina and Paloma Harbour, jet skis in the shallows at Paloma Cove, the Thornbury Marsh Hog airboat on Willow Lake, and rowing boats ($8) and kayaks ($6) to hire. To take one: at Coral Marina walk down the pontoon beside it, at Paloma Harbour step aboard over the stern from the quay, or swim up to any of them, and press F (the anchor markers on the map show where they are). They ride the swell, climb up onto the plane, bank into turns, power-slide (Space), hop each other\'s wakes and run aground on the beaches. Isla Paloma\'s two bridges now rise over a channel, so you can take a boat out from the lagoon under them. Four boat races with medals and cash: the Lagoon Sprint, the Marina Run, the Grand Tour and the Willow Lake Slalom (on the map and in the phone\'s Jobs; stop in the start ring to begin). At three stars the Harbour Patrol comes out and shoots at you; swim up to a stopped patrol boat and F takes it. Boats and swimming work online too.');
       item('🎰  The Gilded Gull', 'A casino on the Neon Strand. Walk up the steps onto a real gaming floor and press E at a seat: three kinds of slot machine (Gull Rush, Tiki Fortune and Neon Sevens, each showing its payout rate), blackjack (six decks, 3:2, doubles and splits) and single-zero roulette on a board you click, with the wheel and the ball spun in front of you. Chips are cash and the house edge is honest. Get a drink at the Crow\'s Nest bar. Street Rep 8 or $25,000 in your pocket gets you past the rope into the Gilded Room, with limits up to $10,000 a hand. Pull a gun and security will ask you once to put it away. The casino is shut in Multiplayer.');
       item('💰  The Gilded Cage', 'Play at the Gilded Gull once and reach Street Rep 12, and Dolores Finch, the casino\'s old pit boss, has a job for you. Her planning board is in a lock-up on Lantana Avenue: three prep jobs (a keycard and a uniform, a getaway car or a helicopter for the roof, and photos of the cameras), then a crew of drivers, hackers and gunmen, each taking a cut. Go in quiet at 02:30 in a stolen uniform, or loud with a charge on the dock door, a drill on the vault and four stars on the way out. $400,000 to $2,000,000 a go once everyone is paid, and you can do it again after a while. Pause → Abandon job drops a prep.');
       item('🔧  Torque Monkeys', 'Two tuning shops, in Ironside and Southgate. Drive into the bay and stop: A/D try a part on, E buys it, Space is done. Performance: engine tunes up to the Monkey Mk IV, a twin-scroll turbo that whooshes, race brakes, lowered, slammed or raised suspension, bigger nitro tanks, slicks or drift tyres and coloured tyre smoke. Looks: 12 sets of rims, wings, bonnets, body kits, paint in five finishes up to chrome, liveries, neon underglow (U switches it on and off), window tint, six horns (one plays a tune) and your own number plate. Bikes get the engine, brakes, tyres, smoke, paint and horn. Street Rep takes up to 30% off. Online, everyone sees your rims, wing, neon and stance.');
@@ -222314,7 +222572,10 @@ vec3 transformed;
         roll = s[6];
       } else {
         // Past the newest sample: carry on along its velocity for a moment, then hold.
-        const ex = clamp((P.session.renderTime() - a[0]) / 1000, 0, EXTRAP);
+        const late = (P.session.renderTime() - a[0]) / 1000;
+        const ex = clamp(late, 0, EXTRAP);
+        // (Held: not moving any more, whatever the last record said: a boat left drifting is not still doing 7 m/s.)
+        if (late > EXTRAP) vx = vy = vz = 0;
         x = a[1] + a[7] * ex;
         y = a[2] + a[9] * ex;
         z = a[3] + a[8] * ex;
@@ -222668,12 +222929,25 @@ vec3 transformed;
       // In (or on) a vehicle: hidden in a car, posed on a bike or an open seat.
       if (r.mode === 5 || r.mode === 6) {
         const v = r.vnid ? this.vehicles.get(r.vnid) : null;
-        if (v) v.puppet.driven = r.mode === 5;
+        if (v && r.mode === 5) v.puppet.driven = true; // (a passenger's record leaves it as the driver's says)
         r._lastMode = r.mode; // (so a bail-out from here tumbles out of the door: _skyPose)
         this._dropCanopy(r);
         if (r.mode === 6) {
-          // Riding along (stage 2): inside a car, on the back of a bike as its pillion.
+          // Riding along (stage 2): inside a car, on the back of a bike as its pillion, in an open boat's passenger
+          // seat (on the driver's screen too, where the boat is not a puppet but ours).
           if (v && v.isBike) v.mpPillion = r.look || true;
+          const ov = v || (r.vnid ? this.session.owned.get(r.vnid) : null);
+          if (ov && ov.posePassenger && !ov.removed) {
+            root.visible = true;
+            ov.posePassenger(r.rider, dt);
+            if (root.visible) {
+              root.scale.set(1, 1, 1);
+              root.updateMatrixWorld(true);
+              r.visible = true;
+              this._hideExtras(r);
+              return;
+            }
+          }
           r.visible = false;
           this._hideExtras(r);
           return;
@@ -224309,8 +224583,18 @@ vec3 transformed;
         return;
       }
       if (code === 'jk') {
-        // A car-jack (§7.8): hand the car over unless it's wrecked, fast, or in the middle of something.
-        if (!ent || !ent.mine || obj.rig || obj.wrecked || obj.speed > 8 || obj === g.player.vehicle || (g.vehicles.entering && g.vehicles.entering.v === obj)) return;
+        // A car-jack (§7.8): hand the car over unless it's wrecked, fast, or in the middle of something. A boat of
+        // ours that we left (nobody aboard): theirs if they are really beside it and it is near enough still.
+        if (obj.rig || obj.wrecked || obj === g.player.vehicle || (g.vehicles.entering && g.vehicles.entering.v === obj)) return;
+        if (ent ? !ent.mine || obj.speed > 8 : obj.kind !== 'boat' || obj.speed > 5) return;
+        if (!ent) {
+          // (Where they are now: their latest record, or the server's map blip once they are out of our range; the
+          // drawn position stops where we last saw them.)
+          const r = this.session.puppets && this.session.puppets.players.get(from);
+          const s = r && r.ring.n ? r.ring.last : null;
+          const at = s ? [s[1], s[3]] : r && r.far;
+          if (!at || Math.hypot(at[0] - obj.pos.x, at[1] - obj.pos.z) > 20) return;
+        }
         this.session._ev(['tk', 0, 0, nid, from]);
       }
     }
@@ -224362,25 +224646,46 @@ vec3 transformed;
       let driver = 0;
       for (const r of P.players.values()) if (r.vnid === nid && r.mode === 5) driver = r.id;
       if (driver) {
-        // A gun in hand takes the car (§8.5); otherwise ask for a lift.
+        // A gun in hand takes the car (§8.5); otherwise ask for a lift. (A boat can't be taken from its driver,
+        // mp-combat.js onJack: always a lift, gun or no gun.)
         const w = g.combat && g.combat.weapon;
-        if (w && w.slot !== 'unarmed' && w.slot !== 'melee' && !w.stun && w.kind !== 'thrown') {
+        const noJack = v.kind === 'boat';
+        if (!noJack && w && w.slot !== 'unarmed' && w.slot !== 'melee' && !w.stun && w.kind !== 'thrown') {
           this._jack = { nid, side: t.side, at: now, lift: false, driver };
           this.session._ev(['jk', nid, t.side || 1]);
           return;
         }
         this._jack = { nid, side: t.side, at: now, lift: true, driver };
         this.session._ev(['rd', nid]);
-        g.hud.showToast('Asking for a lift… (a gun in your hand takes the car instead)');
+        g.hud.showToast(noJack ? 'Asking for a lift…' : 'Asking for a lift… (a gun in your hand takes the car instead)');
         return;
       }
       const ent = this.ents.get(nid);
-      if (!ent || ent.mine) {
+      if ((ent && ent.mine) || (!ent && v.kind !== 'boat')) {
         g.hud.showToast("Can't get in");
         return;
       }
+      // Street life someone else's game runs, or a boat another player left (nobody at the helm: at a berth, out on
+      // the water): its owner hands it over (event 'jk', below) unless it is wrecked or moving; no answer in time:
+      // "Can't get in" (frame). One whose owner has left the world is simply ours to take (the server's tk for an
+      // orphan). (A player's own car stays theirs.)
+      // A boat's owner may also have let it go already (far away from it and from everyone: mp-session.js
+      // _ownedTick); its 'vg' only reached players near the owner, so here it still sits where we last saw it. The
+      // server's tk gives us one nobody owns any more and refuses one its owner still has (it answers who), so it is
+      // asked first, then the owner (whose own jk to us, after a tk we won, the server drops).
       this._jack = { nid, side: t.side, at: now, lift: false };
-      this.session._ev(['jk', nid, t.side || 1]);
+      const owner = v.puppet.owner;
+      if (!ent) this.session._ev(['tk', 0, 0, nid]);
+      if (ent || (owner && P && P.players.has(owner))) this.session._ev(['jk', nid, t.side || 1]);
+    }
+
+    /** The id of the player driving this puppet vehicle, or 0. */
+    puppetDriver(v) {
+      const P = this.session.puppets;
+      const nid = v && v.puppet && v.puppet.nid;
+      if (!P || !nid) return 0;
+      for (const r of P.players.values()) if (r.vnid === nid && r.mode === 5) return r.id;
+      return 0;
     }
 
     /** The driver of the car `vnid` asked for a lift: room in it? (We are its driver.) */
@@ -224432,10 +224737,13 @@ vec3 transformed;
         g.hud.showToast(ok ? "Can't get in" : "It's full");
         return;
       }
-      if (g.vehicles.entering || p.inVehicle || (p.state !== 'ground' && p.state !== 'air') || Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) > 10) {
+      // (Asked from the water beside their boat, swim.js: up over its side into the passenger's seat.)
+      const swim = p.state === 'swim' && v.kind === 'boat' && p.swim && p.swim.phase === 'swim';
+      if (g.vehicles.entering || p.inVehicle || (p.state !== 'ground' && p.state !== 'air' && !swim) || Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) > 10) {
         this.session._ev(['rd', vnid, 0]);
         return;
       }
+      if (swim) p.swim._leave();
       p.vehicle = v;
       p.state = 'vehicle';
       p.passengerOf = from;
@@ -225261,6 +225569,15 @@ vec3 transformed;
         return true;
       }
       // Ours now (we jacked it): the physics take over from where the puppet stands.
+      // (Its descriptor as we last heard it, sent again under our name: a boat its owner had already let go,
+      // mp-world.js _askToEnter, is one the server has forgotten, and without it nobody else could draw it. The same
+      // descriptor the server still has changes nothing there.)
+      // (A spot's boat we only ever saw moored is our own spot boat, adopted as theirs with no descriptor: one made here.)
+      const pd = S.descriptors.get(nid) || v.puppet.d || S._descriptor(v, nid);
+      if (pd && pd[0] === nid) {
+        S.descriptors.set(nid, pd);
+        S.pendingD.set(nid, pd.slice());
+      }
       P.vehicles.delete(nid);
       v.puppet = null;
       v.netStatic = false;
@@ -225283,6 +225600,8 @@ vec3 transformed;
         if (!V.entering && !p.inVehicle && (p.state === 'ground' || p.state === 'air') && Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) < 9) {
           const d0 = V._doorPoint(v, J.side || 1, 0.5, {});
           V.beginEnter({ v, side: J.side || 1, x: d0.x, z: d0.z });
+        } else if (p.state === 'swim' && p.swim && v.kind === 'boat' && Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) < 9) {
+          p.swim.tryBoard(v); // (asked for from the water: up over its side, swim.js)
         }
       }
       return true;
@@ -227546,13 +227865,27 @@ vec3 transformed;
       P[17] = g.police ? g.police.level | 0 : 0;
       const o = this.net.out;
       o.p = P;
-      o.v = v && v.netId && !v.puppet ? this._fillV(v) : 0;
+      // Our car or boat: the one we are in, else the one we just got out of while it still moves (a boat left at
+      // speed drifts on for a few seconds: others see it slow and stop where it really is) and a moment more.
+      let sv = v && v.netId && !v.puppet ? v : null;
+      if (sv) sv._mpDriftAt = Date.now();
+      else if (!p.passengerOf) sv = this._driftingV();
+      o.v = sv ? this._fillV(sv) : 0;
       if (this.world) this.world.fill(o);
       if (this.pendingD.size) {
         const d = o.d || (o.d = {});
         for (const k of Object.keys(d)) if (!this.pendingD.has(+k)) delete d[k];
         for (const [nid, D] of this.pendingD) d[nid] = D;
       } else o.d = null;
+    }
+
+    /** The vehicle we last drove, ours still, while it moves on without us (and 1.5 s after it stops). */
+    _driftingV() {
+      const lv = this.game.vehicles.lastPlayerCar;
+      if (!lv || lv.removed || lv.puppet || !lv.netId || this.owned.get(lv.netId) !== lv) return null;
+      const now = Date.now();
+      if (lv.speed > 0.2 || Math.abs(lv.vel.y) > 0.5) lv._mpDriftAt = now;
+      return lv._mpDriftAt && now - lv._mpDriftAt < 1500 ? lv : null;
     }
 
     _fillV(v, out) {
@@ -232697,6 +233030,7 @@ vec3 transformed;
           // (From a jump, only level with it: not a helicopter hovering over him, nor back in in mid-air. A skydive
           // never: that is out, above.)
           if (t && (p.state === 'ground' || (p.pos.y > t.v.pos.y - 2.5 && p.pos.y < t.v.pos.y + (t.v.height || 2) + 1.5))) this.vehicles.beginEnter(t);
+          else if (!t && this.marinas) this.marinas.lookalike(p.pos.x, p.pos.z); // (a boat that is only scenery: "not that one")
         }
       }
       // In a car R changes the station, unless Jay is aiming a drive-by (then it
