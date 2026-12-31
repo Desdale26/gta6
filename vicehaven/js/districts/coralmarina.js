@@ -132,7 +132,8 @@
           if (!moored && x + J.finger.every < J.x1 - 2) plan.slips.push({ x0: x + J.finger.w / 2 + 0.3, x1: x + J.finger.every - J.finger.w / 2 - 0.3, z: s < 0 ? z0 : z1, s, jz: jt.z, club: !!jt.club, len: J.finger.len });
           if (moored && x + J.finger.every < J.x1 - 2) {
             const bx = x + J.finger.every / 2;
-            const len = 8 + ((n * 5) % 6);
+            // (The yacht club's channel side, toward the breakwater, is narrow: its boats end at the finger tips.)
+            const len = jt.club && s < 0 ? Math.min(8 + ((n * 5) % 6), J.finger.len - 1.2) : 8 + ((n * 5) % 6);
             const bz = s < 0 ? z0 - 1.2 - len / 2 : z1 + 1.2 + len / 2;
             const sail = n % 3 === 0;
             W.boat(world, bx, bz, len, 'z', -s, {

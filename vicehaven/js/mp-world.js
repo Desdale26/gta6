@@ -1308,8 +1308,12 @@
         if (obj.rig || obj.wrecked || obj === g.player.vehicle || (g.vehicles.entering && g.vehicles.entering.v === obj)) return;
         if (ent ? !ent.mine || obj.speed > 8 : obj.kind !== 'boat' || obj.speed > 5) return;
         if (!ent) {
+          // (Where they are now: their latest record, or the server's map blip once they are out of our range; the
+          // drawn position stops where we last saw them.)
           const r = this.session.puppets && this.session.puppets.players.get(from);
-          if (!r || Math.hypot(r.pos.x - obj.pos.x, r.pos.z - obj.pos.z) > 15) return;
+          const s = r && r.ring.n ? r.ring.last : null;
+          const at = s ? [s[1], s[3]] : r && r.far;
+          if (!at || Math.hypot(at[0] - obj.pos.x, at[1] - obj.pos.z) > 20) return;
         }
         this.session._ev(['tk', 0, 0, nid, from]);
       }
@@ -1362,16 +1366,18 @@
       let driver = 0;
       for (const r of P.players.values()) if (r.vnid === nid && r.mode === 5) driver = r.id;
       if (driver) {
-        // A gun in hand takes the car (§8.5); otherwise ask for a lift.
+        // A gun in hand takes the car (§8.5); otherwise ask for a lift. (A boat can't be taken from its driver,
+        // mp-combat.js onJack: always a lift, gun or no gun.)
         const w = g.combat && g.combat.weapon;
-        if (w && w.slot !== 'unarmed' && w.slot !== 'melee' && !w.stun && w.kind !== 'thrown') {
+        const noJack = v.kind === 'boat';
+        if (!noJack && w && w.slot !== 'unarmed' && w.slot !== 'melee' && !w.stun && w.kind !== 'thrown') {
           this._jack = { nid, side: t.side, at: now, lift: false, driver };
           this.session._ev(['jk', nid, t.side || 1]);
           return;
         }
         this._jack = { nid, side: t.side, at: now, lift: true, driver };
         this.session._ev(['rd', nid]);
-        g.hud.showToast('Asking for a lift… (a gun in your hand takes the car instead)');
+        g.hud.showToast(noJack ? 'Asking for a lift…' : 'Asking for a lift… (a gun in your hand takes the car instead)');
         return;
       }
       const ent = this.ents.get(nid);
@@ -1383,10 +1389,14 @@
       // the water): its owner hands it over (event 'jk', below) unless it is wrecked or moving; no answer in time:
       // "Can't get in" (frame). One whose owner has left the world is simply ours to take (the server's tk for an
       // orphan). (A player's own car stays theirs.)
+      // A boat's owner may also have let it go already (far away from it and from everyone: mp-session.js
+      // _ownedTick); its 'vg' only reached players near the owner, so here it still sits where we last saw it. The
+      // server's tk gives us one nobody owns any more and refuses one its owner still has (it answers who), so it is
+      // asked first, then the owner (whose own jk to us, after a tk we won, the server drops).
       this._jack = { nid, side: t.side, at: now, lift: false };
       const owner = v.puppet.owner;
-      if (!ent && owner && P && !P.players.has(owner)) this.session._ev(['tk', 0, 0, nid]);
-      else this.session._ev(['jk', nid, t.side || 1]);
+      if (!ent) this.session._ev(['tk', 0, 0, nid]);
+      if (ent || (owner && P && P.players.has(owner))) this.session._ev(['jk', nid, t.side || 1]);
     }
 
     /** The id of the player driving this puppet vehicle, or 0. */
@@ -1447,10 +1457,13 @@
         g.hud.showToast(ok ? "Can't get in" : "It's full");
         return;
       }
-      if (g.vehicles.entering || p.inVehicle || (p.state !== 'ground' && p.state !== 'air') || Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) > 10) {
+      // (Asked from the water beside their boat, swim.js: up over its side into the passenger's seat.)
+      const swim = p.state === 'swim' && v.kind === 'boat' && p.swim && p.swim.phase === 'swim';
+      if (g.vehicles.entering || p.inVehicle || (p.state !== 'ground' && p.state !== 'air' && !swim) || Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) > 10) {
         this.session._ev(['rd', vnid, 0]);
         return;
       }
+      if (swim) p.swim._leave();
       p.vehicle = v;
       p.state = 'vehicle';
       p.passengerOf = from;

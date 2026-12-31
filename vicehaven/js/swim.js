@@ -663,8 +663,9 @@
       const W = g.mp && g.mp.active ? g.mp.world : null;
       for (const v of g.vehicles.list) {
         if (v.kind !== 'boat' || v.wrecked || v.noEnter || v.speed > 3.5) continue;
-        // (Online, another player's boat with nobody at the helm too: F asks its owner for it, tryBoard.)
-        if (v.puppet && !(W && W.online && W.puppetDriver && !W.puppetDriver(v))) continue;
+        // (Online, another player's boat too: with nobody at the helm F asks its owner for it, with them at the helm
+        // for a lift; tryBoard.)
+        if (v.puppet && !(W && W.online && W.puppetDriver)) continue;
         if (v.driver && !(v.driver === 'ai' && v.isPolice)) continue;
         if (Math.abs(v.pos.x - p.pos.x) > v.hz + 3 || Math.abs(v.pos.z - p.pos.z) > v.hz + 3) continue;
         const l = v.worldToLocal(p.pos.x, p.pos.z, this._l || (this._l = {}));
@@ -689,7 +690,8 @@
         return false;
       }
       if (v.puppet) {
-        // Another player's (online): its owner hands it over, then up he goes (mp-combat.js onHandOver calls back here).
+        // Another player's (online): its owner hands it over, then up he goes (mp-combat.js onHandOver calls back here);
+        // or, with them at the helm, they let him ride along (mp-world.js _lift).
         const W = gm.mp && gm.mp.active ? gm.mp.world : null;
         const l = v.worldToLocal(p.pos.x, p.pos.z, {});
         if (W && W._askToEnter) W._askToEnter({ v, side: l.x >= 0 ? 1 : -1 });
@@ -756,7 +758,13 @@
     prompt() {
       if (this.phase !== 'swim') return null;
       const inp = this.p.input;
-      if (this.boat) return { text: (this.boat.driver === 'ai' ? 'Take the ' : 'Climb aboard the ') + (this.boat.storyName || this.boat.name), key: inp.labelFor('vehicle') };
+      if (this.boat) {
+        const b = this.boat;
+        const gm = g();
+        const W = b.puppet && gm && gm.mp && gm.mp.active ? gm.mp.world : null;
+        const verb = b.driver === 'ai' ? 'Take the ' : W && W.puppetDriver && W.puppetDriver(b) ? 'Ask for a lift on the ' : 'Climb aboard the ';
+        return { text: verb + (b.storyName || b.name), key: inp.labelFor('vehicle') };
+      }
       const e = this.exit;
       if (e && !e.walk) return { text: e.ladder ? 'Climb the ladder' : 'Climb out', key: inp.labelFor('jump') };
       return null;

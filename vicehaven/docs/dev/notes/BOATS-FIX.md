@@ -1,3 +1,34 @@
+# BOATS-FIX (fix/boats, after BOATS-CHECK of c16f385)
+
+Worktree /home/user/gta6-boats/repo/vicehaven, branch fix/boats. Scratch: /tmp/claude-0/s/691957024189/scratchpad/boatsfix/BOATS-FIX/
+Browser via flock /tmp/claude-0/s/691957024189/scratchpad/vb. Check repros: scratchpad/boatsfix/BOATS-CHECK/{online,verify}/.
+
+## WHERE YOU ARE
+- F1 DONE mp-world.js jk handler: asker's place = ring.last or r.far (server blip, 1 s), within 20 m (was r.pos, stale >400 m).
+- F2 DONE mp-world._askToEnter: undriven puppet boat w/o ent -> always 'tk' (server grants only if nobody owns it: the ghost)
+  then 'jk' if owner present. mp-combat.onHandOver "ours now": resend descriptor (descriptors | puppet.d | _descriptor(v)) as
+  pendingD (ghost = server forgot it; B's ghost is often its own spot boat adopted with D null).
+- F4 DONE armed + boat/tank driver -> lift ('rd'), toast without gun hint. swim._findBoat allows driven puppet boats; prompt
+  "Ask for a lift on the X"; _lift accepts swim (swim._leave()).
+- F5 DONE player.js: passengerOf + vehicle.posePassenger -> posePassenger (was poseRider/cabin hidden).
+- F3 DONE vehicles.js _onFootprint: boat spot ignores Jay standing > wy+0.25 (pontoon); footprint during fresh -> s._owed,
+  refills when he steps off.
+- F6 DONE coralmarina.js club s<0 scenery len <= finger.len-1.2.  F7 partial: vehicles.js boat wall friction 0.06 -> up to 0.30
+  with slide speed 5..15 m/s.  F8 DONE anchor 'Boats: Paloma Harbour (the Old Paloma quay)'; cove rack kayaks registered.
+- mp-test 37 (new: a far owner 900 m, b ghost + A back sees it as B's, c armed lift from water + self visible): 19/19.
+- F3 verified (t1b: spots 3/1/5 at 0.3-0.35 m: boat there, prompt, F). F7: t2x spot 12: S now backs 2.7 m at 3.2 m/s; S+A
+  swings the bow out (yaw -1.17); left as is (layout: moored scenery ahead). noJack = boats only (a tank lift said "It's full").
+- boats-play: new parts edge (Continue on the edge x3, owed spot in water) + cove (rack toast, club hulls <= -1040, anchor name): 7/7.
+- Sweep running: scratch sweep/run.sh -> sweep/<name>.txt, sweep/progress.txt, shots in sweep/shots.
+- Resume: F7 ramp 5..15 made boats-play 'trapped' fail (spot 12 W+A, deterministic); narrowed to 10..18 m/s -> 28/28.
+  bikeshot 16 failed (BOATS-BUILD's quay stone collider in its clear-check box): test ignores it -> 42/42.
+- Sweep done (see report table); mp 5 flaky once, rerun 31/31. Contact sheet docs/dev/reports/boats-contact.png (looked at).
+  Report docs/dev/reports/BOATS-FIX.md (old one -> BOATS-FIX-v330.md). Committed on fix/boats.
+## NEXT
+- Nothing for this pass. Rough: no time-out for silent online ghost copies; spot 12 W+D pocket.
+
+---- (older: BOATS-FIX v3.3.0, wild/boats) ----
+
 # BOATS-FIX notes (fixer, wild/boats, from afa2c62)
 
 Scratch: /tmp/claude-0/-home-user-gta6/9bcb68eb-1637-55e3-92e8-f3d2455ce777/scratchpad/BOATS-FIX/

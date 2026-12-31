@@ -563,6 +563,15 @@
         return true;
       }
       // Ours now (we jacked it): the physics take over from where the puppet stands.
+      // (Its descriptor as we last heard it, sent again under our name: a boat its owner had already let go,
+      // mp-world.js _askToEnter, is one the server has forgotten, and without it nobody else could draw it. The same
+      // descriptor the server still has changes nothing there.)
+      // (A spot's boat we only ever saw moored is our own spot boat, adopted as theirs with no descriptor: one made here.)
+      const pd = S.descriptors.get(nid) || v.puppet.d || S._descriptor(v, nid);
+      if (pd && pd[0] === nid) {
+        S.descriptors.set(nid, pd);
+        S.pendingD.set(nid, pd.slice());
+      }
       P.vehicles.delete(nid);
       v.puppet = null;
       v.netStatic = false;

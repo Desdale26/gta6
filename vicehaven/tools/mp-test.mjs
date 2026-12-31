@@ -29,7 +29,9 @@
  * opening cinematic runs at normal speed, the keys free), a quick re-open with no pop, a stun under the canopy, A's
  * knocks in the sky and A's tumble out of a helicopter's door (after the quick door beat at normal speed, the door
  * seen opening by B: DOOR-BUILD); behind A's pause menu the canopy opens itself (docs/dev/PARA.md); 36 a boat another player rode
- * and left: the other swims up and F takes it (its owner's game hands it over: BOATS-BUILD); a car stays its owner's. Pictures go to SHOTS_DIR (default
+ * and left: the other swims up and F takes it (its owner's game hands it over: BOATS-BUILD); a car stays its owner's; 37 the same
+ * with the owner 900 m off, a boat its owner already let go (a ghost elsewhere), and a lift from the water with a gun in
+ * hand (BOATS-FIX). Pictures go to SHOTS_DIR (default
  * <os tmp>/vicehaven-shots/mp-*.png): look at them. Prints PASS/FAIL per assertion; exit code 1 on a FAIL.
  */
 import { createRequire } from 'node:module';
@@ -961,8 +963,121 @@ try {
     } else record('36. a boat another player left: a moored jet ski at the harbour', false, 'no spot');
   }
 
+  // ---------------------------------------------------------------- 37. a boat whose owner is far away (BOATS-FIX)
+  if (want(37)) {
+    // The owner's game judged "beside it" by its last sight of the asker, stale beyond the 400 m interest range, and a
+    // boat its owner had already let go (its 'vg' heard only near the owner) still said "Climb aboard". Both said
+    // "Can't get in". Then a lift from the water, with a gun in hand (boats can't be jacked): the rider is seen
+    // aboard on their own screen too.
+    const out = async () => { for (const p of pages) await p.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); g.police.reset(); g.player.health = 100; }); };
+    await out();
+    // A rides a moored jet ski at Paloma Harbour out, over the side; returns its nid and where it lies.
+    const ride = async (skip) => {
+      const ga = await A.evaluate((skip) => {
+        const g = VH.game;
+        const s = g.marinas.spots.filter((q) => q.type === 'riptide' && q.stern && q.v && !q.v.removed && !q.v.driver && !q.v.puppet)[skip];
+        if (!s) return null;
+        const v = s.v;
+        const x = v.pos.x - Math.sin(v.yaw) * (v.hz + 1.2), z = v.pos.z - Math.cos(v.yaw) * (v.hz + 1.2);
+        g.player.teleport(x, z, v.yaw, g.world.physics.groundHeight(x, z, 2));
+        return { x: v.pos.x, z: v.pos.z };
+      }, skip);
+      if (!ga) return null;
+      await step(1);
+      await A.evaluate(() => T.press('vehicle'));
+      for (let k = 0; k < 40 && !(await A.evaluate(() => VH.game.player.inVehicle)); k++) await step(0.1);
+      await A.evaluate(() => T.hold('moveForward'));
+      await step(1.5);
+      await A.evaluate(() => T.release());
+      await step(2);
+      await A.evaluate(() => T.press('vehicle'));
+      await step(3);
+      return A.evaluate(() => { const g = VH.game; const v = g.vehicles.lastPlayerCar; return { inV: g.player.inVehicle, nid: v && v.netId, x: v && +v.pos.x.toFixed(1), z: v && +v.pos.z.toFixed(1) }; });
+    };
+    // A goes about d metres off (on land, to the north-east).
+    const away = (d, c) => A.evaluate(([d, c]) => { const g = VH.game; const q = g.safeSpotNear(c.x + d * 0.6, c.z + d * 0.8); g.player.teleport(q.x, q.z, 0, g.world.physics.groundHeight(q.x, q.z, 60)); }, [d, c]);
+    // B into the water beside the boat as B's game has it, then F (from the water); aboard?
+    const swimF = async (P, nid) => {
+      const b0 = await P.evaluate((nid) => {
+        const g = VH.game;
+        const v = g.mp.puppets.vehicles.get(nid);
+        if (!v) return null;
+        const P = g.player;
+        if (P.inVehicle) g.vehicles.exitVehicle();
+        const x = v.pos.x + Math.cos(v.yaw) * (v.hx + 1.0), z = v.pos.z - Math.sin(v.yaw) * (v.hx + 1.0);
+        const wy = VH.Water.surface(x, z);
+        P.teleport(x, z, 0, wy);
+        P.pos.y = wy - 1.34;
+        P.swim.enter('wade');
+        g.advance(0.3);
+        const pr = P.swim.prompt();
+        return { prompt: pr && pr.text, at: [+v.pos.x.toFixed(1), +v.pos.z.toFixed(1)], d: +Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z).toFixed(2) };
+      }, nid);
+      await step(2); // (time for the owner to hear where the asker is now: the server's map blips come once a second)
+      await P.evaluate(() => {
+        const h = VH.game.hud;
+        if (!h._t37) { const t = (h._t37 = h.showToast.bind(h)); h.showToast = (m, ...r) => { (window.__t37 || (window.__t37 = [])).push(m); return t(m, ...r); }; }
+        window.__t37 = [];
+        T.press('vehicle');
+      });
+      for (let k = 0; k < 50 && !(await P.evaluate(() => VH.game.player.inVehicle)); k++) await step(0.1);
+      const b1 = await P.evaluate(() => { const g = VH.game; const v = g.player.vehicle; return { inV: g.player.inVehicle, nid: v && v.netId, owned: !!(v && g.mp.owned.get(v.netId) === v), passengerOf: g.player.passengerOf, toasts: (window.__t37 || []).slice(-2) }; });
+      return { b0, b1 };
+    };
+    // a) A keeps it (B is near it), but A is 900 m away: its last sight of B is from the quay.
+    await B.evaluate(() => { const g = VH.game; const x = 790, z = 640; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 2)); });
+    await step(1);
+    const a1 = await ride(0);
+    if (a1 && a1.nid) {
+      await away(900, a1);
+      await step(6);
+      const aHas = await A.evaluate((nid) => { const v = VH.game.mp.owned.get(nid); return !!(v && !v.removed); }, a1.nid);
+      const r = await swimF(B, a1.nid);
+      record('37a. A 900 m from the jet ski A left (still A\'s): B swims up ("Climb aboard"), F, aboard under the same nid', !!(aHas && r.b0 && /Climb aboard/.test(r.b0.prompt || '') && r.b1.inV && r.b1.nid === a1.nid && r.b1.owned), { a1, aHas, ...r });
+    } else record('37a. a jet ski A left, A far away', false, { a1 });
+    await out();
+    // b) A ghost: B far off while A rides another one out and leaves it, then goes far away: A's game lets it go.
+    await B.evaluate(() => { const g = VH.game; const sp = g.layout.spawn; const q = g.safeSpotNear(sp.x + 3, sp.z + 3); g.player.teleport(q.x, q.z, 0, q.y); });
+    await step(1);
+    const a2 = await ride(1);
+    if (a2 && a2.nid) {
+      await away(900, a2);
+      let gone = false;
+      for (let k = 0; k < 20 && !gone; k++) {
+        await step(1);
+        gone = await A.evaluate((nid) => !VH.game.mp.owned.has(nid), a2.nid);
+      }
+      const dbg = await A.evaluate((nid) => { const g = VH.game, S = g.mp, v = S.owned.get(nid); if (!v) return null; const me = g.player.pos; return { dMe: Math.round(Math.hypot(v.pos.x - me.x, v.pos.z - me.z)), near: Math.round(S._nearestOther(v.pos.x, v.pos.z)), seen: S.seenByAnyone(v.pos.x, v.pos.y + 1, v.pos.z, 4), last: v === S._lastCar, me: [Math.round(me.x), Math.round(me.z)] }; }, a2.nid);
+      const ghost = await B.evaluate((nid) => { const v = VH.game.mp.puppets.vehicles.get(nid); return v ? [+v.pos.x.toFixed(1), +v.pos.z.toFixed(1)] : null; }, a2.nid);
+      const r = await swimF(B, a2.nid);
+      // A comes back: B's boat is on A's screen, B's.
+      await B.evaluate(() => T.hold('moveForward'));
+      await step(1);
+      await B.evaluate(() => T.release());
+      await A.evaluate((c) => { const g = VH.game; const x = 790, z = c.z + 20; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 2)); }, a2);
+      await step(4);
+      const seen = await A.evaluate((nid) => { const g = VH.game; const v = g.mp.puppets.vehicles.get(nid); return v ? { owner: v.puppet.owner, type: v.type, at: [+v.pos.x.toFixed(1), +v.pos.z.toFixed(1)] } : null; }, a2.nid);
+      const bId = await B.evaluate(() => VH.game.mp.id);
+      const dbg2 = { B: await B.evaluate((nid) => { const S = VH.game.mp, v = S.owned.get(nid); return { owned: !!v, pend: S.pendingD.has(nid), D: S.descriptors.get(nid), at: v && [Math.round(v.pos.x), Math.round(v.pos.z)], inV: VH.game.player.vehicle === v }; }, a2.nid),
+        A: await A.evaluate((nid) => { const g = VH.game, S = g.mp; return { D: S.descriptors.get(nid), me: [Math.round(g.player.pos.x), Math.round(g.player.pos.z)], keys: [...S.puppets.vehicles.keys()].slice(0, 12), ownedA: S.owned.has(nid), list: g.vehicles.list.filter((v) => v.netId === nid || (v.puppet && v.puppet.nid === nid)).length }; }, a2.nid) };
+      record('37b. a jet ski A had let go (B far off then): B finds it, "Climb aboard", F, aboard; A comes back and sees it as B\'s', !!(gone && ghost && r.b0 && /Climb aboard/.test(r.b0.prompt || '') && r.b1.inV && r.b1.owned && seen && seen.owner === bId && seen.type === 'riptide'), { a2, gone, dbg, ghost, ...r, seen, bId, dbg2 });
+      // c) B at its helm, stopped; A (a pistol in hand) swims up: "Ask for a lift", F, riding along, and on A's own
+      // screen A sits in it.
+      for (let k = 0; k < 30 && (await B.evaluate(() => { const v = VH.game.player.vehicle; return !!v && v.speed > 0.3; })); k++) await step(0.5);
+      const wA = await A.evaluate(() => { const g = VH.game; const C = g.combat; if (!C.has('pistol')) C.giveWeapon('pistol', 60, true); C.select('pistol'); return C.weapon && C.weapon.id; });
+      const bs = await B.evaluate(() => { const v = VH.game.player.vehicle; return v ? +v.speed.toFixed(2) : null; });
+      const c = await swimF(A, a2.nid);
+      await step(1);
+      const vis = await A.evaluate(() => { const g = VH.game; g.renderOnce(); return g.player.model.root.visible; });
+      if (c.b1.passengerOf) await shot(A, '37-riding-along-A');
+      record('37c. a gun in hand, A swims up to B\'s stopped jet ski: "Ask for a lift", F, riding with B, seen aboard on A\'s own screen', !!(r.b1.inV && /Ask for a lift/.test((c.b0 && c.b0.prompt) || '') && c.b1.passengerOf && vis), { wA, bs, ...c, vis });
+    } else record('37b. a second jet ski A rides and leaves', false, { a2 });
+    await out();
+    await step(1);
+  }
+
   // Back to Civic Plaza for the rest, out of any car, wanted level and wounds cleared (the fort's soldiers shoot).
-  if (want(5) || want(6) || want(10) || want(36)) {
+  if (want(5) || want(6) || want(10) || want(36) || want(37)) {
     for (const [p, k] of [[A, 0], [B, 1]]) {
       await p.evaluate((k) => {
         const g = VH.game;

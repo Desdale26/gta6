@@ -2,7 +2,7 @@
  * tools/boats-play.mjs — can Danny drive a boat? (BOATS-BUILD: "bro why cant i drive any boats")
  *
  *   cd /home/user/gta6/vicehaven && timeout 1500 nice -n -10 node tools/boats-play.mjs
- *   ONLY=continue,berths,quay,bail,lookalike,map,finger,hire   some parts only (comma list)
+ *   ONLY=continue,edge,cove,berths,quay,bail,lookalike,map,finger,hire   some parts only (comma list)
  *   SHOTS=1 ...   also writes pictures to SHOTS_DIR (default <os tmp>/vicehaven-shots/boatsplay-*.png): look at them
  *   TARGET=dist   the single-file build instead of index.html
  *
@@ -22,6 +22,10 @@
  *   map        the four boat anchors on the map at the spawn (any distance), during a job and online; their filter
  *   finger     walking (W) down a Coral Marina pontoon to a moored boat: the prompt, F boards
  *   hire       a hired rowing boat still at the jetty comes back after Continue (once, and the money taken once)
+ *   edge       (BOATS-FIX) Continue standing on a Coral finger's edge 0.3 m off a moored boat: it is there, F boards;
+ *              in the water on a spot as the world resets: back as soon as he swims off it
+ *   cove       (BOATS-FIX) F at Paloma Cove's kayak rack says where to hire one; the yacht club channel's scenery boats
+ *              end at the finger tips; the harbour's map anchor names the Old Paloma quay
  * Prints PASS/FAIL; exit code 1 on a FAIL. ONE browser at a time on this machine.
  */
 import { createRequire } from 'node:module';
@@ -207,6 +211,69 @@ try {
     const twin = await p.evaluate((s) => { const g = VH.game; const near = g.vehicles.list.filter((v) => !v.removed && Math.hypot(v.pos.x - s.x, v.pos.z - s.z) < 4); return { inV: g.player.inVehicle, type: g.player.vehicle && g.player.vehicle.type, near: near.length }; }, s);
     record('saved aboard a moored launch: Continue puts him in it, no second one on the spot', boarded && twin.inV && twin.type === 'launch' && twin.near === 1, twin);
     await outOf();
+  }
+
+  // ------------------------------------------------------------ Continue on the pontoon's edge (BOATS-FIX)
+  if (want('edge')) {
+    // Saved standing on the very edge of a Coral finger, 0.3 m off a moored boat's flank (where the prompt shows):
+    // its spot counted as "Jay on the footprint", so it never came back while he was near.
+    const res = [];
+    for (const s of spots.filter((q) => q.berth && q.x < 600 && q.type !== 'riptide').slice(0, 3)) {
+      const st = await p.evaluate((i) => { const g = VH.game, v = g.marinas.spots[i].v; if (!v) return null; const side = v.doorSide || 1; const sn = Math.sin(v.yaw), cs = Math.cos(v.yaw); const lx = side * (v.hx + 0.3); const x = v.pos.x + cs * lx, z = v.pos.z - sn * lx; const y = g.physics.groundHeight(x, z, 1.5); g.player.teleport(x, z, Math.atan2(v.pos.x - x, v.pos.z - z), y); for (let k = 0; k < 10; k++) g.advance(0.05); return { y: +g.player.pos.y.toFixed(2), state: g.player.state }; }, s.i);
+      const before = await prompt();
+      await p.evaluate(() => { const g = VH.game; g.noAutoSave = false; g._autoSave(); g.noAutoSave = true; g.quitToTitle(); });
+      await p.waitForTimeout(300);
+      await p.click('#screen-title button:has-text("Continue")');
+      await ready();
+      await adv(10);
+      const after = await p.evaluate((i) => { const g = VH.game, sp = g.marinas.spots[i]; return { boat: !!(sp.v && !sp.v.removed), jay: [+g.player.pos.x.toFixed(2), +g.player.pos.y.toFixed(2), +g.player.pos.z.toFixed(2)] }; }, s.i);
+      const pr = await prompt();
+      const ok = await pressF();
+      res.push({ i: s.i, type: s.type, st, before, after, pr, ok });
+      if (res.length === 1) await pic('continue-edge');
+      await outOf();
+      await remoor(s.i);
+    }
+    record('Continue on the pontoon\'s edge 0.3 m off a moored boat (3 berths): the boat is there, the prompt, F boards', res.length === 3 && res.every((r) => r.st && r.st.y > -0.6 && r.after.boat && /Get in/.test(r.pr || '') && r.ok), res);
+    // In the water on a spot as the world resets: owed, and back as soon as he swims off it (even in view).
+    const s = pick((q) => q.type === 'swift' && q.berth && q.x < 600);
+    const w0 = await p.evaluate((i) => {
+      const g = VH.game, sp = g.marinas.spots[i], v = sp.v;
+      const x = v.pos.x, z = v.pos.z;
+      g.vehicles.remove(v);
+      sp.v = null;
+      const wy = VH.Water.surface(x, z);
+      const P = g.player;
+      P.teleport(x, z, sp.yaw + Math.PI, wy); P.pos.y = wy - 1.34; P.swim.enter('wade');
+      g.cameraRig.yaw = P.heading;
+      g.vehicles._fresh = 2;
+      for (let k = 0; k < 50; k++) g.advance(0.05);
+      return { state: P.state, back: !!(sp.v && !sp.v.removed), owed: !!sp._owed };
+    }, s.i);
+    await p.keyboard.down('KeyW');
+    let w1 = null;
+    for (let k = 0; k < 40 && !(w1 && w1.back); k++) {
+      await adv(5);
+      w1 = await p.evaluate((i) => { const g = VH.game, sp = g.marinas.spots[i]; return { back: !!(sp.v && !sp.v.removed), d: +Math.hypot(g.player.pos.x - sp.x, g.player.pos.z - sp.z).toFixed(1), state: g.player.state }; }, s.i);
+    }
+    await p.keyboard.up('KeyW');
+    record('in the water on a moored boat\'s spot as the world resets: not there under him, back as soon as he swims off it', w0.state === 'swim' && !w0.back && w0.owed && w1 && w1.back && w1.d < 14, { w0, w1 });
+    await outOf();
+    await adv(20);
+  }
+
+  // ------------------------------------------------------------ Paloma Cove's kayak rack, the club channel, the anchor's name (BOATS-FIX)
+  if (want('cove')) {
+    await p.evaluate(() => { const g = VH.game; const x = 1018 + 2.6, z = g.marinas && VH.Water.decor.filter((q) => q.x > 1010 && q.x < 1025).map((q) => q.z)[0]; g.player.teleport(x, z, -Math.PI / 2, g.physics.groundHeight(x, z, 3)); for (let k = 0; k < 10; k++) g.advance(0.05); g.marinas._lookT = -99; });
+    await toasts();
+    await p.keyboard.press('KeyF');
+    await adv(2);
+    const t = await toasts();
+    record('F at the kayak rack on Paloma Cove\'s sand: "Not that one" naming the hire hut', t.length === 1 && /hut/.test(t[0]), t);
+    const club = await p.evaluate(() => VH.Water.decor.filter((q) => q.x > 430 && q.x < 572 && q.z < -1030 && q.z > -1050).map((q) => +(q.z - q.hz).toFixed(2)));
+    record('the yacht club\'s channel side: its scenery boats end at the finger tips (z -1040), not out in the channel', club.length > 0 && Math.min(...club) >= -1040.05, { n: club.length, minZ: Math.min(...club) });
+    const name = await p.evaluate(() => { const out = []; VH.game.marinas.blips(out, false); const a = out.find((b) => /Paloma Harbour/.test(b.label || b.name || '')); return a && (a.label || a.name); });
+    record('the harbour\'s anchor names the Old Paloma quay (the map labels the area Old Paloma / Fort San Paloma)', /Old Paloma/.test(name || ''), name);
   }
 
   // ------------------------------------------------------------ out of every berth

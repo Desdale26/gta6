@@ -1652,6 +1652,7 @@
         // Astride a bike (vehicles/bikes.js) he's on show; in a car, he's out of sight; up at an aircraft's
         // door to jump, there.
         if (this.doorBeat && this.vehicle === this.doorBeat.v) this._doorBeatVisual(dt, alpha);
+        else if (this.passengerOf && this.vehicle && this.vehicle.posePassenger) this.vehicle.posePassenger(this, dt); // (riding along in their open boat, online)
         else if (this.vehicle && this.vehicle.poseRider) this.vehicle.poseRider(this, dt, lookPitch);
         else root.visible = false;
         return rp;

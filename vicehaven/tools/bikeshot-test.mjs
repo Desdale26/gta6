@@ -842,7 +842,8 @@ try {
     let cz = 0;
     for (let z = 596; z < 780 && !cz; z += 2) {
       let clear = !g.vehicles.list.some((o) => !o.removed && Math.abs(o.pos.x - 775) < 8 && Math.abs(o.pos.z - z) < 7);
-      g.physics.query(765, z - 3.5, 781.5, z + 3.5, (c) => { if (c.maxY > -1 && c.minY < 1.5 && c.tag !== 'kerb') clear = false; });
+      // (Not the quay's own stone edge, x 780-783 at deck height: BOATS-BUILD, so hulls can't climb it.)
+      g.physics.query(765, z - 3.5, 781.5, z + 3.5, (c) => { if (c.maxY > -1 && c.minY < 1.5 && c.tag !== 'kerb' && !(c.tag === 'stone' && c.maxY < 0.5 && c.minX >= 779.5)) clear = false; });
       if (clear) cz = z;
     }
     let edge = 0;

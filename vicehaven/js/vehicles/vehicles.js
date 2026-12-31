@@ -387,8 +387,9 @@
       const rt = rz * tx - rx * tz;
       let jt = -vt / (invM + rt * rt * invI);
       // (A hull on the water slides along a quay or a pontoon on its fenders: little grip, so with the throttle
-      // pressing it on, it can still pivot away instead of sticking where it touched.)
-      const maxT = (v.kind === 'boat' ? 0.06 : 0.35) * j;
+      // pressing it on, it can still pivot away instead of sticking where it touched. Grinding along a wall at speed
+      // scrubs more off.)
+      const maxT = (v.kind === 'boat' ? 0.06 + 0.24 * clamp((Math.abs(vt) - 10) / 8, 0, 1) : 0.35) * j;
       jt = clamp(jt, -maxT, maxT);
       v.vel.x += tx * jt * invM;
       v.vel.z += tz * jt * invM;
@@ -995,12 +996,20 @@
         const v = s.v;
         const r = s.r || 8;
         // (Online it may be another player's, left by the spot: it stays theirs, and F asks them for it: mp-world.js.)
-        if (v && !v.removed && !v.wrecked && Math.hypot(v.pos.x - s.x, v.pos.z - s.z) < r * 3) continue;
+        if (v && !v.removed && !v.wrecked && Math.hypot(v.pos.x - s.x, v.pos.z - s.z) < r * 3) {
+          s._owed = false;
+          continue;
+        }
         const d = Math.hypot(s.x - fx, s.z - fz);
         // Fresh (the world was just reset: a new game, Continue, online or Outbreak, under the fade): straight back,
-        // unless Jay stands on the spot itself. Otherwise only where nobody near is looking.
-        if (this._fresh > 0) {
-          if (this._onFootprint(s, fx, fz)) continue;
+        // unless Jay stands on the spot itself; then it is owed, and comes as soon as he steps off it, even in view
+        // (else it would wait until he wandered off, and the boat he saved beside would be missing). Otherwise only
+        // where nobody near is looking.
+        if (this._fresh > 0 || s._owed) {
+          if (this._onFootprint(s, fx, fz)) {
+            if (this._fresh > 0) s._owed = true;
+            continue;
+          }
         } else {
           if (d < 25 || (d < 160 && this.game.isVisible(s.x, (s.y || 0) + 2, s.z, r))) continue;
           if (mp && mp.spotWatched(s)) continue; // nor any other player
@@ -1020,12 +1029,21 @@
         nv.fixedSpot = s;
         if (s.onSpawn) s.onSpawn(nv);
         s.v = nv;
+        s._owed = false;
       }
     }
 
-    /** Is (x, z) inside where a fixed spot's vehicle would stand (its length and width, a little more)? */
+    /**
+     * Is (x, z) inside where a fixed spot's vehicle would stand (its length and width, a little more)? A moored boat's
+     * only counts in the water: Jay on the pontoon or quay beside it (the edge he stands on to board) is not on it.
+     */
     _onFootprint(s, x, z) {
       const T = VH.CarModels && VH.CarModels.TYPES[s.type];
+      if (T && T.kind === 'boat' && VH.Water) {
+        const p = this.player;
+        const wy = VH.Water.surface(x, z);
+        if (p && p.state !== 'swim' && wy !== null && p.pos.y > wy + 0.25) return false;
+      }
       const hz = (T && T.length ? T.length / 2 : 3) + 0.6;
       const hx = (T && T.width ? T.width / 2 : 1.5) + 0.6;
       const dx = x - s.x;

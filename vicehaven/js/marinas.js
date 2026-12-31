@@ -88,7 +88,7 @@
   ];
   const MEDALS = ['gold', 'silver', 'bronze'];
   // The map's markers for where the boats are (Marinas.blips).
-  const ANCHORS = [[QUAY - 12, 680, 'Boats: Paloma Harbour'], [560, -930, 'Boats: Coral Marina'], [1066, 1537, 'Jet skis and kayaks: Paloma Cove'], [-1470, 1290, 'Rowing boats and the airboat: Willow Lake']];
+  const ANCHORS = [[QUAY - 12, 680, 'Boats: Paloma Harbour (the Old Paloma quay)'], [560, -930, 'Boats: Coral Marina'], [1066, 1537, 'Jet skis and kayaks: Paloma Cove'], [-1470, 1290, 'Rowing boats and the airboat: Willow Lake']];
   // The middle of each bridge's navigation span (island.js SPANS), where boats pass between the lagoon and the bays.
   const MOUTHS = [{ x: 602, z: -288 }, { x: 602, z: 790 }];
 
