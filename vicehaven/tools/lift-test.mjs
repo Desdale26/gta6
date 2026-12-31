@@ -10,8 +10,15 @@
  * camera towards the ring (as a player does with the mouse), until the "Roof lift" prompt shows; then on up to the doors, facing
  * them, until he stops against them (the prompt still up), and E there: on the roof, a rig on his back, $40 paid. Then the doors themselves (drawn near, hidden far; the beam from down the street; the prompt anywhere in the ring
  * whichever way he faces; solid; nothing else's prompt in the ring), the phone row, the checklist, the blips at the
- * doors, and the refusals that keep the prompt: wanted (the concierge), short of money, on a job, and Online (the door says the
- * lift is the story game's and E says so). Prints PASS/FAIL; exit code 1 on a FAIL.
+ * doors, and the refusals that keep the prompt: short of money (wanted or not), on a job, and Online (the door says the
+ * lift is the story game's and E says so).
+ *
+ * Wanted (police.js RoofChase): at two stars up Vicehaven Tower and Northgate One (and three up Ardent Tower) the lift still
+ * goes, the concierge looks the other way, the heat is kept and dispatch says which tower; ROOF.delay seconds later officers
+ * climb out of the roof hatch and stand on the roof (on its height, not falling, not off the edge); a man who stays put is
+ * cuffed up there; one who runs off the edge (W + Shift, Space at the parapet) is in a skydive, Q spreads the wings (the
+ * Elevator Pitch achievement), dispatch says he jumped, the officers stop at the edge and, once he has gone, go back down
+ * the hatch; at four stars the helicopter comes up over the roof. Prints PASS/FAIL; exit code 1 on a FAIL.
  */
 import { boot, shot, still } from './headless.mjs';
 
@@ -262,9 +269,218 @@ const refuse = async (name, setup, undo, want) => {
   });
   record(name, r && /Roof lift/.test(o.label) && want.test(o.toast) && o.y < 20 && o.after === o.m0, o);
 };
-await refuse('wanted: the prompt still shows, E says the concierge will not let him up (not taken, not charged)', 'g.police.setLevel(1, "test");', 'g.police.reset();', /concierge/);
 await refuse('short of money: the prompt still shows, E says how much it is', 'g.player.money = 10;', 'g.player.money = 1000;', /You need \$40/);
+await refuse('wanted and short of money: still says how much it is (not taken)', 'g.police.setLevel(2, "test"); g.player.money = 10;', 'g.police.reset(); g.player.money = 1000;', /You need \$40/);
 await refuse('on a job (an odd-job shift): the prompt still shows, E says finish it first', 'g.oddJobs._realShift = g.oddJobs.shift; g.oddJobs.shift = { fake: true };', 'g.oddJobs.shift = g.oddJobs._realShift || null;', /finish what you are doing/);
+
+// ------------------------------------------------------------ wanted: up the lift with the police after him
+await p.evaluate(() => {
+  const g = VH.game;
+  const R = VH.Police.ROOF;
+  window.__radio = [];
+  const d = g.dialogue;
+  if (!d.__liftWrap) {
+    d.__liftWrap = true;
+    const o = d.radio.bind(d);
+    d.radio = (n, t, v) => {
+      window.__radio.push([+g.time.toFixed(2), t]);
+      return o(n, t, v);
+    };
+  }
+  window.__arrested = 0;
+  if (!window.__arrOff) window.__arrOff = VH.events.on('player:arrested', () => window.__arrested++);
+  /** The officers who came up the hatch: where they are and what they are doing. */
+  LIFT.roofCops = () => g.police.officers.filter((a) => a.brain instanceof VH.Police.RoofOfficerBrain && !a.removed).map((a) => ({
+    x: +a.pos.x.toFixed(2), y: +a.pos.y.toFixed(2), z: +a.pos.z.toFixed(2), held: !!a.held, dead: a.dead, under: +g.physics.groundHeight(a.pos.x, a.pos.z, a.pos.y + 0.5).toFixed(2), leaving: !!a.brain.run.leave,
+  }));
+  /** E at the lift's ring at this heat (the ride's fade runs on a real-time timer: then LIFT.up). */
+  LIFT.ask = (L, lvl) => {
+    const pl = g.player;
+    LIFT.ground(L.at.x + L.door.nx * 1.5, L.at.z + L.door.nz * 1.5, Math.atan2(-L.door.nx, -L.door.nz));
+    pl.money = 1000;
+    pl.health = pl.maxHealth;
+    if (g.combat && g.combat.inventory.fists) g.combat.select('fists'); // (unarmed: at two stars they cuff, not shoot)
+    g.police.setLevel(lvl, 'test');
+    g.advance(0.2);
+    window.__radio.length = 0;
+    T.press('interact');
+    g.interaction.update();
+    return { toast: g.hud.toast.textContent, m0: 1000 };
+  };
+  LIFT.up = (L) => {
+    g.advance(0.05);
+    const pl = g.player;
+    return { ...LIFT.st(), lvl: g.police.level, roof: +Math.hypot(pl.pos.x - L.roof.x, pl.pos.z - L.roof.z).toFixed(2), radio: window.__radio.map((r) => r[1]), run: !!g.police.roof.run, t0: g.time };
+  };
+  /** Stand there (no keys) until the first officer is out of the hatch, and on until `more` s after: when, how many, standing where. */
+  LIFT.meet = (L, lvl, more) => {
+    const t0 = g.time;
+    const out = { first: null, cops: [], fell: 0, low: 0, heldMax: 0 };
+    const y0 = g.player.pos.y;
+    for (let t = 0; t < R.delay[lvl] + 6; t += 0.05) {
+      g.advance(0.05);
+      const c = LIFT.roofCops();
+      out.heldMax = Math.max(out.heldMax, c.filter((a) => a.held).length);
+      if (c.some((a) => !a.held)) {
+        out.first = +(g.time - t0).toFixed(2);
+        break;
+      }
+    }
+    for (let t = 0; t < more; t += 0.05) {
+      g.advance(0.05);
+      for (const a of LIFT.roofCops()) {
+        if (a.held) continue;
+        if (a.y < y0 - 45 || a.y < a.under - 0.2) out.fell++;
+        if (Math.abs(a.y - a.under) > 0.7) out.low++;
+      }
+    }
+    out.cops = LIFT.roofCops();
+    out.lvl = g.police.level;
+    out.arrested = window.__arrested;
+    out.y = +g.player.pos.y.toFixed(1);
+    return out;
+  };
+  window.__jumpStats = { skyAt: null };
+});
+
+const ROOF = await p.evaluate(() => VH.Police.ROOF);
+const rideWanted = async (L, lvl) => {
+  const a = await p.evaluate(([L, lvl]) => LIFT.ask(L, lvl), [L, lvl]);
+  await sleep(700);
+  const u = await p.evaluate((L) => LIFT.up(L), L);
+  return { ...a, ...u };
+};
+// (Those out of the hatch: the last may still be on its ladder.)
+const roofCopsOK = (m) => m.cops.some((c) => !c.held) && m.cops.every((c) => c.held || (c.y > 200 && Math.abs(c.y - c.under) < 0.7)) && m.fell === 0;
+
+// Two stars up Vicehaven Tower: up, met, cuffed.
+{
+  const L = LIFTS.find((l) => l.id === 'vhtower');
+  const r = await rideWanted(L, 2);
+  record('two stars, E at ' + L.name + "'s door: up he goes all the same ($40), the concierge looks away, the heat is kept",
+    r.y > 200 && r.roof < 3 && r.money === r.m0 - 40 && r.lvl === 2 && /Concierge|The lift/.test(r.toast) && r.run, r);
+  record('dispatch says he took the lift up ' + L.name, r.radio.some((t) => t.includes(L.name)), r.radio);
+  const m = await p.evaluate(([L]) => LIFT.meet(L, 2, 2.5), [L]);
+  record('officers climb out of the roof hatch ' + ROOF.delay[2] + ' s after him (between ' + (ROOF.delay[2] - 0.5) + ' and ' + (ROOF.delay[2] + ROOF.climb + 1) + ' s) and stand on the roof (its height, nobody falling)',
+    m.first >= ROOF.delay[2] - 0.5 && m.first <= ROOF.delay[2] + ROOF.climb + 1 && m.heldMax >= 1 && roofCopsOK(m), m);
+  const bust = await p.evaluate(() => {
+    const g = VH.game;
+    for (let t = 0; t < 8 && !window.__arrested; t += 0.05) g.advance(0.05);
+    return { arrested: window.__arrested, cops: LIFT.roofCops().length, y: +g.player.pos.y.toFixed(1) };
+  });
+  await sleep(2600); // (the arrest's fade and release run on real-time timers)
+  const after = await p.evaluate(() => (VH.game.advance(0.3), { lvl: VH.game.police.level, cops: LIFT.roofCops().length, run: !!VH.game.police.roof.run, y: +VH.game.player.pos.y.toFixed(1), lid: Object.values(VH.game.police.roof.hatches).every((H) => H.lid.rotation.x === 0) }));
+  record('a man who stays put on the roof is cuffed up there; released at the precinct, no officers left on the roof, the hatches shut',
+    bust.arrested === 1 && bust.y > 200 && after.lvl === 0 && after.cops === 0 && !after.run && after.y < 50 && after.lid, { bust, after });
+}
+
+// Two stars up Northgate One: met, then off the edge in the wingsuit with them behind him.
+{
+  const L = LIFTS.find((l) => l.id === 'northgate1');
+  await p.evaluate(() => {
+    const g = VH.game;
+    g.player.hasWingsuit = g.skySports.owned = true;
+  });
+  const r = await rideWanted(L, 2);
+  record('two stars, E at ' + L.name + "'s door: up he goes, the heat kept, dispatch names the tower",
+    r.y > 200 && r.roof < 3 && r.money === r.m0 - 40 && r.lvl === 2 && r.radio.some((t) => t.includes(L.name)), r);
+  // (Off as soon as they are out: a second or two next to them and he is cuffed.)
+  const m = await p.evaluate(([L]) => LIFT.meet(L, 2, 0.3), [L]);
+  record('officers out of the hatch on ' + L.name + ' in time, standing on the roof', m.first >= ROOF.delay[2] - 0.5 && m.first <= ROOF.delay[2] + ROOF.climb + 1 && roofCopsOK(m), m);
+  // Off the edge: W and Shift held, Space now and then (the parapet), as a player runs at it.
+  const roofY = r.y;
+  const j = await p.evaluate(([L, roofY]) => {
+    const g = VH.game;
+    const pl = g.player;
+    const out = { fell: 0, minCopY: 999, arrested0: window.__arrested };
+    g.cameraRig.yaw = L.roof.yaw;
+    T.hold(['moveForward', 'sprint']);
+    let t = 0;
+    for (; t < 10 && !pl.parachute; t += 0.05) {
+      if (Math.round(t * 20) % 20 === 0) T.press('jump');
+      g.cameraRig.yaw = L.roof.yaw;
+      g.advance(0.05);
+      for (const c of LIFT.roofCops()) out.minCopY = Math.min(out.minCopY, c.y);
+    }
+    T.release();
+    out.t = +t.toFixed(2);
+    out.sky = !!pl.parachute;
+    out.lvl = g.police.level;
+    g.advance(0.4);
+    T.press('wingsuit');
+    g.advance(0.3);
+    const c = pl.parachute;
+    out.wing = !!(c && c.wing && c.wing.on);
+    out.base = g.achievements.has('wing_base');
+    out.pitch = g.achievements.has('base_wanted');
+    out.y = +pl.pos.y.toFixed(1);
+    out.lvl2 = g.police.level;
+    for (let k = 0; k < 30; k++) {
+      g.advance(0.05);
+      for (const q of LIFT.roofCops()) out.minCopY = Math.min(out.minCopY, q.y);
+    }
+    out.radio = window.__radio.map((q) => q[1]);
+    out.cuffed = window.__arrested - out.arrested0 || !!g._arresting;
+    out.cops = LIFT.roofCops();
+    out.minCopY = +out.minCopY.toFixed(2);
+    return out;
+  }, [L, roofY]);
+  record('off the edge with them behind him: a skydive, Q spreads the wings, still wanted, Elevator Pitch (and Off the Edge)', j.sky && j.wing && j.lvl === 2 && j.lvl2 === 2 && j.base && j.pitch && !j.cuffed, j);
+  record('dispatch says he went off the roof in a wingsuit', j.radio.some((t) => /wingsuit/.test(t) && t.includes(L.name)), j.radio);
+  record('the officers chase him to the edge and stop there (nobody off the roof)', j.cops.length > 0 && j.minCopY > roofY - 3 && j.cops.every((c) => c.y > roofY - 3 && Math.abs(c.y - c.under) < 0.7), { minCopY: j.minCopY, roofY, cops: j.cops });
+  // Canopy out now (he comes down close by, inside 200 m): the officers up there are not left standing on the roof.
+  const gone = await p.evaluate(() => {
+    const g = VH.game;
+    const pc = g.police.roof;
+    T.press('parachute');
+    let downs = 0;
+    let t = 0;
+    for (; t < 60; t += 0.1) {
+      g.advance(0.1);
+      downs = Math.max(downs, pc.climbers.filter((c) => !c.up).length);
+      if (!LIFT.roofCops().length && !pc.run) break;
+    }
+    const pl = g.player;
+    return { t: +t.toFixed(1), downs, cops: LIFT.roofCops().length, run: !!pc.run, state: pl.state, y: +pl.pos.y.toFixed(1), from: Math.round(Math.hypot(pl.pos.x - pc.hatches.northgate1.x, pl.pos.z - pc.hatches.northgate1.z)), lvl: g.police.level };
+  });
+  record('once he has gone the officers walk back to the hatch and go down it (none left on the roof)', gone.cops === 0 && !gone.run && gone.downs >= 1 && gone.t < ROOF.back + 25, gone);
+}
+
+// Three stars up Ardent Tower (its sloping roof): they stand on the slope.
+{
+  const L = LIFTS.find((l) => l.id === 'northgate2');
+  const r = await rideWanted(L, 3);
+  const m = await p.evaluate(([L]) => {
+    VH.game.player.godMode = true; // (at three stars they shoot)
+    return LIFT.meet(L, 3, 3);
+  }, [L]);
+  record('three stars up ' + L.name + ': officers out of the hatch on the sloping roof, standing on it', r.lvl === 3 && r.y > 200 && m.first >= ROOF.delay[3] - 0.5 && m.first <= ROOF.delay[3] + ROOF.climb + 1 && roofCopsOK(m) && m.cops.length >= 2, { r: { y: r.y, lvl: r.lvl }, m });
+  await p.evaluate(() => (VH.game.player.godMode = false));
+}
+
+// Four stars up Vicehaven Tower: the helicopter comes up over the roof.
+{
+  const L = LIFTS.find((l) => l.id === 'vhtower');
+  const r = await rideWanted(L, 4);
+  const h = await p.evaluate(([L, roofY]) => {
+    const g = VH.game;
+    g.player.godMode = true;
+    let t = 0;
+    let best = null;
+    for (; t < 25; t += 0.1) {
+      g.advance(0.1);
+      const H = g.police.heli;
+      if (H && H.tracking && H.pos.y > roofY + 5 && Math.hypot(H.pos.x - L.roof.x, H.pos.z - L.roof.z) < 120) {
+        best = { x: Math.round(H.pos.x), y: Math.round(H.pos.y), z: Math.round(H.pos.z) };
+        break;
+      }
+    }
+    return { t: +t.toFixed(1), heli: best, lvl: g.police.level, radio: window.__radio.map((q) => q[1]) };
+  }, [L, r.y]);
+  await p.evaluate(() => (VH.game.player.godMode = false));
+  record('four stars up ' + L.name + ': the helicopter comes up over the roof and has him in its light', r.lvl === 4 && h.heli && h.t < 25, { ...h, roofY: r.y });
+  await p.evaluate(() => LIFT.ground(VH.SkySports.LIFTS[0].at.x, VH.SkySports.LIFTS[0].at.z, 0));
+}
 
 // ------------------------------------------------------------ Online: the door is there and says so
 const online = await p.evaluate((L) => {

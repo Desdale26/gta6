@@ -1143,7 +1143,7 @@
           vy: a.state === 'down' ? -6 : 0,
           crouch: an.crouch + an.cower * 0.8,
           aim: an.aim,
-          climb: -1,
+          climb: an.climb >= 0 ? an.climb : -1, // (up or down a roof hatch's ladder: police.js RoofChase)
           sprint: an.sprint,
           backwards: false,
           land: 0,

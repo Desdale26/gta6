@@ -15,6 +15,10 @@
  *
  * Dispatch talks over the radio (subtitles, and the browser's own voice
  * if the player allows it), using real street names.
+ *
+ * Up a tower in a roof lift (skysports.js) with them after him: dispatch
+ * says which tower, officers climb out of the roof's stair hatch a few
+ * seconds later and the helicopter comes up over it (RoofChase, below).
  */
 (function () {
   'use strict';
@@ -36,6 +40,12 @@
   const HELI_SPEED = 25; // 90 km/h: at 100 km/h+ a car slowly pulls away from it
   const HELI_FUEL = 75; // seconds over the city before it goes back to refuel...
   const HELI_REFUEL = 40; // ...and how long until the next one is up
+
+  // Up a roof lift wanted (RoofChase): the officers come up the stairs ROOF.delay s after him (by heat), one every ROOF.gap s
+  // up to ROOF.cops, each ROOF.climb s up the hatch ladder; while he is within ROOF.area m of where the lift let him out and no
+  // more than ROOF.drop m below it, they know where he is. Off the edge, the people below watch the jumper for ROOF.spotted s;
+  // once he has been gone ROOF.back s the officers still up there go back down the hatch.
+  const ROOF = { delay: [0, 9, 8, 7, 6.5, 6], gap: 0.9, cops: [0, 2, 2, 3, 4, 5], climb: 0.9, area: 45, drop: 40, spotted: 6, back: 8 };
 
   const COP_LOOK = { skin: 0xc68c64, hair: 0x16110d, top: 0x1c2a4a, trim: 0x1c2a4a, shirt: 0x2a3b61, bottom: 0x141c30, shoes: 0x0e0e0e, cap: true, longHair: false, height: 1.02, build: 1.05 };
 
@@ -106,7 +116,15 @@
         return;
       }
       const seen = pol.seen && dist < SIGHT[pol.level] + 40;
-      const direct = seen && dist < 55;
+      // Up on a roof or high in the air on foot (a roof lift, a BASE jump): nothing to drive at; the roads to under him, and wait there.
+      const above = !p.inVehicle && tgt.pos.y - v.pos.y > 8;
+      const direct = seen && dist < 55 && !above;
+      if (above && seen && dist < 30) {
+        v.input.accel = v.vF > 0.5 ? -1 : 0;
+        v.input.steer = 0;
+        v.input.handbrake = v.speed < 1 ? 1 : 0;
+        return;
+      }
       // On foot and close: stop and send officers out.
       if (!p.inVehicle && dist < 22 && seen) {
         v.input.accel = v.vF > 0.5 ? -1 : 0;
@@ -260,7 +278,8 @@
         return;
       }
       const armed = pol.level >= 3 || pol.playerArmed;
-      if (armed && d < 32 && pol.canSee(a.pos.x, a.pos.y + 1.5, a.pos.z)) {
+      // (In range counting the height too: not at a man on a roof from the street, nor from a roof at one far below.)
+      if (armed && Math.hypot(d, tgt.pos.y - a.pos.y) < 32 && pol.canSee(a.pos.x, a.pos.y + 1.5, a.pos.z)) {
         // Shoot from where they stand, sidestepping now and then.
         a.heading = VH.math.dampAngle(a.heading, face, 8, dt);
         a.anim.aim = 1;
@@ -289,6 +308,297 @@
       if (p.state === 'swim' && a.blocked > 0.2) a.moveSpeed = 0;
       a.anim.sprint = d > 4;
       a.anim.handsUp = 0;
+    }
+  }
+
+  // ------------------------------------------------- officers on a roof
+  /** One who came up a tower's stair hatch after Jay (RoofChase): chases, cuffs and shoots as on the street, never off the edge. */
+  class RoofOfficerBrain extends OfficerBrain {
+    constructor(police, run) {
+      super(police, null);
+      this.run = run;
+      this.safe = null;
+      this.leaving = 0;
+    }
+
+    expired(a, d) {
+      if (a.dead) return a.deadTime > 30;
+      // (Sent back down and stuck short of the hatch: gone once nobody is looking.)
+      return d > 200 || (this.leaving > 20 && !this.police.game.isVisible(a.pos.x, a.pos.y + 1, a.pos.z, 1.2));
+    }
+
+    update(a, dt) {
+      if (a.dead) return;
+      const run = this.run;
+      if (run.leave || this.police.level === 0) {
+        // He has gone (or they have stood down): back to the hatch and down it.
+        this.leaving += dt;
+        const H = run.H;
+        const dx = H.x - a.pos.x;
+        const dz = H.z - a.pos.z;
+        const d = Math.hypot(dx, dz);
+        a.anim.aim = 0;
+        a.anim.sprint = false;
+        a.heading = VH.math.dampAngle(a.heading, Math.atan2(dx, dz), 6, dt);
+        a.moveSpeed = d > 0.45 ? 2.2 : 0;
+        if (d < 0.6) this.police.roof.down(a, H);
+      } else super.update(a, dt);
+      this._edge(a);
+    }
+
+    /** Never off the edge: no step towards a drop, and back to the last bit of roof if a sidestep or a shove put him over it. */
+    _edge(a) {
+      const ph = this.police.game.physics;
+      const under = ph.groundHeight(a.pos.x, a.pos.z, a.pos.y + 0.5);
+      if (under < a.pos.y - 1 && this.safe) {
+        a.pos.set(this.safe.x, this.safe.y, this.safe.z);
+        a.vel.x = a.vel.z = 0;
+        a.moveSpeed = 0;
+        return;
+      }
+      // (On his feet on a sloping roof as he sidesteps: the crowd only follows the ground under someone walking.)
+      if (under > a.pos.y - 1) a.pos.y = under;
+      if (!this.safe) this.safe = { x: 0, y: 0, z: 0 };
+      this.safe.x = a.pos.x;
+      this.safe.y = a.pos.y;
+      this.safe.z = a.pos.z;
+      if (!(a.moveSpeed > 0)) return;
+      // (Probed from over head height ahead: up a sloping roof the ground in front is higher than his feet.)
+      const look = 1.2 + a.moveSpeed * 0.25;
+      const ax = a.pos.x + Math.sin(a.heading) * look;
+      const az = a.pos.z + Math.cos(a.heading) * look;
+      if (ph.groundHeight(ax, az, a.pos.y + look + 0.5) < a.pos.y - 2.5) {
+        a.moveSpeed = 0;
+        a.vel.x = a.vel.z = 0;
+        a.anim.sprint = false;
+      }
+    }
+  }
+
+  /**
+   * The roof lifts with the police after him (skysports.js _ride → liftUp): dispatch says which tower he went up; ROOF.delay
+   * seconds after him officers climb out of the stair hatch behind where the lift lets him out (more at higher heat), and the
+   * helicopter, if his heat has one up, comes up over the roof. Up there they know where he is: no losing them on a roof. Off
+   * the edge it is the ordinary chase (the people below watch the jumper for a few seconds, then only the units and the
+   * helicopter that can see him), so a long glide out of sight shakes them. The officers left up there go back down the hatch.
+   * The hatches are on the roofs for good (a curb you can step onto, a lid that swings up as they climb out): three small meshes
+   * for the frames and three for the lids, built once.
+   */
+  class RoofChase {
+    constructor(police) {
+      this.police = police;
+      this.game = police.game;
+      this.run = null;
+      this.climbers = [];
+      this.hatches = {};
+      if (VH.SkySports && VH.SkySports.LIFTS && VH.GeometryBuilder) this._build(VH.SkySports.LIFTS);
+    }
+
+    /** A stair hatch on each lift's roof, a few metres behind where the lift lets him out (on its slope, on Ardent Tower). */
+    _build(lifts) {
+      const g = this.game;
+      const ph = g.physics;
+      const gb = new VH.GeometryBuilder();
+      const steel = VH.col(0x6d747b);
+      const dark = VH.col(0x07080a);
+      const W = 0.75; // half its width, m
+      const C = 0.35; // the curb's height
+      gb.box(-W, -0.6, -W, W, C, -W + 0.12, steel);
+      gb.box(-W, -0.6, W - 0.12, W, C, W, steel);
+      gb.box(-W, -0.6, -W + 0.12, -W + 0.12, C, W - 0.12, steel);
+      gb.box(W - 0.12, -0.6, -W + 0.12, W, C, W - 0.12, steel);
+      gb.box(-W + 0.12, -0.6, -W + 0.12, W - 0.12, C - 0.04, W - 0.12, dark); // (the shaft, seen with the lid up)
+      const frameGeo = gb.build();
+      const lb = new VH.GeometryBuilder();
+      lb.box(-W, 0, 0, W, 0.06, 2 * W, VH.col(0x8a9096), { bottom: true }); // (its underside is what you see with it up)
+      lb.box(-W, 0.06, 2 * W - 0.18, W, 0.07, 2 * W - 0.06, VH.col(0xf2b705)); // (a yellow band along its front edge)
+      lb.box(-0.25, 0.06, 2 * W - 0.42, 0.25, 0.12, 2 * W - 0.34, VH.col(0x2b2f36)); // (its handle)
+      const lidGeo = lb.build();
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.3 });
+      const up = new THREE.Vector3(0, 1, 0);
+      const n = new THREE.Vector3();
+      const q = new THREE.Quaternion();
+      for (const L of lifts) {
+        const R = L.roof;
+        const y0 = ph.groundHeight(R.x, R.z, 400);
+        const bx = -Math.sin(R.yaw);
+        const bz = -Math.cos(R.yaw);
+        let H = null;
+        for (const back of [5, 6, 4, 7, 3.5]) {
+          const x = R.x + bx * back;
+          const z = R.z + bz * back;
+          const y = ph.groundHeight(x, z, 400);
+          if (Math.abs(y - y0) > 6 || ph.overlaps(x, z, 1.3, y + 0.1, y + 2)) continue;
+          H = { x, y, z, id: L.id, open: 0, busy: 0 };
+          break;
+        }
+        if (!H) continue;
+        // On the roof's slope (the lid's hinge at the back, its front towards where he comes out of the lift).
+        const s = 1;
+        const gx = (ph.groundHeight(H.x + s, H.z, H.y + 3) - ph.groundHeight(H.x - s, H.z, H.y + 3)) / (2 * s);
+        const gz = (ph.groundHeight(H.x, H.z + s, H.y + 3) - ph.groundHeight(H.x, H.z - s, H.y + 3)) / (2 * s);
+        n.set(-gx, 1, -gz).normalize();
+        q.setFromUnitVectors(up, n);
+        const m = new THREE.Mesh(frameGeo, mat);
+        m.name = 'roof hatch ' + L.id;
+        m.position.set(H.x, H.y, H.z);
+        // (Square to the axes, as its collider is: the nearest quarter turn to facing him.)
+        const yaw = Math.round(Math.atan2(R.x - H.x, R.z - H.z) / (Math.PI / 2)) * (Math.PI / 2);
+        m.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(up, yaw));
+        m.castShadow = m.receiveShadow = true;
+        const lid = new THREE.Mesh(lidGeo, mat);
+        lid.position.set(0, C, -W);
+        lid.castShadow = true;
+        m.add(lid);
+        m.updateMatrixWorld(true);
+        g.scene.add(m);
+        H.mesh = m;
+        H.lid = lid;
+        // A curb to step up onto, and the top they climb out onto (on a slope, level with its middle: the high side is in the roof).
+        H.top = H.y + C;
+        ph.addBox(H.x - W, H.y - 1, H.z - W, H.x + W, H.top, H.z + W, 'prop', VH.COLLIDE.ALL);
+        g.interaction.register({ id: 'roof_hatch_' + L.id, kind: 'roofHatch', x: H.x, y: H.top + 1, z: H.z, radius: 1.6, omni: true, label: 'Roof hatch' });
+        this.hatches[L.id] = H;
+      }
+      g.interaction.on('roofHatch', () => {
+        const coming = this.run && !this.run.leave && this.police.level > 0;
+        g.hud.showToast(coming ? 'Bolted from the inside, and there are boots coming up the stairs.' : 'Bolted from the inside. The way down from up here is the quick one.');
+        return 1;
+      });
+    }
+
+    /** Jay has just come out of the lift on L's roof, wanted. */
+    start(L) {
+      const pol = this.police;
+      const H = this.hatches[L.id];
+      if (this.run) this.run.leave = true; // (any still up another tower go down)
+      if (!H) return;
+      const p = this.game.player;
+      this.run = { L, H, y: p.pos.y, t: 0, spawned: 0, offT: 0, leave: false, jumpT: 0, said: false };
+      // The lobby camera saw which lift: they know where he is.
+      pol._sawPlayer();
+      pol.fixT = Math.max(pol.fixT, 2);
+      pol._dispatch('lift', { name: L.name, heli: !!pol.heli || pol.level >= 4 });
+    }
+
+    /** Up there, wanted: they know where he is (Police.update's line of sight). */
+    watching() {
+      const r = this.run;
+      return !!(r && !r.leave && this.police.level > 0 && this._on(r));
+    }
+
+    _on(r) {
+      const p = this.game.player;
+      const R = r.L.roof;
+      return !p.parachute && !p.inVehicle && !p.isDead && Math.hypot(p.pos.x - R.x, p.pos.z - R.z) < ROOF.area && p.pos.y > r.y - ROOF.drop;
+    }
+
+    /** Off the edge (player:skydive): the people below watch the jumper come down for a few seconds. */
+    jumped(e) {
+      const r = this.run;
+      const pol = this.police;
+      if (!r || r.leave || r.jumpT || e.bail || pol.level === 0) return;
+      const p = this.game.player;
+      if (Math.hypot(p.pos.x - r.L.roof.x, p.pos.z - r.L.roof.z) > ROOF.area + 40) return;
+      r.jumpT = this.game.time;
+      pol.fixT = Math.max(pol.fixT, ROOF.spotted);
+      pol._sawPlayer();
+    }
+
+    /** Down the hatch ladder, and gone. */
+    down(a, H) {
+      if (a.held) return;
+      a.held = { x: H.x, y: a.pos.y, z: H.z, heading: a.heading };
+      this.climbers.push({ a, H, t: 0, up: false });
+    }
+
+    _spawn(r) {
+      const g = this.game;
+      const H = r.H;
+      const p = g.player;
+      const heading = Math.atan2(p.pos.x - H.x, p.pos.z - H.z);
+      const look = Object.assign({}, COP_LOOK, { skin: VH.Crowd.randomLook().skin });
+      const a = g.crowd.spawn(H.x, H.z, { y: H.top, look, faction: 'police', role: 'cop', health: 100, armor: 50, heading });
+      a.brain = new RoofOfficerBrain(this.police, r);
+      a.weapon = 'pistol';
+      a.held = { x: H.x, y: H.top - 1.8, z: H.z, heading };
+      this.police.officers.push(a);
+      this.climbers.push({ a, H, t: 0, up: true });
+      r.spawned++;
+    }
+
+    update(dt) {
+      const pol = this.police;
+      const g = this.game;
+      // Up or down the hatch ladders.
+      for (let i = this.climbers.length - 1; i >= 0; i--) {
+        const c = this.climbers[i];
+        const a = c.a;
+        c.t += dt;
+        c.H.busy = 1.2;
+        const k = Math.min(1, c.t / ROOF.climb);
+        if (a.removed || a.dead) {
+          a.held = null;
+          this.climbers.splice(i, 1);
+          continue;
+        }
+        a.anim.climb = c.up ? k : 1 - k;
+        a.held.y = c.H.top - 1.8 * (c.up ? 1 - smoothstep(0, 1, k) : smoothstep(0, 1, k));
+        if (k < 1) continue;
+        this.climbers.splice(i, 1);
+        a.anim.climb = -1;
+        if (!c.up) {
+          g.crowd.remove(a);
+          continue;
+        }
+        // Out: a step off the curb towards him.
+        a.held = null;
+        a.pos.x += Math.sin(a.heading) * 0.5;
+        a.pos.z += Math.cos(a.heading) * 0.5;
+      }
+      // The lids: up while someone is on the ladder, and down again a moment after. (Not drawn from far off: a speck up there.)
+      const cam = g.renderer.camera.position;
+      for (const id in this.hatches) {
+        const H = this.hatches[id];
+        H.mesh.visible = Math.abs(cam.x - H.x) + Math.abs(cam.z - H.z) < 500;
+        H.busy = Math.max(0, H.busy - dt);
+        const want = H.busy > 0 ? 1 : 0;
+        if (H.open === want) continue;
+        H.open = want > H.open ? Math.min(1, H.open + dt * 3) : Math.max(0, H.open - dt * 1.5);
+        H.lid.rotation.x = -1.9 * smoothstep(0, 1, H.open);
+        H.mesh.updateMatrixWorld(true);
+      }
+      const r = this.run;
+      if (!r) return;
+      r.t += dt;
+      const on = this._on(r);
+      r.offT = on ? 0 : r.offT + dt;
+      if (pol.level === 0 || r.offT > ROOF.back) r.leave = true;
+      if (!r.leave) {
+        // The officers come up (only while he is still up there to meet).
+        const lvl = pol.level;
+        if (on && r.spawned < ROOF.cops[lvl] && r.t >= ROOF.delay[lvl] + r.spawned * ROOF.gap) this._spawn(r);
+        // A second after he went off the edge: dispatch has seen what he went off it with.
+        if (r.jumpT && !r.said && g.time - r.jumpT > 1) {
+          r.said = true;
+          const c = g.player.parachute;
+          pol._dispatch('jumped', { name: r.L.name, wings: !!(c && c.wing && c.wing.on), canopy: !!(c && c.open) });
+        }
+      } else if (!pol.officers.some((a) => a.brain && a.brain.run === r)) this.run = null;
+    }
+
+    /** Everything back (new game, an arrest, a respawn): the officers are gone with Police's, the lids shut. */
+    reset() {
+      this.run = null;
+      for (const c of this.climbers) c.a.held = null;
+      this.climbers.length = 0;
+      for (const id in this.hatches) {
+        const H = this.hatches[id];
+        H.busy = 0;
+        H.open = 0;
+        H.lid.rotation.x = 0;
+        H.mesh.updateMatrixWorld(true);
+      }
     }
   }
 
@@ -322,6 +632,7 @@
       this.heliSpot = new THREE.SpotLight(0xfff4e0, 0, 140, 0.13, 0.5, 1.2);
       this.heliSpot.position.set(0, -200, 0);
       VH.LightPool.add(game.scene, this.heliSpot, 2); // (one of the scene's two shared spot lights: renderer.js LightPool)
+      this.roof = new RoofChase(this);
       this._bindEvents();
     }
 
@@ -341,6 +652,7 @@
       VH.events.on('gunshot', (e) => {
         if (e.byPlayer) this.crime('shots', e.x, e.z);
       });
+      VH.events.on('player:skydive', (e) => this.roof.jumped(e));
       VH.events.on('explosion', (e) => {
         if (e.source === 'player' || (e.source && e.source.driver === 'player') || (e.source && e.source.lastHitBy === 'player')) this.crime('explosion', e.x, e.z);
       });
@@ -484,6 +796,11 @@
       }
     }
 
+    /** Jay has taken a roof lift wanted (skysports.js _ride): they know which tower, and they are coming up. */
+    liftUp(L) {
+      if (this.level > 0) this.roof.start(L);
+    }
+
     // ------------------------------------------------------------ frame
     update(dt) {
       const game = this.game;
@@ -506,6 +823,7 @@
       this._reports = this._reports.filter((q) => q.t > 0);
       this.playerArmed = game.combat ? game.combat.playerArmed : false;
 
+      this.roof.update(dt);
       this._cleanup();
       if (this.level === 0) {
         this.bust = 0;
@@ -544,6 +862,7 @@
           }
         }
         if (!seen && this.heli && this.heli.tracking) seen = true;
+        if (!seen && this.roof.watching()) seen = true; // up on the roof the lift took him to: they know where he is
         if (!seen && this.fixT > 0) seen = true; // the callers still have him
         if (seen) this._sawPlayer();
         else this.seen = false;
@@ -741,6 +1060,7 @@
     reset() {
       this.level = 0;
       this._clear(true);
+      this.roof.reset();
       this._heliWait = 0;
       if (this.heli) {
         this.heli.dispose();
@@ -820,10 +1140,26 @@
         case 'arrest':
           line = `Suspect in custody. Good work, everyone.`;
           break;
+        case 'lift':
+          line = info.heli && Math.random() < 0.5 ? `Air One, suspect is on the roof of ${info.name}. Get over it and light him up.` : pick([
+            `Suspect just took the lift up ${info.name}. He's on the roof. All units, and somebody find out who let him in.`,
+            `Lobby camera at ${info.name} has him getting in the lift. Concierge says he saw nothing. Units to the roof.`,
+            `He's gone up ${info.name}! There's nothing up there but sky, people. Take the stairs.`,
+          ]);
+          break;
+        case 'jumped':
+          line = info.wings ? pick([
+            `He's... flying? Suspect is off ${info.name} in a bloody wingsuit. Somebody follow that idiot!`,
+            `Off the roof of ${info.name} in a wingsuit! All units, watch the sky and do not lose him.`,
+          ]) : info.canopy ? `Jumper off ${info.name}, and he's got a chute. Watch where he lands!` : pick([
+            `Jesus, he jumped! Suspect is off the roof of ${info.name}. Ground units, follow him down!`,
+            `Jumper off ${info.name}! He went straight off the edge. Get under him!`,
+          ]);
+          break;
         default:
           return;
       }
-      if (game.time - this._sayT < 5 && kind !== 'start' && kind !== 'escaped') return;
+      if (game.time - this._sayT < 5 && kind !== 'start' && kind !== 'escaped' && kind !== 'lift' && kind !== 'jumped') return;
       this._sayT = game.time;
       if (game.audio.radioSquelch) game.audio.radioSquelch();
       if (game.dialogue) game.dialogue.radio('DISPATCH', line, game.settings.get('gameplay.policeVoice'));
@@ -863,7 +1199,7 @@
       this.root = PoliceHeli.buildModel();
       game.scene.add(this.root);
       const p = game.player.pos;
-      this.pos = new THREE.Vector3(p.x + 85, 60, p.z - 85); // arrives within a few seconds
+      this.pos = new THREE.Vector3(p.x + 85, Math.max(60, p.y + 40), p.z - 85); // arrives within a few seconds (above him on a roof)
       this.vel = new THREE.Vector3();
       this.yaw = 0;
       this.tracking = false;
@@ -946,7 +1282,9 @@
       this.tracking = !this.leaving && !covered && horiz0 < (this.tracking ? HELI_KEEP : HELI_ACQUIRE);
       // While the units on the ground can see him they radio his position in;
       // once nobody can, it only has the search area to go on.
-      if (this.tracking || pol.seen) this._last = { x: t.pos.x + t.vel.x * 1.5, z: t.pos.z + t.vel.z * 1.5 };
+      if (this.tracking || pol.seen) this._last = { x: t.pos.x + t.vel.x * 1.5, z: t.pos.z + t.vel.z * 1.5, y: t.pos.y };
+      // (Over his head: up a tower or in the air too, not 50 m up beside a roof he is standing on.)
+      const over = Math.max(0, this._last ? this._last.y : t.pos.y) + 30;
       const search = (!this.tracking && !pol.seen && pol.searchArea) || this._last || { x: t.pos.x, z: t.pos.z };
       this._aim = this.tracking ? null : search;
       let goal;
@@ -954,10 +1292,10 @@
       else if (this.tracking) {
         // Orbit slowly around a point just ahead of the target.
         const a = this.t * 0.22;
-        goal = new THREE.Vector3(t.pos.x + t.vel.x * 1.5 + Math.cos(a) * 30, 48, t.pos.z + t.vel.z * 1.5 + Math.sin(a) * 30);
+        goal = new THREE.Vector3(t.pos.x + t.vel.x * 1.5 + Math.cos(a) * 30, Math.max(48, t.pos.y + 30), t.pos.z + t.vel.z * 1.5 + Math.sin(a) * 30);
       } else if (pol.seen) {
         // Heading for where the units say he is.
-        goal = new THREE.Vector3(search.x, 50, search.z);
+        goal = new THREE.Vector3(search.x, Math.max(50, over), search.z);
       } else {
         // Sweep wide circles over the search area.
         const a = this.t * 0.16;
@@ -1015,5 +1353,7 @@
   Police.COP_LOOK = COP_LOOK;
   Police.PursuitDriver = PursuitDriver;
   Police.OfficerBrain = OfficerBrain;
+  Police.RoofOfficerBrain = RoofOfficerBrain;
+  Police.ROOF = ROOF;
   VH.Police = Police;
 })();

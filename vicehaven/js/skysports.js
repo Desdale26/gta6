@@ -36,6 +36,15 @@
   const BRAND = 'Cloudbreak Skydive Co.';
   const PRICES = { wingsuit: 6500, rig: 250, drop: 300, lift: 40 };
   const BUSY = 'Not now: finish what you are doing first.';
+  // Wanted, the lifts still go up (the police follow him: police.js RoofChase); the lobby on the way in.
+  const CONCIERGE = [
+    'Concierge, holding the door: "Sirens? What sirens? Top floor, sir. I never saw you."',
+    'Concierge: "Forty dollars and I go blind for five minutes. Lovely doing business."',
+    'Concierge: "Christ, not again. Go on, before I have to remember your face."',
+    'Concierge: "They pay me nine dollars an hour. I didn\'t see shit."',
+    'The lift: "Going up. Please do not bleed on the carpet."',
+    'Concierge: "Roof\'s that way. I\'ll tell them you went to the gym. They won\'t believe me either."',
+  ];
   // Hangar 2 at Paloma Field (districts/palomafield.js HANGARS[1]: x 1340..1384, z -104..-66, open to the east).
   const H2 = { x0: 1340, x1: 1384, z0: -104, z1: -66 };
   const SHOP = {
@@ -792,6 +801,11 @@
           this.base[this._lastLift] = 1;
           if (g.rep) g.rep.add(40, 'base');
           this._ach('wing_base');
+          if (g.police && g.police.level > 0) {
+            // ...with the police after him.
+            if (g.rep) g.rep.add(60, 'base');
+            this._ach('base_wanted');
+          }
           this._lastLift = null;
         }
       });
@@ -1037,9 +1051,10 @@
       const p = g.player;
       if (!L || p.state !== 'ground') return;
       if (this._online()) return g.hud.showToast('Roof lifts are in the story game: come back to ' + L.name + ' there for a BASE jump.');
-      if (g.police && g.police.level > 0) return g.hud.showToast('The concierge is not letting you up with the police after you.');
+      const hot = !!(g.police && g.police.level > 0); // (wanted he goes up all the same; the police know where: police.js liftUp)
       if (this.busy()) return g.hud.showToast(BUSY);
       if (!this._pay(PRICES.lift, 'roof lift')) return;
+      if (hot) g.hud.showToast(CONCIERGE[Math.floor(Math.random() * CONCIERGE.length)]);
       g.hud.setFade(1, 220);
       setTimeout(() => {
         if ((g.state !== 'playing' && g.state !== 'dialog') || this.busy()) return g.hud.setFade(0, 200);
@@ -1050,6 +1065,7 @@
         g.cameraRig.pitch = -0.25;
         this._liftAt = g.time;
         this._lastLift = L.id;
+        if (hot && g.police.level > 0) g.police.liftUp(L);
         g.hud.setFade(0, 500);
         g.hud.notify({ title: L.name + ', the roof', text: Math.round(p.pos.y) + ' m up. Run straight off the edge ahead, the clear side: past 30 m the rig makes it a skydive' + (this.owned ? ', and ' + g.input.labelFor('wingsuit') + ' spreads the wingsuit.' : '. Space opens the parachute.'), icon: '🏙', duration: 7000 });
       }, 260);

@@ -66,6 +66,7 @@
     ['wing_gold', 'Flying', '🥇', 'Golden Wings', 'Win gold on every wingsuit course.'],
     ['jetpack', 'Flying', '🚀', 'Rocket Man', 'Find the rocket pack.'],
     ['jet_wanted', 'Flying', '🚨', 'Unlicensed Aircraft', 'Get a wanted level flying the jetpack.'],
+    ['base_wanted', 'Flying', '🚔', 'Elevator Pitch', 'BASE jump off a skyscraper with the police after you.'],
     ['first_star', 'Crime', '⭐', 'Wanted', 'Get a wanted level.'],
     ['five_stars', 'Crime', '🌟', 'Most Wanted', 'Reach five stars.'],
     ['evade', 'Crime', '💨', 'Getaway', 'Lose the police.'],

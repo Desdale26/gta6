@@ -700,6 +700,15 @@ it. Once it has lost you it doesn't know where you are: it circles the
 search area. After about 75 seconds it goes back to refuel, and the next
 one is 40 seconds away, which is your best window.
 
+**Up a tower on the run.** The roof lifts take you up with the police after
+you too ($40; the concierge sees nothing). Dispatch hears which tower, so
+the heat stays and they know where you are while you are up there: about
+eight seconds later (sooner at higher heat) officers climb out of the roof
+hatch, and at four stars the helicopter comes up over the roof. Run straight
+off the edge and it is a BASE jump (a skydive, and Q spreads the wingsuit);
+the people below watch you come down for a few seconds, then it is the
+ordinary chase. The wingsuit outruns the helicopter; a canopy doesn't.
+
 **Weapons.** 23 of them in nine slots (keys 1-9, or hold Tab for the
 wheel):
 
