@@ -1044,7 +1044,7 @@ between four sectors, gamble on the airdrop crate, and grab the power-ups
 the next wave on early. Game over shows your stats and a top-10 table with
 your initials, kept in this browser.
 
-**Achievements and 100%.** 128 achievements (story, driving, flying,
+**Achievements and 100%.** 129 achievements (story, driving, flying,
 combat, crime, the hustle, exploring, life, the water, the casino and the
 arcade) pop up as you earn them and stay earned across new
 games; Outbreak's eight Arcade achievements don't count towards 100%. **Pause → Progress** shows your completion: story jobs, side
