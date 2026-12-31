@@ -988,15 +988,16 @@ if (part('fixes')) {
       S.update(0.016);
       const out = [];
       S.blips(out, false);
-      r = { shop: S.shop.visible, boards: S.boards.visible, blips: out.length, lifts: S.liftItems.every((it) => !it.enabled), counter: S.counterItem.enabled };
+      // (The lift doors stay, and so do their prompts: they say the lift is the story game's, and E says so: lift-test.mjs.)
+      r = { shop: S.shop.visible, boards: S.boards.visible, blips: out.length, lifts: S.liftItems.every((it) => it.enabled && /in the story game/.test(it.label)), counter: S.counterItem.enabled };
     } finally {
       g.mp = real;
     }
     S.update(0.016);
-    r.liftsBack = S.liftItems.every((it) => it.enabled);
+    r.liftsBack = S.liftItems.every((it) => it.enabled && /BASE jump off/.test(it.label));
     return r;
   });
-  record('online: Hangar 2\'s props are seen (they are solid), no Cloudbreak blips, the lifts and counter inert; offline again the lifts work', online.shop && online.boards && online.blips === 0 && online.lifts && !online.counter && online.liftsBack, online);
+  record('online: Hangar 2\'s props are seen (they are solid), no Cloudbreak blips, the counter inert, the lift doors say they are the story game\'s; offline again the lifts work', online.shop && online.boards && online.blips === 0 && online.lifts && !online.counter && online.liftsBack, online);
   // The rig bought at the counter is kept in the save; stats: a jetpack descent is no fall, a fold and spread is one flight.
   const kept = await p.evaluate(() => {
     const g = VH.game;

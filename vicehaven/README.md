@@ -996,8 +996,10 @@ $400,000 to $2,000,000, and it can be done again after a cooldown.
 
 **Up in the air (v3.3).** Cloudbreak Skydive Co. in Hangar 2 at Paloma Field
 sells a wingsuit ($6,500) and parachute rigs, and flies you to 950 m for
-$300. Roof lifts at Vicehaven Tower, Northgate One and Ardent Tower ($40)
-are for BASE jumps. Six wingsuit courses (Northgate Needle, Grand Avenue
+$300. Lit ROOF LIFT doors at the foot of Vicehaven Tower (the forecourt),
+Northgate One and Ardent Tower (facing each other across Grand Avenue) take
+you to the roof for a BASE jump: stand in the ring at the door and press E
+($40). Six wingsuit courses (Northgate Needle, Grand Avenue
 Canyon, Paloma Bridge Run, Turbine Alley, Observatory Hill, Lighthouse Line)
 start in the air from their boards or the phone: a missed ring costs three
 seconds, the finish ring must be flown through, and your best run flies
@@ -1232,7 +1234,7 @@ World conventions: metres and seconds; +Y is up, +X is east, −Z is north.
 - [ ] The Gilded Cage: after a visit at Street Rep 12 Dolores texts; the board in the Lantana Avenue lock-up; a prep (Eyes on the Prize: photograph the cameras unseen), the crew, then quiet or loud; Pause → Abandon job drops a prep
 - [ ] Torque Monkeys Ironside: drive into the bay and stop; W/S rows, A/D try a part, E buys, Space is done; a part tried on and not bought comes off; U switches the neon; refused during a job or with police watching
 - [ ] Buy the lock-up ($40,000), leave a tuned car in a bay, drive away and come back: it is there with its mods; phone → Garage, Dee brings it for $500
-- [ ] Cloudbreak at Paloma Field: buy the wingsuit, ride up ($300), Q in freefall spreads it (W dive, S flare, A/D turn), Space opens the canopy; a roof lift at Vicehaven Tower ($40) and a run off the edge; fly a course from its board: rings, a medal and a ghost next time
+- [ ] Cloudbreak at Paloma Field: buy the wingsuit, ride up ($300), Q in freefall spreads it (W dive, S flare, A/D turn), Space opens the canopy; the lit ROOF LIFT door on Vicehaven Tower's forecourt ($40) and a run off the edge; fly a course from its board: rings, a medal and a ghost next time
 - [ ] The jetpack from the Paloma Observatory crate: J lights it, Space climbs, Ctrl sinks, W flies, Shift boosts; it won't light in the water and goes out if Jay swims
 - [ ] Title → Arcade → Outbreak: wave 1 comes in (G brings it early), shoot them, hold E to nail a barricade, buy from a wall, open a gate; die: game over, initials, Play again and Quit put the story back exactly as it was
 - [ ] Street score: drift and near-miss in traffic and the meter counts up and banks; crash and it is lost; off a ramp, A/D roll and W/S flip the car and it lands
