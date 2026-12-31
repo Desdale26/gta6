@@ -2191,6 +2191,8 @@
       g.font = '600 11px ' + FONT;
       K.setSpacing(g, 0.5);
       const hoverRef = h ? h.ref : null;
+      let wpIt = null; // (the GPS pin on a place: its name once, not the pin's and the place's either side of it)
+      for (let k = items.length - 1; k >= 0 && !wpIt; k--) if (items[k].bl.type === 'waypoint') wpIt = items[k];
       for (let k = items.length - 1; k >= 0; k--) {
         const it = items[k];
         if (it.edge || it.members) continue;
@@ -2198,6 +2200,7 @@
         if (!bl.label) continue;
         const T = TYPES[bl.type] || TYPES.mission;
         if (s < T.labelAt && hoverRef !== bl) continue;
+        if (wpIt && it !== wpIt && bl.label === wpIt.bl.label && Math.abs(it.X - wpIt.X) < 10 && Math.abs(it.Y - wpIt.Y) < 10) continue;
         this._label(g, bl.label, it.X, it.Y, bl.type === 'objective' || hoverRef === bl);
       }
       if (this.show.pins && s >= TYPES.pin.labelAt) {

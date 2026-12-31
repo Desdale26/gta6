@@ -707,7 +707,9 @@
       });
       VH.events.on('player:jump', () => this.tick('jump'));
       VH.events.on('player:climb', () => this.tick('climb'));
-      VH.events.on('interaction:used', () => this.tick('interact'));
+      VH.events.on('interaction:used', (e) => {
+        if (e.item && (e.item.kind === 'vending' || e.item.kind === 'kiosk')) this.tick('interact'); // (what the item says, not any E)
+      });
       VH.events.on('settings:changed', (e) => {
         if (e.path === 'controls.bindings' || e.path === '*') {
           this._buildChecklist();

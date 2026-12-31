@@ -61,6 +61,8 @@
   ];
   const LIFT_RING = 2.5; // the ring's centre out from the door, m
   const LIFT_SEE = 260; //   the doors are drawn this close, m
+  const LIFT_BEAM = 45; //   the beam over the ring: its height, m (shown from LIFT_NEAR to LIFT_SEE)
+  const LIFT_NEAR = 22;
   for (const L of LIFTS) L.at = { x: L.door.x + L.door.nx * LIFT_RING, z: L.door.z + L.door.nz * LIFT_RING };
   // The rocket pack: in its crate in the observatory, under the dome (districts/palomaheights.js OBS: 1250, -414).
   const JET = { x: 1246.6, z: -419.2, yaw: 0.6 };
@@ -394,8 +396,9 @@
       I.register({ id: 'sky_board', kind: 'skyBoard', x: SHOP.board.x, y: KERB + 1, z: SHOP.board.z - 1.3, radius: 1.8, label: 'Read the noticeboard' });
       this.liftItems = [];
       for (const L of LIFTS) {
-        // In the ring in front of the door, from any side but walking away (and offered wanted, on a job or short: the press says why not).
-        I.register({ id: 'sky_lift_' + L.id, kind: 'skyLift', lift: L.id, x: L.at.x, y: game.physics.groundHeight(L.at.x, L.at.z, 3) + 1, z: L.at.z, radius: 3.2, label: this._liftLabel(L, false) });
+        // In the ring in front of the door or up against the doors, whichever way he faces (omni: walked up to the doors, the ring's
+        // middle is behind him), and offered wanted, on a job or short: the press says why not.
+        I.register({ id: 'sky_lift_' + L.id, kind: 'skyLift', lift: L.id, x: L.at.x, y: game.physics.groundHeight(L.at.x, L.at.z, 3) + 1, z: L.at.z, radius: 3.2, omni: true, label: this._liftLabel(L, false) });
         this.liftItems.push(I.items[I.items.length - 1]);
       }
       I.register({ id: 'sky_jetpack', kind: 'skyJet', x: JET.x, y: KERB + 1, z: JET.z, radius: 2.3, label: 'Take the rocket pack' });
@@ -575,8 +578,8 @@
     /**
      * The roof lifts' doors: at each tower a lit lift door set against the lobby wall (a steel portal, a lit header, a canopy with a light
      * strip under it, a blade sign standing out from the wall that reads from along the street) and a glowing ring on the paving in front
-     * with an arrow to the door. One shape for all three, made once in the door's own frame (x along the wall, +z out of it) and placed
-     * three times: three draw calls a lift (the steel, the boards, the ring), hidden beyond LIFT_SEE.
+     * with an arrow to the door, and a beam up from the ring. One shape for all three, made once in the door's own frame (x along the wall,
+     * +z out of it) and placed three times: four draw calls a lift (the steel, the boards, the ring, the beam), hidden beyond LIFT_SEE.
      */
     _buildLifts() {
       const g = this.game;
@@ -665,11 +668,24 @@
       rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
       rg.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3));
       rg.setIndex(ri);
+      // An orange beam up from the ring, for finding the door from down the street, fading out as it rises (laid over, not added on: it
+      // stays orange against a lit tower at night). Hidden close to, where the door reads by itself.
+      const bm = new THREE.CylinderGeometry(0.55, 0.55, LIFT_BEAM, 12, 10, true);
+      bm.translate(0, LIFT_BEAM / 2, 0);
+      const bp = bm.attributes.position;
+      const bc = [];
+      for (let i = 0; i < bp.count; i++) {
+        bc.push(1.0, 0.45, 0.08, Math.pow(1 - bp.getY(i) / LIFT_BEAM, 1.3) * 0.6);
+      }
+      bm.setAttribute('color', new THREE.Float32BufferAttribute(bc, 4));
+      bm.deleteAttribute('normal');
+      bm.deleteAttribute('uv');
       const tex = liftAtlas();
       const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 });
       const boardMat = new THREE.MeshStandardMaterial({ map: tex.map, emissiveMap: tex.glow, emissive: 0xffffff, emissiveIntensity: 1.1, roughness: 0.5 });
       const ringMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
         polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      const beamMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
       this.lifts = [];
       for (const L of LIFTS) {
         const D = L.door;
@@ -692,6 +708,9 @@
         const ringM = place(rg, ringMat, L.at.x, L.at.z, 'roof lift ring ' + L.id);
         ringM.position.y = y + K + 0.03;
         ringM.updateMatrix();
+        const beam = place(bm, beamMat, L.at.x, L.at.z, 'roof lift beam ' + L.id);
+        beam.position.y = y + K + 0.05;
+        beam.updateMatrix();
         // Colliders: the door's frame turned a quarter at a time, so each stays a box on the axes.
         const c = Math.cos(yaw);
         const s = Math.sin(yaw);
@@ -704,7 +723,26 @@
           }
           ph.addBox(Math.min(...xs), y0 < K + 0.01 ? 0 : y + y0, Math.min(...zs), Math.max(...xs), y + y1, Math.max(...zs), y0 < K + 0.01 ? 'wall' : 'sign', F.ALL);
         }
-        this.lifts.push({ L, body, boards, ring: ringM, shown: false });
+        this.lifts.push({ L, body, boards, ring: ringM, beam, shown: false });
+      }
+      // Their shaders built now, beside the city's (the precompile passes over hidden meshes), not as the first door comes into view.
+      const R = g.renderer && g.renderer.renderer;
+      const D0 = this.lifts[0];
+      const ms = [D0.body, D0.boards, D0.ring, D0.beam];
+      try {
+        if (R && R.compile) {
+          const post = g.renderer.post;
+          const prev = R.getRenderTarget();
+          R.setRenderTarget(post && post.enabled && post.sceneRT ? post.sceneRT : null);
+          for (const m of ms) {
+            m.visible = true;
+            R.compile(m, g.renderer.camera, g.scene);
+            m.visible = false;
+          }
+          R.setRenderTarget(prev);
+        }
+      } catch (err) {
+        for (const m of ms) m.visible = false; // (built on first sight then)
       }
     }
 
@@ -1189,7 +1227,9 @@
     /** The lift doors: drawn only near (LIFT_SEE), the ring breathing while he is close enough to see it. */
     _liftDoors(p) {
       if (!this.lifts) return;
-      const t = this.game.time;
+      const g = this.game;
+      const t = g.time;
+      const beams = !this._liftsOnline && !(g.missions && g.missions.run); // (no beam where the lift says no: online, on a story job)
       for (const D of this.lifts) {
         const d = Math.hypot(p.pos.x - D.L.at.x, p.pos.z - D.L.at.z);
         const show = d < LIFT_SEE;
@@ -1197,6 +1237,7 @@
           D.shown = show;
           D.body.visible = D.boards.visible = D.ring.visible = show;
         }
+        D.beam.visible = show && beams && d > LIFT_NEAR;
         if (show && d < 90) {
           const k = 1 + Math.sin(t * 3) * 0.04;
           D.ring.scale.set(k, 1, k);
@@ -1305,8 +1346,14 @@
       if (!this.owned) {
         add({ id: 'sky:shop', kind: 'skyshop', cat: 'buy', emoji: '🪂', title: BRAND + ': a wingsuit', tag: money(PRICES.wingsuit),
           how: 'Hangar 2 at Paloma Field. A wingsuit turns any long fall into a glide, and opens six ring courses round the city.', x: H2.x1 + 2, z: -85 });
-        return;
       }
+      // The nearest roof lift (with or without a wingsuit: the lift gives him a rig).
+      const p = g.player.pos;
+      let near = null;
+      for (const L of LIFTS) if (!near || Math.hypot(L.at.x - p.x, L.at.z - p.z) < Math.hypot(near.at.x - p.x, near.at.z - p.z)) near = L;
+      if (near) add({ id: 'sky:lift', kind: 'skybase', cat: 'jobs', emoji: '🏙', title: 'BASE jump: ' + near.name, tag: Object.keys(this.base).length + '/' + LIFTS.length,
+        how: 'The lit ROOF LIFT door at the foot of the tower: stand in the ring, press ' + g.input.labelFor('interact') + ' and it takes you up for ' + money(PRICES.lift) + '. Run off the edge.', x: near.at.x, z: near.at.z });
+      if (!this.owned) return;
       const C = g.challenges;
       for (const c of VH.Data.skyCourses) {
         const rec = C && C.records ? C.records[c.id] : null;
@@ -1316,11 +1363,6 @@
         add({ id: 'sky:' + c.id, kind: 'skycourse', cat: 'jobs', emoji: '🪂', title: 'Wingsuit course: ' + c.name, tag: medal ? medal.toUpperCase() : rec && rec.best !== undefined ? 'FLOWN' : 'NEW',
           how: c.blurb + ' Press ' + g.input.labelFor('interact') + ' at its board, or start it at the Cloudbreak counter.', pay: left > 0 ? 'up to ' + money(left) : '', x: c.marker[0], z: c.marker[1] });
       }
-      const p = g.player.pos;
-      let near = null;
-      for (const L of LIFTS) if (!near || Math.hypot(L.at.x - p.x, L.at.z - p.z) < Math.hypot(near.at.x - p.x, near.at.z - p.z)) near = L;
-      if (near) add({ id: 'sky:lift', kind: 'skybase', cat: 'jobs', emoji: '🏙', title: 'BASE jump: ' + near.name, tag: Object.keys(this.base).length + '/' + LIFTS.length,
-        how: 'The lit ROOF LIFT door at the foot of the tower: stand in the ring, press ' + g.input.labelFor('interact') + ' and it takes you up for ' + money(PRICES.lift) + '. Run off the edge.', x: near.at.x, z: near.at.z });
     }
 
     stats() {
@@ -1576,19 +1618,25 @@
       g.fillStyle = '#1a1206';
       g.fill();
     };
-    // A tower and an arrow off it: a roof lift.
+    // A tower and an arrow off it, on an orange disc (it reads on the dark blocks and beside a landmark's name): a roof lift.
     MK.GLYPHS.skybase = (g) => {
-      MK.roundRectPath(g, -4.6, -7, 6, 14, 1.4);
-      ink(g, '#c9d4e2', 2.6);
       g.beginPath();
-      g.moveTo(2, -4);
-      g.lineTo(7, -1);
-      g.lineTo(4.2, 0.2);
-      g.lineTo(6.4, 6);
-      g.lineTo(4.4, 6.6);
-      g.lineTo(2.6, 1.2);
+      g.arc(0, 0, 7.4, 0, Math.PI * 2);
+      ink(g, '#ff7a1f', 3);
+      g.fillStyle = '#f2f5fa';
+      g.fillRect(-4.2, -4.8, 3.6, 9.6);
+      g.fillStyle = '#1b1f26';
+      for (let i = 0; i < 3; i++) g.fillRect(-3.4, -3.6 + i * 2.8, 2, 1.2);
+      g.beginPath();
+      g.moveTo(0.6, -3.4);
+      g.lineTo(4.8, -1.2);
+      g.lineTo(2.6, -0.2);
+      g.lineTo(4.4, 4.2);
+      g.lineTo(2.8, 4.8);
+      g.lineTo(1.2, 0.6);
       g.closePath();
-      ink(g, '#ff7a1f', 2);
+      g.fillStyle = '#ffffff';
+      g.fill();
     };
     MK.PRIORITY.skyshop = 0;
     MK.PRIORITY.skycourse = 1;
@@ -1599,7 +1647,7 @@
   if (MV && MV.TYPES) {
     MV.TYPES.skyshop = { name: 'Skydive shop', cat: 'shops', cluster: true, labelAt: 0.8, tip: 'Cloudbreak Skydive Co.: the wingsuit, a parachute rig, a ride up for a skydive, and the wingsuit courses. Press E at the counter.' };
     MV.TYPES.skycourse = { name: 'Wingsuit course', cat: 'jobs', cluster: true, labelAt: 0.75, tip: 'A ring course for the wingsuit. Press E at its board: you start in the air.' };
-    MV.TYPES.skybase = { name: 'Roof lift', cat: 'places', cluster: true, labelAt: 1.0, tip: 'A lit ROOF LIFT door at the foot of the tower: stand in the ring and press E to ride to the roof ($40), then run off the edge for a BASE jump.' };
+    MV.TYPES.skybase = { name: 'Roof lift', cat: 'places', labelAt: 1.0, tip: 'A lit ROOF LIFT door at the foot of the tower: stand in the ring and press E to ride to the roof ($40), then run off the edge for a BASE jump.' };
   }
 
   SkySports.PRICES = PRICES;

@@ -998,8 +998,8 @@ $400,000 to $2,000,000, and it can be done again after a cooldown.
 sells a wingsuit ($6,500) and parachute rigs, and flies you to 950 m for
 $300. Lit ROOF LIFT doors at the foot of Vicehaven Tower (the forecourt),
 Northgate One and Ardent Tower (facing each other across Grand Avenue) take
-you to the roof for a BASE jump: stand in the ring at the door and press E
-($40). Six wingsuit courses (Northgate Needle, Grand Avenue
+you to the roof for a BASE jump: an orange beam over each ring shows the way
+from down the street; stand in the ring or at the doors and press E ($40). Six wingsuit courses (Northgate Needle, Grand Avenue
 Canyon, Paloma Bridge Run, Turbine Alley, Observatory Hill, Lighthouse Line)
 start in the air from their boards or the phone: a missed ring costs three
 seconds, the finish ring must be flown through, and your best run flies

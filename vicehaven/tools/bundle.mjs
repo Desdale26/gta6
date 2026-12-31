@@ -4,6 +4,9 @@
  *   node tools/bundle.mjs
  *   node tools/bundle.mjs --server wss://vicehaven-online.<you>.workers.dev
  *                         (the Multiplayer server built in: js/mp-config.js, server/README.md)
+ *   node tools/bundle.mjs --out /some/where/check.html
+ *                         (a check build somewhere else: dist/ is left alone)
+ *   Anything else on the command line is refused before anything is written.
  *
  * Plain Node 18+, no packages. It reads index.html and replaces every local
  * stylesheet <link> with a <style> block and every local <script src> with
@@ -19,8 +22,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = path.join(root, 'dist');
-const outFile = path.join(outDir, 'vicehaven.html');
+// The command line: --server <ws(s) address>, --out <file>; nothing else (an unknown flag must not rebuild dist/ by surprise).
+const argv = process.argv.slice(2);
+const opt = {};
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  if ((a === '--server' || a === '--out') && i + 1 < argv.length && !argv[i + 1].startsWith('--')) opt[a.slice(2)] = argv[++i];
+  else {
+    console.error('bundle: unknown or incomplete argument "' + a + '". Usage: node tools/bundle.mjs [--server wss://…] [--out file.html]. Nothing was written.');
+    process.exit(2);
+  }
+}
+const outFile = opt.out ? path.resolve(opt.out) : path.join(root, 'dist', 'vicehaven.html');
+const outDir = path.dirname(outFile);
 
 const read = (rel) => {
   const file = path.join(root, rel);
@@ -62,10 +76,9 @@ html = html.replace(/<script\s+src="([^"]+)"[^>]*>\s*<\/script>/g, (tag, src) =>
 });
 
 // --server ws(s)://…: the Multiplayer server address, written into the inlined js/mp-config.js.
-const si = process.argv.indexOf('--server');
 let server = '';
-if (si >= 0) {
-  server = String(process.argv[si + 1] || '').trim();
+if (opt.server !== undefined) {
+  server = String(opt.server).trim();
   let ok = false;
   try {
     const u = new URL(server);
@@ -88,4 +101,4 @@ html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <!-- Vi
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(outFile, html);
 const size = fs.statSync(outFile).size;
-console.log('[bundle] ' + path.relative(root, outFile) + ': ' + counts.js + ' scripts, ' + counts.css + ' stylesheets, ' + (size / 1048576).toFixed(2) + ' MB' + (server ? ', server ' + server : ''));
+console.log('[bundle] ' + (outFile.startsWith(root + path.sep) ? path.relative(root, outFile) : outFile) + ': ' + counts.js + ' scripts, ' + counts.css + ' stylesheets, ' + (size / 1048576).toFixed(2) + ' MB' + (server ? ', server ' + server : ''));

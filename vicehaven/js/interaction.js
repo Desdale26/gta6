@@ -62,7 +62,7 @@
           const d = Math.hypot(dx, dz);
           if (d > it.radius) continue;
           const facing = d > 0.01 ? (dx * fx + dz * fz) / d : 1;
-          if (facing < -0.35) continue;
+          if (facing < -0.35 && !it.omni) continue; // (omni: a spot he stands in, offered whichever way he faces)
           const score = d - facing * 0.4;
           if (score < bestScore) {
             bestScore = score;
