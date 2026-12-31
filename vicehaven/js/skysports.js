@@ -41,7 +41,7 @@
     'Concierge, holding the door: "Sirens? What sirens? Top floor, sir. I never saw you."',
     'Concierge: "Forty dollars and I go blind for five minutes. Lovely doing business."',
     'Concierge: "Christ, not again. Go on, before I have to remember your face."',
-    'Concierge: "They pay me nine dollars an hour. I didn\'t see a thing."',
+    'Concierge: "They pay me nine dollars an hour. I didn\'t see shit."',
     'The lift: "Going up. Please do not bleed on the carpet."',
     'Concierge: "Roof\'s that way. I\'ll tell them you went to the gym. They won\'t believe me either."',
   ];
