@@ -1248,6 +1248,13 @@ On a non-owner's game an entity is drawn by the **same kind of object** the owne
   "nobody close, nobody looking" test (vehicles.js:851) uses `seenByAnyone` online (any player within
   25 m, or seeing the spot from within 160 m, holds it), so every game refills while nobody at all
   is watching and the copies agree; an untouched refill is never networked until someone claims it.
+- (MP-FIX) Every `C` moves its spot's generation on in `MPSession` before anything else handles it,
+  the claimant's own street-life claim included (mp-world.js answers that one alone; before, the
+  claimant kept the spent generation, and its later `tk` for the refill was refused naming its own
+  earlier claim, which it took for a win: two players in one car). A refusal that names another nid
+  of ours is claimed again at the generation now known. A kerb spot claimed by someone else where
+  this game has no copy is held empty (`MPSession.heldSpots`, up to 8 s) until the claimant's
+  puppet stands in it, so no copy of the next generation streams in under their car.
 
 ### 7.6 Interactions with things you don't own
 

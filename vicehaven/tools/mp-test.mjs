@@ -31,7 +31,9 @@
  * seen opening by B: DOOR-BUILD); behind A's pause menu the canopy opens itself (docs/dev/PARA.md); 36 a boat another player rode
  * and left: the other swims up and F takes it (its owner's game hands it over: BOATS-BUILD); a car stays its owner's; 37 the same
  * with the owner 900 m off, a boat its owner already let go (a ghost elsewhere), and a lift from the water with a gun in
- * hand (BOATS-FIX). Pictures go to SHOTS_DIR (default
+ * hand (BOATS-FIX); 38 (only with --only 38: MP-FIX) one parked car and two players: a bumped kerb car cleared, refilled
+ * and got into by both on one frame (exactly one gets in), and one got into while the other, with no copy of it, arrives (no
+ * second car streams in under it). Pictures go to SHOTS_DIR (default
  * <os tmp>/vicehaven-shots/mp-*.png): look at them. Prints PASS/FAIL per assertion; exit code 1 on a FAIL.
  */
 import { createRequire } from 'node:module';
@@ -705,14 +707,21 @@ try {
       await step(0.4);
       const fl2 = await B.evaluate((nid) => { const v = VH.game.mp.puppets.vehicles.get(nid); return v ? { lights: v.lightsOn, horn: v.horn } : null; }, carNid);
       record('5. headlights (G) and horn (H) on B', fl && fl.lights && fl.horn && fl2 && !fl2.horn, { held: fl, after: fl2 });
-      await B.evaluate(() => { const g = VH.game; const r = [...g.mp.puppets.players.values()][0]; const v = g.mp.puppets.vehicles.values().next().value; if (v) { const x = v.pos.x + 7, z = v.pos.z + 7; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, v.pos.y + 3)); g.cameraRig.yaw = Math.atan2(v.pos.x - x, v.pos.z - z) ; } });
+      await B.evaluate((nid) => { const g = VH.game; const r = [...g.mp.puppets.players.values()][0]; const v = g.mp.puppets.vehicles.get(nid); if (v) { const x = v.pos.x + 7, z = v.pos.z + 7; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, v.pos.y + 3)); g.cameraRig.yaw = Math.atan2(v.pos.x - x, v.pos.z - z) ; } }, carNid);
       await step(0.5);
       await shot(B, '5-car-B-800');
-      // B presses F at A's car: a puppet, so no getting in (stage 1).
-      await B.evaluate(() => { const g = VH.game; const v = g.mp.puppets.vehicles.values().next().value; const x = v.pos.x - Math.cos(v.yaw) * 2.2, z = v.pos.z + Math.sin(v.yaw) * 2.2; g.player.teleport(x, z, v.yaw, g.world.physics.groundHeight(x, z, v.pos.y + 1.5)); T.press('vehicle'); });
+      // B presses F at A's car (that one: the first puppet can be street life) with nothing in hand: never B's to drive
+      // while A is in it, a lift at most (§7.9). (With a gun in hand B would take it, at this crawl, A no longer
+      // protected once in a car: §8.5, check 29. MP-FIX: that is what failed here, whenever A's game had seen B arrive.)
+      await B.evaluate((nid) => { const g = VH.game; const C = g.combat; if (C.inventory.fists) C.select('fists'); else C.current = 'fists'; const v = g.mp.puppets.vehicles.get(nid); const x = v.pos.x - Math.cos(v.yaw) * 2.2, z = v.pos.z + Math.sin(v.yaw) * 2.2; g.player.teleport(x, z, v.yaw, g.world.physics.groundHeight(x, z, v.pos.y + 1.5)); }, carNid);
+      await step(0.6); // (A's game has seen B arrive: a car-jack's 8 m check, mp-combat.js onJack, would pass)
+      await B.evaluate(() => T.press('vehicle'));
       await step(1.5);
-      const bIn = await B.evaluate(() => VH.game.player.inVehicle);
-      record("5. B can't take A's car while A is in it", !bIn);
+      const bIn = await B.evaluate(() => { const g = VH.game; const v = g.player.vehicle; return { inV: g.player.inVehicle, pass: g.player.passengerOf || 0, nid: v ? v.netId : 0, driver: !!(v && !v.puppet) }; });
+      const aIn = await A.evaluate((nid) => { const g = VH.game; const v = g.player.vehicle; return { nid: v ? v.netId : 0, mine: g.mp.owned.get(nid) === v }; }, carNid);
+      record("5. B can't take A's car while A is in it (no gun: at most a lift; A still at the wheel, still A's)", !bIn.driver && (!bIn.inV || (bIn.pass && bIn.nid === carNid)) && aIn.nid === carNid && aIn.mine, { b: bIn, a: aIn });
+      if (bIn.pass) await B.evaluate(() => T.press('vehicle'));
+      await step(0.5);
       await A.evaluate(() => T.press('vehicle'));
       await step(2);
     }
@@ -794,7 +803,9 @@ try {
       if (kind === 'bike' || kind === 'heli' || kind === 'tank') await shot(B, '5-' + kind + '-B-800');
       await A.evaluate(() => T.press('vehicle'));
       await step(2.5);
-      await A.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
+      // (Out, and that vehicle cleared away: the next kind is made on the same spot, and F there could find this one
+      // first: MP-FIX saw A get back into the bus beside a new limo.)
+      await A.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); const lv = g.vehicles.lastPlayerCar; if (lv && !lv.removed && lv.kind !== 'boat') g.vehicles.remove(lv); });
       await step(0.5);
     }
     // A tuned car (tuning.js): its look travels in the descriptor's kind bits; a change made later is sent again.
@@ -863,6 +874,102 @@ try {
         await step(2);
       }
     }
+  }
+
+  // ---------------------------------------------------------------- 38. one parked car, two players (MP-FIX; only with --only 38)
+  // A kerb spot near the spawn (the Porter's in check 5, or the nearest to it). (a) Its car is bumped on A's game (as
+  // A's Torrent did in check 5): A claims it as street life; it is cleared; both games refill the spot; A and B get in
+  // on the same frame: exactly one may, and the games agree on the spot's generation. (b) A gets into it while B,
+  // with no copy, arrives after the claim: no second car may stream in under A's on B.
+  if (ONLY && ONLY.has(38)) {
+    const SP = await A.evaluate(() => { const S = VH.game.vehicles.spots.filter((q) => q.road && !q.blocked).sort((a, b) => Math.hypot(a.x + 67.4, a.z - 90.65) - Math.hypot(b.x + 67.4, b.z - 90.65)); return [S[0].x, S[0].z]; });
+    console.log('  the spot: ' + JSON.stringify(SP));
+    const N = +(process.env.MP_RACE_N || 3);
+    let fails = 0;
+    let stale = 0;
+    const copy = (p) => p.evaluate((s) => { const g = VH.game; const q = g.vehicles.spots.find((q) => Math.hypot(q.x - s[0], q.z - s[1]) < 1); const v = q && q.vehicle; return v && !v.puppet && !v.removed && v.role === 'parked' ? { id: v.id, x: v.pos.x, z: v.pos.z, yaw: v.yaw, hx: v.hx, type: v.type } : null; }, SP);
+    const gen = (p) => p.evaluate((s) => { const g = VH.game; const q = g.vehicles.spots.find((q) => Math.hypot(q.x - s[0], q.z - s[1]) < 1); return g.mp.spotGen.get(q._mpId) || 0; }, SP);
+    for (let it = 0; it < N; it++) {
+      for (const p of pages) await p.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
+      await step(0.5);
+      // Clean: our cars go; both go far off (the parked cars round the spot stream out), then come back 20 m from the
+      // spot, looking away from it, so it fills again on both games.
+      const away = async () => {
+        for (const [p, dx] of [[A, 0], [B, 4]]) await p.evaluate(({ dx, s }) => { const g = VH.game; const x = s[0] + 420 + dx, z = s[1]; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 30)); }, { dx, s: SP });
+        await step(1.5);
+        for (const p of pages) await p.evaluate((s) => { const g = VH.game; for (const v of g.vehicles.list.slice()) if (Math.hypot(v.pos.x - s[0], v.pos.z - s[1]) < 12 && v !== g.player.vehicle) g.mp.world._removeNow(v); for (const q of g.vehicles.spots) if (Math.hypot(q.x - s[0], q.z - s[1]) < 1) { q.vehicle = null; q.used = false; } }, SP);
+        for (const [p, dx] of [[A, 0], [B, 4]]) await p.evaluate(({ dx, s }) => { const g = VH.game; const x = s[0] + dx, z = s[1] - 20; g.player.teleport(x, z, Math.PI, g.world.physics.groundHeight(x, z, 30)); g.cameraRig.yaw = Math.PI; }, { dx, s: SP });
+      };
+      for (const p of pages) await p.evaluate(() => { const g = VH.game; for (const v of Array.from(g.mp.owned.values())) g.vehicles.remove(v); });
+      await away();
+      let ca = null, cb = null;
+      for (let k = 0; k < 30 && !(ca && cb); k++) { await step(0.5); ca = await copy(A); cb = await copy(B); }
+      if (!ca || !cb) { console.log('  it ' + it + ': no copies ' + JSON.stringify([ca, cb]) + ' B near: ' + JSON.stringify(await B.evaluate((s) => { const g = VH.game; const q = g.vehicles.spots.find((q) => Math.hypot(q.x - s[0], q.z - s[1]) < 1); return { q: [!!q.vehicle, q.used], P: [Math.round(g.player.pos.x), Math.round(g.player.pos.z)], parked: g.vehicles.list.filter((v) => v.role === 'parked' && !v.persistent).length, near: g.vehicles.list.filter((v) => Math.hypot(v.pos.x - s[0], v.pos.z - s[1]) < 6).map((v) => [v.type, v.role, !!v.puppet]) }; }, SP))); fails++; continue; }
+      // 1. A's copy is bumped (woken and shoved 0.8 m): A's game claims it as street life.
+      await A.evaluate((s) => { const g = VH.game; const q = g.vehicles.spots.find((q) => Math.hypot(q.x - s[0], q.z - s[1]) < 1); const v = q.vehicle; v.wake(); v.pos.x += 0.8; }, SP);
+      await step(1.5);
+      const g1 = [await gen(A), await gen(B)];
+      // 2. A clears that car away (A stands near: removed at once); B's puppet of it goes too; both refill the spot.
+      await A.evaluate((s) => { const g = VH.game; for (const v of g.vehicles.list.slice()) if (Math.hypot(v.pos.x - s[0], v.pos.z - s[1]) < 5 && v.netId && !v.puppet) g.vehicles.remove(v); }, SP);
+      await step(1);
+      await away();
+      ca = cb = null;
+      for (let k = 0; k < 40 && !(ca && cb); k++) { await step(0.5); ca = await copy(A); cb = await copy(B); }
+      if (!ca || !cb) { console.log('  it ' + it + ': no refills ' + JSON.stringify([ca, cb])); fails++; continue; }
+      const g2 = [await gen(A), await gen(B)];
+      if (g2[0] !== g2[1]) stale++;
+      // 3. Both by a door of their own copy; both get in on the same frame.
+      for (const [p, sgn] of [[A, -1], [B, 1]]) {
+        await p.evaluate(({ c, sgn }) => {
+          const g = VH.game;
+          const x = c.x + Math.cos(c.yaw) * sgn * (c.hx + 0.9);
+          const z = c.z - Math.sin(c.yaw) * sgn * (c.hx + 0.9);
+          g.player.teleport(x, z, c.yaw, g.world.physics.groundHeight(x, z, 40));
+        }, { c: sgn < 0 ? ca : cb, sgn });
+      }
+      await step(1);
+      for (const p of pages) await p.evaluate((s) => { const g = VH.game; const V = g.vehicles; const q = V.spots.find((q) => Math.hypot(q.x - s[0], q.z - s[1]) < 1); const v = q.vehicle; if (!v || v.puppet) return; const P = g.player.pos; const side = v.worldToLocal(P.x, P.z, {}).x >= 0 ? 1 : -1; const d0 = V._doorPoint(v, side, 0.5, {}); V.beginEnter({ v, side, x: d0.x, z: d0.z }); }, SP);
+      await step(3);
+      const ins = await Promise.all(pages.map((p) => p.evaluate(() => { const v = VH.game.player.vehicle; return { inV: VH.game.player.inVehicle, nid: v && v.netId, at: v && [Math.round(v.pos.x), Math.round(v.pos.z)], spot: v && v._mpSpot && v._mpSpot.gen, toast: VH.game.hud.toastEl ? VH.game.hud.toastEl.textContent : undefined }; })));
+      const ok = ins.filter((i) => i.inV).length === 1;
+      if (!ok) fails++;
+      console.log('  it ' + it + ' ' + (ok ? 'ok  ' : 'FAIL') + ' gens after the bump ' + JSON.stringify(g1) + ', at the race ' + JSON.stringify(g2) + ' ' + JSON.stringify(ins));
+    }
+    record('38. a bumped kerb car, cleared and refilled; A and B get in on the same frame, ' + N + ' times: exactly one gets in each time, and the generations agree', fails === 0 && stale === 0, { fails, stale, N });
+
+    fails = 0;
+    for (let it = 0; it < N; it++) {
+      for (const p of pages) await p.evaluate(() => { const g = VH.game; if (g.player.inVehicle) g.vehicles.exitVehicle(); });
+      await step(0.5);
+      for (const p of pages) await p.evaluate(() => { const g = VH.game; for (const v of Array.from(g.mp.owned.values())) g.vehicles.remove(v); });
+      // Both far off (everything round the spot streams out), A back 20 m from it, B stays away (no copy of it on B).
+      for (const [p, dx] of [[A, 0], [B, 4]]) await p.evaluate(({ dx, s }) => { const g = VH.game; const x = s[0] + 420 + dx, z = s[1]; g.player.teleport(x, z, 0, g.world.physics.groundHeight(x, z, 30)); }, { dx, s: SP });
+      await step(1.5);
+      for (const p of pages) await p.evaluate((s) => { const g = VH.game; for (const v of g.vehicles.list.slice()) if (Math.hypot(v.pos.x - s[0], v.pos.z - s[1]) < 12 && v !== g.player.vehicle) g.mp.world._removeNow(v); for (const q of g.vehicles.spots) if (Math.hypot(q.x - s[0], q.z - s[1]) < 1) { q.vehicle = null; q.used = false; } }, SP);
+      await A.evaluate((s) => { const g = VH.game; const x = s[0], z = s[1] - 20; g.player.teleport(x, z, Math.PI, g.world.physics.groundHeight(x, z, 30)); g.cameraRig.yaw = Math.PI; }, SP);
+      let ca = null;
+      for (let k = 0; k < 30 && !ca; k++) { await step(0.5); ca = await A.evaluate((s) => { const g = VH.game; const q = g.vehicles.spots.find((q) => Math.hypot(q.x - s[0], q.z - s[1]) < 1); const v = q && q.vehicle; return v && !v.puppet && v.role === 'parked' ? { x: v.pos.x, z: v.pos.z, yaw: v.yaw, hx: v.hx } : null; }, SP); }
+      if (!ca) { console.log('  it ' + it + ': no copy on A'); fails++; continue; }
+      // A gets in; once B has heard the claim, B arrives 8 m off the spot, looking away from it.
+      await A.evaluate((c) => { const g = VH.game; const x = c.x - Math.cos(c.yaw) * (c.hx + 0.9), z = c.z + Math.sin(c.yaw) * (c.hx + 0.9); g.player.teleport(x, z, c.yaw, g.world.physics.groundHeight(x, z, 40)); }, ca);
+      await step(0.3);
+      await A.evaluate((s) => { const g = VH.game; const V = g.vehicles; const q = V.spots.find((q) => Math.hypot(q.x - s[0], q.z - s[1]) < 1); const v = q.vehicle; const P = g.player.pos; const side = v.worldToLocal(P.x, P.z, {}).x >= 0 ? 1 : -1; const d0 = V._doorPoint(v, side, 0.5, {}); V.beginEnter({ v, side, x: d0.x, z: d0.z }); }, SP);
+      await step(0.4);
+      await B.evaluate((s) => { const g = VH.game; const x = s[0] - 8, z = s[1] - 3; g.player.teleport(x, z, -Math.PI / 2, g.world.physics.groundHeight(x, z, 30)); g.cameraRig.yaw = -Math.PI / 2; }, SP);
+      let worst = 0;
+      const seen = [];
+      for (let k = 0; k < 30; k++) {
+        await step(0.1);
+        const r = await B.evaluate((s) => { const g = VH.game; return g.vehicles.list.filter((v) => Math.hypot(v.pos.x - s[0], v.pos.z - s[1]) < 4).map((v) => (v.puppet ? 'P' : 'L') + v.id); }, SP);
+        worst = Math.max(worst, r.length);
+        const key = r.join(',');
+        if (seen[seen.length - 1] !== key) seen.push(key);
+      }
+      const ok = worst <= 1 && (await A.evaluate(() => VH.game.player.inVehicle));
+      if (!ok) fails++;
+      console.log('  it ' + it + ' ' + (ok ? 'ok  ' : 'FAIL') + ' B at the spot over 3 s (P puppet, L local copy): ' + seen.map((x) => '[' + x + ']').join(' '));
+    }
+    record('38. a kerb car A gets into, B arriving after the claim with no copy of it: never a second car at the spot on B, ' + N + ' times', fails === 0, { fails, N });
   }
 
   // ---------------------------------------------------------------- 36. a boat (or a car) another player left
@@ -1659,6 +1766,9 @@ try {
     // 25. Run over and car-jack: the other page's car knocks down a walker the owner owns; then it jacks
     // one of the owner's traffic cars with F (the owner hands it over, the jack sequence runs).
     if (want(25)) {
+      // (Nobody wanted: a walker A knocked down in 17 may have died on its owner B's game, and its 'cr' made A wanted;
+      // then everyone round flees and no walker is out walking here. MP-FIX saw it in 3 full runs.)
+      for (const p of pages) await p.evaluate(() => VH.game.police.reset());
       await place(A, 0);
       await place(B, 30);
       await step(2);
@@ -1674,9 +1784,14 @@ try {
         }
         return best && best.nid;
       };
-      let wnid = await A.evaluate(findWalker, mid);
-      let ownsMid = !!wnid;
-      if (!wnid) wnid = await B.evaluate(findWalker, mid);
+      let wnid = 0;
+      let ownsMid = false;
+      for (let k = 0; k < 8 && !wnid; k++) {
+        if (k) await step(1); // (the street fills again round them after anyone fled)
+        wnid = await A.evaluate(findWalker, mid);
+        ownsMid = !!wnid;
+        if (!wnid) wnid = await B.evaluate(findWalker, mid);
+      }
       let [O, N] = ownsMid ? [A, B] : [B, A];
       // (held where it stands for the test, as someone waiting to cross)
       // (crossing the road: its owner stands it in the middle of the nearest lane with nothing in the way)

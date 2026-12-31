@@ -1224,7 +1224,10 @@
         if (ent) ent.wait = false;
         return true;
       }
-      // Someone else got there first: our copy becomes theirs (MPSession._onClaim converts it).
+      // Someone else got there first: our copy becomes theirs (MPSession._onClaim converts it). If we have got into it
+      // meanwhile (MPSession._network took it from street life), that entry lost the race like any other.
+      const S = this.session;
+      if (S.owned.get(c.nid) === c.v) S.claim = { spotId, gen, nid: c.nid, v: c.v };
       if (ent) this._forget(ent);
       c.v.netId = undefined;
       c.v.role = 'parked';

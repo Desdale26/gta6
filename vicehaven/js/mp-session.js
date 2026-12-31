@@ -36,6 +36,7 @@
   const NEAR = 60; // another player this close: full tick rate
   const ALONE = 400; // nobody this close: the slow rate
   const SH_GAP = 40; // ms between shots sent (25 a second at most)
+  const SPOT_HOLD_MS = 8000; // a kerb spot claimed by another player, with no copy here: kept empty until their car comes
 
   const cm = (m) => Math.round(m * 100);
   const dm = (v) => Math.round(v * 10);
@@ -131,6 +132,7 @@
       this.owned = new Map(); // nid → our networked vehicles
       this.pendingD = new Map(); // nid → D not yet acknowledged
       this.spotGen = new Map(); // spotId → generation
+      this.heldSpots = new Map(); // kerb spot → until when it waits for the car another player claimed there (_onClaim)
       this.muted = this.muted || new Set(); // mute tags: they mean nothing in another world, so keeping them is safe
       this.prefs = VH.MPProfile.prefs();
       // The "New in Vicehaven" card (main.js _newsTip) is about the story: not online. It waits for single player.
@@ -703,6 +705,17 @@
       }
     }
 
+    /** Kerb spots held for another player's car (_onClaim) are free again once it stands in them, or after a while. */
+    _heldTick() {
+      if (!this.heldSpots.size) return;
+      const now = Date.now();
+      for (const [s, until] of this.heldSpots) {
+        if (!s.vehicle && now < until) continue;
+        this.heldSpots.delete(s);
+        s.used = !!s.blocked;
+      }
+    }
+
     // ---------------------------------------------------------- spots
     /** Content ids for every kerb and fixed spot (docs/dev/MP_DESIGN.md §7.5). */
     _spotIds() {
@@ -732,6 +745,19 @@
       this.spotGen.set(spotId, Math.max(this.spotGen.get(spotId) || 0, gen + 1));
       const c = this.claim;
       if (owner === this.id) {
+        if (c && c.spotId === spotId && c.gen === gen && nid !== c.nid && !c.v.removed) {
+          // Refused: that generation went to an earlier claim of ours (the server names it), so our copy is a later
+          // one. Claim it again at the generation we know now; the first claim of that one still wins.
+          c.gen = this.spotGen.get(spotId) || gen + 1;
+          if (c.v._mpSpot) c.v._mpSpot.gen = c.gen;
+          if (this.descriptors.has(c.nid)) {
+            const D = this._descriptor(c.v, c.nid);
+            this.descriptors.set(c.nid, D);
+            this.pendingD.set(c.nid, D);
+          }
+          this._ev(['tk', spotId, c.gen, c.nid]);
+          return;
+        }
         if (c && c.spotId === spotId) this.claim = null;
         return;
       }
@@ -759,6 +785,12 @@
         if (s.road) v = s.vehicle;
         else if (s.v && Math.hypot(s.v.pos.x - s.x, s.v.pos.z - s.z) < (s.r || 8)) v = s.v;
         if (v && (v.removed || v.puppet || v.wrecked || v === g.player.vehicle || v.netId)) v = null;
+        if (!v && s.road && !s.vehicle && !s.used && !this.puppets.vehicles.has(nid)) {
+          // No copy of it here yet: the kerb spot is theirs until their car's puppet stands in it (spawnFromD), so
+          // no fresh copy of the next generation is streamed in under their car meanwhile (_heldTick lets it go).
+          s.used = true;
+          this.heldSpots.set(s, Date.now() + SPOT_HOLD_MS);
+        }
       }
       if (!v || v.removed || this.puppets.vehicles.has(nid)) return;
       this.puppets.adopt(v, nid, owner, this.descriptors.get(nid) || null);
@@ -895,6 +927,7 @@
       if (this._ownT <= 0) {
         this._ownT = 1;
         this._ownedTick();
+        this._heldTick();
       }
       if (this.ui) this.ui.frame(dt);
     }
@@ -1165,6 +1198,9 @@
         case 'C':
           // A player's own vehicle changing hands (a car-jack, §8.5).
           if (!e[1] && this.combat && !(this.world && this.world.ents.has(e[4])) && this.combat.onHandOver(e[3] | 0, e[4])) return;
+          // (The spot moves on to its next generation whoever handles the claim: our own street-life claim of a
+          // bumped spot car too, which mp-world.js answers alone. Else our next copy there would claim a spent one.)
+          if (e[1]) this.spotGen.set(e[1], Math.max(this.spotGen.get(e[1]) || 0, (e[2] | 0) + 1));
           if (this.world && this.world.onClaim(e[1], e[2] | 0, e[3] | 0, e[4])) return;
           this._onClaim(e[1], e[2] | 0, e[3] | 0, e[4]);
           return;
