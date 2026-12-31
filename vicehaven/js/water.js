@@ -25,11 +25,13 @@
   const SEAWALL = 424; // citygen.js seawallX
   const lakes = [];
   const ladders = [];
+  const decor = []; // boats that are only scenery (moored hulls, upturned dinghies): { x, z, hx, hz, yaw }
 
   const Water = {
     BAY_Y,
     lakes,
     ladders,
+    decor,
 
     /** A lake: { name, x, z, rx, rz (bounding half sizes), wy, depth, inside(x, z) }. */
     addLake(l) {
@@ -41,6 +43,27 @@
     addLadder(l) {
       ladders.push(l);
       return l;
+    },
+
+    /** A boat that is scenery only, for "not that one" (marinas.js): centre, half width and length, yaw (bow along +z at 0). */
+    addDecorBoat(x, z, hx, hz, yaw) {
+      decor.push({ x, z, hx, hz, yaw: yaw || 0 });
+    },
+
+    /** Is a scenery boat within r of (x, z) (its outline, not its middle)? */
+    decorBoatNear(x, z, r) {
+      for (let i = 0; i < decor.length; i++) {
+        const b = decor[i];
+        const dx = x - b.x;
+        const dz = z - b.z;
+        if (Math.abs(dx) > b.hz + r + b.hx || Math.abs(dz) > b.hz + r + b.hx) continue;
+        const c = Math.cos(b.yaw);
+        const s = Math.sin(b.yaw);
+        const lx = Math.max(0, Math.abs(dx * c - dz * s) - b.hx);
+        const lz = Math.max(0, Math.abs(dx * s + dz * c) - b.hz);
+        if (lx * lx + lz * lz < r * r) return true;
+      }
+      return false;
     },
 
     /** The water surface at (x, z), or null where there is none. */

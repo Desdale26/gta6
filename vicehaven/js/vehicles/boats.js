@@ -463,6 +463,14 @@
       this.body.add(this.seatAnchor);
       this.wheels = [];
       this.anchors = { driverSeat: { x: this.seatAnchor.position.x || 0.35, y: T.seat.y, z: T.seat.z } };
+      // Where someone riding along sits (online: Boat.posePassenger): across from an off-centre helm, else behind it.
+      if (T.spec.seats > 1 && T.pose !== 'cabin') {
+        this.passAnchor = new THREE.Object3D();
+        const sa = this.seatAnchor.position;
+        if (T.seat.x) this.passAnchor.position.set(-sa.x, sa.y, sa.z);
+        else this.passAnchor.position.set(0, sa.y, sa.z - (T.pose === 'row' ? 1.05 : 0.8));
+        this.body.add(this.passAnchor);
+      }
       this._lit = null;
       this._siren = null;
       this.setHeadlights(false);
@@ -889,6 +897,9 @@
       const k2 = (P.thrust * 0.75) / (top * top);
       const airborne = this.airTime > 0.05;
       const wet = this.onWater && !airborne ? 1 : 0;
+      // The drive is at the stern: with that in the water it still pushes (run up a beach or a slipway bow first,
+      // astern backs it off even with the middle of the hull on the sand).
+      const propWet = !airborne && (wet || (W && W.surface(sternX, sternZ) !== null)) ? 1 : 0;
       let thrust = 0;
       const acc = inp.accel;
       // Rowed or paddled: the boat surges with each stroke.
@@ -899,9 +910,12 @@
         thrust = acc * P.thrust * pulse;
       } else if (acc > 0) thrust = acc * P.thrust;
       else if (acc < 0) thrust = this.vF > 0.6 ? acc * P.thrust * 0.9 : acc * P.thrust * 0.45 * (1 - smoothstep(top * 0.18, top * 0.28, -this.vF));
-      thrust *= wet * (1 - this.aground * (acc < 0 ? 0.1 : 0.75)); // (aground, astern still shoves it off)
+      thrust *= propWet * (1 - this.aground * (acc < 0 ? 0.1 : 0.75)); // (aground, astern still shoves it off)
       const drag = k1 * this.vF + k2 * this.vF * Math.abs(this.vF) * (acc < 0 && this.vF > 0 ? 1.6 : 1);
       this.vF += (thrust - drag * (wet ? 1 : 0.05)) * dt;
+      // Nobody at the helm (he went over the side): with no power it drops off the plane and settles, stopping within
+      // a few lengths instead of coasting off across the bay, near enough to swim back to.
+      if (!this.driver && wet) this.vF *= Math.exp(-1.2 * dt);
       // Sideways: the hull bites (less in a power slide, less still on an airboat), and some of the slide carries on forward.
       const grip = P.grip * (inp.handbrake ? 0.32 : 1) * (wet ? 1 : 0.05);
       const keep = Math.exp(-grip * dt);
@@ -913,9 +927,15 @@
       // Turning: rudder (or jet) authority grows with speed; a jet steers with the throttle at a crawl; a paddler turns on the spot.
       const sp = Math.abs(this.vF);
       let auth = Math.pow(clamp(sp / 3.5, 0, 1), 0.7) * (1 - 0.3 * smoothstep(top * 0.6, top, sp));
+      let dirSign = this.vF < -0.3 && !P.human ? -1 : 1;
       if (P.jet) auth = Math.max(auth, 0.45 * Math.abs(acc));
-      if (P.human) auth = Math.max(auth, 0.75);
-      const dirSign = this.vF < -0.3 && !P.human ? -1 : 1;
+      else if (P.human) auth = Math.max(auth, 0.75);
+      else if (0.4 * Math.abs(acc) > auth) {
+        // An outboard or a sterndrive turns its whole drive: with the throttle open it swings the stern round from
+        // rest (out of a berth, off a pontoon it was pushed against), ahead or astern.
+        auth = 0.4 * Math.abs(acc);
+        dirSign = acc < 0 ? -1 : 1;
+      }
       const want = inp.steer * P.turn * auth * dirSign * (inp.handbrake ? 1.35 : 1) * (wet ? 1 : 0.15);
       const turnRate = 3.2 * Math.pow(1500 / this.mass, 0.2);
       this.omega += clamp(want - this.omega, -turnRate * dt, turnRate * dt);
@@ -1040,9 +1060,43 @@
       const ph = this.sys.physics;
       const P = this.P;
       const keel = this.pos.y - P.draft;
-      const fBow = this._floorAt(this.hz * 0.8, W, ph);
-      const fMid = this._floorAt(0, W, ph);
-      const fStern = this._floorAt(-this.hz * 0.8, W, ph);
+      let fBow = this._floorAt(this.hz * 0.8, W, ph);
+      let fMid = this._floorAt(0, W, ph);
+      let fStern = this._floorAt(-this.hz * 0.8, W, ph);
+      // A step up out of the water (a quay's face, a dock) is a wall, not a ramp: back to where it was, the speed
+      // into it gone, never lifted up onto it. (A beach or a slipway rises gently: that still runs it aground.)
+      const STEP = 0.6;
+      if (Math.max(fBow, fMid, fStern) > keel + STEP && fMid <= keel + STEP && this.aground < 0.5) {
+        const sn = Math.sin(this.yaw);
+        const cs = Math.cos(this.yaw);
+        const end = fBow > keel + STEP ? 1 : fStern > keel + STEP ? -1 : 0;
+        const vF = this.vel.x * sn + this.vel.z * cs;
+        this.pos.x = this.prevPos.x;
+        this.pos.z = this.prevPos.z;
+        if (end && vF * end > 0) {
+          // Head (or stern) on: what was going that way stops, with a little bounce.
+          this.vel.x -= sn * vF * 1.2;
+          this.vel.z -= cs * vF * 1.2;
+          this.omega *= 0.5;
+        } else {
+          this.vel.x *= 0.3;
+          this.vel.z *= 0.3;
+        }
+        if (Math.abs(vF) > 2 && this._scrapeT <= 0) {
+          this._scrapeT = 0.3;
+          const g = this.sys.game;
+          if (g && g.audio && g.audio.scrape && this.driver === 'player') g.audio.scrape(clamp(Math.abs(vF) / 12, 0.2, 0.8), 0);
+          if (Math.abs(vF) > 7) this.damage((Math.abs(vF) - 7) * 8, null, 'crash');
+        }
+        if (Math.max(this._floorAt(this.hz * 0.8, W, ph), this._floorAt(-this.hz * 0.8, W, ph)) > keel + STEP) {
+          // (Swung into it, not driven: the turn goes back too.)
+          this.yaw = this.prevYaw;
+          this.omega = 0;
+        }
+        fBow = this._floorAt(this.hz * 0.8, W, ph);
+        fMid = this._floorAt(0, W, ph);
+        fStern = this._floorAt(-this.hz * 0.8, W, ph);
+      }
       const fl = Math.max(fBow, fMid, fStern);
       if (fl > keel - 0.02) {
         // Up on the bottom: the hull rests on it, tilted along it, and the water (or the sand) stops it.
@@ -1111,19 +1165,30 @@
       super.updateVisual(dt, alpha, night);
       const m = this.model;
       const T = this.def;
+      // Another player's boat (online, a puppet: mp-puppets.js moves it, no physics here): its engine note, propeller
+      // and oars go by the throttle and the speed its owner sends.
+      const pp = this.puppet;
+      if (pp) {
+        const on = pp.driven && !this.wrecked;
+        const sp = Math.abs(this.vF || 0);
+        this.throttle = damp(this.throttle, on ? Math.abs(this.input.accel || 0) : 0, 4, dt);
+        this.rpm = on ? clamp(0.12 + 0.55 * (sp / this.P.top) + 0.38 * this.throttle, 0.1, 1.1) : Math.max(0.1, (this.rpm || 0) - dt);
+        if (this.P.human && on && (this.throttle > 0.05 || sp > 0.3)) this.stroke += dt * 1.15 * PI * 2 * 0.55;
+      }
+      const driven = !!this.driver || !!(pp && pp.driven);
       // The airboat's propeller, the oars, the paddle.
       if (m.part) {
-        if (this.type === 'marshhog') m.part.rotation.z += dt * (6 + this.rpm * 70) * (this.driver ? 1 : 0.2);
+        if (this.type === 'marshhog') m.part.rotation.z += dt * (6 + this.rpm * 70) * (driven ? 1 : 0.2);
         else if (this.type === 'rowboat') {
           const ph = this.stroke;
-          const k = this.driver ? 1 : 0;
+          const k = driven ? 1 : 0;
           const swing = Math.sin(ph) * 0.65 * k;
           const dip = (Math.cos(ph) > 0 ? -0.18 : 0.12) * k - (1 - k) * 0.05;
           m.part.rotation.set(0, swing, dip, 'YXZ');
           if (m.part2) m.part2.rotation.set(0, -swing, -dip, 'YXZ');
         } else if (this.type === 'kayak') {
-          m.part.visible = !!this.driver;
-          if (this.driver) m.part.rotation.set(0, Math.sin(this.stroke * 0.5) * 0.35, Math.sin(this.stroke * 0.5) * 0.55, 'YXZ');
+          m.part.visible = driven;
+          if (driven) m.part.rotation.set(0, Math.sin(this.stroke * 0.5) * 0.35, Math.sin(this.stroke * 0.5) * 0.55, 'YXZ');
         }
       }
       if (this.isPolice) m.setSiren(this.siren && !this.wrecked ? this.sirenTime : null);
@@ -1235,6 +1300,23 @@
       if (p._recoil > 0) p._recoil = Math.max(0, p._recoil - dt * 9);
     }
 
+    /** Someone riding along (online: another player in the passenger seat, mp-puppets.js): sat there, holding on. */
+    posePassenger(p, dt) {
+      const T = this.def;
+      const root = p.model.root;
+      const a = this.model.passAnchor;
+      if (!a) {
+        root.visible = false;
+        return;
+      }
+      this.model.root.updateMatrixWorld(true);
+      a.matrixWorld.decompose(root.position, root.quaternion, _s);
+      root.visible = true;
+      const P = this._passPose || (this._passPose = Object.assign({ w: 1 }, POSES[T.pose === 'astride' || T.pose === 'stand' ? T.pose : 'seat']));
+      const anim = this._passAnim || (this._passAnim = { speed: 0, grounded: true, vy: 0, crouch: 0, aim: 0, reload: 0, climb: -1, pose: P, sprint: false, backwards: false, land: 0, lookPitch: 0, weaponPose: null, recoil: 0 });
+      p.model.animate(dt, anim);
+    }
+
     // ------------------------------------------------------------------ the HUD and sound
     hudInfo() {
       const kmh = Math.abs(this.vF) * 3.6;
@@ -1267,7 +1349,7 @@
     }
 
     updateEngineVoice(vo, gain, pan) {
-      const on = !!this.driver && !this.wrecked;
+      const on = (!!this.driver || !!(this.puppet && this.puppet.driven)) && !this.wrecked;
       if (vo.engine) vo.engine.update({ rpm: on ? this.rpm : 0.1, throttle: on ? this.throttle : 0, load: on ? this.throttle * 0.8 : 0, gain: on ? gain : gain * 0.25, pan });
       if (vo.wash) vo.wash.update({ speed: this.onWater ? this.speed : 0, slap: this.slap, gain, pan });
     }

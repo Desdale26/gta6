@@ -386,7 +386,7 @@
       ambient: { crowd: 'market', traffic: 'light', peds: 1.0, cars: 0.6 },
     },
     {
-      id: 'coralmarina', name: 'Coral Marina', tagline: 'Boats you can\'t afford, views you can',
+      id: 'coralmarina', name: 'Coral Marina', tagline: 'Yachts you can\'t afford, speedboats you can borrow',
       rect: { minX: 60.01, maxX: 470, minZ: -1100, maxZ: -661 },
       lot: { min: 26, max: 40 }, alleyChance: 0, emptyLotChance: 0.1,
       archetypes: [

@@ -1230,6 +1230,7 @@
     const K = C();
     const P = K.frame(x, z, yaw);
     const hull = VH.col(hex || 0xf2efe6), inside = VH.col(0xa8885c), trim = VH.col(0x6b4a30);
+    if (VH.Water && VH.Water.addDecorBoat) VH.Water.addDecorBoat(x, z, 0.75, 1.8, yaw); // (scenery: F says so, marinas.js)
     if (up === false) {
       // Upturned on two trestles: the hull's bottom painted, the gunwale underneath.
       const y0 = KERB + 0.55;
@@ -3206,7 +3207,7 @@
           return 4;
         });
         game.interaction.on('redwaterBoat', (item, player) => {
-          // A real rowing boat, tied up at the end of the jetty (marinas.js); online, the trip round the island as before.
+          // A real rowing boat, tied up at the end of the jetty (marinas.js, online too); the trip round the island only if it can't tie one up.
           const hired = game.marinas && game.marinas.hire ? game.marinas.hire('rowboat', item, player) : 0;
           if (hired) return hired;
           if (player.money < item.price) {

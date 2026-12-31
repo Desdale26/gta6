@@ -60,8 +60,20 @@
     world.physics.addBox(x0, y - 0.5, z0, x1, y, z1, o.tag || 'pier', F().SOLID | F().SHOTS);
   }
 
-  /** An invisible wall along one side of a deck over the water, plus a low timber kerb you can see. */
-  function edge(world, x0, z0, x1, z1, y) {
+  /**
+   * An invisible wall along one side of a deck over the water, plus a low timber kerb you can see. gaps (along x,
+   * [x0, x1] each): openings in both, where a finger pontoon meets a jetty (you walk down onto it).
+   */
+  function edge(world, x0, z0, x1, z1, y, gaps) {
+    if (gaps && gaps.length && z0 === z1) {
+      let a = Math.min(x0, x1);
+      for (const [g0, g1] of gaps) {
+        if (g0 > a + 0.3) edge(world, a, z0, g0, z1, y);
+        a = Math.max(a, g1);
+      }
+      if (Math.max(x0, x1) > a + 0.3) edge(world, a, z0, Math.max(x0, x1), z1, y);
+      return;
+    }
     VH.Landmarks.invisibleWall(world, Math.min(x0, x1) - 0.15, Math.min(z0, z1) - 0.15, Math.max(x0, x1) + 0.15, Math.max(z0, z1) + 0.15);
     K().tiles(world, Math.min(x0, x1) - 0.1, Math.min(z0, z1) - 0.1, Math.max(x0, x1) + 0.1, Math.max(z0, z1) + 0.1, (a, b, c, d, ctx) => ctx.wood.box(a, y, b, c, y + 0.18, d, VH.col(0x6b5a44)));
   }
@@ -88,9 +100,11 @@
       waterDeck(world, SEA - 0.3, z0, J.x1, z1, y);
       const hx0 = J.x1, hx1 = J.x1 + J.head.len;
       waterDeck(world, hx0, jt.z - J.head.half, hx1, jt.z + J.head.half, y);
-      // Edges: the jetty's sides (open where it meets the head), the head all round.
-      edge(world, SEA + 0.6, z0, hx0, z0, y);
-      edge(world, SEA + 0.6, z1, hx0, z1, y);
+      // Edges: the jetty's sides (open where it meets the head, and at the root of each finger), the head all round.
+      const roots = [];
+      for (let x = SEA + 14; x < J.x1 - 4; x += J.finger.every) roots.push([x - J.finger.w / 2, x + J.finger.w / 2]);
+      edge(world, SEA + 0.6, z0, hx0, z0, y, roots);
+      edge(world, SEA + 0.6, z1, hx0, z1, y, roots);
       edge(world, hx0, jt.z - J.head.half, hx0, z0, y);
       edge(world, hx0, z1, hx0, jt.z + J.head.half, y);
       edge(world, hx0, jt.z - J.head.half, hx1, jt.z - J.head.half, y);
@@ -115,10 +129,11 @@
           ctx.prop.box(x - 0.2, y, (s < 0 ? z0 : z1) - 0.2 * s - 0.1, x + 0.2, y + 0.25, (s < 0 ? z0 : z1) - 0.2 * s + 0.1, VH.col(0x2b2f35));
           // A boat in the slip to the east of this finger (most slips are full).
           const moored = ((n * 7 + (s > 0 ? 3 : 0)) % 10) < 7;
-          if (!moored && x + J.finger.every < J.x1 - 2) plan.slips.push({ x0: x + J.finger.w / 2 + 0.3, x1: x + J.finger.every - J.finger.w / 2 - 0.3, z: s < 0 ? z0 : z1, s, jz: jt.z, club: !!jt.club });
+          if (!moored && x + J.finger.every < J.x1 - 2) plan.slips.push({ x0: x + J.finger.w / 2 + 0.3, x1: x + J.finger.every - J.finger.w / 2 - 0.3, z: s < 0 ? z0 : z1, s, jz: jt.z, club: !!jt.club, len: J.finger.len });
           if (moored && x + J.finger.every < J.x1 - 2) {
             const bx = x + J.finger.every / 2;
-            const len = 8 + ((n * 5) % 6);
+            // (The yacht club's channel side, toward the breakwater, is narrow: its boats end at the finger tips.)
+            const len = jt.club && s < 0 ? Math.min(8 + ((n * 5) % 6), J.finger.len - 1.2) : 8 + ((n * 5) % 6);
             const bz = s < 0 ? z0 - 1.2 - len / 2 : z1 + 1.2 + len / 2;
             const sail = n % 3 === 0;
             W.boat(world, bx, bz, len, 'z', -s, {

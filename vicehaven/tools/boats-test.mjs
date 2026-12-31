@@ -262,7 +262,8 @@ try {
     let cz = 0;
     for (let z = 596; z < 780 && !cz; z += 2) {
       let clear = !g.vehicles.list.some((o) => !o.removed && Math.abs(o.pos.x - 775) < 8 && Math.abs(o.pos.z - z) < 7);
-      g.physics.query(765, z - 3.5, 781.5, z + 3.5, (c) => { if (c.maxY > -1 && c.minY < 1.5 && c.tag !== 'kerb') clear = false; });
+      // (The quay's own face, a solid block from the bed up to the deck since BOATS-BUILD's fix pass, doesn't count.)
+      g.physics.query(765, z - 3.5, 781.5, z + 3.5, (c) => { if (c.maxY > -1 && c.minY < 1.5 && c.tag !== 'kerb' && !(c.minY < -2.5 && c.maxY < 0.2)) clear = false; });
       if (clear) cz = z;
     }
     const car = g.vehicles.spawn('halcyon', 790, cz, -Math.PI / 2, {});

@@ -719,6 +719,7 @@
       }
       const [cx, cz] = fr(0, 0);
       ctx.detail.orientedBox(cx, cz, 0.22, 0.4, yaw, y + 0.3, y + 0.32, VH.col(0x1b1d22));
+      if (VH.Water && VH.Water.addDecorBoat) VH.Water.addDecorBoat(x, z, 0.4, 2, yaw); // (on the rack or tied up for show: F says so, marinas.js)
     };
     // The rack: two tiers of kayaks on a timber frame.
     const rx = 1018, rz = J.z - 8;
@@ -806,7 +807,7 @@
 
     /** The kayak hire: pay at the hut, paddle out to the end of the jetty and back (as Willow Lake's rowing boats). */
     _kayak(item, player) {
-      // A real kayak beside the end of the jetty (marinas.js); online, the paddle out and back as before.
+      // A real kayak beside the end of the jetty (marinas.js, online too); the paddle out and back only if it can't tie one up.
       const g = this.game;
       const hired = g.marinas && g.marinas.hire ? g.marinas.hire('kayak', item, player) : 0;
       if (hired) return hired;

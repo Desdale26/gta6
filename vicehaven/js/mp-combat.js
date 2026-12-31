@@ -563,6 +563,15 @@
         return true;
       }
       // Ours now (we jacked it): the physics take over from where the puppet stands.
+      // (Its descriptor as we last heard it, sent again under our name: a boat its owner had already let go,
+      // mp-world.js _askToEnter, is one the server has forgotten, and without it nobody else could draw it. The same
+      // descriptor the server still has changes nothing there.)
+      // (A spot's boat we only ever saw moored is our own spot boat, adopted as theirs with no descriptor: one made here.)
+      const pd = S.descriptors.get(nid) || v.puppet.d || S._descriptor(v, nid);
+      if (pd && pd[0] === nid) {
+        S.descriptors.set(nid, pd);
+        S.pendingD.set(nid, pd.slice());
+      }
       P.vehicles.delete(nid);
       v.puppet = null;
       v.netStatic = false;
@@ -585,6 +594,8 @@
         if (!V.entering && !p.inVehicle && (p.state === 'ground' || p.state === 'air') && Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) < 9) {
           const d0 = V._doorPoint(v, J.side || 1, 0.5, {});
           V.beginEnter({ v, side: J.side || 1, x: d0.x, z: d0.z });
+        } else if (p.state === 'swim' && p.swim && v.kind === 'boat' && Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) < 9) {
+          p.swim.tryBoard(v); // (asked for from the water: up over its side, swim.js)
         }
       }
       return true;

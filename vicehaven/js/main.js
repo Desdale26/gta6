@@ -1107,6 +1107,7 @@
           // (From a jump, only level with it: not a helicopter hovering over him, nor back in in mid-air. A skydive
           // never: that is out, above.)
           if (t && (p.state === 'ground' || (p.pos.y > t.v.pos.y - 2.5 && p.pos.y < t.v.pos.y + (t.v.height || 2) + 1.5))) this.vehicles.beginEnter(t);
+          else if (!t && this.marinas) this.marinas.lookalike(p.pos.x, p.pos.z); // (a boat that is only scenery: "not that one")
         }
       }
       // In a car R changes the station, unless Jay is aiming a drive-by (then it

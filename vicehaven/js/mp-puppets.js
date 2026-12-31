@@ -298,7 +298,10 @@
         roll = s[6];
       } else {
         // Past the newest sample: carry on along its velocity for a moment, then hold.
-        const ex = clamp((P.session.renderTime() - a[0]) / 1000, 0, EXTRAP);
+        const late = (P.session.renderTime() - a[0]) / 1000;
+        const ex = clamp(late, 0, EXTRAP);
+        // (Held: not moving any more, whatever the last record said: a boat left drifting is not still doing 7 m/s.)
+        if (late > EXTRAP) vx = vy = vz = 0;
         x = a[1] + a[7] * ex;
         y = a[2] + a[9] * ex;
         z = a[3] + a[8] * ex;
@@ -652,12 +655,25 @@
       // In (or on) a vehicle: hidden in a car, posed on a bike or an open seat.
       if (r.mode === 5 || r.mode === 6) {
         const v = r.vnid ? this.vehicles.get(r.vnid) : null;
-        if (v) v.puppet.driven = r.mode === 5;
+        if (v && r.mode === 5) v.puppet.driven = true; // (a passenger's record leaves it as the driver's says)
         r._lastMode = r.mode; // (so a bail-out from here tumbles out of the door: _skyPose)
         this._dropCanopy(r);
         if (r.mode === 6) {
-          // Riding along (stage 2): inside a car, on the back of a bike as its pillion.
+          // Riding along (stage 2): inside a car, on the back of a bike as its pillion, in an open boat's passenger
+          // seat (on the driver's screen too, where the boat is not a puppet but ours).
           if (v && v.isBike) v.mpPillion = r.look || true;
+          const ov = v || (r.vnid ? this.session.owned.get(r.vnid) : null);
+          if (ov && ov.posePassenger && !ov.removed) {
+            root.visible = true;
+            ov.posePassenger(r.rider, dt);
+            if (root.visible) {
+              root.scale.set(1, 1, 1);
+              root.updateMatrixWorld(true);
+              r.visible = true;
+              this._hideExtras(r);
+              return;
+            }
+          }
           r.visible = false;
           this._hideExtras(r);
           return;
