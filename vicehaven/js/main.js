@@ -1784,7 +1784,7 @@
             if (this.combat) this.combat.onHospital();
             this.cameraRig.snapBehind(p);
             this.hud.setFade(0, 900);
-            this.hud.notify({ title: 'Patched up', text: (hosp ? 'Harbor General' : 'The paramedics') + ' sent you home ' + VH.util.formatMoney(fee) + ' lighter.', icon: '✚', duration: 6000 });
+            this.hud.notify({ title: 'Patched up', text: (hosp ? 'Harbor General' : 'The paramedics') + ' sent you home ' + VH.util.formatMoney(fee) + ' lighter. Your guns and ammo came with you.', icon: '✚', duration: 6000 });
           }
         }
         // "Look around" counts as done after a little mouse movement.

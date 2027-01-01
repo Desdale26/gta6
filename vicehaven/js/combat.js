@@ -2163,8 +2163,8 @@
     }
 
     onHospital() {
+      // Knocked out: the hospital bill is the only cost. Every gun and every round comes back with him.
       this._stopNoise();
-      for (const k of Object.keys(this.ammo)) this.ammo[k] = Math.floor(this.ammo[k] * 0.8);
       this._clearCharges();
     }
 

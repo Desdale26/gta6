@@ -692,7 +692,8 @@ phones it in, the police know where you are for the first 12 seconds or so
 chase and try to box you in, officers shoot from heat 3, roadblocks go up,
 and from heat 4 a helicopter's searchlight follows you. Break line of sight
 and get out of the search area to lose them. Getting caught costs a fine
-and your ammo; getting knocked out costs a hospital bill.
+and some of your ammo; getting knocked out costs a hospital bill, but you
+keep every gun and all your ammo.
 
 **Losing the helicopter.** It flies at about 90 km/h and only keeps you
 within about 115 m, so a fast car flat out (or on nitro) pulls away from
